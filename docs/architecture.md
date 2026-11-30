@@ -1,0 +1,137 @@
+# Kition Layout architecture
+
+How Kition Layout is built today: this file describes what the code on `main` does.
+
+## Workspace
+
+A Cargo workspace: the engine crates in `crates/`, the WebAssembly binding in `bindings/wasm`,
+the headless kit app in `bindings/headless`, and `xtask`. The editor in `web/` is a separate
+pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` workspace-wide.
+
+| Layer | Crate | What it does |
+|---|---|---|
+| L0 | `geom` | kurbo re-export, units and measurement parsing (`1p6`, `12mm`, `3in+2p`), corner shapes, polygons, transforms, hit testing |
+| L0 | `color` | CMYK/RGB/Gray (Lab in CMS), swatches, tints, gradients, blend modes, ASE, ICC colour management (`cms/`), colour harmony |
+| L1 | `doc` | the document model: spreads, pages, parents, layers, items, stories (text + run lists), tables, notes, styles of five kinds, swatches, sections, variables, CJK and Arabic attributes |
+| L1 | `fonts` | font database (bundled OFL fonts, system fonts, document fonts, optional kition-fonts build input), metrics, outlines (skrifa), shaping (harfrust), variable instances, font classification for menus |
+| L2 | `compose` | the text engine: style resolution, shaping, Knuth–Plass and single-line breaking, Liang hyphenation, justification, tabs, keeps, columns, span/split, baseline grid, vertical justification, wrap, threading, overset, anchored objects, footnotes, tables, bidi, CJK (ruby, warichu, kinsoku), caret and hit testing |
+| L2 | `images` | decoding placed graphics (PNG, JPEG, GIF, WebP, TIFF incl. CMYK, BMP, PSD composite, EPS preview) |
+| L3 | `render` | document to pixels with vello_cpu (SIMD, multithreaded): items, composed text, images with mips, gradients, effects, damage regions, placed PDF via hayro |
+| L3 | `pdf` | PDF export with krilla: real text with subset fonts, CMYK and spot, bleed and marks, tagged PDF, links, forms, transitions, PDF/X-4 and PDF/A-2b |
+| L3 | `idml` | IDML import and export (designmap, spreads, parents, stories, styles, graphics, preferences; CJK and Arabic attributes) |
+| L3 | `epub` | EPUB 3 reflowable and fixed-layout export |
+| L3 | `textimport` | Word (.docx), RTF, Excel (.xlsx), Tagged Text import; text export |
+| L3 | `format` | the `.klayout` container (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4); `blobs/` the state references; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
+| L4 | `tools` | tool state machines: pointer events and modifiers to commands and overlays; snapping and smart guides |
+| L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a replica, the replica session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored replica, which keeps the history |
+| L5 | `engine` | `Session`: documents and their replicas (undo is the replica's, `replica.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
+| L6 | `kition-layout-kit` | Kition's in-page Layout engine: the engine and its tools behind the Kition SDK's `KitDocument` contract, compiled to WebAssembly for the in-page editor and linked into `bindings/headless` for the headless agent executable |
+
+`cargo xtask layers` enforces the layering: a crate depends only on lower layers (with the
+intra-layer orders geom → color and doc → fonts); L0–L6 compile for `wasm32-unknown-unknown`
+(`cargo xtask wasm`), and must keep doing so.
+
+## Editor
+
+The kit draws its own editor: `web/` is a React app on `@kition/sdk/editor` (kition-sdk's shared
+kit UI library) with the menu bar, the tool rail with flyouts, the spread canvas, and the Pages,
+Layers, Swatches and Styles panels. A host (Kition, or `web/dev.html` for development) shows it in
+an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk's
+`docs/platform/reference/ui-protocol.md`). It is styled only with the host's theme tokens and the
+kit editor's components; menu labels and command titles are English, translated by `PHRASES` in
+`web/src/strings.ts` (the editor's own `en-US` and `zh-CN` strings). Files go only through the
+host.
+
+`bindings/wasm` compiles the engine to WebAssembly, and the editor runs it in a Web Worker. Tools
+run in the engine (`KitTools`); what is drawn over the pages (guides, frame edges, the selection,
+the caret) is returned as engine overlays (`bindings/wasm/src/chrome.rs`). Editor chrome is never
+drawn into the rendered pixels.
+
+The contract and the Kition platform rules are kition-sdk's (`docs/platform/kits/engine.md`,
+`docs/platform/reference/ui-protocol.md`), and the agent protocol is KHP's
+([kitharness](https://github.com/kitharness/kitharness)); they change there, not here.
+`kition-layout-kit` keeps passing `kition_kit::testing::check_contract`, and `kit.json` passes
+kition-sdk's `tools/check-manifest.mjs`.
+
+## Data model
+
+Coordinates are points (1/72 in), y down; each spread has its own coordinate system with its
+origin at the top left of its first page. A `Document` holds settings, spreads and parent
+spreads (items under `Arc`, so edits are copy-on-write and undo is cheap), layers, stories,
+styles (paragraph, character, object, table, cell; based-on chains and groups), swatches,
+sections and text variables. A story is one `String` plus paragraph and character run lists of
+`{len, style, overrides}`; effective attributes are default ← based-on chain ← style ← overrides.
+Special characters (page number, footnote reference, anchored object, table) are placeholder
+code points in the text. Threading is the story's ordered frame list.
+
+## Commands, the only way to change a document
+
+Every user-visible action is a `CommandSpec` (`id`, `label`, menu path, shortcut, parameter
+doc, `enabled`, `run`, journaled, undoable) in `crates/engine/engine/src/cmd/*`. The kit's editor and the
+headless kit app both call `Session::execute(id, params)`.
+Tool gestures emit Begin/Preview/Commit commands so a drag is one undo step. Every journaled
+command is replayable as a script. Escaped panics during a command or an import/export become an
+error (`engine/src/guard.rs`), never a lost document. Outside a hosted session,
+`file.recovery.save` writes unsaved documents to a recovery folder and `file.recovery.open`
+reopens them; a hosted session (the editor, the headless kit serving Kition) refuses both.
+
+## Composition and rendering
+
+The compose cache is keyed by story revision, frame geometry, style revision and font database
+revision; stories compose one after another. Composition produces per-frame
+lines with positioned glyph runs, decorations, anchors and overset. Rendering is `render`'s
+vello_cpu rasterizer (SIMD, multithreaded) into a pixel buffer. `render`'s `damage` module
+reports which regions of the spreads changed between two versions of a document, so a view can
+repaint just those; `bindings/wasm` uses it to repaint only the changed area. The in-page editor draws that buffer to a `<canvas>`; the headless kit app renders the
+same way, with no window or GPU presentation step.
+
+## File I/O
+
+Native document zip (JSON + assets); IDML both ways; PDF, EPUB, HTML, PNG/JPEG, text, XML export;
+placed graphics through `images` (PDF/AI pages through hayro); Word/RTF/Excel/Tagged Text through
+`textimport`. INDD is not readable. Details: [file-format-parity.md](parity/file-format-parity.md).
+
+A `.klayout` file holds the document's content, not its history (kition-sdk's data model, 7.3 and
+7.4): `content.json` is the replica's content (`Replica::content_snapshot`: the state, with no
+version, actor or origin). `LayoutSession::snapshot()` (the state with its version) is never
+written into a file: it is for the host's history store and new replicas. Anything that needs
+earlier versions (premises, a fork at a version) reads them from the live replica's change log,
+never from a file.
+
+## Agent control
+
+Kition's agent drives the engine through `bindings/headless`, the headless kit executable that
+serves `kition-layout-kit`'s `KitDocument` over the Kit Protocol (`kition-headless`); the in-page
+editor drives the same engine, compiled to WebAssembly, over the Kit UI protocol. Neither opens a
+network port.
+
+## Quality gates
+
+`cargo xtask ci`: rustfmt, clippy `-D warnings`, tests, `assets` (every asset attributed in
+[attribution.md](attribution.md)), `layers`, `wasm`.
+
+## Never crash
+
+A crash loses someone's layout, so not crashing comes before feature work: no feature ships
+through a panic path, and a crash is fixed before anything is built on top of it.
+
+- No panics in shipped code: no `unwrap()`, `expect()`, `panic!`, `unreachable!`, `todo!` or
+  `unimplemented!`. Every library crate root, `kition-layout-kit` included, carries
+  `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented,
+  clippy::todo, clippy::unreachable)]`, and a new crate starts with it; the headless kit
+  (`bindings/headless`) and `xtask` do not. Tests may unwrap (`.clippy.toml`). The one exception
+  is a provably infallible literal (a constant regex, `write!` to a `String`):
+  `#[allow(clippy::expect_used)]` and `.expect("why it cannot fail")`. No `unsafe`: the workspace
+  sets `unsafe_code = "forbid"`.
+- Errors are `Result<T, E>` through the crate's error type and `?` (`ok_or(..)?`, `let … else`,
+  `if let`, `map_err` for context). An unfinished feature returns an "unsupported" error. No
+  `unwrap_or_default()` where a silent default would corrupt a document; that is an error.
+- Numbers from input are hostile (files, commands, settings): `get()` instead of `[i]` or
+  `[a..b]`, strings sliced at char boundaries, checked or saturating arithmetic for lengths and
+  offsets, no division by zero or NaN casts, input-sized allocations capped.
+- Recursion is bounded (seen-sets or depth limits for nested or cyclic documents). Locks use
+  `lock().unwrap_or_else(PoisonError::into_inner)` or return an error; thread joins are `Result`s.
+- The last-resort guard: a panic that escapes a command or a file import or export becomes an
+  error (`crates/engine/engine/src/guard.rs`), never a lost document. It is a safety net, not a
+  licence.
+- Every crash fix lands with a small synthetic regression test that panicked before the fix.

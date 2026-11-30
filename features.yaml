@@ -1,0 +1,642 @@
+format: 1
+kit: layout
+updated: "2026-11-23"
+gate_budget_s: 600
+protected: []
+features:
+  - id: layout.agent.premises
+    title: An agent's edit holds the facts it observed across an outside file rewrite
+    dimension: [data-safety, ai]
+    priority: P0
+    status: partial
+    requirements: [AX13]
+    paths: [bindings/wasm/src/addresses.rs, bindings/wasm/src/place.rs, bindings/wasm/src/place/**, bindings/wasm/tests/declarations_independent.rs, bindings/wasm/tests/independent/**, bindings/wasm/tests/file_reread.rs, bindings/headless/tests/outside.rs, bindings/headless/tests/outside/**]
+    cases:
+      - regressions/issue-outside-writer
+      - regressions/issue-file-reread
+      - regressions/issue-replica-identity
+      - regressions/issue-premise-places
+      - regressions/issue-premise-sources
+      - regressions/issue-premise-hyperlink-settings
+      - regressions/issue-premise-style-names
+      - regressions/issue-premise-tables
+      - regressions/issue-premise-receipts
+      - regressions/issue-premise-reflow
+      - regressions/issue-premise-find
+      - regressions/issue-premise-descendants
+      - regressions/issue-table-structure
+      - regressions/issue-premise-consumers
+      - regressions/issue-premise-threading
+      - regressions/issue-premise-gradient
+      - regressions/issue-premise-nested-addresses
+      - regressions/issue-premise-delegates
+      - regressions/issue-page-consumers
+      - regressions/issue-premise-settings-writes
+      - regressions/issue-premise-wrap
+      - regressions/issue-premise-joined
+      - regressions/issue-premise-sdk-defects
+      - regressions/issue-page-arrivals
+      - regressions/issue-layer-consumers
+      - regressions/issue-premise-guides
+      - regressions/issue-text-offset
+      - regressions/issue-premise-derived
+      - regressions/issue-scanner
+      - regressions/issue-same-spelling
+      - regressions/issue-premise-align-margins
+      - regressions/issue-xml-tag
+      - regressions/issue-ancestors
+      - regressions/issue-toc-names
+      - regressions/issue-form-names
+      - regressions/issue-alternates
+      - regressions/issue-page-rule-all
+      - regressions/issue-data-source
+      - regressions/issue-parent-guides
+      - regressions/issue-long-text
+      - regressions/issue-layer-items
+      - regressions/issue-premise-inventory
+      - regressions/issue-table-image
+      - regressions/issue-cell-source
+      - regressions/issue-cell-premise
+      - regressions/issue-step-source
+      - regressions/issue-premise-track-changes
+      - regressions/issue-premise-frame-defaults
+      - regressions/issue-premise-table-style-tables
+      - regressions/issue-premise-text-variables
+      - regressions/issue-premise-engine-defects
+      - regressions/issue-premise-article-names
+      - regressions/issue-premise-drop-shadow
+      - regressions/issue-table-file
+      - regressions/issue-root-settings
+      - regressions/issue-page-move
+      - regressions/issue-section
+      - regressions/issue-premise-editor
+      - regressions/issue-locked-move
+      - regressions/issue-premise-layers
+      - regressions/issue-named-settings
+    gap: "All 395 journaled commands have blind projections. Over all 395: 165 commands differ, 1 holding less (file.importXml, agent-blocked: a list-field premise holds its members in the SDK) and 165 more (79 hold probed-free fields, 120 declare an editor axis, mostly mode, that the reading does not name). Selections made by an earlier step of the same run are held as of the call start (step tracking within a run is not adopted). Conditional paths and translation review remain; the SDK pin still misses a list insertion after deletion before its gap."
+    since: "2026-11-17"
+  - id: layout.agent.observe
+    title: An agent reads the layout and reuses what it found
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [layout.agent.observe/headline-details, regressions/issue-4, regressions/issue-stable-ids]
+    since: "2026-11-17"
+  - id: layout.agent.act
+    title: An agent edits text in its frame
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [layout.agent.act/retitle, regressions/issue-deterministic-save, regressions/issue-object-params, regressions/issue-agent-context, regressions/issue-property-places, regressions/issue-saved-fixtures, regressions/issue-schema-sampling, regressions/issue-content-kind-writes, regressions/issue-saved-command-families, regressions/issue-unreadable-param-notes]
+    since: "2026-11-17"
+  - id: layout.agent.recover
+    title: An agent fixes what the check reports
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [layout.agent.recover/overset-note, regressions/issue-unknown-params, regressions/issue-overflow-tag]
+    since: "2026-11-17"
+  - id: layout.agent.draft
+    title: An agent works in a draft of the layout, opened from its replica with its images
+    dimension: [ai]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/collab.rs, bindings/headless/tests/replica.rs]
+    requirements: [AX13]
+    cases: [regressions/issue-draft-replica-blobs]
+    since: "2026-11-17"
+  - id: layout.agent.render
+    title: An agent previews the layout, a page, a spread or an object
+    dimension: [ai]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/render.rs, bindings/wasm/tests/render.rs, bindings/headless/tests/render.rs]
+    requirements: [AX13]
+    cases: [layout.agent.render/targets, layout.agent.render/headless]
+    since: "2026-11-17"
+  - id: layout.agent.converse
+    title: An agent follows up on its own edit over a conversation
+    dimension: [ai]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [layout.agent.converse/follow-up]
+    since: "2026-11-17"
+  - id: layout.security.workspace
+    title: The kit reaches files only in its workspace, through its host, and starts no program
+    dimension: [security]
+    priority: P0
+    status: has
+    paths: [crates/engine/engine/src/disk.rs, crates/engine/engine/src/tests_hosted.rs, crates/formats/images/src/lib.rs, bindings/wasm/src/files.rs, bindings/headless/src/lib.rs, bindings/headless/tests/workspace_only.rs]
+    requirements: [AX11, E4]
+    cases: [regressions/issue-host-files-only, regressions/issue-writes-outside-workspace]
+    since: "2026-11-17"
+  - id: layout.collab.drafts
+    title: "Drafts merge in and earlier versions restore as one undo step"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: partial
+    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs]
+    target: "Kit UI protocol section 7 (replica/restore); engine contract K3a members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    gap: "Engine tests merge an agent's draft as the person's one undo step with the repair inside it (exact undo and redo, the preview equal to the merge, a draft the repair cancels recording nothing), restore a version, keep engine and spread ids through a draft, name reply ids, answer receipts and the object model; test:drafts merges a draft and restores a checkpoint in the editor. Not yet: a draft's preview shown in the editor."
+    cases: [layout.collab.drafts/editor, layout.collab.drafts/engine-members, layout.collab.drafts/ids-and-pages, layout.collab.drafts/repair-in-step, regressions/issue-draft-items-on-one-spread]
+    since: "2026-11-25"
+  - id: layout.collab.coedit
+    title: "Real-time co-editing: editors converge, viewers cannot write, an offline page catches up"
+    dimension: [collab]
+    priority: P1
+    status: partial
+    paths: [web/src/main.tsx, web/src/panels, bindings/wasm/src/collab.rs, crates/engine/doc/src/build.rs, bindings/wasm/tests/coediting.rs]
+    gap: >-
+      Kition Desktop is for one person on the plain document model: the KDM does not merge
+      concurrent edits, and co-editing needs server-ordered changes. What stays: every edit is a KDM change
+      with stable ids, a viewer's editor writes nothing to the replica, and a page on the editor's
+      line of changes follows its edits in order; what the merge tests covered for one person (ids
+      minted twice, spread ids across page moves) is tested through an agent's draft
+      (layout.collab.drafts). Not yet: a server-ordered change stream, presence.
+    cases: [layout.collab.coedit/engine-replicas, regressions/issue-frame-create-text, regressions/issue-concurrent-ids]
+    since: "2026-11-17"
+  - id: layout.file.recovery
+    title: "Recovery data"
+    dimension: [data-safety, function]
+    priority: P1
+    status: partial
+    commands: [file.recovery.list, file.recovery.save, file.recovery.open]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/file.rs, crates/engine/engine/src/recovery.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.file.documents
+    title: "Create, open, save, save as, save a copy, revert and close documents; templates and document setup history"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.new, file.newSample, file.presets, file.open, file.openBytes, file.save, file.saveAs, file.saveACopy, file.revert, file.serialize, file.close, file.activate, template.list, file.applyTemplate, file.preferences, file.inspect, file.list, file.history]
+    paths: [crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/package.rs, crates/engine/engine/src/cmd/templates.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.file.export
+    title: "Export PDF, EPUB, HTML, text, images, XML and IDML; open IDML; print, booklets and package"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.exportBytes, file.exportIdml, file.openIdml, file.exportPdf, file.exportEpub, file.exportFixedEpub, file.printBooklet, file.exportHtml, file.exportText, file.exportImage, file.exportXml, file.importXml, file.package, file.printers, file.print]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, web/src/dialogs/Export.tsx, web/src/exporting.ts, web/tests/export.mjs]
+    target: "InDesign"
+    gap: "File › Export writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host (cases below); print, booklets, text, XML and package have no case in the editor yet."
+    cases: [regressions/issue-export-through-host, regressions/issue-export-bytes]
+    since: "2026-11-17"
+  - id: layout.file.place
+    title: "Place files and styles, links, snippets, libraries and the content conveyor"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [snippet.export, place.styles, snippet.place, place.load, place.drop, file.place, library.new, library.open, library.list, library.json, library.add, library.place, library.remove, conveyor.collect, conveyor.place, conveyor.list, conveyor.clear, library.close, linkedFile.copyTo, linkedFile.list, linkedFile.relink, linkedFile.relinkFolder, linkedFile.update, linkedFile.embed, linkedFile.goTo]
+    paths: [crates/engine/engine/src/cmd/library.rs, crates/engine/engine/src/cmd/links.rs, crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.book.manage
+    title: "Books: add documents, synchronize styles, paginate and export"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [book.new, book.open, book.close, book.add, book.remove, book.styleSource, book.list, book.paginate, book.syncStyles, book.exportPdf]
+    paths: [crates/engine/engine/src/cmd/book.rs, bindings/wasm/src/files.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.edit.history
+    title: "Undo, redo, select, cut, copy, paste, duplicate and step and repeat"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.undo, edit.redo, edit.selectAll, edit.deselectAll, edit.delete, edit.copy, edit.cut, edit.pasteWithoutFormatting, edit.paste, edit.pasteInto, edit.pasteInPlace, edit.duplicate, edit.stepAndRepeat, edit.transparencyBlendSpace]
+    paths: [crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/fit_text.rs, crates/engine/engine/src/cmd/liquid.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.object.effects
+    title: "Fill, stroke, opacity, gradients and transparency effects"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.fill, object.stroke, object.opacity, object.dropShadow, object.innerShadow, object.outerGlow, object.innerGlow, object.bevel, object.satin, object.directionalFeather, object.feather, object.globalLight, object.transparencyGroup, object.gradientFeather, object.gradient, object.color]
+    paths: [web/src/commandIcons.ts, crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/paths.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.object.arrange
+    title: "Arrange, group, lock, hide, align and distribute objects"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.arrange, arrange.bringToFront, arrange.bringForward, arrange.sendBackward, arrange.sendToBack, arrange.group, arrange.ungroup, object.lock, object.unlockAll, object.hide, object.showAll, object.align, object.distribute, object.setLayer]
+    paths: [web/src/HomeTab.tsx, crates/engine/engine/src/cmd/file.rs, crates/engine/engine/src/cmd/select.rs, crates/engine/engine/src/cmd/states.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.object.paths
+    title: "Paths, lines, compound paths, Pathfinder, convert shape, corners, clipping paths and stroke styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [line.add, object.cornerOptions, path.add, path.appendAnchor, path.close, path.moveAnchors, object.clippingPath, path.addAnchor, path.deleteAnchor, path.convertAnchor, path.erase, path.smooth, object.makeCompoundPath, object.releaseCompoundPath, object.pathfinder, path.split, strokeStyle.list, strokeStyle.new, strokeStyle.delete, object.convertShape]
+    paths: [crates/engine/engine/src/cmd/anchors.rs, crates/engine/engine/src/cmd/paths.rs, crates/engine/tools/src/anchors.rs, crates/engine/engine/src/cmd/strokes.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.object.options
+    title: "Fitting, text wrap, frame options, labels, alt text, captions, QR codes and export options"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.matchAttributes, object.setFlags, object.exportOptions, object.content, object.textFrameOptions, object.textWrap, object.fit, object.fittingOptions, object.rename, object.primaryTextFrame, object.attributes, object.label, object.altText, object.findByLabel, object.caption, object.pdfLayers, object.layerOptions, object.qrCode]
+    paths: [web/src/commandIcons.ts, crates/engine/engine/src/cmd/captions.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/layout.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-wrap-column]
+    since: "2026-11-17"
+  - id: layout.transform.objects
+    title: "Move, scale, rotate, shear, flip and transform again"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [transform.move, transform.resize, transform.rotate, transform.scale, transform.again, transform.clear, transform.shear, transform.flip, transform.set, transform.info]
+    paths: [crates/engine/engine/src/lib.rs, crates/engine/tools/src/select.rs, crates/engine/tools/src/xform.rs, crates/engine/engine/src/cmd/edit.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.select.tools
+    title: "Selection and tools"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [select.set, select.toggle, tool.polygonSettings, select.firstAbove, select.nextAbove, select.nextBelow, select.lastBelow, select.container, select.content, select.nextInGroup, select.previousInGroup, tool.select, tool.list]
+    paths: [crates/engine/engine/src/cmd/select.rs, web/src/commandIcons.ts, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/inspect.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.layer.manage
+    title: "Layers"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.move, layer.selectItems, layer.new, layer.set, layer.delete, layer.merge, layer.deleteUnused, layer.others, layer.activate]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/guides.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.layout.pages
+    title: "Pages, spreads, parents, sections, margins and columns, alternate layouts, guides and liquid layout"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [gap.move, page.background, liquid.pageRule, liquid.object, guide.liquid, layout.addAlternate, layout.deleteAlternate, layout.list, page.transition, page.transitions, layout.pages.insert, layout.rotateSpreadView, layout.pages.delete, layout.pages.move, layout.pages.duplicateSpread, layout.pages.applyParent, layout.parents.new, layout.parents.edit, layout.marginsAndColumns, layout.documentSetup, layout.pages.toSpread, layout.spreadShuffle, layout.pageSize, layout.section, layout.overrideParentItems, layout.removeOverrides, layout.detachAll, guide.add, guide.move, guide.delete, guide.deleteAll, guide.list, layout.addGuides]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/liquid.rs, crates/engine/engine/src/cmd/guides.rs, crates/engine/engine/src/cmd/templates.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.text.frames
+    title: "Text frames, threading, stories, text editing, anchored objects and math"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [frame.add, frame.grid, frame.thread, frame.unthread, frame.loadText, frame.fitText, story.placeAndLink, story.links, story.updateLink, story.unlink, math.insert, math.svg, text.placeCaret, text.release, text.extendTo, text.selectWord, text.select, text.insert, text.insertSpecial, text.delete, text.move, text.exitToFrame, story.setDirection, story.setText, story.replaceRange, story.get, anchored.insert, anchored.options, anchored.release, anchored.list]
+    paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/tools/src/text.rs, crates/engine/engine/src/cmd/anchored.rs, crates/engine/engine/src/cmd/linked.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-3, regressions/issue-2]
+    since: "2026-11-17"
+  - id: layout.type.format
+    title: "Character and paragraph formats, fonts, composite fonts, CJK and hyphenation"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [text.convertToOutlines, text.onPath, text.pathOptions, text.fillWithPlaceholder, text.char, text.para, text.align, format.alignLeft, format.alignCenter, format.alignRight, format.justify, format.bold, format.italic, format.underline, text.allCaps, text.tateChuYoko, text.ruby, text.kenten, text.warichu, text.storyDirection, format.increaseFontSize, format.decreaseFontSize, text.changeCase, text.openType, text.selectionAttrs, style.compositeFont.list, style.compositeFont.set, font.families, font.list, font.replace, hyphenation.addException, hyphenation.removeException, hyphenation.list]
+    paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/style.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-1]
+    since: "2026-11-17"
+  - id: layout.table.edit
+    title: "Tables, cells, table and cell styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [style.cell.add, style.cell.apply, style.cell.edit, style.table.add, style.table.apply, style.table.edit, table.insert, table.convertFromText, table.convertToText, table.insertRow, table.insertRowAbove, table.insertRowBelow, table.insertColumn, table.insertColumnLeft, table.insertColumnRight, table.deleteRow, table.deleteColumn, table.delete, table.merge, table.dropCells, table.placeGraphic, table.textCell, table.moveRow, table.moveColumn, table.sortRows, table.unmerge, table.splitHorizontally, table.splitVertically, table.setCell, table.setRowHeight, table.setColumnWidth, table.distributeColumns, table.distributeRows, table.options, table.select, table.selectTable, table.selectRow, table.selectColumn, table.nextCell, table.prevCell, table.get]
+    paths: [crates/engine/engine/src/cmd/table.rs, crates/engine/tools/src/text.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.style.text
+    title: "Paragraph, character and object styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [style.breakLink, style.exportTag, style.paragraph.apply, style.character.apply, style.paragraph.add, style.paragraph.edit, style.paragraph.delete, style.character.delete, style.character.add, style.character.edit, style.list, style.object.apply, style.object.add, style.group]
+    paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/templates.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.color.swatches
+    title: "Swatches, colour settings and inks"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [color.settings, color.loadProfile, color.convert, swatch.add, swatch.load, swatch.save, swatch.addToSwatches, swatch.addUnnamed, swatch.delete, ink.list, ink.options, swatch.newColorGroup, swatch.moveToGroup, swatch.ungroupColorGroup, swatch.renameColorGroup]
+    paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/colorsettings.rs, bindings/wasm/src/files.rs, bindings/wasm/src/conformance.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.notes.footnotes
+    title: "Footnotes and endnotes"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [endnote.insert, endnote.edit, endnote.delete, endnote.list, endnote.options, footnote.insert, footnote.options, footnote.list, footnote.setText, footnote.delete, footnote.goToReference]
+    paths: [crates/engine/engine/src/cmd/notes.rs, crates/engine/engine/src/cmd/endnotes.rs, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/style.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.reference.navigation
+    title: "Index, table of contents, cross-references, lists, anchors, bookmarks and hyperlinks"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [list.define, list.delete, toc.generate, toc.update, toc.entries, xref.insert, anchor.add, xref.list, anchor.list, xref.formats, xref.defineFormat, xref.setFormat, index.addReference, index.list, index.generate, index.update, link.add, link.delete, link.list, link.edit, link.goToSource, bookmark.rename, bookmark.add, bookmark.delete, bookmark.list]
+    paths: [crates/engine/engine/src/cmd/interactive.rs, crates/engine/engine/src/cmd/xref.rs, crates/engine/engine/src/cmd/index.rs, crates/engine/engine/src/cmd/toc.rs]
+    cases: [regressions/issue-schema-freeze-text-ranges]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.interactive.elements
+    title: "Buttons, forms, object states, media and articles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [article.list, article.new, article.add, article.remove, article.options, article.delete, button.set, button.clear, form.set, form.clear, form.list, button.list, media.options, media.get, state.add, state.list, state.show, state.rename, state.release]
+    paths: [crates/engine/engine/src/cmd/articles.rs, crates/engine/engine/src/cmd/buttons.rs, crates/engine/engine/src/cmd/states.rs, crates/engine/engine/src/cmd/media.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.xml.structure
+    title: "XML tags, structure and DTDs"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [xml.tags, xml.newTag, xml.deleteTag, xml.tagText, xml.tag, xml.mapStyle, xml.structure, xml.loadDtd, xml.deleteDtd, xml.validate]
+    paths: [crates/engine/engine/src/cmd/xml.rs, web/src/commandIcons.ts]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.data.merge
+    title: "Data merge and text variables"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [variable.list, variable.define, variable.delete, variable.insert, data.source.select, data.source.update, data.source.remove, data.fields, data.placeholder.add, data.placeholder.remove, data.options, data.preview, data.preview.stop, data.merge]
+    paths: [crates/engine/engine/src/cmd/datamerge/mod.rs, crates/engine/engine/src/cmd/variables.rs, crates/engine/engine/src/lib.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.review.text
+    title: "Track changes, notes, conditional text, spelling and find and change"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [note.new, note.edit, note.delete, note.convertToText, note.list, change.track, change.list, change.accept, change.reject, change.acceptAll, change.rejectAll, condition.list, condition.new, condition.options, condition.delete, condition.apply, edit.findObjects, edit.replaceObjects, edit.find, edit.replace, edit.findNext, spelling.check, spelling.setWords, spelling.words, spelling.addWord, spelling.change]
+    paths: [crates/engine/engine/src/cmd/changes.rs, crates/engine/engine/src/cmd/conditions.rs, crates/engine/engine/src/cmd/editorial.rs, crates/engine/engine/src/cmd/find.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.app.preferences
+    title: "Preferences, scripts, preflight and view"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [view.showTextThreads, script.run, prefs.set, preflight.run]
+    paths: [crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/package.rs, crates/engine/engine/src/cmd/place_text.rs]
+    target: "InDesign"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: layout.text.threaded-frames
+    title: "Thread a story through text frames with frame columns"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [frame.add, text.insert, frame.thread, object.textFrameOptions, story.get]
+    paths: [crates/engine/engine/src/cmd/text.rs, crates/kdm/kdm-model/src/**]
+    target: "InDesign"
+    cases: [layout.text.threaded-frames/save-reopen]
+    since: "2026-11-17"
+  - id: layout.type.styles
+    title: "Paragraph and character styles and numbered lists"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [style.paragraph.add, style.paragraph.apply, style.character.add, style.character.apply, text.select, text.para]
+    paths: [crates/engine/engine/src/cmd/style.rs, crates/kdm/kdm-model/src/marks.rs]
+    target: "InDesign"
+    cases: [layout.type.styles/save-reopen]
+    since: "2026-11-17"
+  - id: layout.object.fill-stroke
+    title: "Paths with fills, strokes, swatches, opacity, drop shadow and gradients"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [swatch.add, path.add, object.fill, object.stroke, object.opacity, object.dropShadow, object.gradient]
+    paths: [crates/engine/engine/src/cmd/object.rs, crates/kdm/kdm-model/src/**]
+    target: "InDesign"
+    cases: [layout.object.fill-stroke/save-reopen]
+    since: "2026-11-17"
+  - id: layout.object.layers-groups
+    title: "Layers, groups, stacking order and transforms"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [layer.new, layer.set, arrange.group, object.arrange, transform.rotate, transform.move, select.set]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/object.rs]
+    target: "InDesign"
+    cases: [layout.object.layers-groups/save-reopen]
+    since: "2026-11-17"
+  - id: layout.layout.pages-guides
+    title: "Insert pages, ruler guides, guide grids and page backgrounds"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [layout.pages.insert, guide.add, layout.addGuides, page.background]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/background.rs]
+    target: "InDesign"
+    cases: [layout.layout.pages-guides/save-reopen]
+    since: "2026-11-17"
+  - id: layout.table.cells
+    title: "Insert tables, type in cells and merge cells"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [table.insert, table.setCell, table.merge]
+    paths: [crates/engine/engine/src/cmd/table.rs, crates/kdm/kdm-model/src/cells.rs]
+    target: "InDesign"
+    cases: [layout.table.cells/save-reopen]
+    since: "2026-11-17"
+  - id: layout.editor.display-modes
+    title: "The editor in each display mode: Classic gives way before stepping down, Single line does not repeat the rail's tools, Focus shows the canvas without rulers, and Escape cancels first in Focus"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/HomeTab.tsx, web/tests/modes.mjs, web/tests/focus.mjs]
+    cases: [layout.editor.display-modes/mode-smoke, regressions/issue-focus-rulers-escape, regressions/issue-published-editor-shim]
+    since: "2026-11-17"
+  - id: layout.ui.dialogs
+    title: "The menus ask before they run: Layout's own menu catalog in the reference application's order (Window rows moved to Object and Type, fixed-value rows such as Align Left, Rotate 90°, the five fittings, the four cases, special characters, spaces and breaks), every row that asks first ends in an ellipsis and opens its dialog (purpose-built: Text Frame Options, Margins and Columns, Insert, Move and Delete Pages, Go to Page, Insert Table, Find/Change; the generic dialog for 48 more, labelled in Chinese), a row the selection does not suit is greyed out and says why, no menu row ends in an English engine error, and the engine's dialog requests (a click with a frame tool, the Page tool) and a double click on a polygon tool open their dialogs"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/dialogs/**, web/src/menus/**, web/src/App.tsx, web/src/HomeTab.tsx, web/src/strings.ts, web/src/main.tsx, web/tests/dialogs.mjs]
+    gap: "Text Frame Options cannot show a frame's gutter, insets or justification (the engine reports only its columns). The View and Window menus are not built yet; 58 engine menu commands are left out with their reasons (web/src/menus/hidden.ts)."
+    cases: [layout.ui.dialogs/menu-dialogs, layout.ui.dialogs/menu-rows, regressions/issue-numbering-words]
+    since: "2026-11-25"
+  - id: layout.ui.keys-and-view
+    title: "The keyboard and the view by hand: the editor has the keyboard when it opens; an arrow nudges the selection by the keyboard increment (Shift ten times, Alt a copy), Delete deletes; Cmd+arrow goes to the line's or story's start or end while typing; typing undoes a word at a time (a pause, a click, a key or another edit ends the step); Enter in a panel's field gives the keys back to the canvas; View › Fit Page (Cmd+Alt+0), Fit Spread (Cmd+0 and the status bar's Fit), Actual Size (Cmd+1), 200% (Cmd+2), Fit Selection, Entire Pasteboard, first, previous, next and last page (Page Up and Down with Shift and Cmd) and spread (Page Up, Page Down), Rulers on and off; Cmd/Ctrl or Alt with the wheel zooms about the pointer by at most 1.2 times a notch, Shift scrolls sideways, Alt-drag pans while typing; the Zoom tool's drag zooms into its area; a double click on the Hand tool fits the spread and on the Zoom tool sets 100%; the status bar's zoom takes a typed percentage; Space and Ctrl reach the engine's tools and a modifier pressed mid-drag acts at once; drawn cursors for rotate, the hollow arrow, the eyedropper and the loaded text and place cursors; the text caret blinks"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/canvasInput.tsx, web/src/cursors.ts, web/src/view.ts, web/src/ZoomEntry.tsx, web/src/App.tsx, web/src/menus/catalog.ts, web/tests/keys.mjs, web/src/view.test.mjs, crates/engine/engine/src/replica.rs, crates/engine/tools/src/text.rs, bindings/wasm/src/lib.rs]
+    gap: "Kit-editor gives the engine's tools no idle keys, no Space or Ctrl, no modifier change mid-drag, a fast wheel zoom and no typed zoom: the editor shims them with its own listeners until kition-sdk does. The Zoom tool's drag is a marquee (no scrubby zoom), Power Zoom and Cmd+Space are not done."
+    cases: [layout.ui.keys-and-view/keys, layout.ui.keys-and-view/view-geometry, layout.ui.keys-and-view/engine-keys, regressions/issue-keyboard-home-after-dialogs, regressions/issue-swipe-and-flyout, regressions/issue-redo-after-undo, regressions/issue-keyboard-home-after-open, regressions/issue-show-all-key]
+    since: "2026-11-25"
+  - id: layout.ui.context-clipboard
+    title: "Right-click menus, the system clipboard and dropped files: a right-click on an object (selected first), in the text being typed, on the pasteboard, a ruler, a page in Pages, an object or layer in Layers opens its menu (cut, copy, paste, transform, arrange, fitting, text frame options, effects, lock, group; the special characters; the view and the rulers; the page and layer commands), each row run as the menu bar runs it; Cmd+C and Cmd+X in text put the text on the system clipboard, Cmd+V pastes its text into the text or as a new text frame and its image as a placed image; an image dropped on an empty frame fills it, elsewhere it lands where it was dropped, a text file flows into the frame under it or a new one; Place… loads the place cursor (a click places at its own size, a drag draws a frame of its proportions, a click on an empty frame fills it, Escape puts it down); standalone, the development host's picker offers the computer's files"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/menus/ContextMenus.tsx, web/src/menus/contextRows.ts, web/src/clipboard.tsx, web/src/HomeTab.tsx, web/src/dialogs/DialogHost.tsx, web/src/panels/Pages.tsx, web/src/panels/Layers.tsx, web/tests/context.mjs, web/src/view.test.mjs]
+    gap: "A right-click in text keeps the caret or selection where it is (it does not move the caret to the click). Out of text, Paste takes the engine's own copied objects before text copied elsewhere; objects copied here are not on the system clipboard. Placing several files at once, the place cursor's thumbnail and a dropped text file loading the text cursor are not done. Playwright's WebKit grants no clipboard access, so the clipboard steps run in Chromium only."
+    cases: [layout.ui.context-clipboard/context]
+    since: "2026-11-25"
+  - id: layout.ui.view-options
+    title: "The view by hand: View › Screen Mode (Normal, Preview with W, Bleed: no guides, frame edges or grids, the pasteboard and non-printing objects hidden), Rulers (Cmd+R), Extras › Frame Edges and Text Threads, Grids & Guides › Guides (Cmd+;), Lock Guides, Margins and Columns, Bleed and Slug, Snap to Guides, Smart Guides (Cmd+U), Baseline Grid, Document Grid, Snap to Document Grid, Type › Hidden Characters (¶ » · ¬ # °), each a checked row kept for the person and never in the document; the engine draws ruler guides, bleed and slug, the grids, every overset frame's red plus, the caret and selection in a table cell and the selected cells, and on a path only the direction lines a selected anchor shapes; drags snap only to what shows (the hidden baseline grid no longer catches a drawn shape) and the drawing readout is the shape as drawn; a guide dragged from a ruler shows its line and place and snaps (Shift to the ticks, Cmd not at all), a guide pressed is selected and drags, moves with the arrows, goes with Delete or a drop on the ruler; the ruler unit (points, picas, inches, millimetres, centimetres, pixels) from the ruler's menu or Preferences sets the rulers, the readouts, the panel's position and size and the dialogs' lengths, which take a length with its own unit (10mm, 3p6, 0.5in); Edit › Preferences… (Cmd+K) sets the ruler unit, the arrow key step, whether sizes include the stroke, the baseline and document grids, typographer's quotes and hidden characters; the cursor follows a held Space or Alt"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/view.rs, bindings/wasm/src/chrome.rs, bindings/wasm/src/lib.rs, crates/engine/tools/src/snap.rs, crates/engine/tools/src/frame.rs, web/src/viewOptions.ts, web/src/units.ts, web/src/guides.ts, web/src/GuideLayer.tsx, web/src/Rulers.tsx, web/src/viewContext.tsx, web/src/dialogs/Preferences.tsx, web/src/dialogs/controls.tsx, web/src/panels/Properties.tsx, web/src/menus/catalog.ts, web/src/menus/contextRows.ts, web/src/App.tsx, web/tests/view.mjs, web/src/units.test.mjs, web/src/viewOptions.test.mjs]
+    gap: "Guide selection is the editor's (one guide at a time; no guide.select commands for agents), a guide takes no hover cursor and the arrows move it by a point (not the keyboard increment); Bleed mode hides what lies past the bleed but draws no slug; the Preferences dialog has three pages; zero point, guides in back and the column guides' drag are not done."
+    cases: [layout.ui.view-options/view, layout.ui.view-options/units, layout.ui.view-options/engine-view, regressions/issue-hidden-baseline-snap, regressions/issue-snap-own-preview]
+    since: "2026-11-25"
+  - id: layout.ui.properties
+    title: "The Properties panel by hand: the panels dock as tabbed groups (on a wide window two columns, so each panel has room on first view: Properties over Styles beside the canvas, Pages with Sizes, Layers and Swatches with Links at the window's edge; a collapsed group's room goes to the others and the divider under a group moves room to the one below; one column of three groups in a smaller window; a list scrolls while a dragged row is held at its edge), each resized, collapsed and remembered; objects: the reference point, X, Y, W and H in the ruler unit taking any unit typed (10mm, 3p6, 0.5in), proportions kept when linked, scale, rotation and shear about the reference point, flips, fill and stroke from a swatch or the colour picker (RGB, HSB, hex and CMYK, a CMYK colour kept as CMYK, Add to Swatches), tint, weight, stroke type, alignment, cap, join and arrowheads, opacity, corner shape and size, text wrap's five modes and four offsets, align six edges and four distributions to the selection, margins, page or spread, pathfinder and fitting; text frames: columns, gutter, inset and vertical justification; text: font from a searchable menu that draws each family in its own face (the computer's fonts through the browser's Local Font Access API where it has one, or a font file the host picks), style, size, leading, kerning, tracking, vertical and horizontal scale, baseline shift, skew, All Caps, Small Caps, superscript, subscript, underline, strikethrough, language, text fill and stroke; paragraphs: seven alignments, left, right, first-line and last-line indents, space before and after, drop cap lines and characters, hyphenation, bullets and numbering, baseline grid alignment; nothing selected: page size, orientation, facing pages, margins, columns and the pages' background; X swaps fill and stroke, D restores the defaults; the status bar shows the pointer, the selection's size and the story's words and overset characters; the active layer follows the selection, and in a document opened on an empty layer while another has objects the first press on the canvas moves to the topmost such layer before anything is drawn; Alt-click on a style's New (or New Style…) opens the new style's options"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [bindings/wasm/src/readback.rs, bindings/wasm/src/lib.rs, web/src/panels/dock.tsx, web/src/panels/Properties.tsx, web/src/panels/properties/Transform.tsx, web/src/panels/properties/Appearance.tsx, web/src/panels/properties/Arrange.tsx, web/src/panels/properties/Character.tsx, web/src/panels/properties/Paragraph.tsx, web/src/panels/properties/Document.tsx, web/src/panels/ColorWell.tsx, web/src/panels/FontMenu.tsx, web/src/panels/fields.tsx, web/src/panels/live.ts, web/src/panels/colors.ts, web/src/panels/panelLogic.ts, web/src/fonts.ts, web/src/StatusInfo.tsx, web/src/App.tsx, web/tests/properties.mjs, web/src/panels/properties.test.mjs]
+    gap: "Distribute has four rows (centres and space; the engine has no left, right, top or bottom edge distribution) and no key object; a colour from the picker on text becomes a named swatch (two undo steps; text takes only swatches); X and D are two undo steps each (no engine command); fonts from the computer or a file last for the session and are not embedded (the document names the family); the computer's fonts need a Chromium browser and a host that lets the editor's frame ask; the paragraph style's + still makes the style at once (the existing flow test asks for it), its options open with Alt-click or New Style…; paragraph rules, keeps, span columns and shading stay in the menus' dialogs."
+    cases: [layout.ui.properties/properties, layout.ui.properties/panel-rules, layout.ui.properties/engine-readback, regressions/issue-active-layer-readback, regressions/issue-stale-width]
+    since: "2026-11-25"
+  - id: layout.ui.images-and-objects
+    title: "Images and objects by hand: the Selection tool shows a frame's content grabber (the circle in its middle) with a hand over it, and a drag there moves the placed image inside its frame (one undo step) while the part the frame crops shows faintly; a double click toggles between the frame and its image, Escape goes back to the frame; with the image selected its own box and handles show and size it (Shift keeps its proportions), the arrows nudge it, and the Properties panel measures and sets its place, size and scale (transform.move, transform.set and transform.info with content); a double click on a frame's handle fits the frame to its image (a corner both ways, a side one; object.fit with axis); the fitting keys (Cmd+Alt+Shift+C, Cmd+Alt+Shift+E, Cmd+Alt+C, Cmd+Alt+E, Cmd+Shift+E) run the Fitting rows; several images dropped or placed one after another wait in the place cursor, which shows the next one's picture and how many, the arrows choose the next and Escape drops one; the Eyedropper puts a placed image's colour under the pointer on the selected objects or text (Shift: the stroke) and a text's character and paragraph formatting on the selected text (object.matchAttributes with point); a click on one of several selected objects makes it the key object for Align; X and D swap or reset fill and stroke as one undo step; the Layers panel's right-click duplicates a layer (layer.duplicate); an object moves to a place in a layer's stacking order (arrange.reorder, for the Layers panel's drag); the Links panel keeps an embedded PNG or JPEG in a file beside the document and links it there (linkedFile.unembed)"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [arrange.reorder, layer.duplicate, linkedFile.unembed, transform.move, transform.set, transform.info, object.fit, object.matchAttributes, select.set, place.load]
+    paths: [crates/engine/tools/src/select.rs, crates/engine/tools/src/xform.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_content.rs, crates/engine/engine/src/cmd/content.rs, crates/engine/engine/src/cmd/panels.rs, crates/engine/engine/src/cmd/object.rs, crates/engine/engine/src/cmd/file.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/replica.rs, crates/engine/engine/src/tests_images.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/chrome.rs, bindings/wasm/src/ghost.rs, bindings/wasm/src/place.rs, web/src/images.ts, web/src/PlaceCursorBadge.tsx, web/src/App.tsx, web/src/clipboard.tsx, web/src/HomeTab.tsx, web/src/clicks.ts, web/src/canvasInput.tsx, web/src/cursors.ts, web/src/panels/properties/Transform.tsx, web/src/panels/Links.tsx, web/src/menus/catalog.ts, web/src/menus/contextRows.ts, web/tests/images.mjs, web/src/images.test.mjs]
+    gap: "The host picks one file at a time (host/pick), so several images load the place cursor by dropping them together or by placing one after another; no grid placing while dragging. The image's ghost is drawn with the page (the engine's tool overlays have no image). A graphic turns and slants only with its frame. Unembed writes through the host's export, which takes PNG and JPEG only. Pasted-in objects (a frame holding items) have no content grabber. The Eyedropper has no fill/stroke switch of its own: Shift samples into the stroke. No live corners and no Page tool handles."
+    cases: [layout.ui.images-and-objects/images, layout.ui.images-and-objects/image-rules, layout.ui.images-and-objects/engine-images, layout.ui.images-and-objects/tool-images, layout.ui.images-and-objects/binding-images, regressions/issue-fit-keys, regressions/issue-press-count-order]
+    since: "2026-11-25"
+  - id: layout.ui.panels-and-styles
+    title: "Panels and styles by hand: Paragraph and Character Style Options open with the style's own values in sections (General with Based On and Next Style, Basic and Advanced Character Formats, Indents and Spacing, Drop Caps, Hyphenation, Character Color) and show a change on the text live, OK one undo step; the style at the selection shows \"+\" when the text overrides it, with Clear Overrides and Redefine Style (style.paragraph.edit / style.character.edit with fromSelection); styles are duplicated, and deleting one in use asks which style its text takes; Swatch Options changes a swatch's name, process or spot, RGB or CMYK colour or a tint's tint live and everything using it follows (swatch.set); New Swatch makes process or spot colours; deleting a swatch in use hands its uses to another (swatch.delete with replaceWith); a click on a layer's name makes it the active layer; layers and objects are dragged in the Layers panel (layer.move, arrange.reorder); Layer Options sets a layer's name, colour, visibility, lock and printing; in the Pages panel pages are dragged into place, a parent dragged onto a page applies, a double-click shows a page, a double-click on a parent edits it until Back to Pages, and the panel menu has the page rows; the Effects dialog (Object › Effects, the right-click menu, the Properties panel) sets opacity, blend mode and the nine effects the engine draws with a live preview, as one undo step (the editor method previewSteps); the Properties panel sets the blend mode"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [swatch.set, swatch.delete, style.paragraph.edit, style.character.edit, style.paragraph.delete, style.character.delete, layer.set, layer.move, arrange.reorder, layout.pages.move, layout.pages.applyParent, layout.parents.edit, object.opacity, object.dropShadow]
+    paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/tooling.rs, crates/engine/engine/src/tests_panels.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/readback.rs, bindings/wasm/src/place/rests.rs, web/src/panels/Styles.tsx, web/src/panels/StyleOptions.tsx, web/src/panels/styleRules.ts, web/src/panels/Swatches.tsx, web/src/panels/swatchRules.ts, web/src/panels/Layers.tsx, web/src/panels/Pages.tsx, web/src/panels/reorder.ts, web/src/panels/rowDrag.ts, web/src/panels/effects.ts, web/src/dialogs/Effects.tsx, web/src/dialogs/LayerOptions.tsx, web/src/dialogs/preview.ts, web/tests/panels.mjs, web/src/panels/panels.test.mjs]
+    gap: "No colour groups or Color panel (gradient swatches, object style options, parent options and multiple pages are layout.ui.named-things). The style options have no Tabs, Rules, Keeps, GREP, Bullets, OpenType, Underline Options or CJK pages (the menus' dialogs set those on text). Effects apply to the whole object (not to its fill, stroke or text alone)."
+    cases: [layout.ui.panels-and-styles/panels, layout.ui.panels-and-styles/panel-rules, layout.ui.panels-and-styles/engine-panels, layout.ui.panels-and-styles/binding-panels, regressions/issue-page-trash, regressions/issue-panel-height, regressions/issue-swatch-chips, regressions/issue-dock-rows, regressions/issue-style-rename, regressions/issue-dock-first-view, regressions/issue-parent-wrap, regressions/issue-small-faults-by-hand]
+    since: "2026-11-25"
+  - id: layout.ui.named-things
+    title: "Parents, object styles and gradient swatches by hand: a parent's right-click menu and the Pages panel menu open Parent Page Options (prefix, name, based-on parent, number of pages; live, one undo step; a page shows its parent's objects and those of the parents it is based on, on screen and in PDF), Duplicate Parent Spread and Delete Parent Spread (the pages using it take the parent chosen, or none) (layout.parents.set, layout.parents.duplicate, layout.parents.delete); the Object Styles panel applies a style, marks an object that overrides it with \"+\", clears overrides, redefines the style from the selected object, makes new styles, opens Object Style Options (based on, fill, stroke, paragraph style, text frame options; live, one undo step; objects using it follow where they do not override it) and asks for a replacement when deleting a style in use (style.object.edit, style.object.delete); a named gradient swatch (linear or radial, stops on a bar: a click adds one, a drag moves one, a drag off removes one; each stop's colour from a colour swatch or the picker, its location and midpoint) is made and edited live, applied to fills and strokes (the screen and PDF paint a gradient stroke), followed by everything using it, deleted with a replacement, and kept by .klayout and IDML (swatch.add and swatch.set with gradient); pages are chosen together with Shift and Cmd/Ctrl clicks and deleted, moved (dragged, one undo step) or given a parent together; a page that starts a section is marked and Numbering & Section Options opens with the section's values"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [layout.parents.set, layout.parents.duplicate, layout.parents.delete, style.object.edit, style.object.delete, style.object.apply, style.object.add, swatch.add, swatch.set, swatch.delete, layout.pages.applyParent, layout.pages.move, layout.pages.delete, layout.section]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/inspect.rs, crates/engine/doc/src/build.rs, crates/engine/doc/src/styles.rs, crates/render/render/src/lib.rs, crates/formats/pdf/src/export.rs, crates/engine/engine/src/tests_parents.rs, crates/engine/engine/src/tests_object_styles.rs, crates/engine/engine/src/tests_gradients.rs, bindings/wasm/src/readback.rs, bindings/wasm/src/addresses.rs, bindings/wasm/src/params.rs, bindings/wasm/src/place/rests.rs, web/src/dialogs/ParentDialogs.tsx, web/src/panels/parentRules.ts, web/src/panels/ObjectStyles.tsx, web/src/panels/objectStyleRules.ts, web/src/panels/Swatches.tsx, web/src/panels/gradientRules.ts, web/src/panels/Pages.tsx, web/src/panels/panelLogic.ts, web/src/dialogs/pages.ts, web/src/menus/contextRows.ts, web/tests/styles.mjs, web/src/panels/named.test.mjs]
+    gap: "A gradient stop's colour is a copy of a colour swatch's value, not a live link to it (the engine's gradient stops hold colours). Stops have no opacity and the midpoint is typed, not dragged. Gradients are not applied to text from the Swatches panel. Object styles hold only what the engine's model stores (fill, stroke, paragraph style, text frame options): no corner, effects, text wrap or anchored object parts. Effects still apply to the whole object, not to its fill, stroke or text alone (the engine's effects have no such targets). A parent's based-on objects show on screen and in PDF but text wrap does not take them into account; a parent dropped onto pages chosen together applies to them all, but the Up and Down buttons move one page only."
+    cases: [layout.ui.named-things/styles, layout.ui.named-things/named-rules, layout.ui.named-things/engine-parents, layout.ui.named-things/engine-object-styles, layout.ui.named-things/engine-gradients]
+    since: "2026-11-26"
+  - id: layout.ui.paths-and-output
+    title: "Paths and output by hand: on a selected path the Pen adds an anchor where it clicks the outline, deletes the anchor it clicks, continues an open path from an end point (a drag there turns its direction lines) and closes the path it draws on its first anchor, its drawn cursor saying which (path.appendAnchor with subpath and at, path.close with subpath); Direct Selection selects anchor points with a click, Shift+click and a marquee across paths (select.set with anchors), a drag of one moves them all, the arrows move them and Delete deletes them, each one undo step; File › Export's PDF takes spreads, crop and bleed marks and page information, PDF/X-4 or PDF/A-2b, compressed images and a tagged file (file.exportBytes); File › Preflight lists the document's problems live in the person's language (preflight.run details) and a click on one goes to its object and selects it; Edit › Spelling › Check Spelling walks the words not in the dictionary, selecting each in its frame (spelling.check frame), with Change, Change All (one undo step), Skip, Ignore All and Add; the Links panel shows each graphic small, updates a modified link and embeds a linked one; New Document makes a primary text frame; no engine error reaches the person in English: refusals carry a stable code ([refusal:<code>]) and other errors are worded by their kind and command"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [path.appendAnchor, path.close, path.addAnchor, path.deleteAnchor, path.moveAnchors, path.convertAnchor, select.set, file.exportBytes, preflight.run, spelling.check, spelling.change, spelling.addWord, linkedFile.update, linkedFile.embed, object.primaryTextFrame]
+    paths: [crates/engine/tools/src/pen.rs, crates/engine/tools/src/select.rs, crates/engine/tools/src/anchors.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_paths.rs, crates/engine/engine/src/tooling.rs, crates/engine/engine/src/cmd/object.rs, crates/engine/engine/src/cmd/anchors.rs, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/mod.rs, crates/engine/engine/src/cmd/preflight.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/tests_paths.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/readback.rs, web/src/errors.ts, web/src/errorWords.ts, web/src/output.ts, web/src/cursors.ts, web/src/exporting.ts, web/src/dialogs/Export.tsx, web/src/dialogs/OutputDialogs.tsx, web/src/dialogs/PageDialogs.tsx, web/src/dialogs/pages.ts, web/src/panels/Links.tsx, web/tests/paths.mjs, web/tests/output.mjs, web/src/output.test.mjs]
+    gap: "The Pen does not show a curved segment while a smooth point is dragged out; Direct Selection's Shift does not constrain an anchor drag to 45 degrees. No PDF export presets (the engine has none), no compression or flattener settings beyond JPEG on or off. Preflight has no profiles; Check Spelling's Skip and Ignore All last for the session only, and Change keeps the word's own case as typed. On the web the engine never sees a linked file change (Update shows only where it does: the desktop and headless kits). A primary text frame is a frame per page threaded into the primary story; Smart Text Reflow then removes empty pages at the end (the engine always does), so the page count follows the text. A command whose title has no Chinese name is named in English in a generic error."
+    cases: [layout.ui.paths-and-output/paths, layout.ui.paths-and-output/output, layout.ui.paths-and-output/output-rules, layout.ui.paths-and-output/engine-paths, layout.ui.paths-and-output/tool-paths, layout.ui.paths-and-output/binding-paths, regressions/issue-spelling-cjk, regressions/issue-pen-curve, regressions/issue-pen-shift, regressions/issue-spelling-memory, regressions/issue-closed-append, regressions/issue-spelling-teh]
+    since: "2026-11-25"
+  - id: layout.ui.text-and-tables
+    title: "Text and tables by hand: with the Type tool two, three, four and five clicks select the word, the line, the paragraph and the story, and a drag after them grows the selection by that unit (the editor counts the presses); a click in an empty frame makes it a text frame and a drag there draws a new text frame over it; a character format chosen with only a caret (Bold, then type) goes to the text typed next and the panel shows it; Alt+Left/Right kerns the pair at the caret or tracks the selection (with Cmd five times as much); an input method's marked text shows in place at the caret, underlined, with no undo step, the hidden field sits at the caret so the candidate window opens beside it, the committed text is one step and a cancelled composition leaves nothing; in a table Shift+Tab goes back a cell, Esc switches between the cell's text and the cell, dragging a row or column border resizes it (Shift keeps the table's size; table.resizeBorder) and the Properties panel's Table group sets the rows, columns, row height, column width, cell alignment and inset and header rows; Type › Bulleted & Numbered Lists and the Home tab switch bullets and numbering (Cmd+Alt+Shift+B, Cmd+Alt+Shift+N); with the loaded text cursor a click on the frame already linked on that side breaks the thread, and the cursor shows whether a click links, unlinks or cannot"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [table.resizeBorder, text.selectWord, text.extendTo, text.char]
+    paths: [crates/engine/tools/src/text.rs, crates/engine/tools/src/thread.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_text.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/tooling.rs, crates/engine/engine/src/tests_typing.rs, crates/engine/engine/src/tests_incremental.rs, crates/engine/compose/src/incremental.rs, crates/engine/compose/src/cache.rs, crates/render/render/src/damage.rs, bindings/wasm/src/lib.rs, web/src/clicks.ts, web/src/ime.ts, web/src/lists.ts, web/src/cursors.ts, web/src/canvasInput.tsx, web/src/panels/properties/Table.tsx, web/src/panels/tableLogic.ts, web/src/HomeTab.tsx, web/src/menus/catalog.ts, web/tests/text.mjs, web/src/text.test.mjs]
+    gap: "The editor counts presses itself (the Kit tools' pointer event carries no count) and positions kit-editor's hidden text field itself; the browser does not say which clause an input method is converting, so the whole marked text has one underline. Kerning steps by 20/1000 em (no keyboard-increment preference for it); tracking a mixed selection starts from its first character's value. Esc from selected cells selects the first cell's text. No table cell strokes or diagonal lines in the panel; the Table panel's row and column counts add or delete at the end."
+    cases: [layout.ui.text-and-tables/text, layout.ui.text-and-tables/text-rules, layout.ui.text-and-tables/engine-text, layout.ui.text-and-tables/tool-text, layout.ui.text-and-tables/binding-text, regressions/issue-convert-caret, regressions/issue-drag-in-selection, regressions/issue-long-story-typing, regressions/issue-text-by-hand, regressions/issue-typing-panels, regressions/issue-incremental-composition, regressions/issue-typing-repaint, regressions/issue-esc-cell, regressions/issue-triple-click, regressions/issue-typing-damage, regressions/issue-typing-paint]
+    since: "2026-11-25"
+  - id: layout.ui.dialog-preview
+    title: "Dialogs preview live: Text Frame Options, Margins and Columns, Move, Scale, Rotate, Shear, Step and Repeat and Corner Options show their values on the document while their Preview box is checked (the engine's own interaction preview, editor methods previewCommand, commitPreview and cancelPreview); Cancel leaves neither an undo nor a redo step, OK exactly one, named for the command; a gesture or a command from elsewhere takes the preview back first"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [crates/engine/engine/src/tooling.rs, crates/engine/engine/src/lib.rs, bindings/wasm/src/lib.rs, web/src/dialogs/preview.ts, web/src/dialogs/DialogFrame.tsx, web/src/dialogs/FrameDialogs.tsx, web/src/dialogs/PageDialogs.tsx, web/src/dialogs/ParamsDialog.tsx, web/tests/preview.mjs]
+    gap: "The preview is the editor's (agents run a command and undo it); the other generic dialogs and the purpose-built page dialogs run once, on OK."
+    cases: [layout.ui.dialog-preview/preview, layout.ui.dialog-preview/engine-preview]
+    since: "2026-11-25"
+  - id: layout.file.new-document
+    title: "File › New… makes a new layout beside the open one: a size preset or a size in millimetres, centimetres, inches, points or pixels, orientation, pages, facing pages, columns and gutter, four margins (linked or each its own) and bleed, written through the host"
+    dimension: [function]
+    priority: P0
+    status: has
+    commands: [layout.documentSetup, layout.marginsAndColumns]
+    paths: [web/src/dialogs/PageDialogs.tsx, web/src/units.ts, web/tests/dialogs.mjs, crates/engine/engine/src/lib.rs, crates/engine/engine/src/cmd/place_text.rs]
+    gap: "No start page number; no saved presets. The primary text frame (layout.ui.paths-and-output) is a frame per page threaded into the primary story, so Smart Text Reflow sets the page count by the text. The new layout opens from the workspace, not in this editor (the editor shows the document its host opened)."
+    cases: [layout.file.new-document/a4-millimetres, regressions/issue-new-document, regressions/issue-new-document-parent, regressions/issue-primary-pages]
+    since: "2026-11-25"
+  - id: layout.platform.document-identity
+    title: "A host reads the document id a .klayout carries and forks a copied layout into a new document with no history (file.identity, file.fork; Kit Process Protocol 5.6)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/headless/src/lib.rs, bindings/headless/tests/identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
+    cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-replica]
+    since: "2026-11-20"
+  - id: layout.file.content-only
+    title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) and the blobs the state references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
+    dimension: [platform, data-safety]
+    priority: P0
+    status: has
+    paths: [crates/formats/format/src/container.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/headless/tests/content_file.rs, crates/kdm/kdm-model/tests/samples.rs]
+    cases: [layout.file.content-only/no-history, layout.file.content-only/reopen-and-converge]
+    since: "2026-11-23"
+  - id: layout.editor.host-theme
+    title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"
+    dimension: [platform]
+    priority: P1
+    status: has
+    paths: [web/src/backdrop.ts, web/src/engine.ts, web/src/App.tsx, web/tests/backdrop.mjs]
+    gap: "Export, print and previews never take the host's canvas color by design. The page shadow barely shows on a dark pasteboard; the rulers and the pages panel are not checked in the dark scheme yet."
+    cases: [regressions/issue-dark-backdrop]
+    since: "2026-11-19"
+  - id: layout.editor.canvas-scroll
+    title: "Scrolling the canvas stops at the edge of the pasteboard the engine draws around the spreads; a view larger than the canvas keeps it centred; a scrollbar is over the canvas's right or bottom edge only while the canvas is longer than the view there"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/layout.ts, web/src/CanvasScrollbars.tsx, web/tests/scroll.mjs]
+    gap: "The pasteboard is the engine's fixed 72 pt margin on every side."
+    cases: [regressions/issue-scroll-past-pasteboard]
+    since: "2026-11-22"

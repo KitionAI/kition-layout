@@ -1,0 +1,23 @@
+format: 1
+id: layout.collab.coedit/engine-replicas
+feature: layout.collab.coedit
+intent: >-
+  A layout's replica as a host and its pages use it, at the engine, on one line of changes: nothing
+  a viewer's editor lets run writes to the replica, and a viewer's page opened on the editor's
+  replica follows the editor's edits as they arrive, holding the same state, version and view, and
+  skips changes relayed twice.
+layer: gate
+source:
+  kind: synthetic
+  from: an end-to-end co-editing test
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-layout-kit
+      test: coediting
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

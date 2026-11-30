@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-small-faults-by-hand
+feature: layout.ui.panels-and-styles
+intent: >-
+  Small faults found by hand: Cmd+Alt+3 did not show hidden objects; a CMYK gradient stop's chip was
+  drawn as rgb(0,255,255) while the page shows #00a5f1; Margins and Columns offered "第 A-Parent L 页" while parents
+  were edited; Object Style Options logged React's unique key error; the toolbar's Ask button read "询问 Agent".
+layer: gate
+source:
+  kind: issue
+  from: a hand walkthrough of the editor
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/fixes.mjs, chromium, smallFaultsByHand]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-11-26"

@@ -1,0 +1,1002 @@
+/* The Layout editor's own layout; colors, type sizes and radii come from the theme's tokens and Tessera's scales. */
+
+/* Content colours (what the document shows, not the interface): a page thumbnail's paper. */
+:root {
+  --layout-paper: #ffffff;
+}
+
+.layout-spreads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 8px;
+}
+
+.layout-spread {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--kui-radius-md);
+  background: transparent;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  cursor: pointer;
+}
+
+.layout-spread:hover {
+  background: var(--kit-primary-soft);
+}
+
+.layout-thumb {
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+  background: var(--layout-paper);
+}
+
+.layout-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  font-size: var(--kui-font-size-sm);
+}
+
+/* Layers (a Tessera TreeView): the active layer's row is marked as a selected one is. */
+.layout-layer-row[data-active='true'] {
+  background: var(--kit-primary-soft);
+}
+
+.layout-layer-color {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin: 0 2px;
+  border-radius: var(--kui-radius-xs);
+}
+
+.layout-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The panels' lists (Swatches, the styles, Sizes) are Tessera ListBoxes: the row of the style at the
+   text selection is marked as a chosen one is. */
+.layout-panel-list {
+  padding: 0 4px;
+}
+
+.kui-list-row[data-current='true'] {
+  background: var(--kit-primary-soft);
+}
+
+/* Panels. */
+
+/* The dock beside the canvas: Tessera's Panel holding tabbed groups that share its height. */
+.layout-side {
+  overflow: hidden;
+}
+
+.layout-side-columns {
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+/* The dock's columns: each its own scrolling column of groups that share its height. */
+.layout-side-columns > .layout-dock-column {
+  flex: none;
+  height: auto;
+  align-self: stretch;
+}
+
+.layout-side-columns > .layout-dock-column + .layout-dock-column {
+  border-left: 1px solid var(--kit-border);
+}
+
+/*
+ * The dock's columns of groups (the kit's, see dock.tsx): each group a strip with Tessera's compact
+ * Tabs and the collapse button, its body, and the divider under it.
+ */
+.layout-dock {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--kit-surface);
+}
+
+.layout-dock-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+.layout-dock-strip {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: var(--kui-control-xs);
+  padding: 0 4px;
+  border-bottom: 1px solid var(--kit-border);
+  background: var(--kit-surface-muted);
+}
+
+.layout-dock-strip > .kui-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A group's body holds its panel at the body's height, so a panel lays out its own list in it. */
+.layout-dock-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.layout-dock-body > .kui-element > * {
+  flex: none;
+}
+
+/* Pages fills its group: its heading, parents and footer stay, the spreads take the rest and scroll. */
+.layout-dock-body > .kui-element > .layout-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.layout-pages > * {
+  flex: none;
+}
+
+.layout-pages > .layout-spreads-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-top: 4px;
+}
+
+.layout-pages-parent {
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* The parent's choice in Pages' footer: its select alone (the label stays for assistive technology). */
+.layout-pages-parent .kui-choice > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.layout-pages-parent .kui-choice select {
+  max-width: 96px;
+}
+
+/* The divider under a group: a line to grab, inside its bottom edge (the group clips). */
+.layout-dock-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  height: 5px;
+  cursor: row-resize;
+}
+
+.layout-dock-handle:hover,
+.layout-dock-handle:focus-visible {
+  outline: none;
+  background: var(--kit-primary-soft);
+}
+
+.layout-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.layout-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 6px 0 12px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.layout-properties {
+  padding-bottom: 8px;
+}
+
+.layout-property-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0 8px;
+  border-top: 1px solid var(--kit-border);
+}
+
+.layout-property-group:first-of-type {
+  border-top: 0;
+}
+
+.layout-property-title,
+.layout-property-subtitle {
+  margin: 0;
+  padding: 0 10px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  font-weight: 600;
+}
+
+.layout-property-subtitle {
+  padding-top: 4px;
+}
+
+.layout-grid-tight {
+  gap: 4px 8px;
+}
+
+.layout-row-pad {
+  padding: 0 10px;
+}
+
+/* A length field: its label, the value in the ruler unit (any unit typed), the unit. */
+.layout-length {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-length-label {
+  color: var(--kit-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 64px;
+}
+
+.layout-length > .kui-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.layout-length-unit {
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+.layout-transform {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+}
+
+.layout-transform > .layout-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 0;
+}
+
+/* The reference point (Tessera's picker) beside X, Y, W and H. */
+.layout-ref-point {
+  flex: none;
+}
+
+.layout-variant-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 0 8px;
+}
+
+.layout-color > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layout-color-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 248px;
+}
+
+.layout-color-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.layout-color-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.layout-color-parts[data-model='cmyk'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The font: the drop-down and the button that opens the searchable font menu. */
+.layout-font-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.layout-font-field > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layout-font-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 280px;
+}
+
+.layout-font-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* Each family in its own face, at a size that shows it. */
+.layout-font-name {
+  overflow: hidden;
+  font-size: var(--kui-font-size-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-font-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.layout-status-info {
+  margin-left: 12px;
+  white-space: nowrap;
+}
+
+.layout-empty {
+  margin: 4px 14px 8px;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+  padding: 4px 10px;
+}
+
+.layout-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 10px;
+}
+
+/* A read-only (viewer's) group of edit fields: a fieldset only to disable them, laid out as before. */
+.layout-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.layout-stack.layout-fieldset {
+  padding: 4px 10px;
+}
+
+.layout-buttons,
+.layout-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.layout-bar {
+  justify-content: space-between;
+  padding: 2px 10px 6px;
+}
+
+.layout-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layout-color input[type='color'] {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+}
+
+.layout-note {
+  margin: 0;
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-parents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 6px;
+  /* Kept in view while the spreads scroll (they scroll under it): a parent is dragged onto any page. */
+  background: var(--kit-surface);
+}
+
+.layout-parent {
+  padding: 2px 6px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+}
+
+.layout-spread-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.layout-page-names {
+  display: flex;
+  gap: 2px;
+}
+
+.layout-page-name {
+  min-width: 20px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: transparent;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-xs);
+  cursor: pointer;
+}
+
+.layout-page-name[data-active='true'] {
+  background: var(--kit-primary-soft);
+  color: var(--kit-text);
+}
+
+.layout-layer-list {
+  min-height: 26px;
+}
+
+.layout-count {
+  flex: none;
+  font-size: var(--kui-font-size-xs);
+}
+
+.layout-chip {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+  background: linear-gradient(to top right, transparent 45%, var(--kit-danger) 48%, var(--kit-danger) 52%, transparent 55%);
+}
+
+.layout-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Preflight's error and warning marks: Tessera's Badge, small, the error on the danger colour. */
+.layout-badge {
+  flex: none;
+  min-height: 0;
+  padding: 0 5px;
+  border-radius: var(--kui-radius-sm);
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-2xs);
+}
+
+.layout-badge[data-status='missing'] {
+  border-color: var(--kit-danger);
+  background: var(--kit-danger);
+  color: var(--kit-primary-text);
+}
+
+/*
+ * The size presets and the templates: Tessera Galleries whose cells hold a shape or preview, a name
+ * and a size. The presets share the dialog's width three to a row (`fill`); a template is 116 px wide.
+ */
+.layout-presets,
+.layout-templates {
+  margin-bottom: 12px;
+}
+
+/*
+ * kit-editor still styles `.kui-gallery` and `.kui-gallery-item` as its old ribbon gallery (a 60 px
+ * flex row of 68–92 px buttons), over Tessera's Gallery: these put Tessera's grid back for Layout's
+ * galleries. They go when kit-editor drops those rules.
+ */
+.kui-gallery.layout-gallery {
+  display: grid;
+  height: auto;
+  overflow: visible;
+  align-items: normal;
+}
+
+.layout-gallery .kui-gallery-item {
+  min-width: 0;
+  max-width: none;
+  padding: 2px;
+  white-space: normal;
+  text-align: center;
+}
+
+.layout-preset,
+.layout-template {
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-gallery .layout-preset {
+  padding: 10px 6px;
+}
+
+.layout-preset:not([data-selected]),
+.layout-template:not([data-selected]) {
+  border-color: var(--kit-border);
+}
+
+.layout-preset-shape {
+  height: 34px;
+  max-width: 54px;
+  border: 1px solid var(--kit-text-muted);
+  border-radius: var(--kui-radius-xs);
+  background: var(--kit-surface-muted);
+}
+
+/* The canvas with rulers along its top and left. */
+.layout-canvas-frame {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-rows: 18px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-canvas-frame > .kui-canvas-region {
+  min-width: 0;
+  min-height: 0;
+}
+
+.layout-ruler-corner {
+  border-right: 1px solid var(--kit-border);
+  border-bottom: 1px solid var(--kit-border);
+  background: var(--kit-surface);
+}
+
+.layout-ruler {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.layout-dialog-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 320px;
+}
+
+.layout-dialog-group-label {
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--kit-text-muted);
+}
+
+/* Templates: a template's preview in its card. */
+.layout-gallery .layout-template {
+  padding: 6px 8px;
+}
+
+.layout-template-preview {
+  width: 100%;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface-muted);
+}
+
+/* The canvas's scrollbars, over its right and bottom edges; there only while the content is longer than the view. */
+.layout-scrollbars {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.layout-scrollbars > .kui-scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.layout-scrollbars > .kui-scrollbar[aria-orientation='horizontal'] {
+  top: auto;
+  left: 0;
+}
+
+/* Both: each stops short of the corner they share. */
+.layout-scrollbars[data-both] > .kui-scrollbar[aria-orientation='vertical'] {
+  bottom: 14px;
+}
+
+.layout-scrollbars[data-both] > .kui-scrollbar[aria-orientation='horizontal'] {
+  right: 14px;
+}
+
+/* The command dialogs (`dialogs/`): one labelled row per value. */
+.layout-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 340px;
+  max-width: 460px;
+}
+
+.layout-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.layout-dialog-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.layout-dialog-row > .kui-choice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.layout-dialog-row > .kui-choice > span,
+.layout-dialog-label {
+  flex: 0 0 120px;
+  overflow: hidden;
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layout-dialog-row > .kui-choice select {
+  max-width: none;
+  flex: 1 1 auto;
+}
+
+.layout-dialog-row > .kui-input {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.layout-dialog-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layout-dialog-number > .kui-input {
+  width: 96px;
+}
+
+.layout-dialog-unit {
+  color: var(--kit-text-muted);
+  font-size: var(--kui-font-size-sm);
+}
+
+.layout-dialog-color {
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+}
+
+.layout-dialog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-card);
+}
+
+.layout-dialog-group > legend {
+  padding: 0 4px;
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+.layout-dialog-warning {
+  color: var(--kit-danger);
+  font-size: var(--kui-font-size-sm);
+}
+
+/* The field a paste lands in out of text, and the typed zoom. */
+.layout-paste-catcher {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  resize: none;
+  overflow: hidden;
+}
+
+.layout-zoom-entry {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  font-size: var(--kui-font-size-sm);
+  text-align: right;
+}
+
+/* A ruler guide being dragged, and where it is. */
+.layout-guide-drag {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.layout-guide-drag-line {
+  position: absolute;
+  background: var(--kit-primary);
+}
+
+.layout-guide-drag-label {
+  position: absolute;
+  padding: 1px 6px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  border: 1px solid var(--kit-border);
+  font-size: var(--kui-font-size-xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Preferences dialog's pages. */
+.layout-tabs {
+  margin-bottom: 8px;
+}
+
+/* The place cursor's load beside the pointer. */
+.layout-place-badge {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-xs);
+  pointer-events: none;
+}
+
+.layout-place-badge img {
+  display: block;
+  max-width: 48px;
+  max-height: 48px;
+  object-fit: contain;
+}
+
+.layout-place-count {
+  padding: 0 4px;
+}
+
+/* Options dialogs with sections (style options, Effects): a list of the
+   sections beside one scrolling page. */
+.layout-dialog:has(> .layout-options) {
+  max-width: 720px;
+}
+
+.layout-options {
+  display: flex;
+  gap: 12px;
+  width: 640px;
+  max-width: calc(100vw - 96px);
+  height: min(460px, calc(100vh - 220px));
+}
+
+.layout-options-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 190px;
+  overflow-y: auto;
+  border-right: 1px solid var(--kit-border);
+}
+
+.layout-options-nav > .kui-list {
+  padding-right: 6px;
+}
+
+.layout-options-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.layout-options-heading {
+  margin: 0;
+  font-size: var(--kui-font-size-sm);
+  font-weight: 600;
+}
+
+/* A style the text overrides, and a swatch's kind. */
+.layout-override-mark,
+.layout-swatch-mark {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: var(--kui-font-size-xs);
+}
+
+/* Dragging in Pages (Layers is a Tessera TreeView with its own marks): the page being dragged, and where it would drop. */
+[data-dragging='true'] {
+  opacity: 0.5;
+}
+
+[data-drop-over='true'] {
+  outline: 2px solid var(--kit-primary);
+  outline-offset: -2px;
+}
+
+.layout-parent {
+  cursor: grab;
+  user-select: none;
+}
+
+.layout-parent[data-active='true'] {
+  border-color: var(--kit-primary);
+  color: var(--kit-text);
+}
+
+.layout-editing-parents {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: var(--kui-font-size-xs);
+}
+
+/* Links: each graphic small. */
+.layout-link-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--kit-border);
+  background: var(--kit-surface-muted);
+  overflow: hidden;
+}
+
+.layout-link-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Preflight and Check Spelling: a list of rows a click goes to. */
+.layout-output {
+  min-width: 360px;
+}
+
+.layout-output-list {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--kit-border);
+}
+
+.layout-spelling-word {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* A new style's name typed over in its row: the field fills the row. */
+.layout-style-renaming .kui-input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Gradient swatches: Tessera's stop bar, inset as the dialog's fields are. */
+.layout-gradient-editor {
+  padding: 4px 8px 0;
+}
+
+/* A page that starts a numbering section. */
+.layout-page-name[data-section='true']::before {
+  content: '▾';
+  margin-right: 1px;
+  color: var(--kit-text-muted);
+}
+
+/* Pages' top row: the parents to the left, the page buttons to the right. */
+.layout-pages-heading {
+  gap: 4px;
+  padding-left: 6px;
+}
+
+.layout-pages-heading > .layout-parents {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+}

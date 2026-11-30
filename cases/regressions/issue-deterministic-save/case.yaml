@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-deterministic-save
+feature: layout.agent.act
+intent: >-
+  A document built by the same commands saves the same bytes when KITION_REPRODUCIBLE_IDS is set
+  (with the KDM's reproducible-ids feature, enabled in the kit's dev-dependencies only) and
+  SOURCE_DATE_EPOCH fixes the clock (a showcase sample, a gating test): the document id, the
+  replica's actor and new objects' ids are counted, and the replica writes JSON objects in key order. SOURCE_DATE_EPOCH alone leaves ids random. Before, every
+  build of a sample saved another docId, version and snapshot.
+layer: gate
+source:
+  kind: probe
+  from: a showcase rebuild (layout samples saved other bytes on every build)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: deterministic_save }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

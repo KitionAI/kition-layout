@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-concurrent-ids
+feature: layout.collab.coedit
+intent: >-
+  Engine ids stored in the replica keep every kind of object (layers, spreads, pages, stories,
+  assets, items, tables, footnotes, endnotes, text anchors) under its id through save and reopen.
+  An object made without a number gets the next free one, stored, alike on a replica that takes
+  the same changes.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/numbers.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-layout-kdm
+      test: numbers
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

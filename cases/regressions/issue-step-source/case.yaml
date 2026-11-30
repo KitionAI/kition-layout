@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-step-source
+feature: layout.agent.premises
+intent: Pins the SDK's missed source premise when a preceding run step selects the source cell; both the changed-source and unrelated outside writes currently apply. The needed-change path must refuse after the SDK supports preceding steps' editor contexts.
+layer: gate
+dimension: data-safety
+source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: outside, filter: cell_sources::waiting_for_sdk_selection_step_source_premises}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: '2026-11-17'

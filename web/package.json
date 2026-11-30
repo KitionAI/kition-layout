@@ -1,0 +1,51 @@
+{
+  "name": "kition-layout-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Layout kit's own editor (Kit Harness Protocol (KHP) 1.0), embedded by hosts over the Kit UI protocol.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "engine": "sh scripts/build-engine.sh",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test src/exporting.test.mjs src/dialogs/dialogs.test.mjs src/dialogs/menuRows.test.mjs src/view.test.mjs src/units.test.mjs src/viewOptions.test.mjs src/panels/properties.test.mjs src/text.test.mjs src/images.test.mjs src/panels/panels.test.mjs src/output.test.mjs src/panels/named.test.mjs",
+    "test:flow": "node tests/flow.mjs chromium && node tests/flow.mjs webkit",
+    "test:export": "node tests/export.mjs chromium && node tests/export.mjs webkit",
+    "test:modes": "node tests/modes.mjs chromium && node tests/modes.mjs webkit",
+    "test:focus": "node tests/focus.mjs chromium && node tests/focus.mjs webkit",
+    "test:history": "node tests/history.mjs chromium && node tests/history.mjs webkit",
+    "test:drafts": "node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",
+    "test:dialogs": "node tests/dialogs.mjs chromium && node tests/dialogs.mjs webkit",
+    "test:keys": "node tests/keys.mjs chromium && node tests/keys.mjs webkit",
+    "test:context": "node tests/context.mjs chromium && node tests/context.mjs webkit",
+    "test:view": "node tests/view.mjs chromium && node tests/view.mjs webkit",
+    "test:preview": "node tests/preview.mjs chromium && node tests/preview.mjs webkit",
+    "test:properties": "node tests/properties.mjs chromium && node tests/properties.mjs webkit",
+    "test:text": "node tests/text.mjs chromium && node tests/text.mjs webkit",
+    "test:images": "node tests/images.mjs chromium && node tests/images.mjs webkit",
+    "test:panels": "node tests/panels.mjs chromium && node tests/panels.mjs webkit",
+    "test:paths": "node tests/paths.mjs chromium && node tests/paths.mjs webkit",
+    "test:output": "node tests/output.mjs chromium && node tests/output.mjs webkit",
+    "test:fixes": "node tests/fixes.mjs chromium && node tests/fixes.mjs webkit",
+    "test:styles": "node tests/styles.mjs chromium && node tests/styles.mjs webkit",
+    "test:perf": "node tests/perf.mjs chromium && node tests/perf.mjs webkit",
+    "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"
+  },
+  "dependencies": {
+    "@kition/sdk": "npm:@kitionstage/sdk@0.5.2-stage.41",
+    "@kition/tessera": "npm:@kitionstage/tessera@0.1.1-stage.18",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "6.0.3",
+    "vite": "^8.3.5",
+    "playwright": "1.59.1"
+  }
+}
