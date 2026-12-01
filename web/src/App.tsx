@@ -353,17 +353,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     () => {
       const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t) })
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
-      // Layout's own in the fourth group: New…, Templates…, Document Setup…, then the catalog's File
+      // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New…, Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes a local file, which the host gives the editor no way to.
       const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
       const own: FileMenuRow[] = [
         { label: t('newDocumentMenu'), command: FILE_NEW },
-        { label: t('templatesMenu'), command: FILE_TEMPLATES },
         { label: t('documentSetupMenu'), command: FILE_SETUP },
         ...catalogFile.filter((row) => row.command !== '---' && row.command !== 'kit:file.place').map((row) => ({ label: phrase(row.label), command: row.command, shortcut: row.shortcut ?? null })),
       ]
       const file = fileTab(editor, { own, onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
-      const rows = (file.menu?.rows ?? []).filter((row) => row.command !== 'file.saveCopy').filter((row, index, all) => row.command !== '---' || (index > 0 && all[index - 1].command !== '---' && index < all.length - 1))
+      // New from Template… is CM-S1's first group: Layout's Templates dialog stands for it (the engine has no file.newFromTemplate).
+      const shared = (file.menu?.rows ?? []).filter((row) => row.command !== 'file.saveCopy')
+      const rows = [{ path: ['File'], label: t('templatesMenu'), command: FILE_TEMPLATES, shortcut: null }, { path: ['File'], label: '---', command: '---', shortcut: null }, ...shared].filter((row, index, all) => row.command !== '---' || (index > 0 && all[index - 1].command !== '---' && index < all.length - 1))
       return [
         // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
         { id: 'home', label: t('homeTab'), ribbon: <HomeTab onDialog={showDialog} onCommand={invoke} onList={(kind) => void lists.current(kind)} /> },
