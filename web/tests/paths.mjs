@@ -55,6 +55,21 @@ const toScreen = async (x, y) => {
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
   return { x: box.x + (placed.x + x - left - v.x) * v.zoom, y: box.y + (placed.y + y - v.y) * v.zoom }
 }
+/**
+ * Scrolls the view with the wheel until the spread's band from `top` to `bottom` (points) sits on
+ * the canvas with 40 px to spare on each side; answers whether it does.
+ */
+const inView = async (top, bottom) => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const surface = await kit.getByTestId('kit-canvas-surface').boundingBox()
+    const [a, b] = [await toScreen(0, top), await toScreen(0, bottom)]
+    if (a.y >= surface.y + 40 && b.y <= surface.y + surface.height - 40) return true
+    await page.mouse.move(surface.x + surface.width / 2, surface.y + surface.height / 2)
+    await page.mouse.wheel(0, (a.y + b.y) / 2 - (surface.y + surface.height / 2))
+    await page.waitForTimeout(200)
+  }
+  return false
+}
 const cursor = () => kit.getByTestId('kit-canvas-surface').evaluate((element) => element.style.cursor)
 /** The CSS cursor the engine named under the drawn one (its fallback). */
 const named = async () => (await cursor()).split(',').pop().trim()
@@ -138,6 +153,9 @@ try {
   const yc = box[1] + 765
   const b = (await one('path.add', { anchors: [{ p: [x0, yb] }, { p: [x0 + 100, yb] }, { p: [x0 + 200, yb] }] }))?.id
   const c = (await one('path.add', { anchors: [{ p: [x0, yc] }, { p: [x0 + 100, yc] }, { p: [x0 + 200, yc] }] }))?.id
+  // The marquee and the drag below reach from 9 pt above the upper path to 40 pt below the lower
+  // one: scroll that band to the middle of the canvas, whatever height the editor's chrome leaves it.
+  step('the points to work on are in view', await inView(yb - 9, yc + 40))
   await tool('a', 'directSelection')
   await key('Escape')
   await until(async () => (await details()).selection.items.length === 0)
