@@ -254,6 +254,7 @@ pub(crate) fn refused(cmd: &str, code: &str, msg: &str) -> EngineError {
 /// Runs `file.export` with `params` and writes the file it answers to `path` (the host's part):
 /// what a test that needs the exported file on disk does. Answers the command's answer.
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[allow(clippy::unwrap_used)]
 pub(crate) fn export_to(s: &mut crate::Session, params: Value, path: &std::path::Path) -> Value {
     let answer = s.execute("file.export", &params).unwrap();
     std::fs::write(path, base64_decode(answer["data"].as_str().unwrap())).unwrap();
