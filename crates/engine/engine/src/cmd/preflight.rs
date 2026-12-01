@@ -276,10 +276,10 @@ mod placed_vector_tests {
     fn vector_graphics_have_no_resolution() {
         let mut logo = Session::new();
         logo.execute("file.new", &json!({"width": 100, "height": 50})).unwrap();
-        let pdf = logo.execute("file.exportPdf", &json!({})).unwrap();
+        let pdf = logo.execute("file.export", &json!({"format": "pdf"})).unwrap();
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("file.place", &json!({"base64": pdf["base64"], "name": "logo.pdf", "x": 72, "y": 72, "width": 300})).unwrap();
+        s.execute("file.place", &json!({"base64": pdf["data"], "name": "logo.pdf", "x": 72, "y": 72, "width": 300})).unwrap();
         // Deselect the logo, or the photo would replace it in its frame.
         s.execute("select.set", &json!({"ids": []})).unwrap();
         let png = kition_layout_render::Rendered { width: 40, height: 20, pixels: vec![200; 40 * 20 * 4] }.to_png();

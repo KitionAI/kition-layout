@@ -1,4 +1,4 @@
-//! File › Export PDF (Print).
+//! The PDF, EPUB and HTML exports `file.export` runs, Print Booklet, and Export Text (one story's text).
 
 use kition_layout_pdf::{Marks, PdfOptions, Standard};
 use serde_json::{Value, json};
@@ -8,23 +8,9 @@ use crate::{EngineError, Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(noundo "file.exportPdf", "Export PDF…", ["File"], None,
-        "{path?, pages?: \"1-3,5\" | [1,3] (1-based positions; default all), flatten?: high|medium|low|ppi (Transparency Flattener: spreads with transparency are rasterised), spreads?: bool, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number (interactive PDF), bleed?: bool (document bleed), marks?: bool | {crop?, bleed?, pageInfo?, weight?, offset?}, standard?: \"none\"|\"x4\"|\"a2b\", compressImages?: bool, tagged?: bool (structure tree: stories as paragraphs, figures with alt text), media?: bool (interactive: embed placed video and sound), title?, author?} → {path, bytes, pages, warnings} (no path: {base64, …})",
-        has_doc, export_pdf),
-        cmd!(noundo "file.exportEpub", "Export EPUB (Reflowable)…", ["File"], None,
-        "{path?, title?, author?, language?: \"en\", cover?: bool (the first page as the cover image), fixedLayout?: bool (pre-paginated: each page as an image with its text)} → {path, bytes} (no path: {base64, bytes})",
-        has_doc, export_epub),
-        cmd!(noundo "file.exportFixedEpub", "Export EPUB (Fixed Layout)…", ["File"], None,
-        "{path?, title?, author?, language?} — pre-paginated EPUB → {path, bytes} (no path: {base64, bytes})",
-        has_doc, |s, p| {
-            export_epub(s, &super::with_param(p, "fixedLayout", serde_json::json!(true)))
-        }),
         cmd!(noundo "file.printBooklet", "Print Booklet…", ["File"], None,
         "{path?, type?: saddleStitch|twoUpConsecutive, spaceBetween? (pt)} — printer spreads as PDF (pages imposed in booklet order) → {path, bytes, sheets} (no path: {base64, …})",
         has_doc, print_booklet),
-        cmd!(noundo "file.exportHtml", "Export HTML…", ["File"], None,
-        "{path?, title?, language?} — one self-contained page (styles inline, images embedded), stories and graphics in reading order → {path, bytes} (no path: {text, bytes})",
-        has_doc, export_html),
         cmd!(noundo "file.exportText", "Export Text…", ["File"], None,
         "{path?, format?: \"txt\"|\"rtf\"|\"tagged\" (Tagged Text; default from the path, else txt), story?, frame?} — the story being edited or of the selected frame → {path, bytes} (no path: {text, bytes})",
         has_story_target, export_text),
@@ -168,7 +154,7 @@ pub(super) fn export_epub(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 pub(crate) fn options(p: &Value, page_count: usize) -> Result<PdfOptions> {
-    const ID: &str = "file.exportPdf";
+    const ID: &str = "file.export";
 
     let pages = match p.get("pages") {
         None | Some(Value::Null) => None,
@@ -509,9 +495,9 @@ pub(super) fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
         Some(Value::String(s)) if s == "medium" => Some(150.0),
         Some(Value::String(s)) if s == "low" => Some(72.0),
         Some(Value::Bool(true)) => Some(300.0),
-        Some(v) => Some(
-            v.as_f64().filter(|v| (36.0..=1200.0).contains(v)).ok_or_else(|| bad("file.exportPdf", "`flatten`: high|medium|low or 36–1200 ppi"))?,
-        ),
+        Some(v) => {
+            Some(v.as_f64().filter(|v| (36.0..=1200.0).contains(v)).ok_or_else(|| bad("file.export", "`flatten`: high|medium|low or 36–1200 ppi"))?)
+        }
     };
     let flattened = ppi.map(|ppi| flatten(&st.doc, &s.cache, ppi));
     // Placed PDFs with hidden layers go out as images showing just their visible layers.
@@ -544,7 +530,7 @@ pub(super) fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
         Some("twoUp") => cat.push_str("/PageLayout/TwoPageLeft"),
         Some("twoUpCover") => cat.push_str("/PageLayout/TwoPageRight"),
         Some("twoUpContinuous") => cat.push_str("/PageLayout/TwoColumnRight"),
-        Some(o) => return Err(bad("file.exportPdf", format!("unknown pageLayout `{o}`"))),
+        Some(o) => return Err(bad("file.export", format!("unknown pageLayout `{o}`"))),
         None => {}
     }
     if let Some(v) = str_param(p, "view") {
@@ -553,7 +539,7 @@ pub(super) fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
             "fitPage" => "/Fit",
             "fitWidth" => "/FitH null",
             "actual" => "/XYZ null null 1",
-            o => return Err(bad("file.exportPdf", format!("unknown view `{o}` (fitPage, fitWidth, actual)"))),
+            o => return Err(bad("file.export", format!("unknown view `{o}` (fitPage, fitWidth, actual)"))),
         };
         if let Some(first) = first_page_ref(&r.bytes) {
             cat.push_str(&format!("/OpenAction[{first} 0 R{dest}]"));
@@ -640,8 +626,8 @@ mod text_tests {
             &json!({"ids": [r["id"]], "rasterize": true, "align": "center", "pageBreakBefore": true, "altText": "A dot"}),
         )
         .unwrap();
-        let e = s.execute("file.exportEpub", &json!({})).unwrap();
-        let mut z = unzip(e["base64"].as_str().unwrap());
+        let e = s.execute("file.export", &json!({"format": "epub"})).unwrap();
+        let mut z = unzip(e["data"].as_str().unwrap());
         let x = read(&mut z, "OEBPS/content.xhtml");
         assert!(
             x.contains("<figure style=\"text-align:center;page-break-before:always;break-before:page;\"><img") && x.contains("alt=\"A dot\""),
@@ -650,7 +636,7 @@ mod text_tests {
         // Tagged PDF: an artifact object adds no figure.
         let pdf = |s: &mut Session| {
             String::from_utf8_lossy(&super::super::file::base64_decode(
-                s.execute("file.exportPdf", &json!({"tagged": true})).unwrap()["base64"].as_str().unwrap(),
+                s.execute("file.export", &json!({"format": "pdf", "tagged": true})).unwrap()["data"].as_str().unwrap(),
             ))
             .matches("/S/Figure")
             .count()
@@ -665,14 +651,14 @@ mod text_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2})).unwrap();
         s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "Page one words", "caret": false})).unwrap();
-        let r = s.execute("file.exportEpub", &json!({"cover": true})).unwrap();
-        let mut z = unzip(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "epub", "cover": true})).unwrap();
+        let mut z = unzip(r["data"].as_str().unwrap());
         let opf = read(&mut z, "OEBPS/content.opf");
         assert!(opf.contains("cover-image") && opf.contains("<itemref idref=\"cover\"/>"));
         assert!(z.by_name("OEBPS/images/cover.png").is_ok());
-        let r = s.execute("file.exportFixedEpub", &json!({})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "epub", "fixedLayout": true})).unwrap();
         assert_eq!(r["pages"], 2);
-        let mut z = unzip(r["base64"].as_str().unwrap());
+        let mut z = unzip(r["data"].as_str().unwrap());
         let opf = read(&mut z, "OEBPS/content.opf");
         assert!(opf.contains("rendition:layout\">pre-paginated") && opf.contains("page2.xhtml"));
         let p1 = read(&mut z, "OEBPS/page1.xhtml");
@@ -686,32 +672,34 @@ mod text_tests {
         let id = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [id]})).unwrap();
         // Opaque: nothing to flatten.
-        let r = s.execute("file.exportPdf", &json!({"flatten": "low"})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "pdf", "flatten": "low"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("flattened")));
         s.execute("object.opacity", &json!({"ids": [id], "opacity": 0.5})).unwrap();
         // Text away from the transparency stays live text.
         s.execute("frame.add", &json!({"rect": [72, 400, 400, 450], "content": "text", "text": "Still vector", "caret": false})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({"flatten": "low"})).unwrap();
-        let pdf = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf", "flatten": "low"})).unwrap();
+        let pdf = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert!(String::from_utf8_lossy(&pdf).contains("/FontFile"), "the text is still text");
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("flattened: 1 ")), "{r}");
         assert_eq!(r["pages"], 3);
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert_eq!(kition_layout_render::pdf_page_count(&bytes), Some(3));
         // The document itself is untouched.
         assert!(s.doc().unwrap().doc.item(kition_layout_doc::ItemId(id.as_u64().unwrap())).is_some());
-        assert!(s.execute("file.exportPdf", &json!({"flatten": 5})).is_err());
+        assert!(s.execute("file.export", &json!({"format": "pdf", "flatten": 5})).is_err());
         // Interactive view options land in the catalog and on the pages.
-        let r = s.execute("file.exportPdf", &json!({"fullScreen": true, "pageLayout": "single", "view": "fitPage", "advanceSeconds": 5})).unwrap();
-        let t = String::from_utf8_lossy(&super::super::file::base64_decode(r["base64"].as_str().unwrap())).to_string();
+        let r = s
+            .execute("file.export", &json!({"format": "pdf", "fullScreen": true, "pageLayout": "single", "view": "fitPage", "advanceSeconds": 5}))
+            .unwrap();
+        let t = String::from_utf8_lossy(&super::super::file::base64_decode(r["data"].as_str().unwrap())).to_string();
         assert!(
             t.contains("/PageMode/FullScreen") && t.contains("/PageLayout/SinglePage") && t.contains("/OpenAction[") && t.contains("/Dur 5.00"),
             "view options"
         );
-        assert!(s.execute("file.exportPdf", &json!({"pageLayout": "sideways"})).is_err());
+        assert!(s.execute("file.export", &json!({"format": "pdf", "pageLayout": "sideways"})).is_err());
         // Unflattened, the page blends in the document's blend space (CMYK for print).
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        let text = String::from_utf8_lossy(&super::super::file::base64_decode(r["base64"].as_str().unwrap())).to_string();
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        let text = String::from_utf8_lossy(&super::super::file::base64_decode(r["data"].as_str().unwrap())).to_string();
         assert_eq!(text.matches("/S/Transparency/CS/DeviceCMYK").count(), 1, "only the page with transparency");
     }
 
@@ -721,8 +709,8 @@ mod text_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "One\nTwo"})).unwrap();
         assert!(s.execute("file.exportText", &json!({"frame": r["id"]})).unwrap()["text"] == "One\r\nTwo");
-        let html = s.execute("file.exportHtml", &json!({})).unwrap();
-        assert!(html["text"].as_str().unwrap().contains("One</p>"));
+        let html = s.execute("file.export", &json!({"format": "html"})).unwrap();
+        assert!(String::from_utf8(crate::cmd::base64_decode(html["data"].as_str().unwrap())).unwrap().contains("One</p>"));
         let tagged = s.execute("file.exportText", &json!({"frame": r["id"], "format": "tagged"})).unwrap();
         assert!(tagged["text"].as_str().unwrap().contains("<ParaStyle:"));
         let rtf = s.execute("file.exportText", &json!({"frame": r["id"], "format": "rtf"})).unwrap();
@@ -750,7 +738,7 @@ mod tagged_tests {
         let r = s.execute("frame.add", &json!({"rect": [72, 320, 200, 420]})).unwrap();
         s.execute("object.altText", &json!({"text": "A plain box", "ids": [r["id"]]})).unwrap();
         let pdf = |s: &mut Session, tagged: bool| {
-            let b64 = s.execute("file.exportPdf", &json!({"tagged": tagged})).unwrap()["base64"].as_str().unwrap().to_string();
+            let b64 = s.execute("file.export", &json!({"format": "pdf", "tagged": tagged})).unwrap()["data"].as_str().unwrap().to_string();
             String::from_utf8_lossy(&super::super::file::base64_decode(&b64)).into_owned()
         };
         let t = pdf(&mut s, true);
@@ -775,7 +763,7 @@ mod variable_font_tests {
         let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Variable"})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 8})).unwrap();
         s.execute("text.char", &json!({"fontFamily": "Skia", "fontStyle": "Black"})).unwrap();
-        let out = s.execute("file.exportPdf", &json!({})).unwrap();
+        let out = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(out["bytes"].as_u64().unwrap() > 1000);
         let fonts = s.execute("font.list", &json!({})).unwrap();
         assert!(fonts.to_string().contains("Black"), "{fonts}");
@@ -829,8 +817,8 @@ mod placed_pdf_print_tests {
         s.execute("file.new", &json!({"width": 100, "height": 50})).unwrap();
         s.execute("frame.add", &json!({"rect": [10, 10, 90, 40]})).unwrap();
         s.execute("object.fill", &json!({"swatch": "[Black]"})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        base64_decode(r["base64"].as_str().unwrap())
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        base64_decode(r["data"].as_str().unwrap())
     }
 
     fn page_with(pdf: &[u8]) -> Session {
@@ -847,14 +835,14 @@ mod placed_pdf_print_tests {
         let logo = logo();
         assert!(logo.starts_with(b"%PDF-1.7"));
         let mut s = page_with(&logo);
-        let r = s.execute("file.exportPdf", &json!({"standard": "x4"})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "pdf", "standard": "x4"})).unwrap();
         assert!(r["warnings"].to_string().contains("logo.pdf: a PDF 1.7 placed in a PDF 1.6 file"), "{}", r["warnings"]);
-        assert!(base64_decode(r["base64"].as_str().unwrap()).starts_with(b"%PDF-1.6"));
+        assert!(base64_decode(r["data"].as_str().unwrap()).starts_with(b"%PDF-1.6"));
         // PDF 2.0 can't simply be relabelled: the export fails and names the file.
         let mut v20 = logo.clone();
         v20[5..8].copy_from_slice(b"2.0");
         let mut s = page_with(&v20);
-        let e = s.execute("file.exportPdf", &json!({"standard": "x4"})).unwrap_err().to_string();
+        let e = s.execute("file.export", &json!({"format": "pdf", "standard": "x4"})).unwrap_err().to_string();
         assert!(e.contains("logo.pdf is PDF 2.0") && e.contains("PDF 1.6"), "{e}");
     }
 }
@@ -872,8 +860,8 @@ mod print_group_tests {
         s.execute("file.new", &json!({"width": 100, "height": 50})).unwrap();
         s.execute("frame.add", &json!({"rect": [10, 10, 90, 40]})).unwrap();
         s.execute("object.fill", &json!({"swatch": "[Black]"})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        base64_decode(r["base64"].as_str().unwrap())
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        base64_decode(r["data"].as_str().unwrap())
     }
 
     fn page_with(pdf: &[u8]) -> Session {
@@ -889,16 +877,16 @@ mod print_group_tests {
     fn print_transparency_groups_blend_in_cmyk() {
         let mut s = page_with(&logo());
         let text = |s: &mut Session| {
-            let r = s.execute("file.exportPdf", &json!({"compress": false})).unwrap();
-            String::from_utf8_lossy(&base64_decode(r["base64"].as_str().unwrap())).into_owned()
+            let r = s.execute("file.export", &json!({"format": "pdf", "compress": false})).unwrap();
+            String::from_utf8_lossy(&base64_decode(r["data"].as_str().unwrap())).into_owned()
         };
         let t = text(&mut s);
         assert!(t.contains("/S/Transparency/I true/CS/DeviceCMYK>>"), "CMYK group");
         assert!(!t.contains("DeviceRGB"), "no RGB left");
         assert!(!kition_layout_pdf::has_rgb_groups(t.as_bytes()));
         // The file still reads, with the same page.
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        let bytes = base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        let bytes = base64_decode(r["data"].as_str().unwrap());
         assert_eq!(hayro_syntax::Pdf::new(bytes).unwrap().pages().len(), 1);
         // An RGB blend space keeps RGB groups.
         s.execute("edit.transparencyBlendSpace", &json!({"space": "rgb"})).unwrap();

@@ -23,13 +23,22 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(noundo "file.openBytes", "Open Bytes", [], None, "{name, base64} — Kition Layout JSON or an IDML package", always, file_open_bytes),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?}", has_doc, file_save),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path}", has_doc, file_save),
-        cmd!(noundo "file.saveACopy", "Save a Copy…", ["File"], None, "{path} — writes the document without changing which file it is or its unsaved state", has_doc, |s, p| {
-            let path = str_param(p, "path").ok_or_else(|| bad("file.saveACopy", "missing `path`"))?.to_string();
+        cmd!(noundo "file.saveCopy", "Save a Copy…", ["File"], None, "{path} — writes the document without changing which file it is or its unsaved state", has_doc, |s, p| {
+            let path = str_param(p, "path").ok_or_else(|| bad("file.saveCopy", "missing `path`"))?.to_string();
             let bytes = s.doc_mut()?.klayout_bytes()?;
             #[cfg(not(target_arch = "wasm32"))]
             crate::disk::write(&path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
             Ok(json!({"path": path, "bytes": bytes.len()}))
         }),
+        cmd!(
+            "file.properties",
+            "Properties…",
+            [],
+            None,
+            "{set?: {title?: string}} — the layout's facts (pages, spreads, page size, layers, objects, stories, words, characters) and the metadata a person may change; with `set`, changes the metadata given → {facts: [{key, label, value}], metadata: {title}}",
+            has_doc,
+            file_properties
+        ),
         cmd!(noundo "file.revert", "Revert", ["File"], None, "{} — back to the last saved version (not undoable)", can_revert, file_revert),
         cmd!(query "file.recovery.list", "Recovery Data", [], None, "{dir?} → [{uid, path, title, saved}] unsaved documents left by a crash (default: the session's recovery folder)", always, |s, p| {
             let dir = recovery_dir(s, p)?;
@@ -419,6 +428,60 @@ fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+/// `file.properties` (KitCommon 1.0, CM-S10): without `set`, the layout's facts and metadata →
+/// `{facts, metadata}`; with `set` (an object of the metadata to change: `title`), the fields
+/// given change in one undo step, and the answer is the same after it.
+fn file_properties(s: &mut Session, p: &Value) -> Result<Value> {
+    const ID: &str = "file.properties";
+    match p.get("set") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(set)) => {
+            let mut title = None;
+            for (key, value) in set {
+                match (key.as_str(), value.as_str()) {
+                    ("title", Some(text)) if !text.trim().is_empty() => title = Some(text.trim().to_string()),
+                    ("title", _) => return Err(bad(ID, "`title` is a text that isn't empty")),
+                    (other, _) => return Err(bad(ID, format!("unknown metadata `{other}` (title)"))),
+                }
+            }
+            let now = s.doc()?.doc.title.clone();
+            if let Some(title) = title.filter(|title| *title != now) {
+                s.edit(|d, _| {
+                    d.title = title;
+                    Ok(())
+                })?;
+            }
+        }
+        Some(_) => return Err(bad(ID, "`set` is an object of the metadata to change")),
+    }
+    let d = &s.doc()?.doc;
+    let mut objects = 0usize;
+    for spread in d.spreads.iter().chain(d.parents.iter()) {
+        for top in &spread.items {
+            top.walk(&mut |_| objects += 1);
+        }
+    }
+    let text = |story: &kition_layout_doc::Story| story.text.chars().filter(|c| !('\u{E000}'..='\u{F8FF}').contains(c)).collect::<String>();
+    let (mut words, mut characters) = (0usize, 0usize);
+    for story in d.stories.values() {
+        let shown = text(story);
+        words += shown.split_whitespace().count();
+        characters += shown.chars().filter(|c| *c != '\n').count();
+    }
+    let size = |v: f64| (v * 100.0).round() / 100.0;
+    let facts = json!([
+        { "key": "pages", "label": "Pages", "value": d.page_count().to_string() },
+        { "key": "spreads", "label": "Spreads", "value": d.spreads.len().to_string() },
+        { "key": "pageSize", "label": "Page size", "value": format!("{} × {} pt", size(d.settings.page_width), size(d.settings.page_height)) },
+        { "key": "layers", "label": "Layers", "value": d.layers.len().to_string() },
+        { "key": "objects", "label": "Objects", "value": objects.to_string() },
+        { "key": "stories", "label": "Stories", "value": d.stories.len().to_string() },
+        { "key": "words", "label": "Words", "value": words.to_string() },
+        { "key": "characters", "label": "Characters", "value": characters.to_string() },
+    ]);
+    Ok(json!({ "facts": facts, "metadata": { "title": d.title } }))
+}
+
 pub fn base64_encode(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
@@ -778,7 +841,7 @@ mod pdf_crop_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         s.execute("layout.documentSetup", &json!({"bleed": 9})).unwrap();
-        let b64 = s.execute("file.exportPdf", &json!({"bleed": true})).unwrap()["base64"].as_str().unwrap().to_string();
+        let b64 = s.execute("file.export", &json!({"format": "pdf", "bleed": true})).unwrap()["data"].as_str().unwrap().to_string();
         let mut t = Session::new();
         t.execute("file.new", &json!({})).unwrap();
         let size = |t: &mut Session, crop: &str| {
@@ -1042,5 +1105,33 @@ mod document_fonts_tests {
         assert_eq!(font_entry(&mut s, FAMILY)["source"], "document");
         assert!(glyph_faces(&s).iter().all(|(_, f)| f.family == FAMILY));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod properties_tests {
+    use serde_json::json;
+
+    use crate::Session;
+
+    #[test]
+    fn properties_read_the_facts_and_set_the_title() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 3, "facingPages": false, "width": 600, "height": 800})).unwrap();
+        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Two words"})).unwrap();
+        let read = s.execute("file.properties", &json!({})).unwrap();
+        let fact = |key: &str| read["facts"].as_array().unwrap().iter().find(|f| f["key"] == key).map(|f| f["value"].clone());
+        assert_eq!(fact("pages"), Some(json!("3")));
+        assert_eq!(fact("pageSize"), Some(json!("600 × 800 pt")));
+        assert_eq!(fact("words"), Some(json!("2")));
+        assert_eq!(fact("objects"), Some(json!("1")));
+        let steps = s.doc().unwrap().undo_steps();
+        assert_eq!(s.doc().unwrap().undo_steps(), steps, "reading is no edit");
+        let set = s.execute("file.properties", &json!({"set": {"title": "Spring issue"}})).unwrap();
+        assert_eq!(set["metadata"]["title"], "Spring issue");
+        assert_eq!(s.doc().unwrap().doc.title, "Spring issue");
+        assert_eq!(s.doc().unwrap().undo_steps(), steps + 1, "one undo step");
+        assert!(s.execute("file.properties", &json!({"set": {"title": " "}})).is_err());
+        assert!(s.execute("file.properties", &json!({"set": {"author": "X"}})).is_err());
     }
 }

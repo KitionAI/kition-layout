@@ -313,8 +313,8 @@ fn hyperlinks_and_bookmarks_reach_the_pdf() {
     s.execute("bookmark.add", &json!({"name": "Cover", "page": 1})).unwrap();
     s.execute("bookmark.add", &json!({"name": "Feature", "page": 2})).unwrap();
     assert_eq!(s.execute("link.list", &json!({})).unwrap().as_array().unwrap().len(), 2);
-    let r = s.execute("file.exportPdf", &json!({})).unwrap();
-    let bytes = cmd::base64_decode(r["base64"].as_str().unwrap());
+    let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+    let bytes = cmd::base64_decode(r["data"].as_str().unwrap());
     let pdf = hayro_syntax::Pdf::new(bytes).expect("valid pdf");
     assert_eq!(pdf.pages().len(), 4);
     // Round trip through the native format keeps them.
@@ -474,9 +474,9 @@ fn pdf_text(bytes: &[u8]) -> Vec<String> {
 fn export_pdf_of_the_sample() {
     let mut s = Session::new();
     s.execute("file.newSample", &json!({})).unwrap();
-    let r = s.execute("file.exportPdf", &json!({"bleed": true, "marks": true})).unwrap();
+    let r = s.execute("file.export", &json!({"format": "pdf", "bleed": true, "cropMarks": true, "bleedMarks": true, "pageInfo": true})).unwrap();
     assert_eq!(r["pages"], 4);
-    let bytes = cmd::base64_decode(r["base64"].as_str().unwrap());
+    let bytes = cmd::base64_decode(r["data"].as_str().unwrap());
     assert!(bytes.starts_with(b"%PDF-"));
     let pdf = hayro_syntax::Pdf::new(bytes.clone()).expect("parse");
     assert_eq!(pdf.pages().len(), 4);
@@ -489,12 +489,12 @@ fn export_pdf_of_the_sample() {
     let dir = std::env::temp_dir().join(format!("dc-pdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("out.pdf");
-    let r = s.execute("file.exportPdf", &json!({"path": path.to_string_lossy(), "pages": "2-3", "spreads": true})).unwrap();
+    let r = crate::cmd::export_to(&mut s, json!({"format": "pdf", "pages": "2-3", "spreads": true}), &path);
     assert_eq!(r["pages"], 1, "pages 2–3 are one spread");
     assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-"));
     std::fs::remove_dir_all(&dir).ok();
-    assert!(s.execute("file.exportPdf", &json!({"pages": "9"})).is_err());
-    assert!(s.execute("file.exportPdf", &json!({"standard": "bogus"})).is_err());
+    assert!(s.execute("file.export", &json!({"format": "pdf", "pages": "9"})).is_err());
+    assert!(s.execute("file.export", &json!({"format": "pdf", "standard": "bogus"})).is_err());
 }
 
 #[test]
@@ -553,13 +553,15 @@ fn gap_tool_drag_moves_the_gap() {
 
 /// Parameters reach commands from the editor, MCP and scripts as any JSON value.
 /// Commands that add a key to their parameters (`q["fixedLayout"] = …`) panicked on an array.
+/// `file.export` adds keys to its parameters (the PDF's marks, a picture's page): given no
+/// object it answers that `format` is missing, as a refusal, not a panic.
 #[test]
 fn commands_take_non_object_params_without_panicking() {
     let mut s = Session::new();
     s.execute("file.new", &json!({})).unwrap();
     for p in [json!([1, 2]), json!("text"), json!(3), Value::Null] {
-        let r = s.execute("file.exportFixedEpub", &p);
-        assert!(r.is_ok(), "{p}: {r:?}");
+        let r = s.execute("file.export", &p);
+        assert!(matches!(&r, Err(e) if !matches!(e, crate::EngineError::Internal(..)) && e.to_string().contains("`format`")), "{p}: {r:?}");
     }
 }
 

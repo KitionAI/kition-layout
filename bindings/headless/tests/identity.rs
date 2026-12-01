@@ -196,7 +196,7 @@ async fn files_without_a_replica_have_no_identity_and_bytes_that_are_no_layout_a
     // no identity; its fork is the same bytes.
     let mut doc = LayoutDocument::create("Plan.klayout", 612, 792).unwrap();
     doc.execute("frame.add", json!({ "rect": [72, 72, 300, 200], "content": "text", "text": "Imported" })).unwrap();
-    let exported = doc.execute("file.exportBytes", json!({ "format": "idml" })).unwrap();
+    let exported = doc.execute("file.export", json!({ "format": "idml" })).unwrap();
     let idml = kition_layout_engine::cmd::base64_decode(exported["data"].as_str().unwrap());
     assert!(LayoutDocument::open("Plan.idml", &idml).is_ok(), "the package opens");
     std::fs::write(dir.join("Plan.idml"), &idml).unwrap();

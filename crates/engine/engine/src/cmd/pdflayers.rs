@@ -113,7 +113,7 @@ pub(crate) mod tests {
         assert!(px(&s, 125)[2] > 200, "blue still shows");
         assert_eq!(s.execute("object.pdfLayers", &json!({"id": id})).unwrap()[1]["visible"], false);
         // PDF export carries the choice (the graphic goes out as an image).
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("layer")), "{r}");
     }
 }

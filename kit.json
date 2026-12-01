@@ -47,33 +47,27 @@
   "exports": [
     {
       "extension": "pdf",
-      "mime": "application/pdf",
-      "command": "file.exportBytes"
+      "mime": "application/pdf"
     },
     {
       "extension": "png",
-      "mime": "image/png",
-      "command": "file.exportBytes"
+      "mime": "image/png"
     },
     {
       "extension": "jpg",
-      "mime": "image/jpeg",
-      "command": "file.exportBytes"
+      "mime": "image/jpeg"
     },
     {
       "extension": "html",
-      "mime": "text/html",
-      "command": "file.exportBytes"
+      "mime": "text/html"
     },
     {
       "extension": "idml",
-      "mime": "application/vnd.adobe.indesign-idml-package",
-      "command": "file.exportBytes"
+      "mime": "application/vnd.adobe.indesign-idml-package"
     },
     {
       "extension": "epub",
-      "mime": "application/epub+zip",
-      "command": "file.exportBytes"
+      "mime": "application/epub+zip"
     }
   ],
   "capabilities": [
@@ -114,7 +108,7 @@
       "file.printers"
     ],
     "export": {
-      "command": "file.exportBytes",
+      "command": "file.export",
       "data": "data",
       "params": {}
     },

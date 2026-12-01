@@ -87,8 +87,8 @@ mod tests {
         s.execute("file.new", &json!({"pages": 3})).unwrap();
         s.execute("page.transition", &json!({"pages": [2], "kind": "wipe", "duration": 2})).unwrap();
         assert_eq!(s.execute("page.transitions", &json!({})).unwrap()[0]["kind"], "wipe");
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         let text = String::from_utf8_lossy(&bytes);
         // Pages 2 and 3 share a spread, and the transition is the spread's.
         assert_eq!(text.matches("/Trans<<").count(), 2);
@@ -96,18 +96,18 @@ mod tests {
         // The updated file still reads, with all its pages.
         assert_eq!(kition_layout_render::pdf_page_count(&bytes), Some(3));
         // Exported as spreads: one PDF page.
-        let r = s.execute("file.exportPdf", &json!({"spreads": true})).unwrap();
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf", "spreads": true})).unwrap();
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert_eq!(String::from_utf8_lossy(&bytes).matches("/Trans<<").count(), 1);
         // With transparency too, the page keeps both its group and its transition.
         let id = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].clone();
         s.execute("object.opacity", &json!({"ids": [id], "opacity": 0.5})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({"pages": [1]})).unwrap();
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf", "pages": [1]})).unwrap();
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert_eq!(kition_layout_render::pdf_page_count(&bytes), Some(1));
         s.execute("page.transition", &json!({"pages": [1], "kind": "fade"})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({"pages": [1]})).unwrap();
-        let text = String::from_utf8_lossy(&super::super::file::base64_decode(r["base64"].as_str().unwrap())).to_string();
+        let r = s.execute("file.export", &json!({"format": "pdf", "pages": [1]})).unwrap();
+        let text = String::from_utf8_lossy(&super::super::file::base64_decode(r["data"].as_str().unwrap())).to_string();
         let last = &text[text.rfind("/Type/Page/").unwrap()..];
         assert!(last.contains("/S/Fade") && last[..last.find("endobj").unwrap()].contains("/S/Transparency"), "{last}");
         s.execute("page.transition", &json!({"all": true, "kind": "none"})).unwrap();

@@ -14,7 +14,7 @@ fn print_is_safe(dry_run: bool) {
     assert!(error.contains("printing isn't available on the web"), "{error}");
     assert!(error.contains("export a PDF"), "{error}");
     session.execute("frame.add", &json!({"rect": [36, 36, 100, 100], "content": "text"})).unwrap();
-    let exported = session.execute("file.exportPdf", &json!({})).unwrap();
+    let exported = session.execute("file.export", &json!({"format": "pdf"})).unwrap();
     assert!(exported["bytes"].as_u64().unwrap() > 500);
     assert_eq!(exported["pages"], 1);
     assert!(session.execute("file.print", &json!({"pages": "9", "dryRun": dry_run})).is_err());

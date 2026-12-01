@@ -1998,7 +1998,7 @@ mod ink_tests {
         let id = s.execute("frame.add", &json!({"rect": [72, 72, 200, 200]})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "Pantone A", "ids": [id]})).unwrap();
         let pdf = |s: &mut Session| {
-            let b = s.execute("file.exportPdf", &json!({})).unwrap()["base64"].as_str().unwrap().to_string();
+            let b = s.execute("file.export", &json!({"format": "pdf"})).unwrap()["data"].as_str().unwrap().to_string();
             String::from_utf8_lossy(&super::super::file::base64_decode(&b)).into_owned()
         };
         assert!(pdf(&mut s).contains("Pantone"), "a separation");
@@ -2038,12 +2038,14 @@ mod export_tag_tests {
         s.execute("style.paragraph.apply", &json!({"name": "Chapter Title"})).unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 10, "focus": 14})).unwrap();
         s.execute("style.character.apply", &json!({"name": "Key Term"})).unwrap();
-        let html = s.execute("file.exportHtml", &json!({})).unwrap()["text"].as_str().unwrap().to_string();
+        let html =
+            String::from_utf8(crate::cmd::base64_decode(s.execute("file.export", &json!({"format": "html"})).unwrap()["data"].as_str().unwrap()))
+                .unwrap();
         assert!(html.contains("<h1 class=\"chapter\">Origins</h1>"), "{html}");
         assert!(html.contains("<strong class=\"key-term\">word</strong>"), "{html}");
         // Tagged PDF: a heading element and a paragraph element.
-        let r = s.execute("file.exportPdf", &json!({"tagged": true, "compress": false})).unwrap();
-        let pdf = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf", "tagged": true, "compress": false})).unwrap();
+        let pdf = super::super::file::base64_decode(r["data"].as_str().unwrap());
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.contains("/S/H1") && text.contains("/S/P"), "structure elements");
         assert!(kition_layout_render::pdf_page_count(&pdf) == Some(1));

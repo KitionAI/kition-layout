@@ -157,7 +157,6 @@ const STORIES: &[&str] = &[
     "table.get",
     "edit.find",
     "edit.replace",
-    "edit.findNext",
     "footnote.list",
     "footnote.setText",
     "footnote.delete",
@@ -170,8 +169,6 @@ const STORIES: &[&str] = &[
     "spelling.check",
     "spelling.change",
     "data.placeholder.add",
-    "file.exportPdf",
-    "file.exportImage",
     "edit.undo",
     "edit.redo",
     "edit.selectAll",
@@ -189,7 +186,6 @@ const STORIES: &[&str] = &[
     "prefs.set",
     "layout.addGuides",
     "linkedFile.update",
-    "edit.findNext",
     "xref.setFormat",
 ];
 
@@ -340,9 +336,7 @@ fn declaration(command: &KitCommand) -> Declaration {
         "text.select" => places.extend(["anchor", "focus"]),
         "frame.thread" => places.extend(["page", "at"]),
         "button.set" | "toc.generate" | "index.generate" | "guide.add" | "layout.addGuides" | "file.place" => places.push("page"),
-        "page.transition" | "file.exportPdf" | "file.exportImage" | "file.exportBytes" | "liquid.pageRule" | "page.background" => {
-            places.push("pages")
-        }
+        "page.transition" | "file.export" | "liquid.pageRule" | "page.background" => places.push("pages"),
         "path.moveAnchors" => places.push("anchors"),
         "file.render" => places.extend(["slide", "target.page", "target.spread"]),
         "story.replaceRange" | "spelling.change" => places.extend(["start", "end"]),
@@ -567,8 +561,9 @@ fn declare_reads(command: &mut KitCommand) {
     // These set a selection, or a document setting, without reading one: the
     // path text's target is its `id` (cmd/path_type.rs), the blend space a parameter (cmd/prefs.rs).
     let writes_selection_only = matches!(id, "edit.transparencyBlendSpace" | "text.onPath");
-    // Find and the two object searches declare no selection read; `edit.` below does not take them.
-    let search = matches!(id, "edit.find" | "edit.findObjects" | "edit.replaceObjects");
+    // The two object searches declare no selection read; `edit.` below does not take them. Find
+    // goes on from the selection, so it reads it.
+    let search = matches!(id, "edit.findObjects" | "edit.replaceObjects");
     let selection = !writes_selection_only
         && !search
         && (ITEMS.contains(&id)
@@ -609,6 +604,7 @@ fn declare_reads(command: &mut KitCommand) {
                     | "layout.deleteAlternate"
                     | "file.place"
                     | "file.exportText"
+                    | "file.export"
                     | "arrange.bringToFront"
                     | "arrange.bringForward"
                     | "arrange.sendBackward"
@@ -626,7 +622,6 @@ fn declare_reads(command: &mut KitCommand) {
                     | "footnote.delete"
                     | "index.addReference"
                     | "edit.replace"
-                    | "edit.findNext"
                     | "swatch.addToSwatches"
                     | "story.setDirection"
                     | "story.setText"

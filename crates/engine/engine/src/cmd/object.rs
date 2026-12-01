@@ -2591,12 +2591,12 @@ mod fitting_tests {
         let other2 = s.execute("frame.add", &json!({"rect": [420, 120, 470, 170]})).unwrap()["id"].clone();
         let g = s.execute("arrange.group", &json!({"ids": [other, other2]})).unwrap()["id"].clone();
         s.execute("object.transparencyGroup", &json!({"ids": [g], "knockout": true})).unwrap();
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("2 object(s)")), "{r}");
         // PDF export carries effects (as an image of the object).
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("soft effects")), "{r}");
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert!(String::from_utf8_lossy(&bytes).contains("/Subtype/Image"));
     }
 

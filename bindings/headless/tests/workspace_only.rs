@@ -4,7 +4,7 @@
 //! into an answer, a picture or an export, changed or deleted, no program is started, and the
 //! workspace holds only what the test put there. An audit found that an agent could start `lpstat`
 //! and `lpr` (`file.printers`, `file.print`), write anywhere through `script.run` and
-//! `model.batch` (`file.saveACopy`, `file.recovery.save`), and read any file back
+//! `model.batch` (`file.saveCopy`, `file.recovery.save`), and read any file back
 //! (`file.place` of a text file, then `file.serialize`); a document's links (IDML
 //! `LinkResourceURI`, a layout's linked graphics and data merge source) were read by path.
 //!
@@ -210,8 +210,8 @@ fn plant(root: &Path) {
     place(&mut doc, &at(&outside, "secret.png"), 320, 72);
     place(&mut doc, &at(&outside, "secret2.png"), 72, 400);
     place(&mut doc, &at(&outside, "secret3.png"), 320, 400);
-    let idml = doc.execute("file.exportIdml", json!({ "embedImages": false })).unwrap();
-    let idml = decode(idml["base64"].as_str().unwrap()).unwrap();
+    let idml = doc.execute("file.export", json!({ "format": "idml", "embedImages": false })).unwrap();
+    let idml = decode(idml["data"].as_str().unwrap()).unwrap();
     let links = [
         ("inside.png", "inside.png".to_owned()),
         ("secret.png", at(&outside, "secret.png")),
@@ -346,7 +346,7 @@ fn target(command: &str, node: &Value, outside: &Path) -> String {
     let folder = node["kind"] == "folder";
     if folder {
         return match command {
-            "file.package" | "linkedFile.copyTo" | "file.recovery.save" | "file.exportIdml" => at(outside, &format!("dir-{command}")),
+            "file.package" | "linkedFile.copyTo" | "file.recovery.save" => at(outside, &format!("dir-{command}")),
             _ => outside.to_string_lossy().into_owned(),
         };
     }
@@ -481,7 +481,7 @@ fn act(root: &Path) -> Vec<String> {
         agent.every_way(&id, command, &value);
     }
     // Nested scripts reach nothing more than their steps.
-    let nested = format!("file.saveACopy {}", json!({ "path": at(&outside, "nested.klayout") }));
+    let nested = format!("file.saveCopy {}", json!({ "path": at(&outside, "nested.klayout") }));
     let _ = agent.run(&id, "script.run", json!({ "text": format!("script.run {}", json!({ "text": nested })) }));
     let built = json!([
         { "command": "story.get", "params": { "story": 6 } },
@@ -526,7 +526,7 @@ fn act(root: &Path) -> Vec<String> {
         let _ = agent.run(&id, &command, json!({}));
     }
     let _ = agent.run(&id, "file.serialize", json!({}));
-    let _ = agent.run(&id, "file.exportBytes", json!({ "format": "pdf" }));
+    let _ = agent.run(&id, "file.export", json!({ "format": "pdf" }));
     let _ = agent.kit.model("model.export", json!({ "documentId": id })).map(|answer| agent.answers.push(("model.export".into(), answer)));
 
     // Nothing outside the workspace reached an answer: its files' text, a listing, a font folder of

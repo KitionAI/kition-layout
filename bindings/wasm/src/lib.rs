@@ -771,8 +771,10 @@ impl KitDocument for LayoutDocument {
                 .collect()
         };
         commands.push(render::command());
-        // Served for a host, the kit starts no program: printing is not there (KHP A45).
-        if files::served() {
+        // Served for a host, the kit starts no program: printing is not there (KHP A45). Nor in the
+        // page, where the engine has no spooler (`file.print` answers that printing isn't
+        // available on the web): the editor offers no Print… it cannot do.
+        if files::served() || cfg!(target_arch = "wasm32") {
             commands.retain(|command| !files::AGENT_EXCLUDED.contains(&command.id.as_str()));
         }
         kition_kit::files::declare(&mut commands, files::FILES);

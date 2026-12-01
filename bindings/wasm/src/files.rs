@@ -30,22 +30,16 @@ pub const FILES: &[FileParam] = &[
     FileParam::read("data.source.select", "path", &[]),
     FileParam::read("data.fields", "path", &[]),
     FileParam::read("data.merge", "path", &[]),
-    FileParam::folder("file.exportIdml", "dir"),
     FileParam::folder("file.openIdml", "dir"),
     FileParam::folder("linkedFile.copyTo", "path"),
     FileParam::write("file.save", "path", &[]),
     FileParam::create("file.saveAs", "path", &[]),
-    FileParam::create("file.saveACopy", "path", &[]),
+    FileParam::create("file.saveCopy", "path", &[]),
     FileParam::folder("file.recovery.list", "dir"),
     FileParam::folder("file.recovery.save", "dir"),
     FileParam::folder("file.recovery.open", "dir"),
     FileParam::create("snippet.export", "path", &[]),
-    FileParam::create("file.exportIdml", "path", &[]),
-    FileParam::create("file.exportPdf", "path", &[]),
-    FileParam::create("file.exportEpub", "path", &[]),
-    FileParam::create("file.exportFixedEpub", "path", &[]),
     FileParam::create("file.printBooklet", "path", &[]),
-    FileParam::create("file.exportHtml", "path", &[]),
     FileParam::create("file.exportText", "path", &[]),
     FileParam::create("book.new", "path", &[]),
     FileParam::read("book.open", "path", &[]),
@@ -132,13 +126,13 @@ mod tests {
         let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap_or_default();
         let excluded: Vec<&str> = manifest["agent"]["exclude"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
         assert_eq!(excluded, AGENT_EXCLUDED);
-        for command in AGENT_EXCLUDED.iter().chain(&["file.saveACopy", "file.recovery.save", "book.open", "linkedFile.relink"]) {
+        for command in AGENT_EXCLUDED.iter().chain(&["file.saveCopy", "file.recovery.save", "book.open", "linkedFile.relink"]) {
             assert!(refuse_for_agent(command).is_err(), "{command}");
         }
-        for command in ["file.place", "frame.add", "script.run", "file.exportBytes"] {
+        for command in ["file.place", "frame.add", "script.run", "file.export"] {
             assert!(refuse_for_agent(command).is_ok(), "{command}");
         }
-        let refused = refuse_for_agent("file.saveACopy").unwrap_err();
+        let refused = refuse_for_agent("file.saveCopy").unwrap_err();
         assert!(refused.contains("workspace") && refused.contains("file.place"), "{refused}");
     }
 

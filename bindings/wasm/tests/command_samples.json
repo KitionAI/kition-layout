@@ -113,7 +113,7 @@
  },
  "edit.find": {
   "params": {
-   "find": "a"
+   "text": "a"
   }
  },
  "toc.entries": {
@@ -141,7 +141,7 @@
   ],
   "params": {}
  },
- "file.exportBytes": {
+ "file.export": {
   "params": {
    "format": "epub"
   }

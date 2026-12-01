@@ -1,5 +1,6 @@
-//! Edit → Find/Change: plain text and GREP (regular expressions) with `^`/`~` metacharacters
-//! (`^p`, `^t`, `~b`, …), optional formatting in the change, scoped to the document, a story or the selection.
+//! Edit › Find… and Replace… (KitCommon 1.0, CM-S7) and the Find/Change dialog: plain text and
+//! GREP (regular expressions) with `^`/`~` metacharacters (`^p`, `^t`, `~b`, …), optional
+//! formatting in the change, scoped to the document, a story or the selection.
 
 use kition_layout_doc::{StoryId, TextSel, story};
 use serde_json::{Value, json};
@@ -53,19 +54,18 @@ pub fn specs() -> Vec<CommandSpec> {
                 })
             }
         ),
-        cmd!(query "edit.find", "Find", ["Edit", "Find/Change"], None,
-            "{find, grep?: bool, caseSensitive?: bool, wholeWord?: bool, scope?: document|story|selection, story?} → matches [{story, start, end, text}]",
+        cmd!(query "edit.find", "Find…", ["Edit"], None,
+            "{text, matchCase?: bool, wholeWord?: bool, backward?: bool (the previous match), grep?: bool, scope?: document|story|selection, story?} — selects the next match after the selection (the same query again goes on; a new one finds from the selection's start) → {count, current (from 1, 0 without a match), story, start, end, matches: [{story, start, end, text}]}",
             has_doc, find),
         cmd!(
             "edit.replace",
-            "Change All",
-            ["Edit", "Find/Change"],
+            "Replace…",
+            ["Edit"],
             None,
-            "{find, change, grep?, caseSensitive?, wholeWord?, scope?, story?, first?: bool (change only the first match), attrs?: {character attributes applied to changed text}} → {count}",
+            "{text, replacement, all?: bool (every match; else the match selected, then the next is selected), matchCase?, wholeWord?, grep?, scope?, story?, attrs?: {character attributes applied to changed text}} → {count, current, replaced}",
             has_doc,
             change
         ),
-        cmd!(noundo "edit.findNext", "Find Next", ["Edit"], Some("Cmd+Alt+F"), "{find, grep?, …} — selects the next match after the caret", has_doc, find_next),
     ]
 }
 
@@ -109,7 +109,7 @@ fn metachars(s: &str, grep: bool) -> String {
 }
 
 fn build(p: &Value) -> Result<regex::Regex> {
-    let f = str_param(p, "find").ok_or_else(|| bad("find", "missing `find`"))?;
+    let f = str_param(p, "text").ok_or_else(|| bad("find", "missing `text`"))?;
     if f.is_empty() {
         return Err(bad("find", "empty search"));
     }
@@ -119,7 +119,7 @@ fn build(p: &Value) -> Result<regex::Regex> {
         pat = format!(r"\b(?:{pat})\b");
     }
     regex::RegexBuilder::new(&pat)
-        .case_insensitive(!bool_or(p, "caseSensitive", false))
+        .case_insensitive(!bool_or(p, "matchCase", false))
         .multi_line(true)
         .build()
         .map_err(|e| bad("find", format!("bad GREP: {e}")))
@@ -146,7 +146,8 @@ fn scope(s: &Session, p: &Value) -> Result<Vec<(StoryId, std::ops::Range<usize>)
     }
 }
 
-fn find(s: &mut Session, p: &Value) -> Result<Value> {
+/// Every match in the scope, in story order: (story, start, end).
+fn matches(s: &Session, p: &Value) -> Result<Vec<(StoryId, usize, usize)>> {
     let re = build(p)?;
     let st = s.doc()?;
     let mut out = Vec::new();
@@ -154,18 +155,67 @@ fn find(s: &mut Session, p: &Value) -> Result<Value> {
         let Some(story) = st.doc.story(sid) else { continue };
         let text = &story.text[r.clone()];
         for m in re.find_iter(text) {
-            out.push(json!({"story": sid.0, "start": r.start + m.start(), "end": r.start + m.end(), "text": m.as_str()}));
+            out.push((sid, r.start + m.start(), r.start + m.end()));
             if out.len() >= 10_000 {
-                break;
+                return Ok(out);
             }
         }
     }
-    Ok(Value::Array(out))
+    Ok(out)
+}
+
+/// The match to show (0-based) among `found`: after the selection, or before it with `backward`;
+/// the match the selection is goes on to the next (or the previous). Wraps around.
+fn next_match(s: &Session, found: &[(StoryId, usize, usize)], backward: bool) -> Option<usize> {
+    if found.is_empty() {
+        return None;
+    }
+    let st = s.doc().ok()?;
+    let order: Vec<StoryId> = st.doc.stories.keys().copied().collect();
+    let rank = |sid: StoryId| order.iter().position(|x| *x == sid).unwrap_or(0);
+    let Some(text) = st.selection.text else { return Some(if backward { found.len() - 1 } else { 0 }) };
+    let (a, b) = (text.range().start, text.range().end);
+    if let Some(k) = found.iter().position(|m| *m == (text.story, a, b)) {
+        return Some(if backward { (k + found.len() - 1) % found.len() } else { (k + 1) % found.len() });
+    }
+    let at = (rank(text.story), a);
+    if backward {
+        Some(found.iter().rposition(|m| (rank(m.0), m.1) < at).unwrap_or(found.len() - 1))
+    } else {
+        Some(found.iter().position(|m| (rank(m.0), m.1) >= at).unwrap_or(0))
+    }
+}
+
+/// Selects match `k` of `found` (its story's first frame) and answers `{count, current, story, start, end}`.
+fn show(s: &mut Session, found: &[(StoryId, usize, usize)], k: Option<usize>) -> Result<Value> {
+    let Some(k) = k else { return Ok(json!({"count": found.len(), "current": 0})) };
+    let (sid, a, b) = found[k];
+    let frame = s.doc()?.doc.story(sid).and_then(|x| x.frames.first().copied());
+    let st = s.doc_mut()?;
+    st.selection = kition_layout_doc::Selection::text(TextSel { story: sid, anchor: a, focus: b, frame, cell: None });
+    st.revision += 1;
+    let _ = story::PAGE_NUMBER;
+    Ok(json!({"count": found.len(), "current": k + 1, "story": sid.0, "start": a, "end": b}))
+}
+
+fn find(s: &mut Session, p: &Value) -> Result<Value> {
+    let found = matches(s, p)?;
+    let listed: Vec<Value> = {
+        let st = s.doc()?;
+        found
+            .iter()
+            .map(|(sid, a, b)| json!({"story": sid.0, "start": a, "end": b, "text": st.doc.story(*sid).map(|x| &x.text[*a..*b]).unwrap_or("")}))
+            .collect()
+    };
+    let k = next_match(s, &found, bool_or(p, "backward", false));
+    let mut answer = show(s, &found, k)?;
+    answer["matches"] = Value::Array(listed);
+    Ok(answer)
 }
 
 /// Expand `$1`… (GREP) or text metacharacters in the change string.
 fn replacement(p: &Value) -> String {
-    let c = str_param(p, "change").unwrap_or("");
+    let c = str_param(p, "replacement").unwrap_or("");
     metachars(c, bool_or(p, "grep", false))
 }
 
@@ -173,7 +223,24 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
     let re = build(p)?;
     let grep = bool_or(p, "grep", false);
     let rep = replacement(p);
-    let first_only = bool_or(p, "first", false);
+    // Without `all`, only the match the selection is; when the selection is none, the next match
+    // is selected first (as Find would) and nothing changes.
+    let all = bool_or(p, "all", false);
+    let current = if all {
+        None
+    } else {
+        let found = matches(s, p)?;
+        let selected = s.doc()?.selection.text.map(|t| (t.story, t.range().start, t.range().end));
+        match selected.filter(|sel| found.contains(sel)) {
+            Some(sel) => Some(sel),
+            None => {
+                let k = next_match(s, &found, false);
+                let mut answer = show(s, &found, k)?;
+                answer["replaced"] = json!(0);
+                return Ok(answer);
+            }
+        }
+    };
     let attrs = p.get("attrs").cloned();
     let mut over = kition_layout_doc::CharAttrs::default();
     if let Some(o) = attrs.as_ref().and_then(Value::as_object) {
@@ -181,8 +248,11 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
             over.set_json(k, v).map_err(|e| bad("edit.replace", e))?;
         }
     }
-    let targets = scope(s, p)?;
-    s.edit(|d, sel| {
+    let targets = match current {
+        Some((sid, a, b)) => vec![(sid, a..b)],
+        None => scope(s, p)?,
+    };
+    let replaced = s.edit(|d, sel| {
         let mut count = 0usize;
         for (sid, r) in targets {
             let Some(story) = d.story(sid) else { continue };
@@ -198,7 +268,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
                     out = rep.clone();
                 }
                 edits.push((r.start + m.start()..r.start + m.end(), out));
-                if first_only {
+                if current.is_some() {
                     break;
                 }
             }
@@ -214,38 +284,22 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
                 let len = st.len();
                 t.anchor = t.anchor.min(len);
                 t.focus = t.focus.min(len);
+                // The replaced match: the caret goes after its new text, where Find goes on.
+                if let (Some((_, a, _)), Some((_, new))) = (current, edits.first()) {
+                    let end = (a + new.len()).min(len);
+                    t.anchor = end;
+                    t.focus = end;
+                }
             }
         }
-        Ok(json!({"count": count}))
-    })
-}
-
-fn find_next(s: &mut Session, p: &Value) -> Result<Value> {
-    let re = build(p)?;
-    let st = s.doc()?;
-    let (start_story, start_pos) = st.selection.text.map(|t| (Some(t.story), t.range().end)).unwrap_or((None, 0));
-    let mut order: Vec<StoryId> = st.doc.stories.keys().copied().collect();
-    if let Some(ss) = start_story
-        && let Some(i) = order.iter().position(|x| *x == ss)
-    {
-        order.rotate_left(i);
-    }
-    let mut hit = None;
-    for (k, sid) in order.iter().enumerate() {
-        let Some(story) = st.doc.story(*sid) else { continue };
-        let from = if k == 0 && start_story == Some(*sid) { start_pos.min(story.len()) } else { 0 };
-        if let Some(m) = re.find_at(&story.text, from) {
-            hit = Some((*sid, m.start(), m.end()));
-            break;
-        }
-    }
-    let Some((sid, a, b)) = hit else { return Ok(Value::Null) };
-    let frame = st.doc.story(sid).and_then(|x| x.frames.first().copied());
-    let stm = s.doc_mut()?;
-    stm.selection = kition_layout_doc::Selection::text(TextSel { story: sid, anchor: a, focus: b, frame, cell: None });
-    stm.revision += 1;
-    let _ = story::PAGE_NUMBER;
-    Ok(json!({"story": sid.0, "start": a, "end": b}))
+        Ok(count)
+    })?;
+    // What is left: the next match after the replaced one is shown; after Replace All, none.
+    let found = matches(s, p)?;
+    let k = if all { None } else { next_match(s, &found, false) };
+    let mut answer = show(s, &found, k)?;
+    answer["replaced"] = json!(replaced);
+    Ok(answer)
 }
 
 #[cfg(test)]
@@ -260,22 +314,54 @@ mod tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Call 555-1234 or 555-9876.\nColour and colour."}))
             .unwrap();
-        let m = s.execute("edit.find", &json!({"find": "colour"})).unwrap();
-        assert_eq!(m.as_array().unwrap().len(), 2);
-        let m = s.execute("edit.find", &json!({"find": "colour", "caseSensitive": true})).unwrap();
-        assert_eq!(m.as_array().unwrap().len(), 1);
-        let r = s.execute("edit.replace", &json!({"find": r"(\d{3})-(\d{4})", "change": "($1) $2", "grep": true})).unwrap();
-        assert_eq!(r["count"], 2);
-        let r = s.execute("edit.replace", &json!({"find": "colour", "change": "color", "attrs": {"fontStyle": "Italic"}})).unwrap();
-        assert_eq!(r["count"], 2);
+        let m = s.execute("edit.find", &json!({"text": "colour"})).unwrap();
+        assert_eq!(m["count"], 2);
+        assert_eq!(m["matches"].as_array().unwrap().len(), 2);
+        let m = s.execute("edit.find", &json!({"text": "colour", "matchCase": true})).unwrap();
+        assert_eq!(m["count"], 1);
+        assert_eq!(m["matches"].as_array().unwrap().len(), 1);
+        let r = s.execute("edit.replace", &json!({"text": r"(\d{3})-(\d{4})", "replacement": "($1) $2", "grep": true, "all": true})).unwrap();
+        assert_eq!(r["replaced"], 2);
+        let r = s.execute("edit.replace", &json!({"text": "colour", "replacement": "color", "attrs": {"fontStyle": "Italic"}, "all": true})).unwrap();
+        assert_eq!(r["replaced"], 2);
         let d = s.execute("file.inspect", &json!({})).unwrap();
         let sid = d["stories"][0]["id"].as_u64().unwrap();
         let text = s.execute("story.get", &json!({"story": sid})).unwrap()["text"].as_str().unwrap().to_string();
         assert_eq!(text, "Call (555) 1234 or (555) 9876.\ncolor and color.");
         // Paragraph metacharacter in text mode.
-        assert_eq!(s.execute("edit.find", &json!({"find": ".^pc"})).unwrap().as_array().unwrap().len(), 1);
-        s.execute("edit.findNext", &json!({"find": "or"})).unwrap();
+        assert_eq!(s.execute("edit.find", &json!({"text": ".^pc"})).unwrap()["count"], 1);
+        s.execute("edit.find", &json!({"text": "or"})).unwrap();
         assert!(s.doc().unwrap().selection.text.is_some());
+    }
+
+    /// Find selects a match and goes on (or back) from it; Replace changes the match shown and
+    /// shows the next.
+    #[test]
+    fn find_goes_on_and_replace_changes_the_match_shown() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "one two one two one", "caret": false})).unwrap();
+        let at = |s: &Session| s.doc().unwrap().selection.text.map(|t| (t.range().start, t.range().end));
+        let first = s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        assert_eq!((first["count"].clone(), first["current"].clone()), (json!(3), json!(1)));
+        assert_eq!(at(&s), Some((0, 3)));
+        let next = s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        assert_eq!(next["current"], 2, "the same query again goes on");
+        assert_eq!(at(&s), Some((8, 11)));
+        let back = s.execute("edit.find", &json!({"text": "one", "backward": true})).unwrap();
+        assert_eq!(back["current"], 1);
+        let wrapped = s.execute("edit.find", &json!({"text": "one", "backward": true})).unwrap();
+        assert_eq!(wrapped["current"], 3, "backward from the first wraps to the last");
+        assert_eq!(s.execute("edit.find", &json!({"text": "none"})).unwrap()["count"], 0);
+        // Replace: the match shown (the last "one"), then the next is shown.
+        s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        let r = s.execute("edit.replace", &json!({"text": "one", "replacement": "1"})).unwrap();
+        assert_eq!((r["replaced"].clone(), r["count"].clone(), r["current"].clone()), (json!(1), json!(2), json!(1)));
+        let sid = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["id"].as_u64().unwrap();
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "1 two one two one");
+        let all = s.execute("edit.replace", &json!({"text": "one", "replacement": "1", "all": true})).unwrap();
+        assert_eq!((all["replaced"].clone(), all["count"].clone()), (json!(2), json!(0)));
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "1 two 1 two 1");
     }
 }
 

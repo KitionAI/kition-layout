@@ -508,8 +508,8 @@ fn misc_files(fixture: &mut Fixture, command: &str, notes: &mut Vec<String>) -> 
     if command.starts_with("linkedFile.") || command == "object.layerOptions" {
         let a = fixture.role("$A")?;
         if command == "object.layerOptions" {
-            let pdf = fixture.doc.execute("file.exportPdf", json!({}))?;
-            let pdf = member(&pdf, "base64")?;
+            let pdf = fixture.doc.execute("file.export", json!({"format": "pdf"}))?;
+            let pdf = member(&pdf, "data")?;
             fixture.doc.execute("file.place", json!({"frame":a,"base64":pdf,"name":"art.pdf"}))?;
             notes.push("misc fixture: A shows a placed PDF exported from this document".to_owned());
         } else {

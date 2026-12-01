@@ -63,7 +63,7 @@ fn viewer_refuses(id: &str, mutates: bool) -> bool {
         return true;
     }
     if group == "file" {
-        return !["file.export", "file.saveCopy", "file.saveACopy", "file.print"].iter().any(|prefix| id.starts_with(prefix));
+        return !["file.export", "file.saveCopy", "file.print"].iter().any(|prefix| id.starts_with(prefix));
     }
     if VIEWING_GROUPS.contains(&group) {
         return false;

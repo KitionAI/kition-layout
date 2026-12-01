@@ -1,65 +1,138 @@
-//! `file.exportBytes`: the document in an export format, answered as base64 and never written
-//! to a path. The host writes it as a new file (Kit UI `host/write` mode `export`, the agent's
-//! `layout_export`); `kit.json` `exports` lists the same formats, which is what lets Kition write
-//! them at all.
+//! `file.export` (KitCommon 1.0, CM-F1): the one export command. It answers the document in an
+//! export format as base64 and never writes a path: the host writes it as a new file (the
+//! editor's Export… dialog, the agent's `layout_export`). `kit.json` `exports` lists the same
+//! formats, which is what lets Kition write them at all. Each parameter applies to the formats
+//! its description names (`Formats: …`, CM-F3); one given for another format is refused.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{CommandSpec, bad, cmd, has_doc, str_param};
 use crate::{Result, Session};
 
-const ID: &str = "file.exportBytes";
+const ID: &str = "file.export";
 
 /// The formats, as `kit.json` `exports[].extension` names them.
 pub const FORMATS: &[&str] = &["pdf", "png", "jpg", "html", "idml", "epub"];
 
+/// Each format parameter of `file.export` and the formats it applies to (the descriptions'
+/// `Formats:` sentences in `bindings/wasm/src/commands.json` say the same).
+pub const PARAMETERS: &[(&str, &[&str])] = &[
+    ("pages", &["pdf", "png", "jpg"]),
+    ("sizes", &["png", "jpg"]),
+    ("dpi", &["png", "jpg"]),
+    ("quality", &["jpg"]),
+    ("background", &["png", "jpg"]),
+    ("bleed", &["pdf", "png", "jpg"]),
+    ("spreads", &["pdf"]),
+    ("cropMarks", &["pdf"]),
+    ("bleedMarks", &["pdf"]),
+    ("pageInfo", &["pdf"]),
+    ("standard", &["pdf"]),
+    ("compressImages", &["pdf"]),
+    ("tagged", &["pdf"]),
+    ("flatten", &["pdf"]),
+    ("fullScreen", &["pdf"]),
+    ("bookmarksPanel", &["pdf"]),
+    ("pageLayout", &["pdf"]),
+    ("view", &["pdf"]),
+    ("advanceSeconds", &["pdf"]),
+    ("media", &["pdf"]),
+    ("title", &["pdf", "epub", "html"]),
+    ("author", &["pdf", "epub"]),
+    ("language", &["epub", "html"]),
+    ("cover", &["epub"]),
+    ("fixedLayout", &["epub"]),
+    ("embedImages", &["idml"]),
+];
+
 pub fn specs() -> Vec<CommandSpec> {
-    vec![cmd!(query "file.exportBytes", "Export as Bytes", [], None,
-        "{format: pdf|png|jpg|html|idml|epub, pages?: \"1-3,5\" | [1,3] (PDF, PNG, JPEG: 1-based; pictures default to the first page), bleed?: bool, ppi?: 72 (PNG, JPEG), background?: paper|transparent (PNG), quality?: 1..100 (JPEG), title?, author?, language?, cover?: bool (EPUB), fixedLayout?: bool (EPUB), embedImages?: bool (IDML), tagged?: bool (PDF), spreads?: bool (PDF: each spread on one sheet), marks?: bool | {crop?: bool, bleed?: bool, pageInfo?: bool} (PDF printer's marks), standard?: none|x4|a2b (PDF/X-4, PDF/A-2b), compressImages?: bool (PDF: images as JPEG)} — the file as base64, without writing it → {format, data, bytes, files?: [{page, data}] (pictures of several pages)}",
-        has_doc, export_bytes)]
+    vec![cmd!(query "file.export", "Export…", [], None,
+        "{format: pdf|png|jpg|html|idml|epub, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — the file as base64, without writing it → {format, data, bytes, files?: [{page, layout, data, width, height}] (pictures)}",
+        has_doc, export)]
 }
 
-fn export_bytes(s: &mut Session, p: &Value) -> Result<Value> {
+/// Refuses a parameter that does not apply to `format` (CM-F3) and a path (the host writes files).
+fn check(format: &str, p: &Map<String, Value>) -> Result<()> {
+    if p.contains_key("path") {
+        return Err(bad(ID, "`path` is not taken: file.export answers the file, and the host writes it"));
+    }
+    for (name, value) in p {
+        if name == "format" || value.is_null() {
+            continue;
+        }
+        if let Some((_, formats)) = PARAMETERS.iter().find(|(known, _)| known == name)
+            && !formats.contains(&format)
+        {
+            return Err(bad(ID, format!("`{name}` does not apply to {format} (only {})", formats.join(", "))));
+        }
+    }
+    Ok(())
+}
+
+/// The page a picture shows when the call names none: the selection's, else the first.
+fn current_page(s: &Session) -> usize {
+    let Ok(st) = s.doc() else { return 0 };
+    let d = &st.doc;
+    let selected = st.selection.text.and_then(|text| text.frame).into_iter().chain(st.selection.items.iter().copied());
+    selected.filter_map(|id| d.page_of_item(id)).next().unwrap_or(0)
+}
+
+fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let format = str_param(p, "format").map(str::to_ascii_lowercase).ok_or_else(|| bad(ID, format!("`format` is one of {}", FORMATS.join(", "))))?;
-    // Never a path: the host writes the file.
+    if !FORMATS.contains(&format.as_str()) {
+        return Err(bad(ID, format!("unknown format `{format}` ({})", FORMATS.join(", "))));
+    }
     let mut params = p.as_object().cloned().unwrap_or_default();
-    params.remove("path");
+    check(&format, &params)?;
     params.remove("format");
-    let answered = |answer: Value, field: &str| -> Result<Vec<u8>> {
-        match answer.get(field).and_then(Value::as_str) {
-            Some(text) if field == "text" => Ok(text.as_bytes().to_vec()),
-            Some(data) => Ok(super::base64_decode(data)),
-            None => Err(bad(ID, format!("the {format} export answered no file"))),
+    // The flat printer's marks are the PDF export's `marks`.
+    let mark = |params: &Map<String, Value>, key: &str| params.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let marks = json!({ "crop": mark(&params, "cropMarks"), "bleed": mark(&params, "bleedMarks"), "pageInfo": mark(&params, "pageInfo") });
+    for key in ["cropMarks", "bleedMarks", "pageInfo"] {
+        params.remove(key);
+    }
+    let (answer, field) = match format.as_str() {
+        "pdf" => {
+            params.insert("marks".into(), marks);
+            (super::export::export_pdf(s, &Value::Object(params))?, "base64")
         }
-    };
-    let bytes = match format.as_str() {
-        "pdf" => answered(super::export::export_pdf(s, &Value::Object(params))?, "base64")?,
-        "html" => answered(super::export::export_html(s, &Value::Object(params))?, "text")?,
-        "epub" => answered(super::export::export_epub(s, &Value::Object(params))?, "base64")?,
-        "idml" => answered(super::interchange::export_idml(s, &Value::Object(params))?, "base64")?,
-        "png" | "jpg" | "jpeg" => {
-            let jpeg = format != "png";
-            params.insert("format".into(), json!(if jpeg { "jpeg" } else { "png" }));
-            params.entry("pages").or_insert(json!([1]));
-            let answer = super::export_image::export_image(s, &Value::Object(params))?;
-            let files: Vec<(u64, String)> = answer["files"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|file| Some((file.get("page")?.as_u64()?, file.get("base64")?.as_str()?.to_owned())))
-                .collect();
-            let (_, first) = files.first().ok_or_else(|| bad(ID, "no page to export"))?;
-            let format = if jpeg { "jpg" } else { "png" };
-            let size = super::base64_decode(first).len();
-            let mut out = json!({ "format": format, "data": first, "bytes": size });
-            if files.len() > 1 {
-                out["files"] = files.iter().map(|(page, data)| json!({ "page": page, "data": data })).collect();
+        "html" => (super::export::export_html(s, &Value::Object(params))?, "text"),
+        "epub" => (super::export::export_epub(s, &Value::Object(params))?, "base64"),
+        "idml" => (super::interchange::export_idml(s, &Value::Object(params))?, "base64"),
+        _ => {
+            if !params.contains_key("pages") && !params.get("sizes").and_then(Value::as_bool).unwrap_or(false) {
+                params.insert("pages".into(), json!([current_page(s) + 1]));
             }
-            return Ok(out);
+            params.insert("format".into(), json!(format));
+            return pictures(s, &format, &Value::Object(params));
         }
-        other => return Err(bad(ID, format!("unknown format `{other}` ({})", FORMATS.join(", ")))),
     };
-    Ok(json!({ "format": format, "data": super::base64_encode(&bytes), "bytes": bytes.len() }))
+    let bytes = match answer.get(field).and_then(Value::as_str) {
+        Some(text) if field == "text" => text.as_bytes().to_vec(),
+        Some(data) => super::base64_decode(data),
+        None => return Err(bad(ID, format!("the {format} export answered no file"))),
+    };
+    // What the format's export says besides the file (a PDF's pages and warnings) stays.
+    let mut out = answer.as_object().cloned().unwrap_or_default();
+    out.remove(field);
+    out.insert("format".into(), json!(format));
+    out.insert("data".into(), json!(super::base64_encode(&bytes)));
+    out.insert("bytes".into(), json!(bytes.len()));
+    Ok(Value::Object(out))
+}
+
+/// PNG and JPEG: a picture per page; `data` is the first, `files` every one.
+fn pictures(s: &mut Session, format: &str, p: &Value) -> Result<Value> {
+    let answer = super::export_image::export_image(s, p)?;
+    let files: Vec<Value> = answer["files"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|file| json!({ "page": file["page"], "layout": file["layout"], "data": file["base64"], "width": file["width"], "height": file["height"] }))
+        .collect();
+    let first = files.first().and_then(|file| file["data"].as_str()).ok_or_else(|| bad(ID, "no page to export"))?;
+    let size = super::base64_decode(first).len();
+    Ok(json!({ "format": format, "data": first, "bytes": size, "width": files[0]["width"], "height": files[0]["height"], "files": files }))
 }
 
 #[cfg(test)]
@@ -75,7 +148,7 @@ mod tests {
     }
 
     fn bytes(s: &mut Session, params: serde_json::Value) -> Vec<u8> {
-        let answer = s.execute("file.exportBytes", &params).unwrap();
+        let answer = s.execute("file.export", &params).unwrap();
         let data = crate::cmd::base64_decode(answer["data"].as_str().unwrap());
         assert_eq!(answer["bytes"].as_u64().unwrap() as usize, data.len());
         data
@@ -130,7 +203,7 @@ mod tests {
         let html = String::from_utf8(bytes(&mut s, json!({ "format": "html" }))).unwrap();
         assert!(html.to_ascii_lowercase().starts_with("<!doctype html"), "{}", &html[..40.min(html.len())]);
         // Pictures of several pages answer each.
-        let answer = s.execute("file.exportBytes", &json!({ "format": "png", "pages": "1-2" })).unwrap();
+        let answer = s.execute("file.export", &json!({ "format": "png", "pages": "1-2" })).unwrap();
         assert_eq!(answer["files"].as_array().unwrap().len(), 2);
         assert_eq!(answer["format"], "png");
         // The formats are the ones kit.json declares.
@@ -144,9 +217,43 @@ mod tests {
         let mut s = sample();
         let dir = std::env::temp_dir().join(format!("kd-export-bytes-{}", std::process::id()));
         let path = dir.join("x.epub");
-        let answer = s.execute("file.exportBytes", &json!({ "format": "epub", "path": path.to_string_lossy() })).unwrap();
-        assert!(answer["data"].is_string() && !path.exists());
-        assert!(s.execute("file.exportBytes", &json!({ "format": "docx" })).unwrap_err().to_string().contains("unknown format"));
-        assert!(s.execute("file.exportBytes", &json!({})).is_err());
+        assert!(s.execute("file.export", &json!({ "format": "epub", "path": path.to_string_lossy() })).is_err());
+        assert!(!path.exists());
+        assert!(s.execute("file.export", &json!({ "format": "docx" })).unwrap_err().to_string().contains("unknown format"));
+        assert!(s.execute("file.export", &json!({})).is_err());
+    }
+
+    #[test]
+    fn a_parameter_of_another_format_is_refused() {
+        let mut s = sample();
+        for params in [
+            json!({ "format": "pdf", "quality": 80 }),
+            json!({ "format": "png", "tagged": true }),
+            json!({ "format": "html", "pages": "1" }),
+            json!({ "format": "idml", "cover": true }),
+            json!({ "format": "epub", "dpi": 144 }),
+        ] {
+            let error = s.execute("file.export", &params).unwrap_err().to_string();
+            assert!(error.contains("does not apply"), "{params}: {error}");
+        }
+        // The same parameters, for their own formats.
+        assert!(s.execute("file.export", &json!({ "format": "jpg", "quality": 80, "dpi": 36 })).is_ok());
+        assert!(s.execute("file.export", &json!({ "format": "pdf", "tagged": true, "cropMarks": true, "pages": "1" })).is_ok());
+    }
+
+    #[test]
+    fn a_picture_without_pages_is_the_selections_page() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 3, "facingPages": false})).unwrap();
+        let first = s.execute("file.export", &json!({"format": "png", "dpi": 9})).unwrap();
+        assert_eq!(first["files"].as_array().unwrap().len(), 1);
+        assert_eq!(first["files"][0]["page"], 1, "nothing selected: the first page");
+        let d = s.doc().unwrap().doc.clone();
+        let (si, pi) = d.page_loc(1).unwrap();
+        let b = d.spreads[si].pages[pi].bounds();
+        let id = s.execute("frame.add", &json!({"spread": si, "rect": [b.x0 + 10.0, b.y0 + 10.0, b.x0 + 50.0, b.y0 + 50.0]})).unwrap()["id"].clone();
+        s.execute("select.set", &json!({"ids": [id]})).unwrap();
+        let second = s.execute("file.export", &json!({"format": "png", "dpi": 9})).unwrap();
+        assert_eq!(second["files"][0]["page"], 2, "the selected frame's page");
     }
 }

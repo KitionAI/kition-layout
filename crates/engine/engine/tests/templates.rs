@@ -26,8 +26,8 @@ fn preview(doc: kition_layout_doc::Document) -> Vec<u8> {
     }
     let mut s = Session::new();
     s.add_document(DocState::new(doc, None));
-    let out = s.execute("file.exportImage", &json!({"format": "png", "ppi": 18})).unwrap();
-    let text = out["files"][0]["base64"].as_str().unwrap();
+    let out = s.execute("file.export", &json!({"format": "png", "dpi": 18})).unwrap();
+    let text = out["files"][0]["data"].as_str().unwrap();
     decode(text)
 }
 

@@ -1093,8 +1093,7 @@ fn small_checks() -> Vec<Check> {
     vec![
         check("edit.findObjects", r#"{"kind":"shape"}"#, &[], &[("$A", &["content", "shape"])], &[]),
         check("edit.replaceObjects", r#"{"kind":"shape","change":{"opacity":0.5}}"#, &[], &[("$A", &["content", "shape", "opacity"])], &["mode"]),
-        check("edit.replace", r#"{"find":"a","change":"b","story":"$STORY"}"#, &[], &[("$STORY", &["text"])], &["selection", "mode"]),
-        check("edit.findNext", r#"{"find":"a"}"#, &[], &[("$STORY", &["text"])], &["selection"]),
+        check("edit.replace", r#"{"text":"a","replacement":"b","story":"$STORY","all":true}"#, &[], &[("$STORY", &["text"])], &["selection", "mode"]),
         check(
             "font.replace",
             r#"{"family":"Inter","toFamily":"Source Serif 4"}"#,
@@ -1587,23 +1586,16 @@ fn small_families() -> Vec<Row> {
         ),
         row(
             "edit.find",
-            "explicit story id overrides scope; scope story/selection uses text selection; else all stories",
-            "selected/all story text and range boundaries",
-            "query only",
+            "explicit story id overrides scope; scope story/selection uses text selection; else all stories; the selection is where the next (backward: previous) match is looked for",
+            "selected/all story text and range boundaries; the text selection; story order and first frame refs",
+            "session selects the match shown",
             &["selection"],
         ),
         row(
             "edit.replace",
-            "explicit story id overrides scope; scope story/selection uses text selection; attrs character values may name swatches",
-            "scoped story text/match membership, retained insertion formatting, anchors and owned removed content",
-            "replace matches back-to-front and merge attrs; clamp caret",
-            &["selection"],
-        ),
-        row(
-            "edit.findNext",
-            "query across all stories from current text caret then story-id order",
-            "all story texts and first frame refs",
-            "session selects next match",
+            "explicit story id overrides scope; scope story/selection uses text selection; without all only the selected match; attrs character values may name swatches",
+            "scoped story text/match membership, the text selection, retained insertion formatting, anchors and owned removed content",
+            "replace the selected match (or every match back-to-front with all) and merge attrs; caret after it, next match selected",
             &["selection"],
         ),
     ]

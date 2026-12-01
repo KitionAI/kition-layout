@@ -65,14 +65,14 @@ fn a_hosted_session_writes_reads_and_lists_nothing_by_path() {
     let id = s.execute("frame.add", &json!({"rect": [72, 72, 200, 200], "content": "text", "text": "Hello"})).unwrap()["id"].clone();
     s.execute("select.set", &json!({"ids": [id]})).unwrap();
     let refused: Vec<(&str, Value)> = vec![
-        ("file.saveACopy", json!({"path": at("a.klayout")})),
+        ("file.saveCopy", json!({"path": at("a.klayout")})),
         ("file.save", json!({"path": at("b.klayout")})),
         ("file.saveAs", json!({"path": at("c.klayout")})),
         ("snippet.export", json!({"path": at("d.klayout")})),
-        ("file.exportPdf", json!({"path": at("e.pdf")})),
-        ("file.exportIdml", json!({"path": at("f.idml")})),
-        ("file.exportEpub", json!({"path": at("g.epub")})),
-        ("file.exportHtml", json!({"path": at("h.html")})),
+        ("file.export", json!({"format": "pdf", "path": at("e.pdf")})),
+        ("file.export", json!({"format": "idml", "path": at("f.idml")})),
+        ("file.export", json!({"format": "epub", "path": at("g.epub")})),
+        ("file.export", json!({"format": "html", "path": at("h.html")})),
         ("file.exportXml", json!({"path": at("i.xml")})),
         ("file.exportText", json!({"path": at("j.txt")})),
         ("file.printBooklet", json!({"path": at("k.pdf")})),
@@ -197,10 +197,10 @@ fn a_hosted_session_reads_an_idml_package_links_only_through_its_host() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-/// Refuses `file.saveACopy` and `script.run`'s neighbour `file.recovery.save` to anyone but a
+/// Refuses `file.saveCopy` and `script.run`'s neighbour `file.recovery.save` to anyone but a
 /// person: a stand-in for the kit's list.
 fn gate(command: &str) -> std::result::Result<(), String> {
-    if matches!(command, "file.saveACopy" | "file.recovery.save") { Err(format!("`{command}` is not available to the agent")) } else { Ok(()) }
+    if matches!(command, "file.saveCopy" | "file.recovery.save") { Err(format!("`{command}` is not available to the agent")) } else { Ok(()) }
 }
 
 #[test]
@@ -210,14 +210,14 @@ fn every_step_an_agent_runs_passes_the_gate() {
     let mut s = Session::new();
     s.agent_gate = Some(gate);
     s.execute("file.new", &json!({})).unwrap();
-    let step = format!("file.saveACopy {}", json!({"path": copy}));
+    let step = format!("file.saveCopy {}", json!({"path": copy}));
     let nested = json!({"text": format!("script.run {}", json!({"text": step}))});
     for origin in [
         Origin::agent("agent:test"),
         Origin::system("host"),
         kition_layout_kdm::kition_kit::kdm::Origin::new(kition_layout_kdm::kition_kit::kdm::OriginKind::Extension, "script"),
     ] {
-        assert!(s.execute_as("file.saveACopy", &json!({"path": copy}), &origin).is_err());
+        assert!(s.execute_as("file.saveCopy", &json!({"path": copy}), &origin).is_err());
         assert!(s.execute_as("script.run", &json!({"text": step}), &origin).is_err(), "a script's step");
         assert!(s.execute_as("script.run", &nested, &origin).is_err(), "a nested script's step");
         assert!(s.execute_as("frame.add", &json!({"rect": [72, 72, 100, 100]}), &origin).is_ok(), "what the gate allows runs");

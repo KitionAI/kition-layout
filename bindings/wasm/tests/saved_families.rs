@@ -205,7 +205,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("spelling.setWords", json!({"words":["savedword"]})),
         ("hyphenation.addException", json!({"word":"sav~edword"})),
         ("spelling.change", json!({"story":a["story"],"start":0,"end":0,"to":"Saved"})),
-        ("edit.replace", json!({"story":a["story"],"find":"review","change":"saved"})),
+        ("edit.replace", json!({"story":a["story"],"text":"review","replacement":"saved","all":true})),
         ("font.replace", json!({"family":"ReviewMissing","toFamily":"Inter"})),
         ("guide.move", json!({"page":guide["page"],"index":guide["index"],"position":45})),
         ("guide.delete", json!({"page":guide["page"],"index":guide["index"]})),

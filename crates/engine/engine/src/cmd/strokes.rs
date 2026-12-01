@@ -92,7 +92,7 @@ mod tests {
         let dark = |x: u32| img.pixel(x, 200)[0] < 100;
         assert!(dark(92) && dark(108), "rails");
         assert!(!dark(100), "the gap");
-        let pdf = s.execute("file.exportPdf", &json!({})).unwrap();
+        let pdf = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(pdf["warnings"].as_array().is_none_or(|w| w.iter().all(|x| !x.as_str().unwrap_or("").contains("striped"))));
         let back = kition_layout_idml::import_idml(&kition_layout_idml::export_idml(&d)).unwrap();
         assert_eq!(back.stroke_styles.len(), 1, "IDML StripedStrokeStyle");

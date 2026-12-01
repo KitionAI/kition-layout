@@ -159,8 +159,8 @@ mod tests {
         s.execute("button.set", &json!({"ids": [id], "action": "lastPage"})).unwrap();
         assert_eq!(s.execute("button.list", &json!({})).unwrap()[0]["action"]["kind"], "goToLastPage");
         let links = |s: &mut Session| {
-            let r = s.execute("file.exportPdf", &json!({})).unwrap();
-            let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+            let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+            let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
             String::from_utf8_lossy(&bytes).matches("/Link").count()
         };
         let with = links(&mut s);
@@ -172,8 +172,8 @@ mod tests {
         s.execute("form.set", &json!({"ids": [t], "kind": "textField", "name": "Your name", "value": "Ada"})).unwrap();
         s.execute("form.set", &json!({"ids": [c], "kind": "checkBox", "value": "On"})).unwrap();
         assert_eq!(s.execute("form.list", &json!({})).unwrap().as_array().unwrap().len(), 2);
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
-        let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
+        let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
+        let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("/AcroForm<</Fields[") && text.contains("/FT/Tx") && text.contains("(Your name)") && text.contains("/AS/On"), "fields");
         assert_eq!(kition_layout_render::pdf_page_count(&bytes), Some(3), "the update still reads");

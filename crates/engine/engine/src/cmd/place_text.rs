@@ -309,7 +309,7 @@ mod place_pdf_tests {
         s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
         let id = s.execute("frame.add", &json!({"rect": [0, 0, 100, 100]})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
-        s.execute("file.exportPdf", &json!({"path": src.to_string_lossy()})).unwrap();
+        crate::cmd::export_to(&mut s, json!({"format": "pdf"}), &src);
         // Place it in a new document.
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("file.place", &json!({"path": src.to_string_lossy(), "x": 100, "y": 100})).unwrap();
@@ -326,7 +326,7 @@ mod place_pdf_tests {
         assert!(img.pixel(250, 150)[0] > 200, "{:?}", img.pixel(250, 150));
         // Exported: still a valid PDF, larger than a page without the placed PDF would be.
         let out = dir.join("out.pdf");
-        s.execute("file.exportPdf", &json!({"path": out.to_string_lossy()})).unwrap();
+        crate::cmd::export_to(&mut s, json!({"format": "pdf"}), &out);
         let bytes = std::fs::read(&out).unwrap();
         let pdf = hayro_syntax::Pdf::new(std::sync::Arc::new(bytes.clone())).expect("valid pdf");
         assert_eq!(pdf.pages().len(), 1);
@@ -358,7 +358,7 @@ mod place_pdf_tests {
         let p = img.pixel(130, 130);
         assert!(p[2] > 200 && p[0] < 60, "blue square on screen: {p:?}");
         let out = dir.join("out.pdf");
-        s.execute("file.exportPdf", &json!({"path": out.to_string_lossy()})).unwrap();
+        crate::cmd::export_to(&mut s, json!({"format": "pdf"}), &out);
         let bytes = std::fs::read(&out).unwrap();
         hayro_syntax::Pdf::new(std::sync::Arc::new(bytes.clone())).expect("valid pdf");
         let text = String::from_utf8_lossy(&bytes);
@@ -463,7 +463,7 @@ mod pdf_page_tests {
         s.execute("layout.pageSize", &json!({"pages": [2], "width": 300, "height": 150})).unwrap();
         let id = s.execute("frame.add", &json!({"spread": 1, "rect": [0, 0, 300, 150]})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
-        s.execute("file.exportPdf", &json!({"path": src.to_string_lossy()})).unwrap();
+        crate::cmd::export_to(&mut s, json!({"format": "pdf"}), &src);
         s.execute("file.new", &json!({})).unwrap();
         assert!(s.execute("file.place", &json!({"path": src.to_string_lossy(), "pdfPage": 3})).is_err());
         s.execute("file.place", &json!({"path": src.to_string_lossy(), "pdfPage": 2, "x": 100, "y": 100})).unwrap();

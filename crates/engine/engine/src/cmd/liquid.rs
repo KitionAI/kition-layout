@@ -514,11 +514,11 @@ mod tests {
         }
         assert_eq!(d.parents.len(), 3);
         // Exported each with its layout's name.
-        let out = s.execute("file.exportImage", &json!({"format": "png", "pages": [2, 3]})).unwrap();
+        let out = s.execute("file.export", &json!({"format": "png", "pages": [2, 3]})).unwrap();
         assert_eq!(out["files"][0]["layout"], "Square");
         assert_eq!(out["files"][1]["height"], 1920);
         // "Export all sizes": the first page of every layout.
-        let all = s.execute("file.exportImage", &json!({"format": "png", "sizes": true})).unwrap();
+        let all = s.execute("file.export", &json!({"format": "png", "sizes": true})).unwrap();
         let sizes: Vec<_> = all["files"].as_array().unwrap().iter().map(|f| (f["layout"].clone(), f["height"].clone())).collect();
         assert_eq!(sizes, vec![(json!(null), json!(1440)), (json!("Square"), json!(1080)), (json!("Story"), json!(1920))]);
         // Deleting a variant takes its pages and its parent, in one undo step.

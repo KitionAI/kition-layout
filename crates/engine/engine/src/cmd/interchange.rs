@@ -1,21 +1,16 @@
-//! Interchange formats: IDML (InDesign Markup Language) import and export.
+//! Interchange formats: IDML (InDesign Markup Language) import, and the export `file.export` runs.
 
 use kition_layout_doc::Document;
 use serde_json::{Value, json};
 
 use super::file::{base64_decode, base64_encode};
-use super::{CommandSpec, always, bad, cmd, has_doc, str_param};
+use super::{CommandSpec, always, bad, cmd, str_param};
 use crate::{DocState, EngineError, Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![
-        cmd!(query "file.exportIdml", "Export IDML…", [], None,
-            "{path?, embedImages?: true} — writes an IDML package to `path`, or returns {base64} without a path",
-            has_doc, export_idml),
-        cmd!(noundo "file.openIdml", "Open IDML", [], None,
+    vec![cmd!(noundo "file.openIdml", "Open IDML", [], None,
             "{path | base64, name?} — opens an IDML package as a new document (linked images are read next to the file or from its Links/ folder; the fonts in a `Document Fonts` folder beside it load first) → {index, documentFonts, warnings}",
-            always, open_idml),
-    ]
+            always, open_idml)]
 }
 
 pub(super) fn export_idml(s: &mut Session, p: &Value) -> Result<Value> {

@@ -189,7 +189,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 40, "height": 30, "pages": 1, "facingPages": false})).unwrap();
         s.execute("page.background", &json!({"color": "#ff0000"})).unwrap();
-        let out = s.execute("file.exportImage", &json!({"format": "png"})).unwrap();
+        let out = s.execute("file.export", &json!({"format": "png"})).unwrap();
         assert_eq!(out["files"][0]["width"], 40);
         assert!(s.execute("page.background", &json!({"color": "nope"})).is_err());
         assert!(s.execute("page.background", &json!({"color": "#00ff00", "pages": [9]})).is_err());

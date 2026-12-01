@@ -102,7 +102,10 @@ mod tests {
         let b =
             s.execute("frame.add", &json!({"rect": [72, 400, 300, 430], "content": "text", "text": "Lower story", "caret": false})).unwrap()["id"]
                 .clone();
-        let html = |s: &mut Session| s.execute("file.exportHtml", &json!({})).unwrap()["text"].as_str().unwrap().to_string();
+        let html = |s: &mut Session| {
+            String::from_utf8(crate::cmd::base64_decode(s.execute("file.export", &json!({"format": "html"})).unwrap()["data"].as_str().unwrap()))
+                .unwrap()
+        };
         let h = html(&mut s);
         assert!(h.find("Top").unwrap() < h.find("Lower").unwrap(), "page order without articles");
         s.execute("article.new", &json!({"name": "Main", "ids": [b, a]})).unwrap();

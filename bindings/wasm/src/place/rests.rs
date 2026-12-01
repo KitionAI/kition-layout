@@ -157,7 +157,7 @@ fn rules(command: &str, params: &Value) -> Vec<Rule> {
         // A selection is clamped to, and a whole row/column/table spans, the table's lines.
         "table.select" | "table.selectTable" | "table.selectRow" | "table.selectColumn" => vec![rule(On::AddressedTable, &["rows", "columns"], &[])],
         "edit.findObjects" => vec![rule(On::AllItems, &["content", "shape"], &[])],
-        "edit.findNext" => vec![rule(On::StoriesText, &["text"], &[])],
+        "edit.find" => vec![rule(On::StoriesText, &["text"], &[])],
         "footnote.goToReference" => vec![rule(On::SelectedStory, &["text", "inlines"], &[])],
         "endnote.insert" => vec![rule(On::Root, &["spreads"], &[])],
         "change.acceptAll" | "change.rejectAll" | "condition.delete" => vec![rule(On::StoriesText, &["text"], &[])],

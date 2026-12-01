@@ -172,8 +172,8 @@ mod tests {
         assert!(p[0] > 200 && p[1] < 60, "poster: {p:?}");
         // PDF export draws it; interactive PDF embeds the video and plays it in a screen annotation.
         let pdf = |s: &mut Session, media: bool| {
-            let r = s.execute("file.exportPdf", &json!({"media": media})).unwrap();
-            super::super::file::base64_decode(r["base64"].as_str().unwrap())
+            let r = s.execute("file.export", &json!({"format": "pdf", "media": media})).unwrap();
+            super::super::file::base64_decode(r["data"].as_str().unwrap())
         };
         let plain = String::from_utf8_lossy(&pdf(&mut s, false)).to_string();
         assert!(!plain.contains("/Subtype/Screen"));
@@ -188,8 +188,8 @@ mod tests {
         // Still a readable PDF.
         assert_eq!(hayro_syntax::Pdf::new(rich.clone()).expect("valid PDF").pages().len(), 1);
         // EPUB carries the video.
-        let e = s.execute("file.exportEpub", &json!({})).unwrap();
-        let bytes = super::super::file::base64_decode(e["base64"].as_str().unwrap());
+        let e = s.execute("file.export", &json!({"format": "epub"})).unwrap();
+        let bytes = super::super::file::base64_decode(e["data"].as_str().unwrap());
         let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
         let mut read = |name: &str| {
             let mut s = String::new();
@@ -211,6 +211,6 @@ mod tests {
         let b = d.item(kition_layout_doc::ItemId(r["id"].as_u64().unwrap())).unwrap().bounds();
         assert!((b.width() - 144.0).abs() < 1e-6 && (b.height() - 72.0).abs() < 1e-6, "{b:?}");
         // Renders (the placeholder) and exports.
-        assert!(s.execute("file.exportPdf", &json!({})).is_ok());
+        assert!(s.execute("file.export", &json!({"format": "pdf"})).is_ok());
     }
 }

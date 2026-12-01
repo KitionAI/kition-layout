@@ -95,8 +95,8 @@ fn magazine_round_trips_through_idml() {
 fn idml_commands() {
     let mut s = Session::new();
     s.execute("file.newSample", &json!({})).unwrap();
-    let r = s.execute("file.exportIdml", &json!({})).unwrap();
-    let b64 = r["base64"].as_str().unwrap().to_string();
+    let r = s.execute("file.export", &json!({"format": "idml"})).unwrap();
+    let b64 = r["data"].as_str().unwrap().to_string();
     let r = s.execute("file.openIdml", &json!({"base64": b64, "name": "copy.idml"})).unwrap();
     let i = r["index"].as_u64().unwrap() as usize;
     assert_eq!(s.doc().unwrap().doc.title, "copy");
@@ -109,7 +109,7 @@ fn idml_commands() {
     let dir = std::env::temp_dir().join(format!("dc-idml-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("mag.idml").to_string_lossy().to_string();
-    let r = s.execute("file.exportIdml", &json!({"path": p})).unwrap();
+    let r = crate::cmd::export_to(&mut s, json!({"format": "idml"}), std::path::Path::new(&p));
     assert!(r["bytes"].as_u64().unwrap() > 1000);
     s.execute("file.open", &json!({"path": p})).unwrap();
     assert_eq!(s.doc().unwrap().doc.title, "mag");

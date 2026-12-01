@@ -392,7 +392,7 @@ mod file_tests {
         s.execute("file.saveAs", &json!({"path": a.to_string_lossy()})).unwrap();
         s.execute("frame.add", &json!({"rect": [10, 10, 100, 100]})).unwrap();
         // A copy keeps the document unsaved and on its own file.
-        s.execute("file.saveACopy", &json!({"path": copy.to_string_lossy()})).unwrap();
+        s.execute("file.saveCopy", &json!({"path": copy.to_string_lossy()})).unwrap();
         assert!(copy.exists());
         assert!(s.doc().unwrap().is_dirty());
         assert_eq!(s.doc().unwrap().path.as_deref(), Some(a.to_string_lossy().as_ref()));

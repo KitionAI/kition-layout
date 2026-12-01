@@ -175,7 +175,9 @@ mod tests {
         // Every byte still has a glyph (caret positions survive).
         let cs = s.cache.get(&s.doc().unwrap().doc, sid, None);
         assert!(cs.frames[0].lines[0].glyphs.iter().any(|g| g.byte >= eu && !g.visible));
-        let html = s.execute("file.exportHtml", &json!({})).unwrap()["text"].as_str().unwrap().to_string();
+        let html =
+            String::from_utf8(crate::cmd::base64_decode(s.execute("file.export", &json!({"format": "html"})).unwrap()["data"].as_str().unwrap()))
+                .unwrap();
         assert!(html.contains("$10") && !html.contains("€9"), "hidden text isn't exported");
         let back = kition_layout_idml::import_idml(&kition_layout_idml::export_idml(&s.doc().unwrap().doc)).unwrap();
         assert_eq!(back.conditions, s.doc().unwrap().doc.conditions, "IDML Condition");
