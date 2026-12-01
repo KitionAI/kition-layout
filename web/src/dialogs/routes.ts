@@ -9,7 +9,7 @@ import { hiddenReason } from '../menus/hidden.ts'
  */
 
 /** The purpose-built dialogs, and `params`, the generic one drawn from a command's parameters. */
-export type DialogKind = 'documentSetup' | 'marginsColumns' | 'insertPages' | 'movePages' | 'deletePages' | 'textFrameOptions' | 'insertTable' | 'findChange' | 'preflight' | 'spelling' | 'parentOptions' | 'parentDelete' | 'params'
+export type DialogKind = 'documentSetup' | 'marginsColumns' | 'insertPages' | 'movePages' | 'deletePages' | 'textFrameOptions' | 'insertTable' | 'preflight' | 'spelling' | 'parentOptions' | 'parentDelete' | 'params'
 
 /** Commands with a dialog of their own. */
 export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
@@ -20,8 +20,6 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   'layout.pages.delete': 'deletePages',
   'object.textFrameOptions': 'textFrameOptions',
   'table.insert': 'insertTable',
-  'edit.find': 'findChange',
-  'edit.replace': 'findChange',
   // Their results show in a dialog that stays open.
   'preflight.run': 'preflight',
   'spelling.check': 'spelling',
@@ -29,6 +27,12 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
   'layout.parents.set': 'parentOptions',
   'layout.parents.delete': 'parentDelete',
 }
+
+/**
+ * Commands whose dialog is the editor frame's (KitCommon 1.0): run without parameters they open the
+ * export dialog, the properties dialog, the find bar (with its Replace row); the frame asks for them.
+ */
+export const FRAME_DIALOGS: ReadonlySet<string> = new Set(['file.export', 'file.properties', 'edit.find', 'edit.replace'])
 
 /** Commands the generic dialog asks before they run. */
 export const GENERIC: ReadonlySet<string> = new Set([

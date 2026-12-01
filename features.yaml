@@ -174,7 +174,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [file.new, file.newSample, file.presets, file.open, file.openBytes, file.save, file.saveAs, file.saveACopy, file.revert, file.serialize, file.close, file.activate, template.list, file.applyTemplate, file.preferences, file.inspect, file.list, file.history]
+    commands: [file.new, file.newSample, file.presets, file.open, file.openBytes, file.save, file.saveAs, file.saveCopy, file.properties, file.revert, file.serialize, file.close, file.activate, template.list, file.applyTemplate, file.preferences, file.inspect, file.list, file.history]
     paths: [crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/package.rs, crates/engine/engine/src/cmd/templates.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -184,10 +184,10 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.exportBytes, file.exportIdml, file.openIdml, file.exportPdf, file.exportEpub, file.exportFixedEpub, file.printBooklet, file.exportHtml, file.exportText, file.exportImage, file.exportXml, file.importXml, file.package, file.printers, file.print]
-    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, web/src/dialogs/Export.tsx, web/src/exporting.ts, web/tests/export.mjs]
+    commands: [file.export, file.openIdml, file.printBooklet, file.exportText, file.exportXml, file.importXml, file.package, file.printers, file.print]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, crates/engine/engine/src/cmd/export_image.rs, web/src/App.tsx, web/src/exporting.ts, web/tests/export.mjs]
     target: "InDesign"
-    gap: "File › Export writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host (cases below); print, booklets, text, XML and package have no case in the editor yet."
+    gap: "File › Export… (the shared export dialog over file.export) writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host (cases below); print, booklets, text, XML and package have no case in the editor yet, and the editor offers no Print… (the engine has no spooler in the page)."
     cases: [regressions/issue-export-through-host, regressions/issue-export-bytes]
     since: "2026-11-17"
   - id: layout.file.place
@@ -409,7 +409,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [note.new, note.edit, note.delete, note.convertToText, note.list, change.track, change.list, change.accept, change.reject, change.acceptAll, change.rejectAll, condition.list, condition.new, condition.options, condition.delete, condition.apply, edit.findObjects, edit.replaceObjects, edit.find, edit.replace, edit.findNext, spelling.check, spelling.setWords, spelling.words, spelling.addWord, spelling.change]
+    commands: [note.new, note.edit, note.delete, note.convertToText, note.list, change.track, change.list, change.accept, change.reject, change.acceptAll, change.rejectAll, condition.list, condition.new, condition.options, condition.delete, condition.apply, edit.findObjects, edit.replaceObjects, edit.find, edit.replace, spelling.check, spelling.setWords, spelling.words, spelling.addWord, spelling.change]
     paths: [crates/engine/engine/src/cmd/changes.rs, crates/engine/engine/src/cmd/conditions.rs, crates/engine/engine/src/cmd/editorial.rs, crates/engine/engine/src/cmd/find.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -484,6 +484,14 @@ features:
     target: "InDesign"
     cases: [layout.table.cells/save-reopen]
     since: "2026-11-17"
+  - id: layout.editor.common
+    title: "The actions every kit shares (KitCommon 1.0): File › Export… and the top bar's export button open the shared export dialog over file.export; File has the shared rows in their order with Layout's own in the fourth group; Find… and Replace… are the frame's find bar over edit.find and edit.replace (Edit › Find/Change… keeps GREP, the scope and formatting); Properties… shows the layout's facts and its title; the zoom control is the status bar's"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/exporting.ts, web/src/main.tsx, web/src/menus/**, web/src/dialogs/DialogHost.tsx, web/src/dialogs/routes.ts, web/tests/common.mjs, kit.json, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/find.rs, crates/engine/engine/src/cmd/file.rs]
+    cases: [layout.editor.common/editor]
+    since: "2026-12-01"
   - id: layout.editor.display-modes
     title: "Layout opens in Menus with Home commands in a panel and drawing tools on the rail. Classic fits the ribbon to the editor width. Escape cancels paths and selections."
     dimension: [function]
@@ -506,8 +514,8 @@ features:
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/canvasInput.tsx, web/src/cursors.ts, web/src/view.ts, web/src/ZoomEntry.tsx, web/src/App.tsx, web/src/menus/catalog.ts, web/tests/keys.mjs, web/src/view.test.mjs, crates/engine/engine/src/replica.rs, crates/engine/tools/src/text.rs, bindings/wasm/src/lib.rs]
-    gap: "Kit-editor gives the engine's tools no idle keys, no Space or Ctrl, no modifier change mid-drag, a fast wheel zoom and no typed zoom: the editor shims them with its own listeners until kition-sdk does. The Zoom tool's drag is a marquee (no scrubby zoom), Power Zoom and Cmd+Space are not done."
+    paths: [web/src/canvasInput.tsx, web/src/cursors.ts, web/src/view.ts, web/src/App.tsx, web/src/menus/catalog.ts, web/tests/keys.mjs, web/src/view.test.mjs, crates/engine/engine/src/replica.rs, crates/engine/tools/src/text.rs, bindings/wasm/src/lib.rs]
+    gap: "Kit-editor gives the engine's tools no idle keys, no Space or Ctrl, no modifier change mid-drag and a fast wheel zoom: the editor shims them with its own listeners until kition-sdk does. The Zoom tool's drag is a marquee (no scrubby zoom), Power Zoom and Cmd+Space are not done."
     cases: [layout.ui.keys-and-view/keys, layout.ui.keys-and-view/view-geometry, layout.ui.keys-and-view/engine-keys, regressions/issue-keyboard-home-after-dialogs, regressions/issue-swipe-and-flyout, regressions/issue-redo-after-undo, regressions/issue-keyboard-home-after-open, regressions/issue-show-all-key]
     since: "2026-11-25"
   - id: layout.ui.context-clipboard
@@ -572,7 +580,7 @@ features:
     dimension: [function]
     priority: P0
     status: has
-    commands: [path.appendAnchor, path.close, path.addAnchor, path.deleteAnchor, path.moveAnchors, path.convertAnchor, select.set, file.exportBytes, preflight.run, spelling.check, spelling.change, spelling.addWord, linkedFile.update, linkedFile.embed, object.primaryTextFrame]
+    commands: [path.appendAnchor, path.close, path.addAnchor, path.deleteAnchor, path.moveAnchors, path.convertAnchor, select.set, file.export, preflight.run, spelling.check, spelling.change, spelling.addWord, linkedFile.update, linkedFile.embed, object.primaryTextFrame]
     paths: [crates/engine/tools/src/pen.rs, crates/engine/tools/src/select.rs, crates/engine/tools/src/anchors.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_paths.rs, crates/engine/engine/src/tooling.rs, crates/engine/engine/src/cmd/object.rs, crates/engine/engine/src/cmd/anchors.rs, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/mod.rs, crates/engine/engine/src/cmd/preflight.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/tests_paths.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/readback.rs, web/src/errors.ts, web/src/errorWords.ts, web/src/output.ts, web/src/cursors.ts, web/src/exporting.ts, web/src/dialogs/Export.tsx, web/src/dialogs/OutputDialogs.tsx, web/src/dialogs/PageDialogs.tsx, web/src/dialogs/pages.ts, web/src/panels/Links.tsx, web/tests/paths.mjs, web/tests/output.mjs, web/src/output.test.mjs]
     gap: "The Pen does not show a curved segment while a smooth point is dragged out; Direct Selection's Shift does not constrain an anchor drag to 45 degrees. No PDF export presets (the engine has none), no compression or flattener settings beyond JPEG on or off. Preflight has no profiles; Check Spelling's Skip and Ignore All last for the session only, and Change keeps the word's own case as typed. On the web the engine never sees a linked file change (Update shows only where it does: the desktop and headless kits). A primary text frame is a frame per page threaded into the primary story; Smart Text Reflow then removes empty pages at the end (the engine always does), so the page count follows the text. A command whose title has no Chinese name is named in English in a generic error."
     cases: [layout.ui.paths-and-output/paths, layout.ui.paths-and-output/output, layout.ui.paths-and-output/output-rules, layout.ui.paths-and-output/engine-paths, layout.ui.paths-and-output/tool-paths, layout.ui.paths-and-output/binding-paths, regressions/issue-spelling-cjk, regressions/issue-pen-curve, regressions/issue-pen-shift, regressions/issue-spelling-memory, regressions/issue-closed-append, regressions/issue-spelling-teh]

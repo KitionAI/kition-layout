@@ -172,8 +172,8 @@ const SECTIONS = {
       const closed = (testId) => until(async () => (await kit.getByTestId(testId).count()) === 0)
       const cancel = (testId) => kit.getByTestId(testId).getByRole('button', { name: '取消', exact: true }).click()
       const kinds = [
-        ['Document Setup', 'layout-setup-dialog', () => menu('File', 'layout-menu-document-setup'), { ok: () => kit.getByTestId('layout-setup-ok').click() }],
-        ['Export', 'layout-export-dialog', () => menu('File', 'layout-menu-export'), { ok: async () => { await kit.getByTestId('layout-export-format').selectOption('pdf'); await kit.getByTestId('layout-export-ok').click() } }],
+        ['Document Setup', 'layout-setup-dialog', () => menu('File', 'layout-control-file.documentSetup'), { ok: () => kit.getByTestId('layout-setup-ok').click() }],
+        ['Export', 'layout-export-dialog', () => menu('File', 'layout-cmd-file.export'), { ok: async () => { await kit.getByTestId('layout-export-dialog-format-pdf').click(); await kit.getByTestId('layout-export-dialog-export').click() } }],
         ['Margins and Columns', 'layout-dialog', () => menu('Layout', 'layout-cmd-layout.marginsAndColumns'), { ok: () => kit.getByTestId('layout-dialog-ok').click() }],
         ['Check Spelling', 'layout-spelling', () => menu('Edit', 'sub:拼写检查', 'layout-cmd-spelling.check'), { close: () => kit.getByTestId('layout-spelling-close').click() }],
         ['Preflight', 'layout-preflight', () => menu('File', 'layout-cmd-preflight.run'), { close: () => kit.getByTestId('layout-preflight-done').click() }],
@@ -446,7 +446,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, details, menu } = w
     try {
-      await menu('File', 'layout-menu-new')
+      await menu('File', 'layout-control-file.new')
       await until(async () => (await kit.getByTestId('layout-new-name').count()) === 1)
       const field = async (testId, value) => {
         const box = kit.getByTestId(testId)
@@ -1034,7 +1034,7 @@ const SECTIONS = {
       const windows = [
         ['Preflight', 'layout-preflight', () => menu('File', 'layout-cmd-preflight.run')],
         ['Check Spelling', 'layout-spelling', () => menu('Edit', 'sub:拼写检查', 'layout-cmd-spelling.check')],
-        ['Find/Change', 'layout-find-dialog', () => menu('Edit', 'layout-cmd-edit.find')],
+        ['Find/Change', 'layout-find-dialog', () => menu('Edit', 'layout-control-edit.findChange')],
       ]
       for (const [name, testId, show] of windows) {
         await show()

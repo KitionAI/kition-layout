@@ -124,7 +124,7 @@ try {
   step('its values run', (await itemOf(frame.id)).corner?.shape === 'rounded' && (await itemOf(frame.id)).corner?.size === 9, JSON.stringify((await itemOf(frame.id)).corner))
 
   // Find/Change, open beside the layout: Change All.
-  await menu('Edit', 'layout-cmd-edit.find')
+  await menu('Edit', 'layout-control-edit.findChange')
   await kit.getByTestId('layout-find-text').fill('Kition')
   await kit.getByTestId('layout-find-change-text').fill('Layout')
   await kit.getByTestId('layout-find-change-all').click()
@@ -194,7 +194,7 @@ try {
 
   // File › New…: an A4 layout in millimetres, four margins of its own, written beside the document.
   await kit.getByTestId('layout-menu-File').click()
-  await kit.getByTestId('layout-menu-new').click()
+  await kit.getByTestId('layout-control-file.new').click()
   step('File › New… opens New Document in millimetres', (await kit.getByTestId('layout-new-unit').inputValue()) === 'mm' && (await kit.getByTestId('layout-new-width').inputValue()) === '210')
   await kit.getByTestId('layout-new-name').fill('Brochure')
   await kit.getByTestId('layout-new-margins-link').uncheck()

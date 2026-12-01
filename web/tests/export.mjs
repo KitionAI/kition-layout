@@ -51,14 +51,18 @@ try {
   const text = (name, from, to) =>
     page.evaluate(([file, a, b]) => new TextDecoder().decode(new Uint8Array(window.devHost.files.get(file)?.bytes ?? new ArrayBuffer(0)).slice(a, b)), [name, from, to])
   const toast = () => kit.locator('.kui-toast').last().textContent({ timeout: 300 }).catch(() => '')
-  const exportAs = async (format, range) => {
+  // File › Export… opens the shared export dialog (KitCommon CM-F7): a format, a scope, Export.
+  const dialog = kit.getByTestId('layout-export-dialog')
+  const exportAs = async (format, scope) => {
+    // The last export's dialog closes once the host wrote its file.
+    await dialog.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => undefined)
     await kit.getByTestId('layout-menu-File').click()
-    await kit.getByTestId('layout-menu-export').click()
-    await kit.getByTestId('layout-export-format').selectOption(format)
-    if (range) await kit.getByTestId('layout-export-range').selectOption(range)
-    await kit.getByTestId('layout-export-ok').click()
+    await kit.getByTestId('layout-cmd-file.export').click()
+    await dialog.waitFor({ state: 'visible', timeout: 10000 })
+    await kit.getByTestId(`layout-export-dialog-format-${format}`).click()
+    if (scope) await kit.getByTestId(`layout-export-dialog-scope-${scope}`).click()
+    await kit.getByTestId('layout-export-dialog-export').click()
   }
-
   await exportAs('idml')
   await until(async () => (await size('Sample.idml')) > 0)
   step('exports IDML through the host', (await text('Sample.idml', 0, 4)) === 'PK\x03\x04', `${await size('Sample.idml')} bytes`)
@@ -79,10 +83,10 @@ try {
   await exportAs('html')
   await until(async () => (await size('Sample.html')) > 0)
   step('HTML still exports', (await text('Sample.html', 0, 2)) === '<!')
-  await exportAs('png', 'all')
+  await exportAs('png', 'allPictures')
   await until(async () => (await size('Sample-2.png')) > 0)
   step('PNG still exports every page, numbered', (await text('Sample-1.png', 1, 4)) === 'PNG' && (await size('Sample-2.png')) > 0)
-  await exportAs('jpeg', 'current')
+  await exportAs('jpg', 'current')
   await until(async () => (await size('Sample.jpg')) > 0)
   step('JPEG still exports the page in view', (await size('Sample.jpg')) > 0)
 
@@ -96,11 +100,14 @@ try {
     window.refuseWrites = /\.epub$/
   })
   await exportAs('epub')
-  await until(async () => (await toast()).includes('read-only'))
-  step("shows the host's error when it does not write the file", (await toast()).includes('read-only') && !(await toast()).includes('已导出'), await toast())
-  step('the dialog stays open after a refusal', await kit.getByTestId('layout-export-dialog').isVisible())
+  // The failure stays in the dialog with its values (KitCommon CM-F12); no notice says it exported.
+  const refusal = async () => (await kit.getByTestId('layout-export-dialog-error').textContent().catch(() => '')) ?? ''
+  await until(async () => (await refusal()).includes('read-only'))
+  const notices = (await kit.locator('.kui-toast').allTextContents()).join(' | ')
+  step("shows the host's error when it does not write the file", (await refusal()).includes('read-only') && !notices.includes('Sample 2.epub'), `${await refusal()} / ${notices}`)
+  step('the dialog stays open after a refusal', await dialog.isVisible())
   step('nothing is written after a refusal', (await size('Sample 2.epub')) === 0)
-  await kit.getByTestId('layout-export-dialog').getByRole('button', { name: '取消' }).click()
+  await kit.getByTestId('layout-export-dialog-cancel').click()
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

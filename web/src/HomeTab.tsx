@@ -1,4 +1,4 @@
-import { ListIcon, ListOrderedIcon, BringToFrontIcon as BringToFront, DownloadIcon as Download, FilePlusCornerIcon as FilePlus2, FrameIcon as Frame, GroupIcon as Group, ImagePlusIcon as ImagePlus, LayoutTemplateIcon as LayoutTemplate, PilcrowIcon as Pilcrow, SendToBackIcon as SendToBack, Settings2Icon as Settings2, TypeIcon as Type, UngroupIcon as Ungroup } from '@kition/tessera/icons/react'
+import { ListIcon, ListOrderedIcon, BringToFrontIcon as BringToFront, FilePlusCornerIcon as FilePlus2, FrameIcon as Frame, GroupIcon as Group, ImagePlusIcon as ImagePlus, LayoutTemplateIcon as LayoutTemplate, PilcrowIcon as Pilcrow, SendToBackIcon as SendToBack, Settings2Icon as Settings2, TypeIcon as Type, UngroupIcon as Ungroup } from '@kition/tessera/icons/react'
 import { CommandButton, MenuItem, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, ToolButton, base64, toolIcon, useFrameMode, useHostPick, useKitEditor, useKitTools } from '@kition/sdk/editor'
 import type { DocumentInfo } from './layout'
 import type { ListKind } from './lists'
@@ -51,7 +51,7 @@ export function usePlaceImage() {
   return { can, place }
 }
 
-export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'documentSetup' | 'export' | 'templates') => void; onCommand: (command: string) => void; onList: (kind: ListKind) => void }) {
+export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'documentSetup' | 'templates') => void; onCommand: (command: string) => void; onList: (kind: ListKind) => void }) {
   const { run, enabled, phrase: p, t, session } = useKitEditor()
   const info = session.state as DocumentInfo | null
   const { can, place } = usePlaceImage()
@@ -105,8 +105,8 @@ export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'd
         </RibbonStack>
       </RibbonGroup>
 
-      <RibbonGroup label={t('home.output')} icon={Download}>
-        <RibbonButton icon={Download} label={t('exportMenu')} size="large" onClick={() => onDialog('export')} data-testid="layout-home-export" />
+      {/* Export… is the editor frame's (its button in the top bar, File › Export…, KitCommon CM-F9). */}
+      <RibbonGroup label={t('home.templates')} icon={LayoutTemplate}>
         <RibbonButton icon={LayoutTemplate} label={t('templatesMenu')} onClick={() => onDialog('templates')} data-testid="layout-home-templates" />
       </RibbonGroup>
     </>

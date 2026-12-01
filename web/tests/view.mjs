@@ -210,7 +210,7 @@ try {
   const field = (id) => kit.getByTestId(id).locator('input').first()
   step('the panel reads an A4 page as 210 × 297 mm', await until(async () => Number.parseFloat(await field('layout-w').inputValue()) === 210 && Number.parseFloat(await field('layout-h').inputValue()) === 297), `${await field('layout-w').inputValue().catch(() => '?')} × ${await field('layout-h').inputValue().catch(() => '?')}`)
   await kit.getByTestId('layout-menu-File').click()
-  await kit.getByTestId('layout-menu-document-setup').click()
+  await kit.getByTestId('layout-control-file.documentSetup').click()
   const setupW = kit.getByTestId('layout-setup-width').locator('input').first()
   const setupH = kit.getByTestId('layout-setup-height').locator('input').first()
   step('Document Setup reads it as 210 × 297 mm', await until(async () => Number.parseFloat(await setupW.inputValue()) === 210 && Number.parseFloat(await setupH.inputValue()) === 297))

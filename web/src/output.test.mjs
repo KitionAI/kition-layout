@@ -10,7 +10,6 @@ import assert from 'node:assert/strict'
 import { errorText, parseEngineError, reasonOf } from './errors.ts'
 import { REASONS, refusalReason } from './menus/context.ts'
 import { PREFLIGHT_KINDS, changeAllSteps, indexAfterRemoving, issueText, occurrenceKeys, shownWords, spellingMemory } from './output.ts'
-import { DEFAULT_PDF, bytesRequest, pdfParams } from './exporting.ts'
 import { addPrimaryTextFrames, marginBox } from './dialogs/pages.ts'
 import { DRAWN_CURSORS, drawnCursor } from './cursors.ts'
 import { thumbnailType } from './images.ts'
@@ -33,7 +32,7 @@ const words = (locale) => (key, values = {}) => {
   return text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? `{${name}}`))
 }
 const zh = words('zh-CN')
-const zhWords = { t: zh, title: (command) => ({ 'file.exportPdf': '导出 PDF', 'arrange.group': '编组', 'object.lock': '锁定', 'frame.add': '创建框架', 'edit.paste': '粘贴' })[command] ?? command, reasons: REASONS }
+const zhWords = { t: zh, title: (command) => ({ 'file.export': '导出 PDF', 'arrange.group': '编组', 'object.lock': '锁定', 'frame.add': '创建框架', 'edit.paste': '粘贴' })[command] ?? command, reasons: REASONS }
 /** Latin letters in a run of three or more: English words. */
 const english = /[A-Za-z]{3,}/
 
@@ -53,14 +52,14 @@ test('engine errors are read by their kind, command and refusal code', () => {
 
 test('no engine error reaches the person in English', () => {
   const errors = [
-    'invalid parameters for `file.exportPdf`: bad `pages`: 9-12 [refusal:badPageRange]',
-    'invalid parameters for `file.exportPdf`: unknown standard `x9` (none, x4, a2b)',
+    'invalid parameters for `file.export`: bad `pages`: 9-12 [refusal:badPageRange]',
+    'invalid parameters for `file.export`: unknown standard `x9` (none, x4, a2b)',
     'invalid parameters for `arrange.group`: select at least two objects [refusal:needTwo]',
     'command `edit.paste` is not available right now: clipboard is empty [refusal:needClipboard]',
     'command `object.lock` is not available right now: select something',
     'unknown command `no.such`',
     'no active document',
-    'internal error in `file.exportPdf` (the document was kept as it was): index out of bounds',
+    'internal error in `file.export` (the document was kept as it was): index out of bounds',
     'PDF writer error: Pdf(VersionMismatch(Pdf17))',
     '`frame.add` has no parameter `rekt`',
   ]
@@ -137,19 +136,6 @@ test('Skip and Ignore All are kept per open document, Skip by occurrence', () =>
   assert.equal(spellingMemory(b).skipped.size, 0)
 })
 
-test('the PDF options send only what the exporter reads, and nothing by default', () => {
-  assert.deepEqual(pdfParams(DEFAULT_PDF), {})
-  assert.deepEqual(pdfParams({ ...DEFAULT_PDF, spreads: true, cropMarks: true, pageInfo: true, standard: 'x4', compressImages: true, tagged: true }), {
-    spreads: true,
-    marks: { crop: true, bleed: false, pageInfo: true },
-    standard: 'x4',
-    compressImages: true,
-    tagged: true,
-  })
-  assert.deepEqual(bytesRequest('pdf', { pages: '1', bleed: true, pdf: { ...DEFAULT_PDF, bleedMarks: true } }).params, { format: 'pdf', pages: '1', bleed: true, marks: { crop: false, bleed: true, pageInfo: false } })
-  assert.deepEqual(bytesRequest('png', { bleed: true, pdf: { ...DEFAULT_PDF, spreads: true } }).params, { format: 'png' }, 'only PDF takes them')
-})
-
 test('a primary text frame fills the margins, the inside one by the spine', () => {
   const margins = { top: 10, bottom: 20, inside: 30, outside: 40 }
   assert.deepEqual(marginBox({ bounds: [0, 0, 600, 800], side: 'right', margins }), [30, 10, 560, 780])
@@ -212,12 +198,12 @@ test('the engine gives refusals codes, preflight its details and spelling its fr
         return error
       }
     }
-    assert.equal(refusalReason(refusal('file.exportBytes', { format: 'pdf', pages: '9-12' })), 'badPageRange')
+    assert.equal(refusalReason(refusal('file.export', { format: 'pdf', pages: '9-12' })), 'badPageRange')
     run('select.set', { ids: [frame.id] })
     assert.equal(refusalReason(refusal('arrange.group', {})), 'needTwo')
     assert.equal(refusalReason(refusal('object.distribute', { axis: 'horizontal' })), 'needThree')
     // The PDF options the dialog sends are taken.
-    const pdf = run('file.exportBytes', { format: 'pdf', spreads: true, marks: { crop: true, bleed: true, pageInfo: true }, standard: 'x4', compressImages: true, tagged: true })
+    const pdf = run('file.export', { format: 'pdf', spreads: true, cropMarks: true, bleedMarks: true, pageInfo: true, standard: 'x4', compressImages: true, tagged: true })
     assert.ok(atob(pdf.data).startsWith('%PDF-1.6'), 'PDF/X-4 is PDF 1.6')
     const check = run('preflight.run')
     const overset = check.issues.find((issue) => issue.kind === 'overset')

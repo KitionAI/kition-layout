@@ -1,5 +1,5 @@
 import { useEffect, type KeyboardEvent } from 'react'
-import { catalogTabs, shortcutMatches, useKitEditor, type FrameTab, type KitCommand, type MenuAction, type Phrases } from '@kition/sdk/editor'
+import { catalogTabs, shortcutMatches, useKitEditor, type FrameTab, type KitCommand, type Phrases } from '@kition/sdk/editor'
 import type { DocumentInfo } from '../layout'
 import { asks } from '../dialogs/routes'
 import { VARIANT, VARIANT_KEYS, engineCommandOf, layoutMenus } from './catalog'
@@ -14,11 +14,12 @@ const VIEW_MENUS = ['View', 'Help']
 /**
  * Layout's menus as the editor frame's tabs: the catalog's rows for this engine, an engine row
  * running through the dialog host (`onCommand`: a row that asks opens its dialog, a variant runs
- * with its values), a `kit:` row through `onKitCommand`, and the editor's own actions at the top
- * of a menu (`before`).
+ * with its values), a `kit:` row through `onKitCommand`; `labels` names the rows of shared actions
+ * (Find…, Cut) with the shared strings.
  */
-export function layoutMenuTabs({ commands, phrase, before, onCommand, onKitCommand, checked }: { commands: readonly KitCommand[]; phrase: Phrases; before: Readonly<Record<string, readonly MenuAction[]>>; onCommand: (command: string) => void; onKitCommand: (command: string) => void; checked?: (command: string) => boolean | undefined }): FrameTab[] {
-  return catalogTabs(layoutMenus(commands, asks), { phrase, view: VIEW_MENUS, before, onCommand, onKitCommand, checked })
+export function layoutMenuTabs({ commands, phrase, labels = {}, onCommand, onKitCommand, checked }: { commands: readonly KitCommand[]; phrase: Phrases; labels?: Readonly<Record<string, string>>; onCommand: (command: string) => void; onKitCommand: (command: string) => void; checked?: (command: string) => boolean | undefined }): FrameTab[] {
+  const rows = layoutMenus(commands, asks).map((row) => (labels[row.command] ? { ...row, label: labels[row.command] } : row))
+  return catalogTabs(rows, { phrase, view: VIEW_MENUS, onCommand, onKitCommand, checked })
 }
 
 /**
@@ -92,11 +93,10 @@ export function menuKey(event: KeyboardEvent<HTMLDivElement>, { commands, enable
     if (enabled(variant[1])) dialogs.invoke(variant[1])
     return true
   }
-  const asking = commands.find((command) => command.shortcut && !command.id.includes(VARIANT) && shortcutMatches(command.shortcut, event, undefined, true) && (dialogs.asks(command.id) || INVOKED.includes(command.id)))
+  const asking = commands.find((command) => command.shortcut && !command.id.includes(VARIANT) && shortcutMatches(command.shortcut, event, undefined, true) && dialogs.asks(command.id))
   if (!asking) return false
   if (!enabled(asking.id)) return true
-  if (INVOKED.includes(asking.id)) dialogs.invoke(asking.id)
-  else dialogs.open(asking.id)
+  dialogs.open(asking.id)
   return true
 }
 
@@ -119,9 +119,6 @@ export function catchUpKey(event: KeyboardEvent<HTMLDivElement>, { commands, ena
   void runWhenEnabled(command.id)
   return true
 }
-
-/** Commands whose key runs as their menu row does (Find Next runs the last search, or opens Find/Change). */
-const INVOKED = ['edit.findNext']
 
 /** The `kit:` rows' keys: Place…, Go to Page…, Preferences… and the view options' (Cmd+R the rulers, Cmd+; the guides…). */
 const KIT_KEYS: ReadonlyArray<readonly [string, string]> = [

@@ -1,45 +1,57 @@
 /**
- * Export's file handling, apart from the dialog: what the engine is asked for, the names of the
- * files beside the document, and writing them through the host (`host/write`, mode `export`,
- * which Kition allows only for the extensions `kit.json` `exports` declares). Nothing here reaches
- * the engine or the host, so it is tested on its own (`node --test src/exporting.test.mjs`).
+ * Export, the kit's part of the shared export dialog (KitCommon CM-F): what `file.export` is
+ * asked for, and the files its answer holds, named beside the document as Layout names them (a
+ * picture per page numbered, an alternate layout's pages with its name). The dialog, the host's
+ * write and the notice are the SDK's. Nothing here reaches the engine or the host, so it is tested
+ * on its own (`node --test src/exporting.test.mjs`).
  */
 
-export const FORMATS = ['png', 'jpeg', 'pdf', 'idml', 'epub', 'html'] as const
+/** The formats, as `kit.json` `exports[].extension` declares them. */
+export const FORMATS = ['pdf', 'png', 'jpg', 'html', 'idml', 'epub'] as const
 export type Format = (typeof FORMATS)[number]
 
-/** Each format's file extension, as `kit.json` `exports[].extension` declares it. */
-export const EXTENSION: Record<Format, string> = { png: 'png', jpeg: 'jpg', pdf: 'pdf', idml: 'idml', epub: 'epub', html: 'html' }
+/** Each format's file extension. */
+export const EXTENSION: Record<Format, string> = { pdf: 'pdf', png: 'png', jpg: 'jpg', html: 'html', idml: 'idml', epub: 'epub' }
 
-/** PDF/X-4 and PDF/A-2b, or none: the standards the engine's PDF export writes. */
-export const PDF_STANDARDS = ['none', 'x4', 'a2b'] as const
-export type PdfStandard = (typeof PDF_STANDARDS)[number]
-
-/**
- * The PDF options the engine's export takes besides pages and bleed: each spread on
- * one sheet, printer's marks (crop, bleed, page information), a standard, images compressed as
- * JPEG, a tagged (accessible) file. Nothing the exporter ignores.
- */
-export type PdfOptions = { spreads: boolean; cropMarks: boolean; bleedMarks: boolean; pageInfo: boolean; standard: PdfStandard; compressImages: boolean; tagged: boolean }
-
-export const DEFAULT_PDF: PdfOptions = { spreads: false, cropMarks: false, bleedMarks: false, pageInfo: false, standard: 'none', compressImages: false, tagged: false }
-
-/** The engine's PDF parameters for `options`: only those that differ from the engine's defaults. */
-export function pdfParams(options: PdfOptions): Record<string, unknown> {
-  const params: Record<string, unknown> = {}
-  if (options.spreads) params.spreads = true
-  if (options.cropMarks || options.bleedMarks || options.pageInfo) params.marks = { crop: options.cropMarks, bleed: options.bleedMarks, pageInfo: options.pageInfo }
-  if (options.standard !== 'none') params.standard = options.standard
-  if (options.compressImages) params.compressImages = true
-  if (options.tagged) params.tagged = true
-  return params
+/** The formats each of `file.export`'s format parameters applies to (its schema's `Formats:`). */
+const APPLIES: Readonly<Record<string, readonly Format[]>> = {
+  pages: ['pdf', 'png', 'jpg'],
+  sizes: ['png', 'jpg'],
+  dpi: ['png', 'jpg'],
+  quality: ['jpg'],
+  background: ['png', 'jpg'],
+  bleed: ['pdf', 'png', 'jpg'],
+  spreads: ['pdf'],
+  cropMarks: ['pdf'],
+  bleedMarks: ['pdf'],
+  pageInfo: ['pdf'],
+  standard: ['pdf'],
+  compressImages: ['pdf'],
+  tagged: ['pdf'],
+  title: ['pdf', 'epub', 'html'],
+  author: ['pdf', 'epub'],
+  language: ['epub', 'html'],
+  cover: ['epub'],
+  fixedLayout: ['epub'],
+  embedImages: ['idml'],
 }
 
-/** A one-file export: `file.exportBytes` answers the file as base64 in `data`. */
-export function bytesRequest(format: Format, options: { pages?: string; bleed: boolean; pdf?: PdfOptions }): { command: string; params: Record<string, unknown> } {
-  const params: Record<string, unknown> = { format: EXTENSION[format] }
-  if (format === 'pdf') Object.assign(params, options.pages ? { pages: options.pages } : {}, { bleed: options.bleed }, options.pdf ? pdfParams(options.pdf) : {})
-  return { command: 'file.exportBytes', params }
+/**
+ * The call for the dialog's values: `file.export` with the format and only the parameters that
+ * apply to it, never a path (the host writes the file). JPEG has no transparency: a transparent
+ * background left from PNG is the paper.
+ */
+export function exportRequest(values: Record<string, unknown>): { command: string; params: Record<string, unknown> } {
+  const format = String(values.format) as Format
+  const params: Record<string, unknown> = { format }
+  for (const [name, value] of Object.entries(values)) {
+    if (name === 'format' || name === 'path' || value === undefined || value === null || value === '') continue
+    const formats = APPLIES[name]
+    if (formats && !formats.includes(format)) continue
+    if (name === 'background' && value === 'transparent' && format === 'jpg') continue
+    params[name] = value
+  }
+  return { command: 'file.export', params }
 }
 
 export function decodeBase64(base64: string): Uint8Array {
@@ -60,32 +72,30 @@ export function exportStem(name: string): string {
   return name.replace(/\.[^.]+$/, '').trim() || 'Untitled'
 }
 
-/** The folder of the document's workspace path, with its trailing slash ('' at the top). */
-export function exportFolder(path: string): string {
-  return path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : ''
-}
+/** A layout name as part of a file name. */
+const safe = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'size'
 
-/** The new file beside the document: `folder/Name.ext`. */
-export function exportPath(document: { name: string; path: string }, format: Format, suffix = ''): string {
-  return `${exportFolder(document.path)}${exportStem(document.name)}${suffix}.${EXTENSION[format]}`
-}
+/** A picture `file.export` answers: its page (from 1), its alternate layout's name, its bytes in base64. */
+export type Picture = { page: number; layout: string | null; data: string }
 
 /**
- * Writes each file through the host, in order, and answers the paths the host wrote (it may pick
- * an unused name). The host's refusal ends the export with its own error: nothing is reported
- * written that the host did not answer for.
+ * The files of an answer, named after the document (`stem`): one file as `Stem.ext`; pictures of
+ * several pages each with its page (`Stem-2.png`), an alternate layout's with its name
+ * (`Stem-Square.png`, and its page when the layout gives several). `layouts` is how many layouts
+ * the document has (the original and its alternates).
  */
-export async function writeExports(files: ReadonlyArray<{ path: string; bytes: Uint8Array }>, write: (path: string, bytes: Uint8Array) => Promise<string>): Promise<string[]> {
-  const written: string[] = []
-  for (const file of files) {
-    const path = await write(file.path, file.bytes)
-    if (typeof path !== 'string' || !path) throw new Error(`the host did not write ${file.path}`)
-    written.push(path)
+export function exportedFiles(answer: Record<string, unknown>, stem: string, format: Format, layouts: number): Array<{ name: string; bytes: Uint8Array }> {
+  const pictures = Array.isArray(answer.files) ? (answer.files as Picture[]) : []
+  if (pictures.length < 2) {
+    const bytes = bytesOf(answer)
+    if (!bytes) throw new Error(`the ${format} export answered no file`)
+    return [{ name: `${stem}.${EXTENSION[format]}`, bytes }]
   }
-  return written
-}
-
-/** The scale a resolution is of 72 ppi, with at most two decimals (300 ppi is 4.17×, not 4.166666666666667×). */
-export function scaleLabel(ppi: number) {
-  return String(Math.round((ppi / 72) * 100) / 100)
+  const perLayout = (layout: string | null) => pictures.filter((file) => file.layout === layout).length
+  return pictures.map((file) => {
+    const named = layouts > 1 && file.layout != null
+    const numbered = named ? perLayout(file.layout) > 1 : layouts < 2 || perLayout(null) > 1
+    const suffix = `${named ? `-${safe(file.layout ?? '')}` : ''}${numbered ? `-${file.page}` : ''}`
+    return { name: `${stem}${suffix}.${EXTENSION[format]}`, bytes: decodeBase64(file.data) }
+  })
 }

@@ -6,10 +6,14 @@ import {
   KitDocumentCanvas,
   KitEditorProvider,
   createKitStrings,
+  fileTab,
   shortcutMatches,
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type ExportField,
+  type ExportOptions,
+  type FileMenuRow,
   type FrameTab,
   type HostConnection,
   type KitCanvasHandle,
@@ -35,7 +39,7 @@ import { LayoutContextMenu, MenuOpenerProvider, useCanvasContextMenu, type MenuO
 import { LAYOUT_ZOOM_TOOL, useBlinkingCaret, useCanvasWheel, useEngineModifiers, useFocusOnOpen, useKeyboardHome, usePanelEnterReturnsFocus, useToolFlyoutDrag, useViewToolDoubleClicks } from './canvasInput'
 import { useFileDrop, useSystemClipboard } from './clipboard'
 import { VIEW_ACTIONS, VIEW_KEY_ALIASES, viewMove, type ViewAction } from './view'
-import { ZoomEntry } from './ZoomEntry'
+import { exportRequest, exportStem, exportedFiles, type Format } from './exporting'
 import { PlaceCursorBadge } from './PlaceCursorBadge'
 import { escapeAction } from './images'
 import { useCalmValue } from './calm'
@@ -55,6 +59,15 @@ const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 /** The view actions' keys, with their aliases. */
 const VIEW_KEYS: ReadonlyArray<readonly [string, ViewAction]> = [...VIEW_ACTIONS.map(([action, , shortcut]) => [shortcut, action] as const), ...VIEW_KEY_ALIASES]
 const HIDDEN = new Set(HIDDEN_TOOLS)
+/** File's own rows (KitCommon CM-S1, its fourth group), and Edit › Find/Change…. */
+const FILE_NEW = 'kit:file.new'
+const FILE_TEMPLATES = 'kit:file.templates'
+const FILE_SETUP = 'kit:file.documentSetup'
+const FIND_CHANGE = 'kit:edit.findChange'
+/** Layout's facts that the shared strings do not label (`file.properties`). */
+const FACTS = ['spreads', 'pageSize', 'stories']
+/** The menu rows of shared actions, labelled with the shared strings (KitCommon CM-T1). */
+const SHARED_ROWS = (t: (key: string) => string): Readonly<Record<string, string>> => ({ 'edit.find': t('commonFind'), 'edit.replace': t('commonReplace'), 'edit.cut': t('commonCut'), 'edit.copy': t('commonCopy'), 'edit.paste': t('commonPaste'), 'edit.delete': t('commonDelete') })
 /** The tools a double click on their button sets up (the number of sides). */
 const POLYGON_TOOLS = ['tool:polygon', 'tool:polygonFrame']
 
@@ -222,6 +235,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (list) void lists.current(list[0])
     else if (option) setViewOptions(option)
     else if (command === 'kit:file.place') dialogs.current?.place()
+    else if (command === FILE_NEW) showDialog('newDocument')
+    else if (command === FILE_TEMPLATES) showDialog('templates')
+    else if (command === FILE_SETUP) showDialog('documentSetup')
+    else if (command === FIND_CHANGE) showDialog('findChange')
     else if (command === 'kit:layout.goToPage') showDialog('goToPage')
     else if (command === 'kit:edit.preferences') showDialog('preferences')
     else if (command === 'kit:object.effects') {
@@ -333,30 +350,100 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     if (at) canvas.current?.show(at.area)
   }
   const tabs = useMemo<FrameTab[]>(
-    () => [
-      // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
-      { id: 'home', label: t('homeTab'), ribbon: <HomeTab onDialog={showDialog} onCommand={invoke} onList={(kind) => void lists.current(kind)} /> },
-      ...layoutMenuTabs({
-        commands,
-        phrase,
-        onCommand: invoke,
-        onKitCommand: runKit,
-        checked: (command) => viewChecked(command, viewShown.current),
-        // The editor's own dialogs stand for these commands, at the top of File.
-        before: {
-          File: [
-            { label: t('newDocumentMenu'), onSelect: () => showDialog('newDocument'), testId: 'layout-menu-new' },
-            { label: t('templatesMenu'), onSelect: () => showDialog('templates'), testId: 'layout-menu-templates' },
-            { label: t('documentSetupMenu'), onSelect: () => showDialog('documentSetup'), testId: 'layout-menu-document-setup' },
-            { label: t('exportMenu'), onSelect: () => showDialog('export'), testId: 'layout-menu-export' },
-          ],
-        },
-      }),
-    ],
+    () => {
+      const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t) })
+      // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
+      // Layout's own in the fourth group: New…, Templates…, Document Setup…, then the catalog's File
+      // rows (Preflight). Save a Copy… writes a local file, which the host gives the editor no way to.
+      const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
+      const own: FileMenuRow[] = [
+        { label: t('newDocumentMenu'), command: FILE_NEW },
+        { label: t('templatesMenu'), command: FILE_TEMPLATES },
+        { label: t('documentSetupMenu'), command: FILE_SETUP },
+        ...catalogFile.filter((row) => row.command !== '---' && row.command !== 'kit:file.place').map((row) => ({ label: phrase(row.label), command: row.command, shortcut: row.shortcut ?? null })),
+      ]
+      const file = fileTab(editor, { own, onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
+      const rows = (file.menu?.rows ?? []).filter((row) => row.command !== 'file.saveCopy').filter((row, index, all) => row.command !== '---' || (index > 0 && all[index - 1].command !== '---' && index < all.length - 1))
+      return [
+        // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
+        { id: 'home', label: t('homeTab'), ribbon: <HomeTab onDialog={showDialog} onCommand={invoke} onList={(kind) => void lists.current(kind)} /> },
+        ...menus.map((tab) => (tab.id === 'File' ? { ...file, menu: { ...file.menu!, rows } } : tab)),
+      ]
+    },
     // The handlers read `dialogs` when they run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [commands, phrase, t],
+    [commands, phrase, t, editor.byId, editor.host],
   )
+  // File › Export… (KitCommon CM-F): the shared dialog over `file.export`, with Layout's scopes (every
+  // page, every size, the page in view, a range), its option labels, and a run that names a
+  // picture per page as Layout does.
+  const pageNow = useRef({ page: pageInView, pages: state?.pageCount ?? 1, layouts: state?.layouts.length ?? 1 })
+  pageNow.current = { page: pageInView, pages: state?.pageCount ?? 1, layouts: state?.layouts.length ?? 1 }
+  const exportOptions = useMemo<ExportOptions>(() => {
+    const pictures = ['png', 'jpg']
+    const paged = ['pdf', 'png', 'jpg']
+    const count = state?.pageCount ?? 1
+    const sizes = state?.layouts.length ?? 1
+    return {
+      scopes: [
+        { id: 'all', label: t('allPages', { count }), formats: ['pdf'] },
+        { id: 'allPictures', label: t('allPages', { count }), formats: pictures, params: () => ({ pages: `1-${pageNow.current.pages}` }) },
+        ...(sizes > 1 ? [{ id: 'sizes', label: t('allSizes', { count: sizes }), formats: pictures, params: () => ({ sizes: true }) }] : []),
+        { id: 'current', label: t('currentPage', { page: pageInView + 1 }), formats: paged, params: () => ({ pages: String(pageNow.current.page + 1) }) },
+        { id: 'range', label: t('pageRange'), formats: paged, range: true },
+      ],
+      ppi: 72,
+      formatLabels: { png: t('format.png'), jpg: t('format.jpeg'), pdf: t('format.pdf'), idml: t('format.idml'), epub: t('format.epub'), html: t('format.html') },
+      baseName: () => exportStem(host.init.document.name || host.init.document.path.split('/').pop() || ''),
+      fields: (value, _scope, made) => {
+        const labels: Record<string, string> = {
+          scale: t('export.scale'),
+          quality: t('quality'),
+          background: t('export.background'),
+          bleed: t('includeBleed'),
+          spreads: t('pdf.spreads'),
+          cropMarks: t('pdf.cropMarks'),
+          bleedMarks: t('pdf.bleedMarks'),
+          pageInfo: t('pdf.pageInfo'),
+          standard: t('pdf.standard'),
+          compressImages: t('pdf.compressImages'),
+          tagged: t('pdf.tagged'),
+          fixedLayout: t('export.fixedLayout'),
+          cover: t('export.cover'),
+          title: t('export.title'),
+          author: t('export.author'),
+          language: t('export.language'),
+          embedImages: t('export.embedImages'),
+        }
+        const order = Object.keys(labels)
+        return made
+          .filter((field) => field.name in labels)
+          .map((field): ExportField => {
+            const label = labels[field.name]
+            if (field.kind === 'choice' && field.name === 'standard') return { ...field, label, options: field.options.map((option) => ({ ...option, label: t(`pdf.standard.${option.value}`) })) }
+            // JPEG has no transparency.
+            if (field.kind === 'color') return { ...field, label, transparent: value.format !== 'jpg' }
+            return { ...field, label }
+          })
+          .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+      },
+      run: async (params, { editor: now }) => {
+        const format = String(params.format) as Format
+        const request = exportRequest(params)
+        let text: string | null
+        try {
+          text = await now.session.run(request.command, request.params)
+        } catch (error) {
+          throw new Error(errorText(error, errorWords(t, phrase, titles.current)))
+        }
+        if (text === null) throw new Error(t('commandFailed'))
+        const stem = exportStem(host.init.document.name || host.init.document.path.split('/').pop() || '')
+        return exportedFiles(JSON.parse(text) as Record<string, unknown>, stem, format, pageNow.current.layouts)
+      },
+    }
+  }, [t, phrase, host, state?.pageCount, state?.layouts.length, pageInView])
+  // File › Properties…: the labels of Layout's own facts.
+  const propertiesOptions = useMemo(() => ({ factLabels: (key: string) => (FACTS.includes(key) ? t(`fact.${key}`) : undefined) }), [t])
 
   // The panels follow the document a moment after the canvas (a key
   // took 94–108 ms to reach the screen, the dock's panels rendering again before the page was
@@ -388,6 +475,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         defaultTab="home"
         canvas={frameCanvas}
         zoom={zoom}
+        // The status bar's zoom (KitCommon CM-S2): its menu's Actual Size is View › Actual Size (100%).
+        zoomControl={{ min: 0.05, max: 40, onActualSize: () => viewActions.current('actualSize') }}
+        exportOptions={exportOptions}
+        propertiesOptions={propertiesOptions}
         onKeyDown={(event) => {
           // The key of a row that asks first opens its dialog; a `kit:` row's key runs it.
           if (dialogs.current && menuKey(event, { commands, enabled: editor.enabled, dialogs: dialogs.current, onKitCommand: runKit })) return true
@@ -431,7 +522,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         <PolygonDoubleClick onOpen={() => showDialog('polygon')} />
         <CanvasShims info={state} canvas={canvas} workspace={workspace} typing={() => typing.current()} onOpen={openMenu} spread={() => spread?.index ?? 0} />
         <LayoutContextMenu menu={menu} info={state} onClose={() => setMenu(null)} dialogs={dialogs} onView={(action) => viewActions.current(action)} view={viewOptions} onViewOption={runKit} />
-        <ZoomEntry canvas={canvas} zoom={zoom} />
         <PlaceCursorBadge queue={state?.placeQueue ?? []} tool={tools.active} />
       </EditorFrame>
       </DialogsProvider>

@@ -44,8 +44,9 @@ const insert = (variant: string, label: string, text: string): Entry => v('text.
 const special = (character: string, label: string): Entry => v('text.insertSpecial', character, label, { character })
 
 const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
-  // File: New…, New from Template…, Document Setup… and Export… are the editor's own actions at the top (App).
-  ['File', [k('file.place', 'Place…', 'Cmd+D'), '-', c('preflight.run', 'Preflight')]],
+  // File: the shared rows (Place…, Export…, Properties…) are the editor frame's; New…, Templates… and
+  // Document Setup… are the editor's own (App), and these rows follow them.
+  ['File', [c('preflight.run', 'Preflight')]],
   [
     'Edit',
     [
@@ -66,8 +67,9 @@ const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
       c('edit.selectAll'),
       c('edit.deselectAll'),
       '-',
-      c('edit.find', 'Find/Change'),
-      c('edit.findNext'),
+      c('edit.find'),
+      c('edit.replace'),
+      k('edit.findChange', 'Find/Change…'),
       '-',
       '>Spelling',
       c('spelling.check'),

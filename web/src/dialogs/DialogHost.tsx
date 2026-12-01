@@ -5,7 +5,6 @@ import type { DocumentInfo } from '../layout'
 import { VARIANTS, engineCommandOf } from '../menus/catalog'
 import { contextReason, placeParams, placeValues, refusalReason, type MenuContext, type Place } from '../menus/context'
 import { DocumentSetupDialog } from './DocumentSetup'
-import { ExportDialog } from './Export'
 import { FrameSizeDialog, PolygonSettingsDialog, TextFrameOptionsDialog, type FrameSizeRequest } from './FrameDialogs'
 import { DeletePagesDialog, GoToPageDialog, InsertPagesDialog, MarginsColumnsDialog, MovePagesDialog, NewDocumentDialog } from './PageDialogs'
 import { sectionValues } from './pages'
@@ -14,15 +13,15 @@ import { PreferencesDialog } from './Preferences'
 import { EffectsDialog } from './Effects'
 import { LayerOptionsDialog } from './LayerOptions'
 import { DeleteParentDialog, ParentOptionsDialog } from './ParentDialogs'
-import { dialogFor, type DialogKind } from './routes'
+import { FRAME_DIALOGS, dialogFor, type DialogKind } from './routes'
 import { TemplatesDialog } from './Templates'
-import { ConfirmDialog, FindChangeDialog, InsertTableDialog, lastFind } from './TextDialogs'
+import { ConfirmDialog, FindChangeDialog, InsertTableDialog } from './TextDialogs'
 import { PreflightDialog, SpellingDialog, type GoTo } from './OutputDialogs'
 import { findItem } from '../layout'
 import type { RasterRect } from '@kition/sdk/editor'
 
 /** The editor's own dialogs, opened by name (menus' `kit:` rows, Home, the Pages panel, the engine's tools). */
-export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'sample' | 'export' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions'
+export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'sample' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions' | 'findChange'
 
 /**
  * The dialog host: every way a person runs a command (a menu row, a
@@ -140,14 +139,9 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
           toast('info', now.t(`hint.${reason}`))
           return
         }
-        // Find Next runs the last search; with none yet it opens Find/Change.
-        if (command === 'edit.findNext') {
-          const search = lastFind()
-          if (!search) openDialog('edit.find')
-          else
-            void run(command, search).then((answer) => {
-              if (answer === 'null') toast('info', now.t('find.none'))
-            })
+        // Export…, Properties…, Find… and Replace…: the editor frame's dialog and find bar.
+        if (!variant && FRAME_DIALOGS.has(command)) {
+          void now.run(command)
           return
         }
         const params = { ...placeParams(command, where), ...variant?.params, ...options.params }
@@ -202,8 +196,6 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
         return <PolygonSettingsDialog onClose={close} />
       case 'sample':
         return <ConfirmDialog title={editor.phrase('Sample Document')} message={editor.t('dialog.sampleNote')} confirm={editor.t('dialog.openSample')} onConfirm={() => void editor.run('file.newSample', {})} onClose={close} testId="layout-sample-confirm" />
-      case 'export':
-        return <ExportDialog info={info} page={page} onClose={close} />
       case 'templates':
         return <TemplatesDialog onClose={close} />
       case 'documentSetup':

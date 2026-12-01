@@ -35,16 +35,11 @@ export function InsertTableDialog({ onClose }: { onClose: () => void }) {
 /** What Find/Change searches with. */
 type Search = { find: string; change: string; scope: 'document' | 'story' | 'selection'; caseSensitive: boolean; wholeWord: boolean; grep: boolean }
 
-/** The last search, for the session: Find Next runs it again, and the dialog opens with it. */
+/** The last search, for the session: the dialog opens with it. */
 let lastSearch: Search = { find: '', change: '', scope: 'document', caseSensitive: false, wholeWord: false, grep: false }
 
-/** The search's values as the engine's find commands take them. */
-const findParams = (search: Search) => ({ find: search.find, scope: search.scope, caseSensitive: search.caseSensitive, wholeWord: search.wholeWord, grep: search.grep })
-
-/** Edit › Find Next: the last search again when there is one, else null (the dialog opens). */
-export function lastFind() {
-  return lastSearch.find ? findParams(lastSearch) : null
-}
+/** The search's values as `edit.find` and `edit.replace` take them (Find Next looks through the whole document). */
+const findParams = (search: Search) => ({ text: search.find, matchCase: search.caseSensitive, wholeWord: search.wholeWord, grep: search.grep })
 
 /**
  * Edit › Find/Change…: the text to find and to change it to, where (the document, the story or
@@ -75,8 +70,9 @@ export function FindChangeDialog({ onClose }: { onClose: () => void }) {
     }
   }
   const next = async () => {
-    const answer = await session.run('edit.findNext', findParams(search))
-    return answer && answer !== 'null' ? t('find.found') : t('find.none')
+    const answer = await session.run('edit.find', findParams(search))
+    const current = answer ? Number((JSON.parse(answer) as { current?: number }).current ?? 0) : 0
+    return current ? t('find.found') : t('find.none')
   }
   const change = async () => {
     // Change replaces the match Find Next selected (the text selection).
@@ -84,8 +80,8 @@ export function FindChangeDialog({ onClose }: { onClose: () => void }) {
     return t('find.changed', { count: 1 })
   }
   const all = async () => {
-    const answer = await session.run('edit.replace', { ...findParams(search), change: search.change })
-    const count = answer ? Number((JSON.parse(answer) as { count?: number }).count ?? 0) : 0
+    const answer = await session.run('edit.replace', { ...findParams(search), scope: search.scope, replacement: search.change, all: true })
+    const count = answer ? Number((JSON.parse(answer) as { replaced?: number }).replaced ?? 0) : 0
     return count ? t('find.changed', { count }) : t('find.none')
   }
   const ready = search.find !== '' && !busy

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { EXTENSION, FORMATS, bytesOf, bytesRequest, exportFolder, exportPath, exportStem, writeExports } from './exporting.ts'
+import { EXTENSION, FORMATS, bytesOf, exportRequest, exportStem, exportedFiles } from './exporting.ts'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 
@@ -11,25 +11,36 @@ test('kit.json declares every format the dialog writes, so the host accepts the 
   for (const format of FORMATS) assert.ok(declared.has(EXTENSION[format]), `${format} is declared`)
   assert.equal(declared.get('idml').mime, 'application/vnd.adobe.indesign-idml-package')
   assert.equal(declared.get('epub').mime, 'application/epub+zip')
-  assert.deepEqual(manifest.agent.export, { command: 'file.exportBytes', data: 'data', params: {} })
+  assert.deepEqual(manifest.agent.export, { command: 'file.export', data: 'data', params: {} })
 })
 
 test('IDML, EPUB, PDF and HTML ask the engine for the bytes, never a path', () => {
-  assert.deepEqual(bytesRequest('idml', { bleed: true }), { command: 'file.exportBytes', params: { format: 'idml' } })
-  assert.deepEqual(bytesRequest('epub', { pages: '1', bleed: true }), { command: 'file.exportBytes', params: { format: 'epub' } })
-  assert.deepEqual(bytesRequest('pdf', { pages: '2-3', bleed: true }), { command: 'file.exportBytes', params: { format: 'pdf', pages: '2-3', bleed: true } })
-  assert.deepEqual(bytesRequest('html', { bleed: false }), { command: 'file.exportBytes', params: { format: 'html' } })
+  assert.deepEqual(exportRequest({ format: 'idml', bleed: true }), { command: 'file.export', params: { format: 'idml' } })
+  assert.deepEqual(exportRequest({ format: 'epub', pages: '1', bleed: true }), { command: 'file.export', params: { format: 'epub' } })
+  assert.deepEqual(exportRequest({ format: 'pdf', pages: '2-3', bleed: true }), { command: 'file.export', params: { format: 'pdf', pages: '2-3', bleed: true } })
+  assert.deepEqual(exportRequest({ format: 'html', bleed: false }), { command: 'file.export', params: { format: 'html' } })
+  assert.deepEqual(exportRequest({ format: 'pdf', path: 'work/Poster.pdf' }), { command: 'file.export', params: { format: 'pdf' } })
+  // JPEG has no transparency: the paper.
+  assert.deepEqual(exportRequest({ format: 'jpg', background: 'transparent', quality: 80 }), { command: 'file.export', params: { format: 'jpg', quality: 80 } })
+  assert.deepEqual(exportRequest({ format: 'png', background: 'transparent', quality: 80 }), { command: 'file.export', params: { format: 'png', background: 'transparent' } })
 })
 
-test('names the file after the document, next to it', () => {
+test('names the file after the document', () => {
   assert.equal(exportStem('Poster.klayout'), 'Poster')
   assert.equal(exportStem('.klayout'), 'Untitled')
-  assert.equal(exportFolder('work/2026/Poster.klayout'), 'work/2026/')
-  assert.equal(exportFolder('Poster.klayout'), '')
-  const doc = { name: 'Poster.klayout', path: 'work/Poster.klayout' }
-  assert.equal(exportPath(doc, 'idml'), 'work/Poster.idml')
-  assert.equal(exportPath(doc, 'epub'), 'work/Poster.epub')
-  assert.equal(exportPath(doc, 'jpeg', '-2'), 'work/Poster-2.jpg')
+  const one = exportedFiles({ data: 'UEsDBA==' }, 'Poster', 'idml', 1)
+  assert.deepEqual(one.map((file) => file.name), ['Poster.idml'])
+  assert.equal(new TextDecoder().decode(one[0].bytes), 'PK\x03\x04')
+})
+
+test('names pictures of several pages by page, and an alternate layout\'s by its name', () => {
+  const picture = (page, layout) => ({ page, layout, data: 'iVBORw==' })
+  assert.deepEqual(exportedFiles({ data: 'iVBORw==', files: [picture(1, null), picture(2, null)] }, 'Poster', 'png', 1).map((file) => file.name), ['Poster-1.png', 'Poster-2.png'])
+  assert.deepEqual(exportedFiles({ data: 'iVBORw==', files: [picture(3, null)] }, 'Poster', 'jpg', 1).map((file) => file.name), ['Poster.jpg'])
+  // Every size: the first page of the original and of each alternate layout.
+  const sizes = { data: 'iVBORw==', files: [picture(1, null), picture(2, 'Square'), picture(3, 'Story / Tall')] }
+  assert.deepEqual(exportedFiles(sizes, 'Poster', 'png', 3).map((file) => file.name), ['Poster.png', 'Poster-Square.png', 'Poster-Story - Tall.png'])
+  assert.throws(() => exportedFiles({ bytes: 4 }, 'Poster', 'pdf', 1), /answered no file/)
 })
 
 test('reads the file from data, base64 or text', () => {
@@ -38,26 +49,4 @@ test('reads the file from data, base64 or text', () => {
   assert.equal(new TextDecoder().decode(bytesOf({ text: '<!doctype html>' })), '<!doctype html>')
   assert.equal(bytesOf({ bytes: 4 }), null)
   assert.equal(bytesOf(null), null)
-})
-
-test('answers the paths the host wrote, and stops at its refusal', async () => {
-  const files = [{ path: 'Poster.idml', bytes: new Uint8Array([80, 75]) }, { path: 'Poster.epub', bytes: new Uint8Array([80, 75]) }]
-  const asked = []
-  const written = await writeExports(files, async (path) => {
-    asked.push(path)
-    return path.replace('Poster', 'Poster 2')
-  })
-  assert.deepEqual(written, ['Poster 2.idml', 'Poster 2.epub'], 'the host may choose an unused name')
-  await assert.rejects(
-    writeExports(files, async () => {
-      throw new Error('no kit edits `Poster.idml`')
-    }),
-    /no kit edits/,
-  )
-  await assert.rejects(
-    writeExports(files, async () => undefined),
-    /did not write Poster.idml/,
-    'no success without the host answering a path',
-  )
-  assert.deepEqual(asked, ['Poster.idml', 'Poster.epub'])
 })

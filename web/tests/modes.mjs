@@ -3,7 +3,7 @@ import './platform.mjs'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { runModeSmoke } from '../../../kition-sdk/packages/kit-dev-host/src/modeSmoke.mjs'
+import { runModeSmoke } from '@kition/sdk/dev-host/mode-smoke'
 
 const browserType = process.argv[2] === 'webkit' ? webkit : chromium
 const config = new URL('../vite.config.ts', import.meta.url).pathname
@@ -15,7 +15,8 @@ await runModeSmoke({
   createServer,
 })
 
-const homeCommands = ['layout-home-place', 'layout-cmd-layout.pages.insert', 'layout-cmd-layout.parents.new', 'layout-home-document-setup', 'layout-home-paragraph-style', 'layout-home-export', 'layout-home-templates']
+// Export… is the frame's (its top-bar button, File › Export…); the shared editor test checks it.
+const homeCommands = ['layout-home-place', 'layout-cmd-layout.pages.insert', 'layout-cmd-layout.parents.new', 'layout-home-document-setup', 'layout-home-paragraph-style', 'layout-home-templates']
 const server = await createServer({ configFile: config, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await browserType.launch()

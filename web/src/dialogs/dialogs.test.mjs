@@ -3,7 +3,7 @@
 // units, the greyed-out rows' reasons and the phrases. Run with `pnpm --dir web test:unit`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { asks, dialogFor, GENERIC, PURPOSE_BUILT } from './routes.ts'
+import { FRAME_DIALOGS, asks, dialogFor, GENERIC, PURPOSE_BUILT } from './routes.ts'
 import { choiceFromDescription, defaultFromParams, fieldFor, humanize, initialValues, listOf, paramFields, paramsOf, rangeFromDescription, requiredKeys, valuesValid } from './params.ts'
 import { insertPlan, movePlan, pagesFromText } from './pages.ts'
 import { CATALOG_COMMANDS, VARIANT, VARIANTS, engineCommandOf, layoutMenus } from '../menus/catalog.ts'
@@ -11,13 +11,15 @@ import { HIDDEN, hiddenReason } from '../menus/hidden.ts'
 import { contextReason, disabledReason, placeParams, placeValues, refusalReason } from '../menus/context.ts'
 import { fromPoints, toPoints } from '../units.ts'
 import { CATALOGS, PHRASES, withEllipsis } from '../strings.ts'
-import { scaleLabel } from '../exporting.ts'
 
 test('a command that asks opens its dialog; one that does not runs; a hidden one opens none', () => {
   assert.equal(dialogFor('object.textFrameOptions'), 'textFrameOptions')
   assert.equal(dialogFor('layout.pages.insert'), 'insertPages')
   assert.equal(dialogFor('table.insert'), 'insertTable')
-  assert.equal(dialogFor('edit.find'), 'findChange')
+  // Find… and Replace… are the editor frame's find bar (KitCommon CM-S7); Find/Change… is Edit's own row.
+  assert.equal(dialogFor('edit.find'), null)
+  assert.ok(FRAME_DIALOGS.has('edit.find') && FRAME_DIALOGS.has('edit.replace') && FRAME_DIALOGS.has('file.export'))
+  assert.ok(layoutMenus([], asks).some((row) => row.command === 'kit:edit.findChange'), 'Edit › Find/Change…')
   assert.equal(dialogFor('object.cornerOptions'), 'params')
   assert.equal(dialogFor('arrange.group'), null)
   assert.equal(dialogFor('note.new'), null)
@@ -117,8 +119,6 @@ test('lengths in millimetres, inches and points', () => {
   assert.equal(fromPoints(595.276, 'mm'), 210)
   assert.equal(fromPoints(72, 'in'), 1)
   assert.ok(Math.abs(toPoints(297, 'mm') - 841.89) < 0.01)
-  assert.equal(scaleLabel(300), '4.17')
-  assert.equal(scaleLabel(144), '2')
 })
 
 test('greyed-out rows say why, and the engine\'s refusals a menu meets are worded for the person', () => {

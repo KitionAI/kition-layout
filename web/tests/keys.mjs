@@ -189,8 +189,9 @@ try {
   step('a double click on the Hand tool fits the spread', Math.abs(handFit.zoom - fitted.zoom) / fitted.zoom < 0.05, `${handFit.zoom} vs ${fitted.zoom}`)
 
   // The status bar's zoom takes a typed percentage.
-  await kit.getByTestId('kit-zoom').click()
-  const entry = kit.getByTestId('layout-zoom-entry')
+  // The percentage is the zoom control's field (KitCommon CM-S2).
+  const entry = kit.getByTestId('kit-zoom')
+  await entry.click()
   await entry.fill('150')
   await entry.press('Enter')
   step('the status bar takes a typed zoom', await until(async () => Math.abs((await settled()).zoom - 1.5) < 1e-6), JSON.stringify(await view()))

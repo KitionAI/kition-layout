@@ -33,7 +33,7 @@ score below).
 |---|---|---|---|---|---|
 | PDF (print) | `.pdf` | ✓ all presets, PDF/X-1a/3/4, PDF/A, PDF/UA | ✓ krilla: real text with subset fonts, DeviceCMYK/RGB, spot Separations, bleed/slug, marks, spreads, compression options, remembered settings; **PDF/X-4** with output intent and a validator; **PDF/A-2b**; tagged PDF | 53 tests in `crates/formats/pdf`; no PDF/X-1a or X-3 (needs flattening to PDF 1.3/1.4); no presets / `.joboptions`; no external validator (veraPDF / callas) in CI | 18% |
 | PDF (interactive) | `.pdf` | ✓ | ✓ links, bookmarks, buttons, AcroForm fields, page transitions, object states | | 2% |
-| JPEG / PNG | `.jpg`, `.png` | ✓ | ✓ from the editor's Export dialog (resolution, transparent PNG background, JPEG quality) and `file.exportBytes` | no colour space option | 3% |
+| JPEG / PNG | `.jpg`, `.png` | ✓ | ✓ from File › Export… (scale and resolution, a background colour or transparent PNG, JPEG quality) and `file.export` | no colour space option | 3% |
 | EPUB reflowable | `.epub` | ✓ | ✓ stories in article order, CSS from styles, images, nav | | 2% |
 | EPUB fixed layout | `.epub` | ✓ (live HTML/CSS) | ~ page images with text kept for search | not live text | 1% |
 | HTML | `.html` | ✓ | ~ one self-contained page | | 1% |

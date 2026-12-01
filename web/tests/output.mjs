@@ -73,20 +73,22 @@ try {
   await page.waitForTimeout(300)
 
   // ---- Export PDF: the options the exporter takes, and a refusal in Chinese. ----
-  await menu('File', 'layout-menu-export')
-  await kit.getByTestId('layout-export-format').selectOption('pdf')
-  step('PDF shows its options', (await kit.getByTestId('layout-export-crop-marks').count()) === 1 && (await kit.getByTestId('layout-export-standard').count()) === 1 && (await kit.getByTestId('layout-export-spreads').count()) === 1)
+  await menu('File', 'layout-cmd-file.export')
+  await kit.getByTestId('layout-export-dialog-format-pdf').click()
+  step('PDF shows its options', (await kit.getByTestId('layout-export-dialog-field-cropMarks').count()) === 1 && (await kit.getByTestId('layout-export-dialog-field-standard').count()) === 1 && (await kit.getByTestId('layout-export-dialog-field-spreads').count()) === 1)
   step('… in Chinese', (await kit.getByTestId('layout-export-dialog').textContent()).includes('裁切标记'))
-  await kit.getByTestId('layout-export-range').selectOption('range')
-  await kit.getByTestId('layout-export-pages').fill('40-50')
-  await kit.getByTestId('layout-export-ok').click()
-  await until(async () => (await toast()).includes('页面范围'))
-  step('a page range the document does not have is refused in Chinese', (await toast()).includes('页面范围') && !english(await toast()), await toast())
+  await kit.getByTestId('layout-export-dialog-scope-range').click()
+  await kit.getByTestId('layout-export-dialog-pages').fill('40-50')
+  await kit.getByTestId('layout-export-dialog-export').click()
+  // The refusal stays in the dialog (KitCommon CM-F12).
+  const refusal = async () => (await kit.getByTestId('layout-export-dialog-error').textContent().catch(() => '')) ?? ''
+  await until(async () => (await refusal()).includes('页面范围'))
+  step('a page range the document does not have is refused in Chinese', (await refusal()).includes('页面范围') && !english(await refusal()), await refusal())
   step('… nothing is written and the dialog stays open', (await size('Sample.pdf')) === 0 && (await kit.getByTestId('layout-export-dialog').isVisible()))
-  await kit.getByTestId('layout-export-range').selectOption('all')
-  await kit.getByTestId('layout-export-crop-marks').click()
-  await kit.getByTestId('layout-export-standard').selectOption('x4')
-  await kit.getByTestId('layout-export-ok').click()
+  await kit.getByTestId('layout-export-dialog-scope-all').click()
+  await kit.getByTestId('layout-export-dialog-field-cropMarks').click()
+  await kit.getByTestId('layout-export-dialog-field-standard').selectOption('x4')
+  await kit.getByTestId('layout-export-dialog-export').click()
   await until(async () => (await size('Sample.pdf')) > 0)
   step('PDF/X-4 with crop marks is written', (await head('Sample.pdf', 8)) === '%PDF-1.6', await head('Sample.pdf', 8))
 
@@ -143,7 +145,7 @@ try {
   step('Embed keeps only the copy in the document', (await kit.getByTestId(`layout-link-${asset}`).getAttribute('data-status')) === 'embedded')
 
   // ---- New Document with a primary text frame. ----
-  await menu('File', 'layout-menu-new')
+  await menu('File', 'layout-control-file.new')
   await until(async () => (await kit.getByTestId('layout-new-primary').count()) === 1)
   await kit.getByTestId('layout-new-name').locator('input').fill('Primary').catch(() => kit.getByTestId('layout-new-name').fill('Primary'))
   await kit.getByTestId('layout-new-primary').click()

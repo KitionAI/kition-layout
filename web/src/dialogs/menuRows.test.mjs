@@ -11,7 +11,7 @@ import { VARIANTS, CATALOG_COMMANDS, engineCommandOf, layoutMenus } from '../men
 import { HIDDEN } from '../menus/hidden.ts'
 import { contextReason, placeParams, refusalReason } from '../menus/context.ts'
 import { CATALOGS, PHRASES, withEllipsis } from '../strings.ts'
-import { asks, dialogFor } from './routes.ts'
+import { FRAME_DIALOGS, asks, dialogFor } from './routes.ts'
 import { humanize, initialValues, paramFields, paramsOf, requiredKeys } from './params.ts'
 
 const engineDir = new URL('../../public/engine/', import.meta.url)
@@ -77,8 +77,8 @@ function click(row, state) {
   const layout = layoutIn(state)
   try {
     if (layout.disabled.has(command) || contextReason(command, layout.context)) return 'greyed'
-    // Find Next with no search yet opens Find/Change.
-    if (!variant && (asks(command) || command === 'edit.findNext')) return 'dialog'
+    // Export…, Properties…, Find… and Replace… open the editor frame's dialog and find bar.
+    if (!variant && (asks(command) || FRAME_DIALOGS.has(command))) return 'dialog'
     const params = { ...placeParams(command, { page: 0, spread: 0 }), ...variant?.params }
     // In text, Paste takes the system clipboard's text (the editor reads it).
     if (command.startsWith('edit.paste') && layout.context.editingText) params.text = 'clipboard'

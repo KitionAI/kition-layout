@@ -23,15 +23,11 @@ export const HIDDEN: Readonly<Record<string, string>> = {
   'file.revert': HOST_FILE,
   'book.new': NOT_BUILT_PANEL('Book'),
   'library.new': NOT_BUILT_PANEL('Library'),
-  'file.saveACopy': LOCAL_FILE,
+  'file.saveCopy': LOCAL_FILE,
   'file.package': 'Packaging copies the linked files into a local folder; not on the web.',
   'file.print': 'Printing goes through the operating system; not on the web.',
   'file.importXml': LOCAL_FILE,
-  // The editor's own dialogs (File › Export…, File › Document Setup…, the Place button).
-  'file.exportPdf': OWN_DIALOG,
-  'file.exportEpub': OWN_DIALOG,
-  'file.exportFixedEpub': OWN_DIALOG,
-  'file.exportHtml': OWN_DIALOG,
+  // The editor's own dialogs (File › Document Setup…, the Place button).
   'layout.documentSetup': OWN_DIALOG,
   'file.place': OWN_DIALOG,
   // Exports that answer bytes and write nothing (batch export is not done before the launch).
@@ -39,8 +35,6 @@ export const HIDDEN: Readonly<Record<string, string>> = {
   'file.exportText': NO_OUTPUT,
   'file.exportXml': NO_OUTPUT,
   'snippet.export': NO_OUTPUT,
-  // Edit › Find/Change… has Change All.
-  'edit.replace': 'Edit › Find/Change… has Change All.',
   // The Links panel works on the link chosen in it.
   'linkedFile.relink': 'The Links panel relinks the link chosen in it.',
   'linkedFile.relinkFolder': LOCAL_FILE,
