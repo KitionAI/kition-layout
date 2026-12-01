@@ -424,6 +424,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             if (field.kind === 'choice' && field.name === 'standard') return { ...field, label, options: field.options.map((option) => ({ ...option, label: t(`pdf.standard.${option.value}`) })) }
             // JPEG has no transparency.
             if (field.kind === 'color') return { ...field, label, transparent: value.format !== 'jpg' }
+            // The scale row stands for dpi: its default is 1× (72 ppi), not the 72 of dpi's schema.
+            if (field.kind === 'scale') return { ...field, label, default: 1 }
             return { ...field, label }
           })
           .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
