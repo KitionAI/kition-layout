@@ -11,16 +11,6 @@ import { VIEW_TOGGLES } from '../viewOptions'
 /** Menus kept in a read-only document. */
 const VIEW_MENUS = ['View', 'Help']
 
-/** The rows each menu tab shows in Single line's row (the most-used), by menu. */
-export const LAYOUT_PRIMARY: Record<string, readonly string[]> = {
-  Edit: ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.stepAndRepeat', 'edit.find'],
-  Layout: ['layout.pages.insert', 'layout.parents.new', 'layout.marginsAndColumns', 'layout.addGuides', 'toc.generate', 'layout.section'],
-  Type: ['footnote.insert', 'text.convertToOutlines', 'text.changeCase|upper', 'list.define', 'text.fillWithPlaceholder'],
-  Object: ['arrange.group', 'arrange.ungroup', 'arrange.bringForward', 'arrange.sendBackward', 'object.fit|fitProportionally', 'object.textFrameOptions', 'object.dropShadow', 'object.lock'],
-  Table: ['table.insert', 'table.insertRowBelow', 'table.insertColumnRight', 'table.deleteRow', 'table.deleteColumn', 'table.merge', 'table.unmerge', 'table.convertFromText'],
-  View: ['kit:view.fitPage', 'kit:view.fitSpread', 'kit:view.actualSize', 'kit:view.screenMode.preview', 'kit:view.rulers', 'kit:view.guides', 'view.showTextThreads', 'guide.deleteAll'],
-}
-
 /**
  * Layout's menus as the editor frame's tabs: the catalog's rows for this engine, an engine row
  * running through the dialog host (`onCommand`: a row that asks opens its dialog, a variant runs
@@ -28,7 +18,7 @@ export const LAYOUT_PRIMARY: Record<string, readonly string[]> = {
  * of a menu (`before`).
  */
 export function layoutMenuTabs({ commands, phrase, before, onCommand, onKitCommand, checked }: { commands: readonly KitCommand[]; phrase: Phrases; before: Readonly<Record<string, readonly MenuAction[]>>; onCommand: (command: string) => void; onKitCommand: (command: string) => void; checked?: (command: string) => boolean | undefined }): FrameTab[] {
-  return catalogTabs(layoutMenus(commands, asks), { phrase, view: VIEW_MENUS, before, primary: LAYOUT_PRIMARY, onCommand, onKitCommand, checked })
+  return catalogTabs(layoutMenus(commands, asks), { phrase, view: VIEW_MENUS, before, onCommand, onKitCommand, checked })
 }
 
 /**

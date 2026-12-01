@@ -2,9 +2,7 @@ format: 1
 id: layout.editor.display-modes/mode-smoke
 feature: layout.editor.display-modes
 intent: >-
-  The editor shows each display mode it is asked for, enters and leaves Focus by key and from the mode menu, keeps
-  Classic at the widths Kition gives a kit (1165 and 749 px; its ribbon gives way instead), lets no Focus bar cover a
-  kit control, and fills Single line's Home row with Home's own commands, not the rail's tools.
+  At 1440 and 1024 px, Layout opens in Menus, Home commands are reachable, and Home leaves drawing tools on the rail. The mode menu switches between Menus and Classic. Classic fits at 1165 and 749 px.
 layer: gate
 source:
   kind: probe

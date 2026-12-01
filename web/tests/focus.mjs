@@ -1,5 +1,6 @@
-// Focus shows the canvas alone (no rulers) and Escape cancels first there: it ends a pen path or
-// clears the selection and stays in Focus; only an Escape with nothing to cancel leaves Focus.
+// Escape cancels first: in Menus, with the rulers showing, it ends a pen path in progress or
+// clears the selection, and an Escape with nothing to cancel changes nothing (the editor stays in
+// Menus, the rulers stay).
 // node tests/focus.mjs [chromium|webkit]
 import './platform.mjs'
 import assert from 'node:assert/strict'
@@ -17,6 +18,8 @@ const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+const one = async (command, params = {}) => (await agent([{ command, params }])).completed[0]?.result
 const selected = async () => (await details()).selection?.items?.length ?? 0
 const mode = () => app.getAttribute('data-mode')
 const until = async (name, check) => {
@@ -29,29 +32,27 @@ const until = async (name, check) => {
   }
   assert.fail(`${which} ${name}`)
 }
-const focus = async () => {
-  await app.focus()
-  await page.keyboard.press('ControlOrMeta+Backslash')
-  await until('Cmd+\\ enters Focus', async () => (await mode()) === 'focus')
-}
 
 try {
-  await page.goto(`${origin}/dev.html?modes=classic,line,menus,focus&locale=en-US`)
+  await page.goto(`${origin}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60_000 })
   await page.waitForTimeout(800)
-  await until('the rulers show outside Focus', async () => (await kit.locator('.layout-ruler').count()) === 2)
-
-  // Focus: no rulers, and the canvas takes their place.
-  await focus()
-  await until('no rulers in Focus', async () => (await kit.locator('.layout-ruler, .layout-ruler-corner').count()) === 0)
-  const main = await kit.locator('.kui-frame-main').boundingBox()
+  await until('the editor shows Menus', async () => (await mode()) === 'menus')
+  await until('the rulers show', async () => (await kit.locator('.layout-ruler').count()) === 2)
+  await app.focus()
+  await page.keyboard.press('ControlOrMeta+r')
+  await until('hiding rulers removes both rulers and their corner', async () => (await kit.locator('.layout-ruler, .layout-ruler-corner').count()) === 0)
+  const frameBox = await kit.locator('.layout-canvas-frame').boundingBox()
+  const canvasBox = await kit.getByTestId('layout-canvas-region').boundingBox()
+  assert.ok(Math.abs(canvasBox.x - frameBox.x) < 2 && Math.abs(canvasBox.y - frameBox.y) < 2, 'the canvas occupies the ruler tracks')
+  await page.keyboard.press('ControlOrMeta+r')
+  await until('the rulers return', async () => (await kit.locator('.layout-ruler').count()) === 2)
   const region = await kit.getByTestId('layout-canvas-region').boundingBox()
-  assert.ok(Math.abs(region.x - main.x) < 2 && Math.abs(region.y - main.y) < 2, `the canvas starts where the frame's body does (${JSON.stringify(region)} in ${JSON.stringify(main)})`)
-  console.log(`PASS ${which} the canvas takes the rulers' place`)
 
-  // A pen path in progress is cancelled by Escape, which stays in Focus.
+  // A pen path in progress is cancelled by Escape.
+  await app.focus()
   await page.keyboard.press('p')
-  await until('P picks the pen', async () => (await kit.locator('.kui-focus-tool').textContent())?.includes('Pen'))
+  await until('P picks the pen', async () => (await details()).tool === 'pen')
   await page.mouse.click(region.x + region.width * 0.45, region.y + region.height * 0.1)
   await page.mouse.click(region.x + region.width * 0.55, region.y + region.height * 0.12)
   await until('the pen path has started', async () => (await selected()) === 1)
@@ -59,25 +60,29 @@ try {
   await page.waitForTimeout(300)
   await page.keyboard.press('Escape')
   await until('Escape ends the pen path', async () => (await selected()) === 0)
-  assert.equal(await mode(), 'focus', 'an Escape that ended a path does not leave Focus')
-  console.log(`PASS ${which} an Escape that ended a path stays in Focus`)
+  assert.equal(await mode(), 'menus', 'an Escape that ended a path leaves the editor in Menus')
+  console.log(`PASS ${which} an Escape that ended a path stays in Menus`)
 
   // Back to the selection tool; then a selection is something to cancel.
   await page.keyboard.press('v')
-  await until('V picks the selection tool', async () => (await kit.locator('.kui-focus-tool').textContent())?.includes('Selection'))
-  await page.mouse.click(region.x + region.width * 0.5, region.y + region.height * 0.72)
-  await until('a click selects a frame', async () => (await selected()) === 1)
+  await until('V picks the selection tool', async () => (await details()).tool === 'selection')
+  const box = (await details()).spreads[0].pages[0].bounds
+  const frame = await one('frame.add', { rect: [box[0] + 60, box[1] + 60, box[0] + 160, box[1] + 110], content: 'graphic' })
+  await kit.getByTestId(`layout-object-name-${frame.id}`).click()
+  await until('a click on its row in Layers selects a frame', async () => JSON.stringify((await details()).selection.items) === JSON.stringify([frame.id]))
   // The editor's state follows the engine's answer to the click a moment later.
   await page.waitForTimeout(300)
+  await app.focus()
   await page.keyboard.press('Escape')
   await until('Escape clears the selection', async () => (await selected()) === 0)
-  assert.equal(await mode(), 'focus', 'an Escape that cleared the selection does not leave Focus')
-  console.log(`PASS ${which} an Escape that cleared the selection stays in Focus`)
+  assert.equal(await mode(), 'menus', 'an Escape that cleared the selection leaves the editor in Menus')
+  console.log(`PASS ${which} an Escape that cleared the selection stays in Menus`)
 
-  // Nothing left to cancel: Escape leaves Focus, and the rulers come back.
+  // Nothing left to cancel: Escape changes nothing.
   await page.keyboard.press('Escape')
-  await until('Escape with nothing to cancel leaves Focus', async () => (await mode()) === 'classic')
-  await until('the rulers come back', async () => (await kit.locator('.layout-ruler').count()) === 2)
+  await page.waitForTimeout(300)
+  assert.equal(await mode(), 'menus', 'an Escape with nothing to cancel leaves the editor in Menus')
+  await until('the rulers still show', async () => (await kit.locator('.layout-ruler').count()) === 2)
   assert.deepEqual(errors, [])
   console.log(`PASS ${which} no page errors`)
 } finally {

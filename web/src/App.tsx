@@ -16,7 +16,6 @@ import {
   type KitCanvasView,
   type Phrases,
   type RasterView,
-  useFrameMode,
   toast,
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
@@ -347,9 +346,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         before: {
           File: [
             { label: t('newDocumentMenu'), onSelect: () => showDialog('newDocument'), testId: 'layout-menu-new' },
-            { label: t('templatesMenu'), onSelect: () => showDialog('templates'), testId: 'layout-menu-templates', primary: true },
-            { label: t('documentSetupMenu'), onSelect: () => showDialog('documentSetup'), testId: 'layout-menu-document-setup', primary: true },
-            { label: t('exportMenu'), onSelect: () => showDialog('export'), testId: 'layout-menu-export', primary: true },
+            { label: t('templatesMenu'), onSelect: () => showDialog('templates'), testId: 'layout-menu-templates' },
+            { label: t('documentSetupMenu'), onSelect: () => showDialog('documentSetup'), testId: 'layout-menu-document-setup' },
+            { label: t('exportMenu'), onSelect: () => showDialog('export'), testId: 'layout-menu-export' },
           ],
         },
       }),
@@ -394,8 +393,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           if (dialogs.current && menuKey(event, { commands, enabled: editor.enabled, dialogs: dialogs.current, onKitCommand: runKit })) return true
           if (catchUpKey(event, { commands, enabled: editor.enabled, runWhenEnabled: editor.runWhenEnabled })) return true
           if (canvasKey(event)) return true
-          // Escape a busy tool did not take clears the selection; taken (default prevented) only
-          // then, so in Focus an Escape with nothing to cancel still leaves Focus (KitPointer 4.4).
+          // An idle tool gives Escape to the current selection (KitPointer 4.4).
           if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !state?.selected) return false
           void editor.run('select.set', { ids: [] })
           return true
@@ -518,16 +516,12 @@ function CanvasShims({ info, canvas, workspace, typing, onOpen, spread }: { info
   return null
 }
 
-/**
- * The canvas with its rulers along the top and left. Focus shows the canvas alone: the rulers are
- * kit chrome, so they and their grid tracks are left out there, as when the person hides them.
- */
+/** The canvas reserves its ruler tracks only while rulers are visible. */
 function CanvasFrame({ rulers, showRulers, children }: { rulers: ReactNode; showRulers: boolean; children: ReactNode }) {
-  const hidden = useFrameMode() === 'focus' || !showRulers
-  const track = hidden ? 'minmax(0, 1fr)' : `${RULER}px minmax(0, 1fr)`
+  const track = showRulers ? `${RULER}px minmax(0, 1fr)` : 'minmax(0, 1fr)'
   return (
     <div className="layout-canvas-frame" style={{ gridTemplateColumns: track, gridTemplateRows: track }}>
-      {hidden ? null : rulers}
+      {showRulers ? rulers : null}
       {children}
     </div>
   )

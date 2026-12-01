@@ -485,7 +485,7 @@ features:
     cases: [layout.table.cells/save-reopen]
     since: "2026-11-17"
   - id: layout.editor.display-modes
-    title: "The editor in each display mode: Classic gives way before stepping down, Single line does not repeat the rail's tools, Focus shows the canvas without rulers, and Escape cancels first in Focus"
+    title: "Layout opens in Menus with Home commands in a panel and drawing tools on the rail. Classic fits the ribbon to the editor width. Escape cancels paths and selections."
     dimension: [function]
     priority: P1
     status: has
