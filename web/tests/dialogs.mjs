@@ -123,16 +123,19 @@ try {
   await until(async () => (await itemOf(frame.id)).corner?.size === 9)
   step('its values run', (await itemOf(frame.id)).corner?.shape === 'rounded' && (await itemOf(frame.id)).corner?.size === 9, JSON.stringify((await itemOf(frame.id)).corner))
 
-  // Find/Change, open beside the layout: Change All.
+  // Layout's GREP and scope run on the same shared bar as Replace All.
   await menu('Edit', 'layout-control-edit.findChange')
-  await kit.getByTestId('layout-find-text').fill('Kition')
-  await kit.getByTestId('layout-find-change-text').fill('Layout')
-  await kit.getByTestId('layout-find-change-all').click()
+  await kit.getByTestId('layout-find-open-bar').click()
+  await kit.getByTestId('layout-find-scope').selectOption('story')
+  await kit.getByTestId('layout-find-grep').check()
+  await kit.getByTestId('layout-find-bar-input').fill('Kit(i[o]n)')
+  await kit.getByTestId('layout-find-bar-replace-input').fill('Layout')
+  await kit.getByTestId('layout-find-bar-replace-all').click()
   const storyText = async () => (await one('story.get', { frame: frame.id }))?.text ?? ''
   await until(async () => (await storyText()).includes('Layout 排版 Layout'))
   step('Find/Change › Change All changes every match', (await storyText()).includes('Layout 排版 Layout'), await storyText())
   step('and says how many', (await kit.getByTestId('layout-find-status').textContent())?.includes('2'), await kit.getByTestId('layout-find-status').textContent())
-  await kit.getByTestId('layout-find-done').click()
+  await kit.getByTestId('layout-find-bar-close').click()
 
   // Insert Table: greyed out until the text cursor is in text; then the Table menu comes alive.
   await kit.getByTestId('layout-menu-Table').click()
@@ -192,6 +195,10 @@ try {
   await shortcuts.click()
   const list = kit.getByTestId('layout-shortcuts')
   step('Help opens the frame list with Layout keys', (await list.textContent()).includes('互换填色和描边'))
+  await page.keyboard.press('Escape')
+
+  await menu('Help', 'layout-control-help.commands')
+  step('Help opens the frame palette while Insert Pages keeps its key', await kit.getByTestId('layout-palette-field').isVisible())
   await page.keyboard.press('Escape')
 
   // Help › Sample Document over an edited layout asks first; Cancel keeps it.

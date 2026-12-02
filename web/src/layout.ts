@@ -75,7 +75,7 @@ export type DocumentInfo = {
   pageCount: number
   selected: number
   selection: number[]
-  textRange?: { story?: number; anchor?: number; focus?: number } | null
+  textRange?: { story?: number; anchor?: number; focus?: number; cell?: unknown } | null
   selectedText: string
   editingText: boolean
   /** Table cells are selected (Esc out of a cell's text): not typing, the letter keys choose tools. */
@@ -118,7 +118,7 @@ type Inspected = {
   pageCount?: number
   spreads?: Array<{ index?: number; pages?: Array<Partial<Page>>; items?: Item[] }>
   canvas?: { spreads?: Array<{ x: number; y: number; width: number; height: number; guides?: unknown[] }> }
-  selection?: { selectedText?: string; items?: number[]; text?: { story?: number; anchor?: number; focus?: number } | null; cells?: unknown; anchors?: Array<[number, number, number]> }
+  selection?: { selectedText?: string; items?: number[]; text?: { story?: number; anchor?: number; focus?: number; cell?: unknown } | null; cells?: unknown; anchors?: Array<[number, number, number]> }
   layers?: Layer[]
   activeLayer?: number
   swatches?: string[]

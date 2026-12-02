@@ -1669,6 +1669,13 @@
    "grep": {
     "type": "boolean"
    },
+   "range": {
+    "type": "array",
+    "items": { "type": "integer", "minimum": 0 },
+    "minItems": 2,
+    "maxItems": 2,
+    "description": "Start and end byte offsets in the specified story for a fixed selection."
+   },
    "scope": {
     "type": "string"
    },
@@ -1735,6 +1742,13 @@
    },
    "grep": {
     "type": "boolean"
+   },
+   "range": {
+    "type": "array",
+    "items": { "type": "integer", "minimum": 0 },
+    "minItems": 2,
+    "maxItems": 2,
+    "description": "Start and end byte offsets in the specified story for a fixed selection."
    },
    "scope": {
     "type": "string",

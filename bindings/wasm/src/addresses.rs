@@ -334,6 +334,7 @@ fn declaration(command: &KitCommand) -> Declaration {
         // A place in the layer's stacking order on the spread.
         "arrange.reorder" => places.push("index"),
         "text.select" => places.extend(["anchor", "focus"]),
+        "edit.find" | "edit.replace" => places.push("range"),
         "frame.thread" => places.extend(["page", "at"]),
         "button.set" | "toc.generate" | "index.generate" | "guide.add" | "layout.addGuides" | "file.place" => places.push("page"),
         "page.transition" | "file.export" | "liquid.pageRule" | "page.background" => places.push("pages"),

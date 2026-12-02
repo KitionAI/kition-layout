@@ -6,7 +6,7 @@
 // test:unit` (node --test).
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { exportRequest } from './exporting.ts'
+import { exportRequest } from '../tests/export-form.mjs'
 import assert from 'node:assert/strict'
 import { errorText, parseEngineError, reasonOf } from './errors.ts'
 import { REASONS, refusalReason } from './menus/context.ts'

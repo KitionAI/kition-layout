@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { EXTENSION, FORMATS, bytesOf, exportRequest, exportStem, exportedFiles, requireWrittenPath } from './exporting.ts'
+import { EXTENSION, FORMATS, bytesOf, exportStem, exportedFiles } from './exporting.ts'
+import { exportRequest } from '../tests/export-form.mjs'
+import { connectHost } from '@kition/sdk/editor'
+import { KIT_UI_PROTOCOL, KitPeer } from '@kition/sdk/protocol'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 
@@ -46,9 +49,34 @@ test('names pictures of several pages by page, and an alternate layout\'s by its
   await assert.rejects(exportedFiles({ bytes: 4 }, 'Poster', 'pdf', 1), /answered no file/)
 })
 
-test('a host write succeeds only with the path the host actually committed', () => {
-  for (const path of ['work/Poster 2.idml', 'work/Poster 2.epub']) assert.equal(requireWrittenPath(path, ''), path)
-  for (const path of [undefined, null, '']) assert.throws(() => requireWrittenPath(path, 'the host did not write Poster.idml'), /did not write Poster.idml/)
+test('a host write succeeds only with the path the host actually committed', async (t) => {
+  const events = new EventTarget()
+  globalThis.window = Object.assign(events, { parent: { postMessage() {} } })
+  globalThis.document = { documentElement: { dataset: {}, style: {} } }
+  const channel = new MessageChannel()
+  const peer = new KitPeer(channel.port1, 'h')
+  t.after(() => peer.close())
+  const connecting = connectHost(manifest)
+  window.dispatchEvent(Object.assign(new Event('message'), {
+    source: window.parent, data: { kitionKitUi: 1, protocol: KIT_UI_PROTOCOL }, ports: [channel.port2],
+  }))
+  const ready = peer.request('ui/initialize', {
+    protocol: KIT_UI_PROTOCOL, host: { name: 'test', version: '1' }, document: { path: 'work/Poster.klayout' },
+    theme: { colorScheme: 'light', tokens: {} }, locale: 'en-US', shortcuts: [], capabilities: [],
+  })
+  const host = await connecting
+  t.after(() => {
+    host.close()
+    delete globalThis.window
+    delete globalThis.document
+  })
+  host.opened()
+  await ready
+  let path
+  peer.handle('host/write', () => ({ path }))
+  const write = () => host.exportFile('work/Poster.idml', Uint8Array.of(1))
+  for (path of ['work/Poster 2.idml', 'work/Poster 2.epub']) assert.equal(await write(), path)
+  for (path of [undefined, null, '', '   ']) await assert.rejects(write(), /did not write work\/Poster.idml/)
 })
 
 test('reads the file from data, base64 or text', () => {

@@ -55,13 +55,14 @@ try {
   const toast = () => kit.locator('.kui-toast').last().textContent({ timeout: 300 }).catch(() => '')
   // File › Export… opens the shared export dialog (KitCommon CM-F7): a format, a scope, Export.
   const dialog = kit.getByTestId('layout-export-dialog')
-  const exportAs = async (format, scope) => {
+  const exportAs = async (format, scope, name) => {
     // The last export's dialog closes once the host wrote its file.
     await dialog.waitFor({ state: 'hidden', timeout: 10000 })
     await kit.getByTestId('layout-menu-File').click()
     await kit.getByTestId('layout-cmd-file.export').click()
     await dialog.waitFor({ state: 'visible', timeout: 10000 })
     await kit.getByTestId(`layout-export-dialog-format-${format}`).click()
+    if (name) await kit.getByTestId('layout-export-dialog-file-name').fill(name)
     if (scope) await kit.getByTestId(`layout-export-dialog-scope-${scope}`).click()
     await kit.getByTestId('layout-export-dialog-export').click()
   }
@@ -92,11 +93,25 @@ try {
   await until(async () => (await size('Sample.jpg')) > 0)
   step('JPEG still exports the page in view', (await size('Sample.jpg')) > 0)
 
+  await exportAs('idml', undefined, 'Press proof')
+  await until(async () => (await toast()).includes('Press proof.idml'))
+  step('the host writes the typed name and the notice names it', (await size('Press proof.idml')) > 0 && (await toast()).includes('Press proof.idml'), await toast())
+  await exportAs('png', 'allPictures', 'Proof.v2')
+  await dialog.waitFor({ state: 'hidden' })
+  const proofNames = await page.evaluate(() => window.attemptedExports.filter((name) => name.startsWith('Proof.v2')))
+  step('the typed stem preserves both picture suffixes', JSON.stringify(proofNames) === JSON.stringify(['Proof.v2-1.png', 'Proof.v2-2.png']), JSON.stringify(proofNames))
+
   // A second export takes an unused name; the host picks it.
   await exportAs('idml')
   await until(async () => (await size('Sample 2.idml')) > 0)
   await until(async () => (await toast()).includes('Sample 2.idml'))
   step('a second export is a new file beside the first', (await size('Sample 2.idml')) > 0 && (await toast()).includes('Sample 2.idml'), await toast())
+
+  await dialog.waitFor({ state: 'hidden' })
+  await kit.getByTestId('layout-menu-File').click()
+  await kit.getByTestId('layout-cmd-file.saveCopy').click()
+  await until(async () => (await size('Sample 2.klayout')) > 0 && (await toast()).includes('Sample 2.klayout'))
+  step('Save a Copy writes the working format and names the committed copy', (await text('Sample 2.klayout', 0, 4)) === 'PK\x03\x04' && (await toast()).includes('Sample 2.klayout'), await toast())
 
   // The host refuses: its error is shown, no success, nothing written, and the dialog stays open.
   await page.evaluate(() => {

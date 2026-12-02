@@ -1,3 +1,5 @@
+import type { ExportField } from '@kition/sdk/editor'
+
 /**
  * Export, the kit's part of the shared export dialog (KitCommon CM-F): what `file.export` is
  * asked for, and the files its answer holds, named beside the document as Layout names them (a
@@ -13,51 +15,40 @@ export type Format = (typeof FORMATS)[number]
 /** Each format's file extension. */
 export const EXTENSION: Record<Format, string> = { pdf: 'pdf', png: 'png', jpg: 'jpg', html: 'html', idml: 'idml', epub: 'epub' }
 
-/** The formats each of `file.export`'s format parameters applies to (its schema's `Formats:`). */
-const APPLIES: Readonly<Record<string, readonly Format[]>> = {
-  pages: ['pdf', 'png', 'jpg'],
-  sizes: ['png', 'jpg'],
-  dpi: ['png', 'jpg'],
-  quality: ['jpg'],
-  background: ['png', 'jpg'],
-  bleed: ['pdf', 'png', 'jpg'],
-  spreads: ['pdf'],
-  cropMarks: ['pdf'],
-  bleedMarks: ['pdf'],
-  pageInfo: ['pdf'],
-  standard: ['pdf'],
-  compressImages: ['pdf'],
-  tagged: ['pdf'],
-  title: ['pdf', 'epub', 'html'],
-  author: ['pdf', 'epub'],
-  language: ['epub', 'html'],
-  cover: ['epub'],
-  fixedLayout: ['epub'],
-  embedImages: ['idml'],
-}
-
-/**
- * The call for the dialog's values: `file.export` with the format and only the parameters that
- * apply to it, never a path (the host writes the file). JPEG has no transparency: a transparent
- * background left from PNG is the paper.
- */
-export function exportRequest(values: Record<string, unknown>): { command: string; params: Record<string, unknown> } {
-  const format = String(values.format) as Format
-  const params: Record<string, unknown> = { format }
-  for (const [name, value] of Object.entries(values)) {
-    if (name === 'format' || name === 'path' || value === undefined || value === null || value === '') continue
-    const formats = APPLIES[name]
-    if (formats && !formats.includes(format)) continue
-    if (name === 'background' && value === 'transparent' && format === 'jpg') continue
-    params[name] = value
+/** Labels and controls for the shared export form, in Layout's order. */
+export function layoutExportFields(format: string, made: readonly ExportField[], t: (key: string) => string): ExportField[] {
+  const labels: Record<string, string> = {
+    scale: t('export.scale'),
+    quality: t('quality'),
+    background: t('export.background'),
+    bleed: t('includeBleed'),
+    spreads: t('pdf.spreads'),
+    cropMarks: t('pdf.cropMarks'),
+    bleedMarks: t('pdf.bleedMarks'),
+    pageInfo: t('pdf.pageInfo'),
+    standard: t('pdf.standard'),
+    compressImages: t('pdf.compressImages'),
+    tagged: t('pdf.tagged'),
+    fixedLayout: t('export.fixedLayout'),
+    cover: t('export.cover'),
+    title: t('export.title'),
+    author: t('export.author'),
+    language: t('export.language'),
+    embedImages: t('export.embedImages'),
   }
-  return { command: 'file.export', params }
-}
-
-/** A successful host write must identify the file it committed. */
-export function requireWrittenPath(path: unknown, missing: string): string {
-  if (typeof path !== 'string' || !path.trim()) throw new Error(missing)
-  return path
+  const order = Object.keys(labels)
+  return made
+    .filter((field) => field.name in labels)
+    .map((field): ExportField => {
+      const label = labels[field.name]
+      if (field.kind === 'choice' && field.name === 'standard') return { ...field, label, options: field.options.map((option) => ({ ...option, label: t(`pdf.standard.${option.value}`) })) }
+      // JPEG has no transparency.
+      if (field.kind === 'color') return { ...field, label, transparent: format !== 'jpg' }
+      // The scale row stands for dpi: its default is 1× (72 ppi), not the 72 of dpi's schema.
+      if (field.kind === 'scale') return { ...field, label, default: 1 }
+      return { ...field, label }
+    })
+    .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
 }
 
 export function decodeBase64(base64: string): Uint8Array {

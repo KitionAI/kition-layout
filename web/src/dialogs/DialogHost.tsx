@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { CommandPalette, toast, useConfirm, useFrameShortcuts, useKitEditor, useUi, type KitCommand } from '@kition/sdk/editor'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { toast, useConfirm, useFramePalette, useFrameShortcuts, useKitEditor, useUi, type KitCommand } from '@kition/sdk/editor'
 import { usePlaceImage } from '../HomeTab'
 import type { DocumentInfo } from '../layout'
 import { VARIANTS, engineCommandOf } from '../menus/catalog'
@@ -21,7 +21,7 @@ import { findItem } from '../layout'
 import type { RasterRect } from '@kition/sdk/editor'
 
 /** The editor's own dialogs, opened by name (menus' `kit:` rows, Home, the Pages panel, the engine's tools). */
-export type OwnDialog = 'commands' | 'newDocument' | 'goToPage' | 'polygon' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions' | 'findChange'
+export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions' | 'findChange'
 
 /**
  * The dialog host: every way a person runs a command (a menu row, a
@@ -46,8 +46,9 @@ export type Dialogs = {
   /** The engine's tool asks for a dialog (`frameSize`, `cmd:<command>`). */
   engine: (name: string, params: unknown) => void
   /** File › Place…: an image the host picks, into the selected frame or onto the page. */
-  shortcuts: () => void
   place: () => void
+  shortcuts: () => void
+  palette: () => void
 }
 
 /** Where a run comes from, when not the page in view, and values of its own. */
@@ -93,22 +94,7 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
   const ui = useUi()
   const confirm = useConfirm()
   const shortcuts = useFrameShortcuts()
-  // Serialize a copy without marking the open document saved or changing its path.
-  const { opens, host, session: { doc }, t, report } = editor
-  useEffect(() => host.readOnly ? undefined : opens?.('file.saveCopy', () => {
-    if (!doc) return
-    const copy = async () => {
-      const path = host.init.document.path.replace(/(?:\.[^./]+)?$/, ' copy.klayout')
-      const name = path.split('/').pop()!
-      if (!host.kitFiles.canPick) {
-        await host.exportFile(path, await doc.save())
-        return
-      }
-      const [target] = await host.kitFiles.pick({ mode: 'save', purpose: t('commonSaveCopy'), accept: ['klayout'], suggestedName: name })
-      if (target) await host.kitFiles.write(target.handle, await doc.save(), target.version === null ? {} : { expected: target.version })
-    }
-    void copy().catch((error) => report(t('commonSaveCopy'), error))
-  }), [opens, host, doc, t, report])
+  const palette = useFramePalette()
   const placing = usePlaceImage()
   const [open, setOpen] = useState<Open | null>(null)
   const serial = useRef(0)
@@ -148,6 +134,7 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
     api.current = {
       open: openDialog,
       shortcuts: () => shortcuts?.show(),
+      palette: () => palette?.show(),
       invoke: (id, options = {}) => {
         const { editor: now, info: infoNow } = latest.current
         const where = options.place ?? latest.current.place
@@ -211,8 +198,6 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
   const page = (open.place ?? latest.current.place).page
   const dialog = ((): ReactNode => {
     switch (open.kind) {
-      case 'commands':
-        return <CommandPalette onClose={close} />
       case 'newDocument':
         return <NewDocumentDialog onClose={close} />
       case 'goToPage':
@@ -248,7 +233,7 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
       case 'insertTable':
         return <InsertTableDialog onClose={close} />
       case 'findChange':
-        return <FindChangeDialog onClose={close} />
+        return <FindChangeDialog selected={!!info.selectedText} onClose={close} />
       case 'preflight':
         return <PreflightDialog goTo={goTo} onClose={close} />
       case 'spelling':

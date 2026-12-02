@@ -1461,6 +1461,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `backward` boolean, the previous match
   - `grep` boolean
   - `matchCase` boolean
+  - `range` integer[], Start and end byte offsets in the specified story for a fixed selection.
   - `scope` string, one of `document` | `story` | `selection`
   - `story` integer, a story id from file.inspect
   - `text` string, The text to find, or a GREP pattern with grep.
@@ -1470,6 +1471,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `attrs` object
   - `grep` boolean
   - `matchCase` boolean
+  - `range` integer[], Start and end byte offsets in the specified story for a fixed selection.
   - `replacement` string
   - `scope` string
   - `story` integer, a story id from file.inspect

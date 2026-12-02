@@ -1,13 +1,8 @@
 import { useState } from 'react'
-import { Button, Dialog, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, Choice, Dialog, useFrameFind, useKitEditor } from '@kition/sdk/editor'
 import { refusalReason } from '../menus/context'
 import { DialogFrame, useDialogPlace, useRunInDialog } from './DialogFrame'
-import { CheckRow, ChoiceRow, NumberRow, TextRow } from './controls'
-
-/**
- * The text dialogs: Insert Table, Convert Text to Table's caret, Find/
- * Change, and the question before the sample document replaces an edited one.
- */
+import { NumberRow, TextRow } from './controls'
 
 /** Table › Insert Table…: body rows, columns, header and footer rows, at the text insertion point; the caret is then in the first cell. */
 export function InsertTableDialog({ onClose }: { onClose: () => void }) {
@@ -32,35 +27,39 @@ export function InsertTableDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** What Find/Change searches with. */
-type Search = { find: string; change: string; scope: 'document' | 'story' | 'selection'; caseSensitive: boolean; wholeWord: boolean; grep: boolean }
+export type SearchScope = 'document' | 'story' | 'selection'
+export type LayoutSearch = { grep: boolean; scope: SearchScope }
 
-/** The last search, for the session: the dialog opens with it. */
-let lastSearch: Search = { find: '', change: '', scope: 'document', caseSensitive: false, wholeWord: false, grep: false }
+/** Engine-specific controls in the frame's find and replace bar. */
+export function SearchOptions({ search, scopes, onChange }: { search: LayoutSearch; scopes: SearchScope[]; onChange: (next: LayoutSearch) => void }) {
+  const { t } = useKitEditor()
+  const find = useFrameFind()
+  const change = (next: LayoutSearch) => {
+    onChange(next)
+    if (find?.query) find.setQuery(find.query)
+  }
+  const replaced = find?.match?.replaced
+  return <>
+    <Checkbox label={t('param.grep')} checked={search.grep} onChange={(grep) => change({ ...search, grep })} testId="layout-find-grep" />
+    <Choice label={t('find.scope')} value={search.scope} choices={scopes.map((scope) => [scope, t(`find.scope.${scope}`)] as const)} onChange={(scope) => change({ ...search, scope })} testId="layout-find-scope" />
+    {typeof replaced === 'number' && <span role="status" data-testid="layout-find-status">{t('find.changed', { count: replaced })}</span>}
+  </>
+}
 
-/** The search's values as `edit.find` and `edit.replace` take them (Find Next looks through the whole document). */
-const findParams = (search: Search) => ({ text: search.find, matchCase: search.caseSensitive, wholeWord: search.wholeWord, grep: search.grep })
-
-/**
- * Edit › Find/Change…: the text to find and to change it to, where (the document, the story or
- * the selection), case, whole word and GREP; Find Next selects the next match, Change replaces the
- * match selected, Change/Find does both, Change All replaces every match. It does not block the
- * page: the person edits the layout with it open.
- */
-export function FindChangeDialog({ onClose }: { onClose: () => void }) {
+/** Change the selected text literally, leaving the caret there unless Change/Find is pressed. */
+export function FindChangeDialog({ onClose, selected }: { onClose: () => void; selected: boolean }) {
   const { t, session, report } = useKitEditor()
-  const [search, setSearch] = useState<Search>(lastSearch)
-  const [status, setStatus] = useState<string | null>(null)
+  const find = useFrameFind()
+  const [replacement, setReplacement] = useState('')
+  const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const place = useDialogPlace()
-  const set = (next: Partial<Search>) => {
-    lastSearch = { ...search, ...next }
-    setSearch(lastSearch)
-  }
-  const act = async (work: () => Promise<string>) => {
+  const change = async (advance: boolean) => {
     setBusy(true)
     try {
-      setStatus(await work())
+      await session.run('text.insert', { text: replacement, raw: true })
+      setStatus(t('find.changed', { count: 1 }))
+      if (advance) find?.next()
     } catch (error) {
       const reason = refusalReason(error)
       if (reason) setStatus(t(`hint.${reason}`))
@@ -69,61 +68,20 @@ export function FindChangeDialog({ onClose }: { onClose: () => void }) {
       setBusy(false)
     }
   }
-  const next = async () => {
-    const answer = await session.run('edit.find', findParams(search))
-    const current = answer ? Number((JSON.parse(answer) as { current?: number }).current ?? 0) : 0
-    return current ? t('find.found') : t('find.none')
+  const openReplace = () => {
+    onClose()
+    find?.show(true)
   }
-  const change = async () => {
-    // Change replaces the match Find Next selected (the text selection).
-    await session.run('text.insert', { text: search.change, raw: true })
-    return t('find.changed', { count: 1 })
-  }
-  const all = async () => {
-    const answer = await session.run('edit.replace', { ...findParams(search), scope: search.scope, replacement: search.change, all: true })
-    const count = answer ? Number((JSON.parse(answer) as { replaced?: number }).replaced ?? 0) : 0
-    return count ? t('find.changed', { count }) : t('find.none')
-  }
-  const ready = search.find !== '' && !busy
   return (
-    <Dialog
-      title={t('dialog.findChange')}
-      modal={false}
-      position={place.position}
-      onMove={place.onMove}
-      onClose={onClose}
-      testId="layout-find-dialog"
-      actions={
-        <>
-          <Button onClick={onClose} data-testid="layout-find-done">
-            {t('find.done')}
-          </Button>
-          <Button disabled={!ready} onClick={() => void act(all)} data-testid="layout-find-change-all">
-            {t('find.changeAll')}
-          </Button>
-          <Button disabled={!ready} onClick={() => void act(async () => `${await change()} ${await next()}`)} data-testid="layout-find-change-find">
-            {t('find.changeFind')}
-          </Button>
-          <Button disabled={!ready} onClick={() => void act(change)} data-testid="layout-find-change">
-            {t('find.changeOne')}
-          </Button>
-          <Button variant="primary" disabled={!ready} onClick={() => void act(next)} data-testid="layout-find-next">
-            {t('find.findNext')}
-          </Button>
-        </>
-      }
-    >
-      <div className="layout-dialog layout-dialog-fields">
-        <TextRow label={t('find.what')} value={search.find} onChange={(find) => set({ find })} testId="layout-find-text" autoFocus />
-        <TextRow label={t('find.changeTo')} value={search.change} onChange={(change) => set({ change })} testId="layout-find-change-text" />
-        <ChoiceRow label={t('find.scope')} value={search.scope} choices={(['document', 'story', 'selection'] as const).map((scope) => [scope, t(`find.scope.${scope}`)] as const)} onChange={(scope) => set({ scope })} testId="layout-find-scope" />
-        <CheckRow label={t('param.caseSensitive')} checked={search.caseSensitive} onChange={(caseSensitive) => set({ caseSensitive })} testId="layout-find-case" />
-        <CheckRow label={t('param.wholeWord')} checked={search.wholeWord} onChange={(wholeWord) => set({ wholeWord })} testId="layout-find-whole-word" />
-        <CheckRow label={t('param.grep')} checked={search.grep} onChange={(grep) => set({ grep })} testId="layout-find-grep" />
-        <p className="layout-note" role="status" data-testid="layout-find-status">
-          {status ?? ''}
-        </p>
-      </div>
+    <Dialog title={t('dialog.findChange')} modal={false} position={place.position} onMove={place.onMove} onClose={onClose} testId="layout-find-dialog"
+      actions={<>
+        <Button onClick={onClose} data-testid="layout-find-done">{t('find.done')}</Button>
+        <Button onClick={openReplace} data-testid="layout-find-open-bar">{t('commonReplace')}</Button>
+        <Button disabled={busy || !selected || !find?.query} onClick={() => void change(true)} data-testid="layout-find-change-find">{t('find.changeFind')}</Button>
+        <Button variant="primary" disabled={busy || !selected} onClick={() => void change(false)} data-testid="layout-find-change">{t('find.changeOne')}</Button>
+      </>}>
+      <TextRow label={t('find.changeTo')} value={replacement} onChange={setReplacement} testId="layout-find-change-text" autoFocus />
+      <p className="layout-note" role="status">{status}</p>
     </Dialog>
   )
 }

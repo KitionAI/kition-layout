@@ -11,7 +11,6 @@ import {
   useEngineTools,
   useKitEditorState,
   useKitSession,
-  type ExportField,
   type ExportOptions,
   type FileMenuRow,
   type FindOptionsOfKit,
@@ -39,13 +38,14 @@ import { StatusInfo } from './StatusInfo'
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { RULER, Ruler, rulerOrigin } from './Rulers'
 import { LayoutDialogs, type Dialogs, type OwnDialog } from './dialogs/DialogHost'
+import { SearchOptions, type LayoutSearch, type SearchScope } from './dialogs/TextDialogs'
 import { viewerCommand } from './menus/contextRows'
 import { MenuHints, catchUpKey, layoutMenuTabs, menuEnabled, menuKey } from './menus/layoutMenus'
 import { LayoutContextMenu, MenuOpenerProvider, useCanvasContextMenu, type MenuOpener, type OpenMenu } from './menus/ContextMenus'
 import { LAYOUT_ZOOM_TOOL, useBlinkingCaret, useCanvasWheel, useEngineModifiers, useFocusOnOpen, useKeyboardHome, usePanelEnterReturnsFocus, useToolFlyoutDrag, useViewToolDoubleClicks } from './canvasInput'
 import { useFileDrop, useSystemClipboard } from './clipboard'
 import { VIEW_ACTIONS, VIEW_KEY_ALIASES, itemAt, viewMove, type ViewAction } from './view'
-import { exportRequest, exportStem, exportedFiles, type Format } from './exporting'
+import { exportStem, exportedFiles, layoutExportFields, type Format } from './exporting'
 import { PlaceCursorBadge } from './PlaceCursorBadge'
 import { escapeAction } from './images'
 import { useCalmValue } from './calm'
@@ -271,7 +271,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (command === FILE_NEW) showDialog('newDocument')
     else if (command === FILE_TEMPLATES) showDialog('templates')
     else if (command === FILE_SETUP) showDialog('documentSetup')
-    else if (command === 'kit:help.commands') showDialog('commands')
+    else if (command === 'kit:help.commands') dialogs.current?.palette()
     else if (command === 'kit:help.shortcuts') dialogs.current?.shortcuts()
     else if (command === FIND_CHANGE) showDialog('findChange')
     else if (command === 'kit:layout.goToPage') showDialog('goToPage')
@@ -434,49 +434,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       ppi: 72,
       formatLabels: { png: t('format.png'), jpg: t('format.jpeg'), pdf: t('format.pdf'), idml: t('format.idml'), epub: t('format.epub'), html: t('format.html') },
       baseName: () => exportStem(host.init.document.name || host.init.document.path.split('/').pop() || ''),
-      fields: (value, _scope, made) => {
-        const labels: Record<string, string> = {
-          scale: t('export.scale'),
-          quality: t('quality'),
-          background: t('export.background'),
-          bleed: t('includeBleed'),
-          spreads: t('pdf.spreads'),
-          cropMarks: t('pdf.cropMarks'),
-          bleedMarks: t('pdf.bleedMarks'),
-          pageInfo: t('pdf.pageInfo'),
-          standard: t('pdf.standard'),
-          compressImages: t('pdf.compressImages'),
-          tagged: t('pdf.tagged'),
-          fixedLayout: t('export.fixedLayout'),
-          cover: t('export.cover'),
-          title: t('export.title'),
-          author: t('export.author'),
-          language: t('export.language'),
-          embedImages: t('export.embedImages'),
-        }
-        const order = Object.keys(labels)
-        return made
-          .filter((field) => field.name in labels)
-          .map((field): ExportField => {
-            const label = labels[field.name]
-            if (field.kind === 'choice' && field.name === 'standard') return { ...field, label, options: field.options.map((option) => ({ ...option, label: t(`pdf.standard.${option.value}`) })) }
-            // JPEG has no transparency.
-            if (field.kind === 'color') return { ...field, label, transparent: value.format !== 'jpg' }
-            // The scale row stands for dpi: its default is 1× (72 ppi), not the 72 of dpi's schema.
-            if (field.kind === 'scale') return { ...field, label, default: 1 }
-            return { ...field, label }
-          })
-          .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
-      },
+      fields: (value, _scope, made) => layoutExportFields(value.format, made, t),
       run: async (params, { editor: now, signal, progress }) => {
         const doc = now.session.doc
         if (!doc) throw new Error(t('commandFailed'))
         signal.throwIfAborted()
         const format = String(params.format) as Format
-        const request = exportRequest(params)
         let text: string | null
         try {
-          text = await now.session.run(request.command, request.params)
+          text = await now.session.run('file.export', params)
         } catch (error) {
           throw new Error(errorText(error, errorWords(t, phrase, titles.current)))
         }
@@ -491,9 +457,34 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }
   }, [t, phrase, host, state?.pageCount, state?.layouts.length, pageInView])
   const shownMatch = useRef<{ story: number; start: number; end: number } | null>(null)
-  const findOptions = useMemo<FindOptionsOfKit>(() => ({
-    selectionText: () => infoNow.current?.selectedText,
+  const [search, setSearch] = useState<LayoutSearch>({ grep: false, scope: 'document' })
+  // Find selects each match in the engine. Keep the original search area while the bar is open.
+  const searchArea = useRef<{ story?: number; range?: [number, number]; objects?: number[] }>({})
+  const findOptions: FindOptionsOfKit = {
+    options: () => {
+      const scopes: SearchScope[] = ['document']
+      if (searchArea.current.story !== undefined) scopes.push('story')
+      if (searchArea.current.range) scopes.push('selection')
+      return <SearchOptions search={search} scopes={scopes} onChange={setSearch} />
+    },
+    params: () => {
+      const { story, range } = searchArea.current
+      if (search.scope === 'selection' && range) return { grep: search.grep, scope: 'selection', story, range }
+      if (search.scope === 'story' && story !== undefined) return { grep: search.grep, scope: 'story', story }
+      return { grep: search.grep, scope: 'document' }
+    },
+    selectionText: () => {
+      const info = infoNow.current
+      const text = info?.textRange
+      const { anchor, focus } = text ?? {}
+      const story = text?.story ?? (info?.selection.length === 1 ? findItem(info, info.selection[0])?.item.story : undefined)
+      const range: [number, number] | undefined = !text?.cell && anchor !== undefined && focus !== undefined && anchor !== focus ? [Math.min(anchor, focus), Math.max(anchor, focus)] : undefined
+      searchArea.current = { story, range, objects: text ? undefined : info?.selection }
+      if ((search.scope === 'selection' && !range) || (search.scope === 'story' && story === undefined)) setSearch({ ...search, scope: 'document' })
+      return info?.selectedText
+    },
     onMatch: (answer) => {
+      if (Array.isArray(answer?.range) && answer.range.length === 2) searchArea.current.range = [Number(answer.range[0]), Number(answer.range[1])]
       const previous = shownMatch.current
       if (answer && typeof answer.story === 'number' && typeof answer.start === 'number' && typeof answer.end === 'number') {
         shownMatch.current = { story: answer.story, start: answer.start, end: answer.end }
@@ -502,11 +493,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       shownMatch.current = null
       const range = infoNow.current?.textRange
       if (previous && range?.story === previous.story && range.anchor === previous.start && range.focus === previous.end) {
-        if (viewer) void runQuietRef.current('select.set', { ids: [] }).catch(() => undefined)
+        const objects = viewer ? [] : searchArea.current.objects
+        if (objects) void runQuietRef.current('select.set', { ids: objects }).catch(() => undefined)
         else void runQuietRef.current('text.select', { story: previous.story, anchor: previous.end, focus: previous.end }).catch(() => undefined)
       }
     },
-  }), [viewer])
+  }
   // File › Properties…: the labels of Layout's own facts.
   const propertiesOptions = useMemo(() => ({ factLabels: (key: string) => (FACTS.includes(key) ? t(`fact.${key}`) : undefined) }), [t])
 
@@ -544,6 +536,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         zoom={zoom}
         // The status bar's zoom (KitCommon CM-S2): its menu's Actual Size is View › Actual Size (100%).
         zoomControl={{ min: 0.05, max: 40, onActualSize: () => viewActions.current('actualSize') }}
+        saveCopy={viewer ? false : { extension: 'klayout' }}
         exportOptions={exportOptions}
         findOptions={findOptions}
         propertiesOptions={propertiesOptions}

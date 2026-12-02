@@ -55,14 +55,14 @@ pub fn specs() -> Vec<CommandSpec> {
             }
         ),
         cmd!(query "edit.find", "Find…", ["Edit"], None,
-            "{text, matchCase?: bool, wholeWord?: bool, backward?: bool (the previous match), grep?: bool, scope?: document|story|selection, story?} — selects the next match after the selection (the same query again goes on; a new one finds from the selection's start) → {count, current (from 1, 0 without a match), story, start, end, matches: [{story, start, end, text}]}",
+            "{text, matchCase?: bool, wholeWord?: bool, backward?: bool (the previous match), grep?: bool, scope?: document|story|selection, story?, range?: [start, end] in that story} — selects the next match after the selection (the same query again goes on; a new one finds from the selection's start) → {count, current (from 1, 0 without a match), story, start, end, matches: [{story, start, end, text}]}",
             has_doc, find),
         cmd!(
             "edit.replace",
             "Replace…",
             ["Edit"],
             None,
-            "{text, replacement, all?: bool (every match; else the match selected, then the next is selected), matchCase?, wholeWord?, grep?, scope?, story?, attrs?: {character attributes applied to changed text}} → {count, current, replaced}",
+            "{text, replacement, all?: bool (every match; else the match selected, then the next is selected), matchCase?, wholeWord?, grep?, scope?, story?, range?: [start, end] in that story, attrs?: {character attributes applied to changed text}} → {count, current, replaced}",
             has_doc,
             change
         ),
@@ -130,8 +130,20 @@ fn scope(s: &Session, p: &Value) -> Result<Vec<(StoryId, std::ops::Range<usize>)
     let d = &st.doc;
     if let Some(sid) = p.get("story").and_then(Value::as_u64) {
         let sid = StoryId(sid);
-        let len = d.story(sid).map(|x| x.len()).ok_or_else(|| bad("find", "no such story"))?;
-        return Ok(vec![(sid, 0..len)]);
+        let story = d.story(sid).ok_or_else(|| bad("find", "no such story"))?;
+        let bounds = if let Some(value) = p.get("range") {
+            let [start, end]: [usize; 2] = serde_json::from_value(value.clone()).map_err(|_| bad("find", "expected [start, end] byte offsets"))?;
+            if story.text.get(start..end).is_none() {
+                return Err(bad("find", "range is outside the story or splits a character"));
+            }
+            start..end
+        } else {
+            0..story.len()
+        };
+        return Ok(vec![(sid, bounds)]);
+    }
+    if p.get("range").is_some() {
+        return Err(bad("find", "a range needs its story"));
     }
     match str_param(p, "scope").unwrap_or("document") {
         "story" => {
@@ -252,6 +264,8 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
         Some((sid, a, b)) => vec![(sid, a..b)],
         None => scope(s, p)?,
     };
+    // A bar searching a fixed selection keeps both endpoints as replacements change its length.
+    let mut length_change: isize = 0;
     let replaced = s.edit(|d, sel| {
         let mut count = 0usize;
         for (sid, r) in targets {
@@ -274,6 +288,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let Some(st) = d.story_mut(sid) else { continue };
             for (range, new) in edits.iter().rev() {
+                length_change += new.len() as isize - range.len() as isize;
                 st.replace(range.clone(), new);
                 if !over.is_empty() && !new.is_empty() {
                     st.format_chars(range.start..range.start + new.len(), |f| f.over.merge(&over));
@@ -295,10 +310,17 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(count)
     })?;
     // What is left: the next match after the replaced one is shown; after Replace All, none.
-    let found = matches(s, p)?;
+    let mut next_params = p.clone();
+    if let Some(end) = p["range"][1].as_u64() {
+        next_params["range"][1] = json!(end.saturating_add_signed(length_change as i64));
+    }
+    let found = matches(s, &next_params)?;
     let k = if all { None } else { next_match(s, &found, false) };
     let mut answer = show(s, &found, k)?;
     answer["replaced"] = json!(replaced);
+    if let Some(range) = next_params.get("range") {
+        answer["range"] = range.clone();
+    }
     Ok(answer)
 }
 
@@ -334,6 +356,28 @@ mod tests {
         assert_eq!(found["matches"].as_array().unwrap().len(), 1);
         s.execute("edit.find", &json!({"text": "or"})).unwrap();
         assert!(s.doc().unwrap().selection.text.is_some());
+    }
+
+    #[test]
+    fn selection_scope_keeps_its_range_as_the_shown_match_moves() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("frame.add", &json!({"rect": [10, 10, 250, 200], "content": "text", "text": "字 11 22 33", "caret": false})).unwrap();
+        let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
+        let mut params = json!({"text": r"(\d)\d", "grep": true, "scope": "selection", "story": story, "range": [4, 9]});
+        assert_eq!(s.execute("edit.find", &params).unwrap()["count"], 2);
+        assert_eq!(s.execute("edit.find", &params).unwrap()["current"], 2);
+        params["replacement"] = json!("字$1");
+        let one = s.execute("edit.replace", &params).unwrap();
+        assert_eq!(one["range"], json!([4, 11]));
+        params["range"] = one["range"].clone();
+        params["all"] = json!(true);
+        let all = s.execute("edit.replace", &params).unwrap();
+        assert_eq!(all["replaced"], 1);
+        assert_eq!(all["range"], json!([4, 13]));
+        assert_eq!(s.execute("story.get", &json!({"story": story})).unwrap()["text"], "字 字1 字2 33");
+        params["range"] = json!([1, 1000]);
+        assert!(s.execute("edit.replace", &params).is_err());
     }
 
     /// Find selects a match and goes on (or back) from it; Replace changes the match shown and
