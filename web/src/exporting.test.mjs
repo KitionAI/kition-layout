@@ -25,22 +25,25 @@ test('IDML, EPUB, PDF and HTML ask the engine for the bytes, never a path', () =
   assert.deepEqual(exportRequest({ format: 'png', background: 'transparent', quality: 80 }), { command: 'file.export', params: { format: 'png', background: 'transparent' } })
 })
 
-test('names the file after the document', () => {
+test('names the file after the document', async () => {
   assert.equal(exportStem('Poster.klayout'), 'Poster')
   assert.equal(exportStem('.klayout'), 'Untitled')
-  const one = exportedFiles({ data: 'UEsDBA==' }, 'Poster', 'idml', 1)
+  const one = await exportedFiles({ data: 'UEsDBA==' }, 'Poster', 'idml', 1)
   assert.deepEqual(one.map((file) => file.name), ['Poster.idml'])
   assert.equal(new TextDecoder().decode(one[0].bytes), 'PK\x03\x04')
 })
 
-test('names pictures of several pages by page, and an alternate layout\'s by its name', () => {
-  const picture = (page, layout) => ({ page, layout, data: 'iVBORw==' })
-  assert.deepEqual(exportedFiles({ data: 'iVBORw==', files: [picture(1, null), picture(2, null)] }, 'Poster', 'png', 1).map((file) => file.name), ['Poster-1.png', 'Poster-2.png'])
-  assert.deepEqual(exportedFiles({ data: 'iVBORw==', files: [picture(3, null)] }, 'Poster', 'jpg', 1).map((file) => file.name), ['Poster.jpg'])
+test('names pictures of several pages by page, and an alternate layout\'s by its name', async () => {
+  const picture = (page, layout) => ({ page, layout, id: `out-${page}` })
+  const take = async (id) => Uint8Array.of(Number(id.slice(4)))
+  assert.deepEqual((await exportedFiles({ outputs: [picture(1, null), picture(2, null)] }, 'Poster', 'png', 1, take)).map((file) => file.name), ['Poster-1.png', 'Poster-2.png'])
+  assert.deepEqual((await exportedFiles({ data: 'iVBORw==', files: [picture(3, null)] }, 'Poster', 'jpg', 1)).map((file) => file.name), ['Poster.jpg'])
   // Every size: the first page of the original and of each alternate layout.
-  const sizes = { data: 'iVBORw==', files: [picture(1, null), picture(2, 'Square'), picture(3, 'Story / Tall')] }
-  assert.deepEqual(exportedFiles(sizes, 'Poster', 'png', 3).map((file) => file.name), ['Poster.png', 'Poster-Square.png', 'Poster-Story - Tall.png'])
-  assert.throws(() => exportedFiles({ bytes: 4 }, 'Poster', 'pdf', 1), /answered no file/)
+  const sizes = { outputs: [picture(1, null), picture(2, 'Square'), picture(3, 'Story / Tall')] }
+  const files = await exportedFiles(sizes, 'Poster', 'png', 3, take)
+  assert.deepEqual(files.map((file) => [...file.bytes]), [[1], [2], [3]])
+  assert.deepEqual(files.map((file) => file.name), ['Poster.png', 'Poster-Square.png', 'Poster-Story - Tall.png'])
+  await assert.rejects(exportedFiles({ bytes: 4 }, 'Poster', 'pdf', 1), /answered no file/)
 })
 
 test('a host write succeeds only with the path the host actually committed', () => {

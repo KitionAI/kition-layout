@@ -82,7 +82,7 @@ export function exportStem(name: string): string {
 const safe = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'size'
 
 /** A picture `file.export` answers: its page (from 1), its alternate layout's name, its bytes in base64. */
-export type Picture = { page: number; layout: string | null; data: string }
+type Picture = { id: string; page: number; layout: string | null }
 
 /**
  * The files of an answer, named after the document (`stem`): one file as `Stem.ext`; pictures of
@@ -90,18 +90,21 @@ export type Picture = { page: number; layout: string | null; data: string }
  * (`Stem-Square.png`, and its page when the layout gives several). `layouts` is how many layouts
  * the document has (the original and its alternates).
  */
-export function exportedFiles(answer: Record<string, unknown>, stem: string, format: Format, layouts: number): Array<{ name: string; bytes: Uint8Array }> {
-  const pictures = Array.isArray(answer.files) ? (answer.files as Picture[]) : []
-  if (pictures.length < 2) {
+export async function exportedFiles(answer: Record<string, unknown>, stem: string, format: Format, layouts: number, takeOutput: (id: string) => Promise<Uint8Array>, completed?: (fraction: number) => void): Promise<Array<{ name: string; bytes: Uint8Array }>> {
+  const pictures = Array.isArray(answer.outputs) ? (answer.outputs as Picture[]) : []
+  if (!pictures.length) {
     const bytes = bytesOf(answer)
     if (!bytes) throw new Error(`the ${format} export answered no file`)
     return [{ name: `${stem}.${EXTENSION[format]}`, bytes }]
   }
   const perLayout = (layout: string | null) => pictures.filter((file) => file.layout === layout).length
-  return pictures.map((file) => {
+  const files = []
+  for (const file of pictures) {
     const named = layouts > 1 && file.layout != null
     const numbered = named ? perLayout(file.layout) > 1 : layouts < 2 || perLayout(null) > 1
     const suffix = `${named ? `-${safe(file.layout ?? '')}` : ''}${numbered ? `-${file.page}` : ''}`
-    return { name: `${stem}${suffix}.${EXTENSION[format]}`, bytes: decodeBase64(file.data) }
-  })
+    files.push({ name: `${stem}${suffix}.${EXTENSION[format]}`, bytes: await takeOutput(file.id) })
+    completed?.(files.length / pictures.length)
+  }
+  return files
 }

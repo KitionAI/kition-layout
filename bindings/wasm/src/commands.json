@@ -1061,6 +1061,23 @@
     "format": {
      "type": "string"
     },
+    "extension": {
+     "type": "string"
+    },
+    "outputs": {
+     "type": "array",
+     "description": "One handle per picture when multiple pages are exported. Each carries the page, layout, width and height.",
+     "items": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+       "id": { "type": "string" },
+       "suggestedName": { "type": "string" },
+       "size": { "type": "integer" },
+       "mime": { "type": "string" }
+      }
+     }
+    },
     "data": {
      "type": "string"
     },

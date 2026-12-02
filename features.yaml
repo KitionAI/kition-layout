@@ -187,7 +187,7 @@ features:
     commands: [file.export, file.openIdml, file.printBooklet, file.exportText, file.exportXml, file.importXml, file.package, file.printers, file.print]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, crates/engine/engine/src/cmd/export_image.rs, web/src/App.tsx, web/src/exporting.ts, web/tests/export.mjs]
     target: "InDesign"
-    gap: "File › Export… (the shared export dialog over file.export) writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host (cases below); print, booklets, text, XML and package have no case in the editor yet, and the editor offers no Print… (the engine has no spooler in the page)."
+    gap: "File › Export… (the shared export dialog over file.export) writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host. File › Print… sends a PDF to a host that supports printing. Booklets, text, XML and packaging have engine coverage only."
     cases: [regressions/issue-export-through-host, regressions/issue-export-bytes]
     since: "2026-11-17"
   - id: layout.file.place

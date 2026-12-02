@@ -17,7 +17,7 @@ those two.
 | HiDPI / Retina | ✓ | n/a (no view) | ✓ |
 | UI scaling | ✓ | n/a (no interface) | ✓ |
 | Multi-monitor, floating document windows | ✓ | n/a (no window) | ✗ |
-| Printing | system print with PPDs, PostScript, separations | `file.print`: PDF to `lpr` (CUPS) where `lpr` exists, so not on Windows; refused in a hosted session, as when the headless kit serves Kition | ✗: `file.print` answers that printing isn't available on the web and to export a PDF |
+| Printing | system print with PPDs, PostScript, separations | `file.print`: PDF to `lpr` (CUPS) where `lpr` exists, so not on Windows; refused in a hosted session, as when the headless kit serves Kition | File › Print… sends PDF pages to the host when it offers printing |
 | Colour-managed display (monitor profile) | ✓ | n/a (no display) | ✗ |
 | Touch / pen | Touch workspace (Windows), gestures | n/a (no view) | ~ |
 | Multi-core composition | single-threaded composer per story (documented by Adobe as mostly single-threaded) | one story after another | single-threaded |

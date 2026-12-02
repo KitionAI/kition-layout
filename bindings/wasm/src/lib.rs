@@ -57,6 +57,7 @@ const OWNER: &str = "owner";
 /// One open Kition Layout layout.
 pub struct LayoutDocument {
     session: Session,
+    outputs: kition_kit::outputs::Outputs,
     renderer: RefCell<Renderer>,
     /// Where the pointer hovers (no button held), for hover feedback.
     hover: Option<Point>,
@@ -135,6 +136,7 @@ impl LayoutDocument {
         let editor_owner = NEXT_EDITOR_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let document = Self {
             session,
+            outputs: Default::default(),
             renderer: RefCell::new(Renderer::new()),
             hover: None,
             pasteboard: PASTEBOARD,
@@ -148,6 +150,33 @@ impl LayoutDocument {
         };
         document.commands();
         document
+    }
+
+    /// Serve multi-page pictures through KitFiles E16. Layout's page and alternate-layout
+    /// metadata accompany each handle so the editor can name it after the host's document.
+    fn command_result(&mut self, command: &str, mut result: Value) -> Result<Value, String> {
+        if command != "file.export" || !result["files"].as_array().is_some_and(|files| files.len() > 1) {
+            return Ok(result);
+        }
+        let title = self.active()?.title();
+        let stem = std::path::Path::new(&title).file_stem().and_then(|part| part.to_str()).unwrap_or("Untitled");
+        let format = result["extension"].as_str().ok_or("missing picture extension")?;
+        let mime = if format == "jpg" { "image/jpeg" } else { "image/png" };
+        let format = format.to_owned();
+        let files = result["files"].as_array_mut().ok_or("missing pictures")?;
+        self.outputs.clear();
+        let mut outputs = Vec::with_capacity(files.len());
+        for file in files {
+            let data = file["data"].take();
+            let bytes = kition_layout_engine::cmd::base64_decode(data.as_str().ok_or("missing picture data")?);
+            let page = file["page"].as_u64().ok_or("missing picture page")?;
+            let mut output = json!(self.outputs.keep(bytes, &format!("{stem}-{page}.{format}"), mime));
+            for key in ["page", "layout", "width", "height"] {
+                output[key] = file[key].take();
+            }
+            outputs.push(output);
+        }
+        Ok(json!({ "format": format, "extension": format, "outputs": outputs }))
     }
 
     fn active(&self) -> Result<&DocState, String> {
@@ -676,7 +705,11 @@ impl KitDocument for LayoutDocument {
         {
             place::history::remember(&state.doc);
         }
-        answer
+        self.command_result(command, answer?)
+    }
+
+    fn take_output(&mut self, id: &str, max: Option<usize>) -> Result<Vec<u8>, String> {
+        self.outputs.take(id, max)
     }
 
     /// The layout as JSON: pages, spreads, items, stories, styles, selection, and whether undo and
@@ -1519,6 +1552,19 @@ mod tests {
         // A tool event that changes nothing answers none (the page repaints nothing).
         kition_kit::tools::KitTools::state(&mut doc, 10.0, 10.0, ToolMods::default(), 1.0);
         assert!(kition_kit::tools::KitTools::take_damage(&mut doc).is_none());
+    }
+
+    #[test]
+    fn a_picture_range_delivers_each_page_through_kit_files() {
+        let mut doc = LayoutDocument::create("Poster.klayout", 144, 144).unwrap();
+        doc.execute("layout.pages.insert", json!({"count": 1})).unwrap();
+        let pictures = kition_kit::testing::check_outputs(&mut doc, "file.export", json!({"format": "png", "pages": "1-2", "dpi": 18})).unwrap();
+        assert_eq!(pictures.len(), 2);
+        for (index, (info, bytes)) in pictures.iter().enumerate() {
+            assert_eq!(info.suggested_name, format!("Poster-{}.png", index + 1));
+            assert_eq!(info.mime, "image/png");
+            assert!(bytes.starts_with(b"\x89PNG"));
+        }
     }
 
     #[test]

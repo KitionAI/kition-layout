@@ -435,7 +435,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           })
           .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
       },
-      run: async (params, { editor: now }) => {
+      run: async (params, { editor: now, signal, progress }) => {
+        const doc = now.session.doc
+        if (!doc) throw new Error(t('commandFailed'))
+        signal.throwIfAborted()
         const format = String(params.format) as Format
         const request = exportRequest(params)
         let text: string | null
@@ -446,7 +449,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         }
         if (text === null) throw new Error(t('commandFailed'))
         const stem = exportStem(host.init.document.name || host.init.document.path.split('/').pop() || '')
-        return exportedFiles(JSON.parse(text) as Record<string, unknown>, stem, format, pageNow.current.layouts)
+        signal.throwIfAborted()
+        return exportedFiles(JSON.parse(text) as Record<string, unknown>, stem, format, pageNow.current.layouts, (id) => {
+          signal.throwIfAborted()
+          return doc.takeOutput(id)
+        }, (fraction) => progress({ fraction }))
       },
     }
   }, [t, phrase, host, state?.pageCount, state?.layouts.length, pageInView])

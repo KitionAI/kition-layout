@@ -136,7 +136,8 @@ impl LayoutDocument {
             return crate::render::run(self, &params);
         }
         let params = crate::addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
-        self.session.execute_as(command, &params, origin).map_err(engine_error)
+        let answer = self.session.execute_as(command, &params, origin).map_err(engine_error)?;
+        self.command_result(command, answer)
     }
 
     /// Every blob the replica holds, as one buffer a peer feeds into [`LayoutDocument::add_blobs`].

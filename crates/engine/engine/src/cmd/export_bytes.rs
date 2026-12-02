@@ -47,7 +47,7 @@ pub const PARAMETERS: &[(&str, &[&str])] = &[
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(query "file.export", "Export…", [], None,
-        "{format: pdf|png|jpg|html|idml|epub, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — the file as base64, without writing it → {format, data, bytes, files?: [{page, layout, data, width, height}] (pictures)}",
+        "{format: pdf|png|jpg|html|idml|epub, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — the file as base64, without writing it → {format, extension, data, bytes, files?: [{page, layout, data, width, height}] (pictures)}",
         has_doc, export)]
 }
 
@@ -116,6 +116,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = answer.as_object().cloned().unwrap_or_default();
     out.remove(field);
     out.insert("format".into(), json!(format));
+    out.insert("extension".into(), json!(format));
     out.insert("data".into(), json!(super::base64_encode(&bytes)));
     out.insert("bytes".into(), json!(bytes.len()));
     Ok(Value::Object(out))
@@ -132,7 +133,10 @@ fn pictures(s: &mut Session, format: &str, p: &Value) -> Result<Value> {
         .collect();
     let first = files.first().and_then(|file| file["data"].as_str()).ok_or_else(|| bad(ID, "no page to export"))?;
     let size = super::base64_decode(first).len();
-    Ok(json!({ "format": format, "data": first, "bytes": size, "width": files[0]["width"], "height": files[0]["height"], "files": files }))
+    Ok(json!({
+        "format": format, "extension": format, "data": first, "bytes": size,
+        "width": files[0]["width"], "height": files[0]["height"], "files": files
+    }))
 }
 
 #[cfg(test)]
@@ -149,6 +153,7 @@ mod tests {
 
     fn bytes(s: &mut Session, params: serde_json::Value) -> Vec<u8> {
         let answer = s.execute("file.export", &params).unwrap();
+        assert_eq!(answer["extension"], params["format"]);
         let data = crate::cmd::base64_decode(answer["data"].as_str().unwrap());
         assert_eq!(answer["bytes"].as_u64().unwrap() as usize, data.len());
         data
