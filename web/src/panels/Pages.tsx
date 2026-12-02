@@ -258,7 +258,7 @@ export function PagesSection({ info, onShow, onSetup, sizes }: { info: DocumentI
   return (
     <div className="layout-panel layout-pages" data-testid="layout-pages-panel">
       {/* The parents and the page buttons share one row: the tab already names the panel. */}
-      <div className="layout-panel-heading layout-pages-heading">
+      {!readOnly && <div className="layout-panel-heading layout-pages-heading">
         <div className="layout-parents" data-testid="layout-parents">
           {info.parents.map((parent) => (
             <span
@@ -291,8 +291,8 @@ export function PagesSection({ info, onShow, onSetup, sizes }: { info: DocumentI
             data-testid="layout-pages-menu"
           />
         </span>
-      </div>
-      {editing ? (
+      </div>}
+      {editing && !readOnly ? (
         <div className="layout-bar layout-editing-parents" data-testid="layout-editing-parents">
           <span className="kui-muted">{t('pages.editingParents')}</span>
           <Button onClick={() => void editParents(false)} data-testid="layout-parents-done">
@@ -351,7 +351,7 @@ export function PagesSection({ info, onShow, onSetup, sizes }: { info: DocumentI
         </div>
         {sizes}
       </div>
-      <PanelFooter
+      {!readOnly && <PanelFooter
         start={
           <>
             <IconButton icon={ArrowUp} label={t('movePageUp')} disabled={readOnly || editing || page === 0 || many.length > 1} onClick={() => void run('layout.pages.move', { from: page, to: page - 1 }).then(() => setChosen(page - 1))} data-testid="layout-page-up" />
@@ -375,7 +375,7 @@ export function PagesSection({ info, onShow, onSetup, sizes }: { info: DocumentI
             <IconButton icon={Trash} label={t('deletePage')} disabled={readOnly || editing || info.pageCount < 2 || many.length >= info.pageCount} onClick={() => deletePages(many)} data-testid="layout-delete-page" />
           </>
         }
-      />
+      />}
     </div>
   )
 }

@@ -146,7 +146,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
   const choose = (key: string | null, how: string) => {
     if (key == null) return
     const { kind, id } = parseKey(key)
-    if (kind === 'layer') void run('layer.activate', { id })
+    if (kind === 'layer') void run(readOnly ? 'layer.selectItems' : 'layer.activate', { id })
     else if (how === 'toggle') void run('select.toggle', { id })
     else void run('select.set', { ids: [id] })
   }
@@ -158,7 +158,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
     else void run('object.rename', { id, name: text })
   }
   const eyeAndLock = (row: Row) =>
-    row.kind === 'layer' ? (
+    readOnly ? null : row.kind === 'layer' ? (
       <>
         <IconButton icon={row.layer.visible ? Eye : EyeOff} label={row.layer.visible ? t('hideLayer') : t('showLayer')} pressed={!row.layer.visible} disabled={readOnly} onClick={() => void run('layer.set', { id: row.layer.id, visible: !row.layer.visible })} data-testid={`layout-layer-visibility-${row.layer.id}`} />
         <IconButton icon={row.layer.locked ? Lock : LockOpen} label={row.layer.locked ? t('unlockLayer') : t('lockLayer')} pressed={row.layer.locked} disabled={readOnly} onClick={() => void run('layer.set', { id: row.layer.id, locked: !row.layer.locked })} data-testid={`layout-layer-lock-${row.layer.id}`} />
@@ -183,7 +183,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
           </span>
         ),
         start: eyeAndLock(row),
-        lead: <span className="layout-layer-color" style={{ background: `rgb(${layer.color.join(',')})` }} title={t('layer.options')} onDoubleClick={() => !readOnly && layerOptions(layer.id)} data-testid={`layout-layer-color-${layer.id}`} />,
+        lead: <span className="layout-layer-color" style={{ background: `rgb(${layer.color.join(',')})` }} title={readOnly ? undefined : t('layer.options')} onDoubleClick={() => !readOnly && layerOptions(layer.id)} data-testid={`layout-layer-color-${layer.id}`} />,
         trailing: <span className="layout-count">{row.count}</span>,
         expanded: !closed.has(layer.id),
         current: layer.id === info.activeLayer,
@@ -228,7 +228,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
   const focusLost = () => document.querySelector<HTMLElement>('.kui-app')?.focus({ preventScroll: true })
   return (
     <div className="layout-panel" data-testid="layout-layers" onMouseDownCapture={leaveField}>
-      <PanelHeading actions={<IconButton icon={Plus} label={t('newLayer')} disabled={readOnly} onClick={() => void run('layer.new', {})} data-testid="layout-new-layer" />} />
+      {!readOnly && <PanelHeading actions={<IconButton icon={Plus} label={t('newLayer')} disabled={readOnly} onClick={() => void run('layer.new', {})} data-testid="layout-new-layer" />} />}
       <TreeView
         label={p('Layers')}
         className="layout-layer-list"
@@ -259,7 +259,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
         renameLabel={renaming?.startsWith('layer:') ? t('renameLayer') : t('renameObject')}
         renameTestId="layout-rename"
         resolveDrop={resolveDrop}
-        pointerDrag={{
+        pointerDrag={readOnly ? undefined : {
           keys: carried,
           // Held at the list's edge a moment before it scrolls: a quick drop on the edge row lands there.
           scrollDelay: AUTO_SCROLL_DWELL_MS,
@@ -277,7 +277,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
         testId="layout-layer-list"
         data={{ rows: rows.length }}
       />
-      <PanelFooter
+      {!readOnly && <PanelFooter
         start={
           <>
             <IconButton icon={ArrowUp} label={t('layerUp')} disabled={readOnly || activeIndex <= 0} onClick={() => info.activeLayer != null && void run('layer.move', { id: info.activeLayer, to: activeIndex - 1 })} data-testid="layout-layer-up" />
@@ -293,7 +293,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
             <IconButton icon={Trash} label={p('Clear')} disabled={readOnly || !info.selection.length} onClick={() => void run('edit.delete', {})} data-testid="layout-delete" />
           </>
         }
-      />
+      />}
     </div>
   )
 }

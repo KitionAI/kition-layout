@@ -33,7 +33,7 @@ export function SizesSection({ info, onShow }: { info: DocumentInfo; onShow: (sp
   }
   return (
     <div className="layout-panel" data-testid="layout-sizes">
-      <PanelHeading title={t('sizes')} actions={<IconButton icon={Plus} label={t('newSize')} disabled={readOnly} onClick={() => setAdding(true)} data-testid="layout-new-size" />} />
+      <PanelHeading title={t('sizes')} actions={!readOnly && <IconButton icon={Plus} label={t('newSize')} onClick={() => setAdding(true)} data-testid="layout-new-size" />} />
       <div data-testid="layout-size-list" data-count={info.layouts.length}>
         {/* A click on a size (or Enter or Space) shows its pages; the arrows move between sizes without showing them. */}
         <ListBox
@@ -51,7 +51,7 @@ export function SizesSection({ info, onShow }: { info: DocumentInfo; onShow: (sp
           }))}
         />
       </div>
-      <PanelFooter
+      {!readOnly && <PanelFooter
         end={
           <IconButton
             icon={Trash}
@@ -61,7 +61,7 @@ export function SizesSection({ info, onShow }: { info: DocumentInfo; onShow: (sp
             data-testid="layout-delete-size"
           />
         }
-      />
+      />}
       {adding ? <NewSizeDialog info={info} onClose={() => setAdding(false)} onMade={setChosen} /> : null}
     </div>
   )

@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Tabs, tabIdOf } from '@kition/tessera/ui'
 import { ChevronDownIcon as ChevronDown, ChevronRightIcon as ChevronRight } from '@kition/tessera/icons/react'
-import { IconButton, KitElement, Panel, readKitStore, useKitEditor, useMediaQuery, useUi, writeKitStore } from '@kition/sdk/editor'
+import { IconButton, KitElement, Panel, readKitStore, useKitEditor, useMediaQuery, useReadOnly, useUi, writeKitStore } from '@kition/sdk/editor'
 import type { DocumentInfo, Spread } from '../layout'
 import { LayersSection } from './Layers'
 import { LinksSection } from './Links'
@@ -97,6 +97,17 @@ export const NARROW_DOCK: DockSpec = {
   ],
 }
 
+/** Page, size, object and placed-graphic navigation in a viewer. */
+const VIEWER_DOCK: DockSpec = {
+  columns: [{
+    width: 264,
+    groups: [
+      ...WIDE_DOCK.columns[1].groups.filter(({ group }) => group === 'pages' || group === 'layers'),
+      { group: 'links', tabs: [{ id: 'links', label: 'Links' }], basis: 100, min: 60, grow: 1 },
+    ],
+  }],
+}
+
 /** From this window size the dock has two columns (`WIDE_DOCK`), below it one (`NARROW_DOCK`). */
 const WIDE_WINDOW = '(min-width: 1360px) and (min-height: 800px)'
 
@@ -158,7 +169,8 @@ export function toggleFromTabBar(event: MouseEvent) {
  */
 export function LayoutDock({ navigation, info, spread, onShow, onSetup }: { navigation: HTMLElement | null; info: DocumentInfo; spread: Spread | null; onShow: (spread: Spread) => void; onSetup: () => void }) {
   const { phrase, t } = useKitEditor()
-  const spec = useMediaQuery(WIDE_WINDOW) ? WIDE_DOCK : NARROW_DOCK
+  const wide = useMediaQuery(WIDE_WINDOW)
+  const spec = useReadOnly() ? VIEWER_DOCK : wide ? WIDE_DOCK : NARROW_DOCK
   const content: Record<string, () => ReactNode> = {
     properties: () => <PropertiesPanel info={info} />,
     pages: () => <PagesSection info={info} onShow={onShow} onSetup={onSetup} sizes={<SizesSection info={info} onShow={onShow} />} />,
