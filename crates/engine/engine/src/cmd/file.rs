@@ -23,13 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(noundo "file.openBytes", "Open Bytes", [], None, "{name, base64} — Kition Layout JSON or an IDML package", always, file_open_bytes),
         cmd!(noundo "file.save", "Save", ["File"], Some("Cmd+S"), "{path?}", has_doc, file_save),
         cmd!(noundo "file.saveAs", "Save As…", ["File"], Some("Cmd+Shift+S"), "{path}", has_doc, file_save),
-        cmd!(noundo "file.saveCopy", "Save a Copy…", ["File"], None, "{path} — writes the document without changing which file it is or its unsaved state", has_doc, |s, p| {
-            let path = str_param(p, "path").ok_or_else(|| bad("file.saveCopy", "missing `path`"))?.to_string();
-            let bytes = s.doc_mut()?.klayout_bytes()?;
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::disk::write(&path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-            Ok(json!({"path": path, "bytes": bytes.len()}))
-        }),
+        cmd!(noundo "file.saveCopy", "Save a Copy…", ["File"], None, "{path?} — writes a .klayout copy or returns its data and extension, preserving the current file and unsaved state", has_doc, file_save_copy),
         cmd!(
             "file.properties",
             "Properties…",
@@ -257,6 +251,29 @@ fn file_open_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let i = s.add_document(DocState::new(d, None));
     Ok(json!({"index": i}))
+}
+
+/// Only a local person can choose a filesystem destination. Hosted callers receive the bytes.
+pub(super) fn output_path<'a>(s: &Session, p: &'a Value, command: &str) -> Result<Option<&'a str>> {
+    let Some(value) = p.get("path") else { return Ok(None) };
+    let path = value.as_str().filter(|path| !path.is_empty()).ok_or_else(|| bad(command, "`path` must be a non-empty file name"))?;
+    if cfg!(target_arch = "wasm32") || s.origin.as_ref().is_some_and(|origin| origin.kind != kition_layout_kdm::kition_kit::kdm::OriginKind::Person) {
+        return Err(crate::disk::refusal(command));
+    }
+    crate::disk::need(command)?;
+    Ok(Some(path))
+}
+
+fn file_save_copy(s: &mut Session, p: &Value) -> Result<Value> {
+    let path = output_path(s, p, "file.saveCopy")?;
+    let bytes = s.doc_mut()?.klayout_bytes()?;
+    match path {
+        Some(path) => {
+            crate::disk::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+            Ok(json!({"path": path, "extension": "klayout", "bytes": bytes.len()}))
+        }
+        None => Ok(json!({"data": base64_encode(&bytes), "extension": "klayout", "bytes": bytes.len()})),
+    }
 }
 
 fn file_save(s: &mut Session, p: &Value) -> Result<Value> {

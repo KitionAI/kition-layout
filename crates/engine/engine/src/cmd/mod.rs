@@ -251,15 +251,6 @@ pub(crate) fn coded(code: &str, msg: &str) -> String {
 pub(crate) fn refused(cmd: &str, code: &str, msg: &str) -> EngineError {
     bad(cmd, coded(code, msg))
 }
-/// Runs `file.export` with `params` and writes the file it answers to `path` (the host's part):
-/// what a test that needs the exported file on disk does. Answers the command's answer.
-#[cfg(all(test, not(target_arch = "wasm32")))]
-#[allow(clippy::unwrap_used)]
-pub(crate) fn export_to(s: &mut crate::Session, params: Value, path: &std::path::Path) -> Value {
-    let answer = s.execute("file.export", &params).unwrap();
-    std::fs::write(path, base64_decode(answer["data"].as_str().unwrap())).unwrap();
-    answer
-}
 
 /// `p` with `key` set to `v`. Parameters come from callers (the editor, MCP, scripts) and
 /// may not be an object: `p[key] = v` panics on an array or a string, so start from `{}` then.

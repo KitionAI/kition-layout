@@ -56,6 +56,10 @@ pub(super) fn export_image(s: &mut Session, p: &Value) -> Result<Value> {
             None => (0..d.page_count()).collect(),
         }
     };
+    let path = str_param(p, "path");
+    if path.is_some() && pages.len() != 1 {
+        return Err(bad(ID, "a picture path takes one page; omit `path` to receive all the pictures"));
+    }
     let scale = ppi / 72.0;
     let mut renderer = Renderer::new();
     let mut files = Vec::new();
@@ -79,6 +83,14 @@ pub(super) fn export_image(s: &mut Session, p: &Value) -> Result<Value> {
         let img = renderer.render(d, &s.cache, &placed, w as u32, h as u32, view, &options);
         let bytes = if jpeg { img.to_jpeg(quality) } else { img.to_png() };
         let layout = layouts.iter().find(|(_, range)| range.contains(&abs)).and_then(|(name, _)| name.clone());
+        if let Some(path) = path {
+            crate::disk::write(path, &bytes).map_err(|e| crate::EngineError::Other(format!("{path}: {e}")))?;
+            let format = if jpeg { "jpg" } else { "png" };
+            return Ok(json!({
+                "path": path, "format": format, "extension": format, "bytes": bytes.len(),
+                "page": abs + 1, "layout": layout, "width": img.width, "height": img.height
+            }));
+        }
         files.push(json!({ "page": abs + 1, "layout": layout, "base64": super::base64_encode(&bytes), "width": img.width, "height": img.height }));
     }
     Ok(json!({ "format": if jpeg { "jpeg" } else { "png" }, "files": files }))

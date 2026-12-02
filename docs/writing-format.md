@@ -225,7 +225,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
   - `path` file, one of several alternative parameters
   - `pdf` boolean, read by the command beside its listed parameters
-- `file.export` (reads): Answers the document as a PDF, PNG, JPEG, HTML, IDML or EPUB file in base64 without writing it; the host writes it as a new file. A parameter applies to the formats its description names, and is refused for another.
+- `file.export` (reads): Exports the document as PDF, PNG, JPEG, HTML, IDML or EPUB. A native path writes one file. Omit it to receive the file or a set of pictures. A parameter applies to the formats its description names, and is refused for another.
   - `advanceSeconds` number, Formats: pdf. Turn the page every this many seconds (a presentation).
   - `author` string, Formats: pdf, epub. The author the file carries.
   - `background` string, default `"#ffffff"`, Formats: png, jpg. Behind the page: a colour (#rrggbb, white is the paper), or transparent (PNG).
@@ -246,6 +246,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `pageInfo` boolean, default `false`, Formats: pdf. Page information (title, page, date) under each page.
   - `pageLayout` string, one of `single` | `continuous` | `twoUp` | `twoUpCover` | `twoUpContinuous`, Formats: pdf. How a reader lays the pages out.
   - `pages` string or array, Formats: pdf, png, jpg. The pages, from 1; without it a PDF has every page, a picture the selection's page (else the first).
+  - `path` file
   - `quality` integer, default `90`, Formats: jpg. JPEG quality.
   - `sizes` boolean, Formats: png, jpg. Every size: the first page of the original and of each alternate layout, instead of pages.
   - `spreads` boolean, default `false`, Formats: pdf. Each spread on one sheet.
@@ -1362,7 +1363,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file
 - `file.saveAs` (writes): Saves the document under a new path, which becomes its path.
   - `path` file
-- `file.saveCopy` (writes): Writes a copy of the document to a path without changing which file it is or its unsaved state.
+- `file.saveCopy` (writes): Saves a .klayout copy and keeps the current file and its unsaved state. With a native path it writes the copy. With no path it returns data, extension and byte count.
   - `path` file
 - `file.revert` (writes): Throws away unsaved changes and reloads the last saved version; this cannot be undone. No parameters.
 - `file.close` (writes): Closes the open document (or the one at an index).

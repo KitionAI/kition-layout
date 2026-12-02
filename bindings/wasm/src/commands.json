@@ -1053,7 +1053,7 @@
   "description": "Closes the open document (or the one at an index)."
  },
  "file.export": {
-  "description": "Answers the document as a PDF, PNG, JPEG, HTML, IDML or EPUB file in base64 without writing it; the host writes it as a new file. A parameter applies to the formats its description names, and is refused for another.",
+  "description": "Exports the document as PDF, PNG, JPEG, HTML, IDML or EPUB. A native path writes one file. Omit it to receive the file or a set of pictures. A parameter applies to the formats its description names, and is refused for another.",
   "output": {
    "type": "object",
    "additionalProperties": true,
@@ -1564,7 +1564,7 @@
   "description": "Saves the document to its path, or to the given path, as .klayout."
  },
  "file.saveCopy": {
-  "description": "Writes a copy of the document to a path without changing which file it is or its unsaved state."
+  "description": "Saves a .klayout copy and keeps the current file and its unsaved state. With a native path it writes the copy. With no path it returns data, extension and byte count."
  },
  "file.properties": {
   "description": "Reads the layout's facts (pages, spreads, page size, layers, objects, stories, words, characters) and the metadata a person may change (title); with set, changes the metadata given in one undo step.",

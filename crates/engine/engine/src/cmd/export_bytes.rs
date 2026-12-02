@@ -1,6 +1,6 @@
 //! `file.export` (KitCommon 1.0, CM-F1): the one export command. It answers the document in an
-//! export format as base64 and never writes a path: the host writes it as a new file (the
-//! editor's Export… dialog, the agent's `layout_export`). `kit.json` `exports` lists the same
+//! export format for the host to write, or writes the native caller's destination before returning.
+//! `kit.json` `exports` lists the same
 //! formats, which is what lets Kition write them at all. Each parameter applies to the formats
 //! its description names (`Formats: …`, CM-F3); one given for another format is refused.
 
@@ -47,15 +47,12 @@ pub const PARAMETERS: &[(&str, &[&str])] = &[
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(query "file.export", "Export…", [], None,
-        "{format: pdf|png|jpg|html|idml|epub, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — the file as base64, without writing it → {format, extension, data, bytes, files?: [{page, layout, data, width, height}] (pictures)}",
+        "{format: pdf|png|jpg|html|idml|epub, path?, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — writes a native destination or returns the file → {format, extension, path? (written), data? (base64), bytes, files?: [{page, layout, data, width, height}] (pictures)}",
         has_doc, export)]
 }
 
-/// Refuses a parameter that does not apply to `format` (CM-F3) and a path (the host writes files).
+/// Refuses a parameter that does not apply to `format` (CM-F3).
 fn check(format: &str, p: &Map<String, Value>) -> Result<()> {
-    if p.contains_key("path") {
-        return Err(bad(ID, "`path` is not taken: file.export answers the file, and the host writes it"));
-    }
     for (name, value) in p {
         if name == "format" || value.is_null() {
             continue;
@@ -83,6 +80,7 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(ID, format!("unknown format `{format}` ({})", FORMATS.join(", "))));
     }
     let mut params = p.as_object().cloned().unwrap_or_default();
+    let path = super::file::output_path(s, p, ID)?;
     check(&format, &params)?;
     params.remove("format");
     // The flat printer's marks are the PDF export's `marks`.
@@ -107,24 +105,28 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
             return pictures(s, &format, &Value::Object(params));
         }
     };
-    let bytes = match answer.get(field).and_then(Value::as_str) {
-        Some(text) if field == "text" => text.as_bytes().to_vec(),
-        Some(data) => super::base64_decode(data),
-        None => return Err(bad(ID, format!("the {format} export answered no file"))),
-    };
-    // What the format's export says besides the file (a PDF's pages and warnings) stays.
-    let mut out = answer.as_object().cloned().unwrap_or_default();
-    out.remove(field);
-    out.insert("format".into(), json!(format));
-    out.insert("extension".into(), json!(format));
-    out.insert("data".into(), json!(super::base64_encode(&bytes)));
-    out.insert("bytes".into(), json!(bytes.len()));
-    Ok(Value::Object(out))
+    let mut out = answer;
+    out["format"] = json!(format);
+    out["extension"] = json!(format);
+    if path.is_none() {
+        let value =
+            out.as_object_mut().and_then(|result| result.remove(field)).ok_or_else(|| bad(ID, format!("the {format} export answered no file")))?;
+        out["data"] = if field == "text" {
+            let html = value.as_str().ok_or_else(|| bad(ID, "the HTML export answered no text"))?;
+            json!(super::base64_encode(html.as_bytes()))
+        } else {
+            value
+        };
+    }
+    Ok(out)
 }
 
 /// PNG and JPEG: a picture per page; `data` is the first, `files` every one.
 fn pictures(s: &mut Session, format: &str, p: &Value) -> Result<Value> {
     let answer = super::export_image::export_image(s, p)?;
+    if answer.get("path").is_some() {
+        return Ok(answer);
+    }
     let files: Vec<Value> = answer["files"]
         .as_array()
         .into_iter()
@@ -218,12 +220,10 @@ mod tests {
     }
 
     #[test]
-    fn never_writes_a_path_and_refuses_unknown_formats() {
+    fn without_a_path_returns_bytes_and_refuses_unknown_formats() {
         let mut s = sample();
-        let dir = std::env::temp_dir().join(format!("kd-export-bytes-{}", std::process::id()));
-        let path = dir.join("x.epub");
-        assert!(s.execute("file.export", &json!({ "format": "epub", "path": path.to_string_lossy() })).is_err());
-        assert!(!path.exists());
+        let answer = s.execute("file.export", &json!({ "format": "epub" })).unwrap();
+        assert!(answer["data"].is_string());
         assert!(s.execute("file.export", &json!({ "format": "docx" })).unwrap_err().to_string().contains("unknown format"));
         assert!(s.execute("file.export", &json!({})).is_err());
     }

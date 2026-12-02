@@ -109,7 +109,7 @@ fn idml_commands() {
     let dir = std::env::temp_dir().join(format!("dc-idml-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("mag.idml").to_string_lossy().to_string();
-    let r = crate::cmd::export_to(&mut s, json!({"format": "idml"}), std::path::Path::new(&p));
+    let r = s.execute("file.export", &json!({"format": "idml", "path": p})).unwrap();
     assert!(r["bytes"].as_u64().unwrap() > 1000);
     s.execute("file.open", &json!({"path": p})).unwrap();
     assert_eq!(s.doc().unwrap().doc.title, "mag");

@@ -489,7 +489,7 @@ fn export_pdf_of_the_sample() {
     let dir = std::env::temp_dir().join(format!("dc-pdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("out.pdf");
-    let r = crate::cmd::export_to(&mut s, json!({"format": "pdf", "pages": "2-3", "spreads": true}), &path);
+    let r = s.execute("file.export", &json!({"format": "pdf", "pages": "2-3", "spreads": true, "path": path})).unwrap();
     assert_eq!(r["pages"], 1, "pages 2–3 are one spread");
     assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF-"));
     std::fs::remove_dir_all(&dir).ok();
@@ -559,7 +559,13 @@ fn gap_tool_drag_moves_the_gap() {
 fn commands_take_non_object_params_without_panicking() {
     let mut s = Session::new();
     s.execute("file.new", &json!({})).unwrap();
+    let frame = s.execute("frame.add", &json!({"rect": [72, 72, 500, 400], "content": "text"})).unwrap();
+    s.execute("text.select", &json!({"story": frame["story"], "anchor": 0, "focus": 0})).unwrap();
+    s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
     for p in [json!([1, 2]), json!("text"), json!(3), Value::Null] {
+        // This command supplies its own parameter, including when the incoming JSON is scalar.
+        let selected = s.execute("table.selectTable", &p);
+        assert!(selected.is_ok(), "{p}: {selected:?}");
         let r = s.execute("file.export", &p);
         assert!(matches!(&r, Err(e) if !matches!(e, crate::EngineError::Internal(..)) && e.to_string().contains("`format`")), "{p}: {r:?}");
     }

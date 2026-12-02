@@ -753,9 +753,9 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "file.saveCopy",
-            "path: required output path",
+            "Optional output path; omitted returns .klayout bytes",
             "Whole active document/replica and data preview template",
-            "External copy only",
+            "External copy or returned bytes",
             &["dataPreview"],
         ),
         row(
@@ -881,9 +881,9 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "file.export",
-            "format: export enum; pages: page numbers1/range, missing all for PDF and the selection's page (else page1) for a picture; sizes=true the first page of every layout; a parameter of another format and path refused",
+            "format: export enum; pages: page numbers1/range, missing all for PDF and the selection's page (else page1) for a picture; sizes=true the first page of every layout; parameters of other formats refused; optional native output path",
             "Read-only query: whole document render/composition inputs for PDF (bleed, marks, flatten/rasterize copies, transitions, interactive records), EPUB/HTML reading order, IDML serialization, picture pages; the selection's page for a picture without pages",
-            "Returned export bytes only, no document write",
+            "Native file or returned export bytes, no document write",
             &["selection"],
         ),
         row("edit.transparencyBlendSpace", "space: value enum", "Document blendSpace field overwritten", "Document blendSpace", &[]),

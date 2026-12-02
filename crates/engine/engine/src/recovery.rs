@@ -392,6 +392,11 @@ mod file_tests {
         s.execute("file.saveAs", &json!({"path": a.to_string_lossy()})).unwrap();
         s.execute("frame.add", &json!({"rect": [10, 10, 100, 100]})).unwrap();
         // A copy keeps the document unsaved and on its own file.
+        let answer = s.execute("file.saveCopy", &json!({})).unwrap();
+        assert_eq!(answer["extension"], "klayout");
+        let data = crate::cmd::base64_decode(answer["data"].as_str().unwrap());
+        assert_eq!(answer["bytes"], data.len());
+        assert!(kition_layout_kdm::is_klayout(&data));
         s.execute("file.saveCopy", &json!({"path": copy.to_string_lossy()})).unwrap();
         assert!(copy.exists());
         assert!(s.doc().unwrap().is_dirty());

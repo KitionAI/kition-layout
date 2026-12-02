@@ -34,6 +34,7 @@ pub const FILES: &[FileParam] = &[
     FileParam::folder("linkedFile.copyTo", "path"),
     FileParam::write("file.save", "path", &[]),
     FileParam::create("file.saveAs", "path", &[]),
+    FileParam::create("file.export", "path", &[]),
     FileParam::create("file.saveCopy", "path", &[]),
     FileParam::folder("file.recovery.list", "dir"),
     FileParam::folder("file.recovery.save", "dir"),
@@ -56,10 +57,9 @@ pub const FILES: &[FileParam] = &[
     FileParam::create("linkedFile.unembed", "path", &[]),
 ];
 
-/// The commands with file parameters an agent may run: they read only what the host lends from
-/// the workspace (`kition_kit::host`, by the path in the workspace), never the file system.
+/// Placing reads a workspace file lent by the host. Exporting returns bytes and refuses paths.
 /// `kition-layout` names them to `kition-headless` (its sandboxed commands).
-pub const AGENT_FILE_COMMANDS: &[&str] = &["file.place"];
+pub const AGENT_FILE_COMMANDS: &[&str] = &["file.place", "file.export"];
 
 /// Commands that name no file but can only start a program (the print spooler): a hosted kit
 /// refuses them to everyone, a served one does not list them, and the manifest's `agent.exclude`

@@ -6,10 +6,9 @@
 
 use std::path::Path;
 
-use kition_headless::{Headless, HostFolder, KitInfo};
+use kition_headless::HostFolder;
 use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
-use kition_layout_kit::LayoutDocument;
 use serde_json::{Map, Value, json};
 
 const MANIFEST: &str = include_str!("../../../kit.json");
@@ -44,7 +43,7 @@ fn the_agent_exports_every_declared_format_and_the_kit_writes_no_file() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     std::fs::copy(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/basic.klayout")), root.join("basic.klayout")).unwrap();
-    let mut kit = Headless::<LayoutDocument>::new(KitInfo::from_manifest(MANIFEST, &[], kition_layout_kit::EDITOR_STATE).unwrap());
+    let mut kit = kition_layout::backend(&kition_layout::kit().unwrap());
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("basic.klayout").unwrap(), read_only: false, create: None }).unwrap().id;
