@@ -262,6 +262,29 @@ impl LayoutSession {
     /// ending any open undo group first, then repairs the merged state and patches the view. Only
     /// the repair runs: no derived edit (autoflow, Smart Text Reflow) follows a merge.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
+        use kition_kit::kdm::live_port::LiveRequest;
+        if let Some(request) = LiveRequest::from_import(bytes) {
+            // The default macro supplies the object-model batch checker. Rebasing a
+            // Layout command also needs the model repairs, including assigning unique
+            // engine numbers to objects independently created from the same checkpoint.
+            let request = match request {
+                LiveRequest::Receive(seq, changes, check) => LiveRequest::Receive(
+                    seq,
+                    changes,
+                    Some(Box::new(move |tx| {
+                        repair::repair_in(tx)?;
+                        if let Some(check) = &check {
+                            check(tx)?;
+                        }
+                        Ok(())
+                    })),
+                ),
+                other => other,
+            };
+            request.apply(&mut self.replica, |tx, _| repair::repair_in(tx)).map_err(kit_err)?;
+            let changed = self.replica.take_changed();
+            return self.refresh(&changed);
+        }
         self.end_undo_group();
         self.replica.import_changes(bytes).map_err(kit_err)?;
         self.settle()

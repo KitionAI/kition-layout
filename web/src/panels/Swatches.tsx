@@ -303,7 +303,7 @@ function SwatchOptionsDialog({ info, name, onClose }: { info: DocumentInfo; name
   const locked = Boolean(swatch?.locked)
   return (
     <DialogFrame
-      command="swatch.set"
+      command="swatch.set" leaseParams={{name}}
       title={t('swatch.optionsTitle', { name: shownName(name, p) })}
       testId="layout-swatch-options"
       preview={preview}
@@ -346,7 +346,7 @@ function DeleteSwatchDialog({ info, name, onClose }: { info: DocumentInfo; name:
   const [replaceWith, setReplaceWith] = useState(choices[0] ?? '[Black]')
   return (
     <DialogFrame
-      command="swatch.delete"
+      command="swatch.delete" leaseParams={{name}}
       title={t('swatch.deleteTitle', { name })}
       okLabel={t('style.deleteOk')}
       testId="layout-delete-swatch-dialog"
@@ -390,7 +390,7 @@ function GradientSwatchDialog({ info, name, onClose }: { info: DocumentInfo; nam
   const setStop = (patch: Partial<GradientDraft['stops'][number]>) => setDraft({ ...draft, stops: draft.stops.map((one, index) => (index === chosen ? { ...one, ...patch } : one)) })
   return (
     <DialogFrame
-      command={name ? 'swatch.set' : 'swatch.add'}
+      command={name ? 'swatch.set' : 'swatch.add'} leaseParams={name ? {name} : undefined}
       title={name ? t('gradient.optionsTitle', { name }) : t('gradient.new')}
       testId="layout-gradient-dialog"
       preview={name ? preview : undefined}

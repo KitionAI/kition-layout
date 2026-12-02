@@ -150,15 +150,17 @@ features:
     priority: P1
     status: partial
     paths: [web/src/main.tsx, web/src/panels, bindings/wasm/src/collab.rs, crates/engine/doc/src/build.rs, bindings/wasm/tests/coediting.rs]
-    gap: >-
-      Kition Desktop is for one person on the plain document model: the KDM does not merge
-      concurrent edits, and co-editing needs server-ordered changes. What stays: every edit is a KDM change
-      with stable ids, a viewer's editor writes nothing to the replica, and a page on the editor's
-      line of changes follows its edits in order; what the merge tests covered for one person (ids
-      minted twice, spread ids across page moves) is tested through an agent's draft
-      (layout.collab.drafts). Not yet: a server-ordered change stream, presence.
+    gap: The editor follows ordered batches and publishes selections. A production host supplies ordering, history storage and lease arbitration.
     cases: [layout.collab.coedit/engine-replicas, regressions/issue-frame-create-text, regressions/issue-concurrent-ids]
     since: "2026-11-17"
+  - id: layout.collab.live
+    title: Ordered editing of a shared layout
+    dimension: [collab, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/live.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs, web/src/leases.ts, web/src/Collaboration.tsx]
+    cases: [layout.collab.live/ordered-writers, layout.collab.live/peer-colours]
+    since: "2026-12-02"
   - id: layout.file.recovery
     title: "Recovery data"
     dimension: [data-safety, function]

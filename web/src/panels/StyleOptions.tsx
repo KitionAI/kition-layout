@@ -123,7 +123,7 @@ export function StyleOptionsDialog({ info, kind, name, make, onClose, onMade }: 
   const show = (id: string) => page.current?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ block: 'start' })
   return (
     <DialogFrame
-      command={make ? command.replace('.edit', '.add') : command}
+      command={make ? command.replace('.edit', '.add') : command} leaseParams={make ? undefined : {name}}
       title={make ? t(kind === 'paragraph' ? 'newParagraphStyleOptions' : 'newCharacterStyleOptions') : t('styleOptions', { name })}
       testId="layout-style"
       preview={make ? undefined : preview}

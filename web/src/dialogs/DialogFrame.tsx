@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { PreviewDialog, useKitEditor } from '@kition/sdk/editor'
 import type { CommandPreview } from './preview'
+import { useEditLease } from '../leases'
 import { useErrorText } from '../errorWords'
 
 /** The test id every command dialog has (its buttons: `-ok`, `-cancel`). */
@@ -63,6 +64,7 @@ export function DialogFrame({
   modal,
   preview,
   testId = DIALOG_TEST_ID,
+  leaseParams,
   children,
 }: {
   command: string
@@ -77,10 +79,14 @@ export function DialogFrame({
   modal?: boolean
   preview?: CommandPreview
   /** The dialog's test id (its buttons: `-ok`, `-cancel`, `-preview`). */
+  leaseParams?: Record<string, unknown>
   testId?: string
   children: ReactNode
 }) {
   const place = useDialogPlace()
+  const {session} = useKitEditor()
+  const granted = useEditLease(session.doc,command,leaseParams,() => onClose(false))
+  if (!granted) return null
   return (
     <PreviewDialog
       position={place.position}

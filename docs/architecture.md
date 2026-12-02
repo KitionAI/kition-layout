@@ -64,6 +64,25 @@ sections and text variables. A story is one `String` plus paragraph and characte
 Special characters (page number, footnote reference, anchored object, table) are placeholder
 code points in the text. Threading is the story's ordered frame list.
 
+### Ordered co-editing
+
+The editor negotiates `live-editing` when it opens a replica under a host offering ordered editing. The host starts each writer at the checkpoint sequence. It receives a nonempty export against the agreed head, acknowledges the exact bytes to the author and sends the accepted batch and blobs to each peer in sequence. A late joiner starts from the saved file, replica snapshot and blobs at the same sequence. An empty export has zero bytes. Layout runs its model repair inside a rebased local transaction, including the engine numbers of independently created objects.
+
+The manifest declares the `page` and `object` lease classes. The scope is a JSON string. In the table, **object(C, I)** means `{"type":"object","page":"C","id":"I"}`, **container(C)** means `{"type":"page","page":"C"}`, and **order(C)** means `{"type":"page","page":"order:C"}`. IDs come from the replica. Page indexes, style names and local engine numbers resolve to those IDs before the request.
+
+| Operation | Lease and lifetime |
+| --- | --- |
+| Move, resize, edit the appearance of, or delete a frame or group | Object scope for each affected ID, with membership in its spread, page, layer and ancestor groups. A group also takes its container scope. The editor acquires before the command, drag or property edit and releases on completion or cancellation. Deletion also takes the sibling order. |
+| Type in a frame | No lease. All linked frames share the same `Story.text`. Rich text in a table cell or footnote has its own text subject. Frame geometry is separately leasable. |
+| Add a drawing object | A fresh object needs no object lease. Frame insertion, deletion, reordering and threading coordinate on the affected container order. A change to an existing frame also takes its object scope. |
+| Insert, delete or reorder document pages or spreads | Order of `layout` through completion. Moving or deleting an existing page or spread also takes its ID and container scope. |
+| Edit parent spreads and layers | Existing targets take their object and container scopes. Structural changes take the root page order or `order(layout.layers)`, respectively. A locked container conflicts with its descendants. |
+| Edit a style, swatch or existing ruler guide | Object scope of the definition or guide through the edit. New definitions and guides have no existing target to reserve. |
+
+The editor collects all grants before it runs a multi-object command and releases partial grants on refusal. The holder's name and colour come from the host. A surviving text edit keeps its selection and composition across unrelated remote changes. Removal of the edited frame ends the edit, clears marked text and raises a notice. Undo and redo submit personal edits on the same ordered stream.
+
+Presence publishes durable object IDs and Unicode scalar positions. The SDK overlays draw selections, caret labels, leases and read-only history authors using the editor's frame geometry, composed line fragments and viewport. Print, thumbnails and exports use the engine. For history, request `replica/touchedObjects` against the checkpoint immediately before the first batch and pass the resulting IDs to `history/showAuthors` on the read-only version.
+
 ## Commands, the only way to change a document
 
 Every user-visible action is a `CommandSpec` (`id`, `label`, menu path, shortcut, parameter

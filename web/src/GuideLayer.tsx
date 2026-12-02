@@ -8,7 +8,8 @@
  * which this layer draws where it goes).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { KitCanvasHandle, KitCanvasView } from '@kition/sdk/editor'
+import type { KitCanvasHandle, KitCanvasView, KitEngine } from '@kition/sdk/editor'
+import { beginLayoutEdit } from './leases'
 import { spreadAt, toDocument, type DocumentInfo, type Spread } from './layout'
 import { guideAt, listedGuides, pageUnder, snapGuide, snapTargets, toSpread, type Guide } from './guides'
 import { formatLength } from './units'
@@ -42,6 +43,7 @@ export type GuideDrag = {
 }
 
 type Options = {
+  doc: KitEngine | null
   run: Run
   info: DocumentInfo | null
   guides: readonly Guide[]
@@ -95,29 +97,47 @@ export function useGuideGestures(options: Options) {
 
   const begin = (base: GuideDrag, event: { clientX: number; clientY: number; pointerId?: number }) => {
     const start = { x: event.clientX, y: event.clientY }
+    const grant = base.from ? beginLayoutEdit(latest.current.doc,'guide.move',ref(base.from)) : Promise.resolve(async () => {})
+    let ended = false
+    let granted = false
     dragging.current = { drag: base, start }
-    setDrag(base)
+    void grant.then(() => {
+      if (!ended) {
+        granted = true
+        setDrag(dragging.current?.drag ?? null)
+        if (base.from) latest.current.onSelect(ref(base.from))
+      }
+    }, () => {
+      if (!ended) finish()
+    })
     const move = (next: PointerEvent) => {
       const current = dragging.current
-      if (!current) return
+      if (!current || !granted) return
       next.stopPropagation()
       const was = current.drag.moved
       current.drag = follow(current.drag, next, current.start)
       if (!was && current.drag.moved && current.drag.from) latest.current.onMoving(ref(current.drag.from))
       setDrag(current.drag)
     }
-    const up = (next: PointerEvent) => {
+    const finish = () => {
+      ended = true
       window.removeEventListener('pointermove', move, true)
       window.removeEventListener('pointerup', up, true)
       window.removeEventListener('pointercancel', up, true)
-      const current = dragging.current
       dragging.current = null
       setDrag(null)
       latest.current.onMoving(null)
-      if (!current || next.type === 'pointercancel') return
+    }
+    const up = (next: PointerEvent) => {
+      const current = dragging.current
+      finish()
       next.stopPropagation()
-      const done = follow(current.drag, next, current.start)
-      void drop(done)
+      void grant.then(async release => {
+        try {
+          if (current && next.type !== 'pointercancel') await drop(follow(current.drag,next,current.start))
+        } finally { await release() }
+      }, () => {})
+
     }
     window.addEventListener('pointermove', move, true)
     window.addEventListener('pointerup', up, true)
@@ -166,7 +186,6 @@ export function useGuideGestures(options: Options) {
       }
       event.preventDefault()
       event.stopPropagation()
-      onSelect(ref(hit))
       begin({ orientation: hit.orientation, from: hit, spread: hit.spread, position: hit.position, across: 0, inside: true, onRuler: false, moved: false }, event)
     }
     window.addEventListener('pointerdown', press, true)

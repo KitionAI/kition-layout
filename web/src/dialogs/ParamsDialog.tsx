@@ -64,6 +64,7 @@ export function ParamsDialog({ command, info, values: given, fixed, onClose }: {
   return (
     <DialogFrame
       command={command.id}
+      leaseParams={command.mutates ? fixed ?? given ?? {} : undefined}
       title={dialogTitle(words, command.title)}
       okDisabled={!valid}
       preview={PREVIEWED.has(command.id) ? preview : undefined}

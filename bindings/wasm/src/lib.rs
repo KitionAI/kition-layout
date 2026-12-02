@@ -20,6 +20,8 @@ mod chrome;
 mod collab;
 mod describe;
 mod ghost;
+#[cfg(target_arch = "wasm32")]
+mod live;
 pub use describe::NO_OUTPUT;
 
 #[cfg(test)]
@@ -70,6 +72,7 @@ pub struct LayoutDocument {
     /// put back as it is, while one of another document (the session a file reread replaces, the
     /// one a premise plan forks) must name only what this document has.
     editor_owner: u64,
+    before_live_receive: Option<Value>,
     /// What the editor shows and snaps to (its state, never the document's).
     view: ViewOptions,
     /// How many presses in a row the next press completes (the editor counts them: the Kit tools'
@@ -142,6 +145,7 @@ impl LayoutDocument {
             pasteboard: PASTEBOARD,
             saving: Mutex::new(None),
             editor_owner,
+            before_live_receive: None,
             view: ViewOptions::default(),
             clicks: 1,
             painted: RefCell::new(None),
@@ -548,6 +552,11 @@ impl KitDocument for LayoutDocument {
     /// session a file reread replaces, is refused, naming what it is, when its selection names
     /// an item, story or table this document lacks: no default is chosen in its place.
     fn restore_editor_state(&mut self, saved: &Value) -> Result<(), String> {
+        // The SDK worker puts back the pre-receive state. The import has already carried
+        // this exact selection and the tool interaction onto the new document.
+        if self.before_live_receive.take().as_ref() == Some(saved) {
+            return Ok(());
+        }
         let mut saved = saved.clone();
         let owner = saved.as_object_mut().and_then(|state| state.remove(OWNER)).and_then(|owner| owner.as_u64());
         let snapshot: kition_layout_engine::EditorSnapshot =
@@ -1150,6 +1159,34 @@ pub mod web {
 
     #[wasm_bindgen(js_class = "LayoutDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
+        /// Geometry and durable identities for local presence and leases.
+        #[wasm_bindgen(js_name = collaborationScene)]
+        pub fn collaboration_scene(&self) -> Result<String, JsError> {
+            self.0.collaboration_scene().map(|s| s.to_string()).map_err(error)
+        }
+
+        #[wasm_bindgen(js_name = collaborationText)]
+        pub fn collaboration_text(&self, target: &str) -> Result<String, JsError> {
+            let target = serde_json::from_str(target).map_err(|e| error(e.to_string()))?;
+            Ok(self.0.collaboration_text(&target).to_string())
+        }
+
+        /// Uses the same document hit test as the active tool.
+        #[wasm_bindgen(js_name = collaborationHit)]
+        pub fn collaboration_hit(&mut self, x: f64, y: f64, zoom: f64) -> Option<String> {
+            let at = self.0.to_canvas(x, y);
+            let view = self.0.view(zoom);
+            let hit = self.0.session.tool_hit(at, view)?;
+            self.0.session.kdm()?.model().ids().item(hit).map(|id| id.as_str().to_owned())
+        }
+
+        /// Resolve script syntax with the engine parser before requesting its edit leases.
+        #[wasm_bindgen(js_name = collaborationSteps)]
+        pub fn collaboration_steps(&self, text: &str) -> Result<String, JsError> {
+            let steps = kition_layout_engine::script::parse(text).map_err(error)?;
+            Ok(serde_json::Value::Array(steps.into_iter().map(|step| serde_json::json!([step.command, step.params])).collect()).to_string())
+        }
+
         /// The canvas around the spreads in `#rrggbb` (the editor's canvas color).
         #[wasm_bindgen(js_name = setBackdrop)]
         pub fn set_backdrop(&mut self, color: &str) -> Result<(), JsError> {

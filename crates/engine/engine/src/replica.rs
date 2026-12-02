@@ -130,7 +130,7 @@ pub(crate) fn prune_selection(selection: &mut Selection, doc: &Document) {
         selection.key = None;
     }
     if let Some(text) = &mut selection.text {
-        match doc.story(text.story) {
+        match doc.text_story(text.story, text.cell) {
             Some(story) => {
                 let clamp = |at: usize| {
                     let mut at = at.min(story.text.len());
@@ -144,11 +144,6 @@ pub(crate) fn prune_selection(selection: &mut Selection, doc: &Document) {
                 if text.frame.is_some_and(|f| doc.item(f).is_none()) {
                     text.frame = None;
                 }
-                if let Some(cell) = &text.cell
-                    && !story.tables.contains_key(&cell.table)
-                {
-                    selection.text = None;
-                }
             }
             None => selection.text = None,
         }
@@ -157,6 +152,33 @@ pub(crate) fn prune_selection(selection: &mut Selection, doc: &Document) {
         && doc.story(cells.story).is_none_or(|story| !story.tables.contains_key(&cells.table))
     {
         selection.cells = None;
+    }
+}
+
+/// Carries the endpoints of a text edit between two views of its story. Layout uses
+/// UTF-8 bytes, while KDM text edits use Unicode scalar positions.
+fn follow_text(selection: &mut Selection, before: &Document, after: &Document) {
+    let Some(text) = selection.text.as_mut() else { return };
+    if text.frame.is_some_and(|frame| after.item(frame).is_none()) {
+        selection.text = None;
+        return;
+    }
+    let Some(new) = after.text_story(text.story, text.cell) else {
+        selection.text = None;
+        return;
+    };
+    let Some(old) = before.text_story(text.story, text.cell) else { return };
+    if old.text == new.text {
+        return;
+    }
+    let edits = kition_layout_kdm::kition_kit::session::diff_text(&old.text, &new.text);
+    for endpoint in [&mut text.anchor, &mut text.focus] {
+        let original = old.text.get(..*endpoint).map_or(0, |prefix| prefix.chars().count());
+        let mut pos = original;
+        for edit in edits.iter().rev().filter(|edit| edit.index <= original) {
+            pos = pos.saturating_sub(edit.delete.min(pos - edit.index)) + edit.insert.chars().count();
+        }
+        *endpoint = new.text.char_indices().nth(pos).map_or(new.text.len(), |(byte, _)| byte);
     }
 }
 
@@ -620,6 +642,8 @@ impl Session {
         if !changed {
             return Ok(damage);
         }
+        let was_editing = st.selection.text.is_some();
+        let before_doc = st.link.synced.clone();
         let preview = st.interaction.as_ref().and_then(|it| it.preview.clone());
         let steps = st.interaction.as_ref().map(|it| it.steps.clone()).unwrap_or_default();
         match st.interaction.as_mut() {
@@ -628,14 +652,27 @@ impl Session {
                 let view = view_of(kdm, &st.doc);
                 st.link.synced = view.clone();
                 if let Some(it) = st.interaction.as_mut() {
+                    follow_text(&mut it.selection, &it.doc, &view);
                     it.doc = view.clone();
                     prune_selection(&mut it.selection, &view);
                 }
+                st.selection = st.interaction.as_ref().map(|it| it.selection.clone()).unwrap_or_default();
                 st.doc = view;
                 prune_selection(&mut st.selection, &st.doc);
                 st.revision = st.revision.saturating_add(1);
             }
-            None => st.follow_kdm(false),
+            None => {
+                let prior = st.selection.clone();
+                st.follow_kdm(false);
+                st.selection.text = prior.text;
+                follow_text(&mut st.selection, &before_doc, &st.doc);
+                prune_selection(&mut st.selection, &st.doc);
+            }
+        }
+        if was_editing && st.selection.text.is_none() {
+            self.ime_cancel();
+            self.cancel_interaction();
+            return Ok(damage);
         }
         if let Some((cmd, params)) = preview
             && self.preview(&cmd, params).is_err()

@@ -101,6 +101,17 @@ impl Session {
         Some(f(self.tool.as_mut(), &cx))
     }
 
+    /// Frontmost editable item at a canvas point. Selection manipulates a group's
+    /// outer frame, while direct selection can reach a child in its own coordinates.
+    pub fn tool_hit(&mut self, at: kition_layout_geom::Point, view: ViewInfo) -> Option<kition_layout_doc::ItemId> {
+        let group = self.tool_id() == "selection";
+        self.with_ctx(view, |_, cx| {
+            let (_, item) = cx.hit(at)?;
+            Some(if group { cx.doc.top_level_of(item).unwrap_or(item) } else { item })
+        })
+        .flatten()
+    }
+
     pub fn pointer(&mut self, ev: &PointerEvent, view: ViewInfo) -> Result<()> {
         // A press (moving the caret, choosing something else) ends the typing; hovering does not.
         if matches!(ev.kind, kition_layout_tools::PointerKind::Down | kition_layout_tools::PointerKind::DoubleClick) {

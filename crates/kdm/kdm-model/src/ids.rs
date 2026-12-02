@@ -236,6 +236,27 @@ impl Ids {
         self.swatches.get(index)
     }
 
+    /// The durable subject of typing in a story, a table cell or a footnote.
+    pub fn text_subject(&self, story: StoryId, cell: Option<kition_layout_doc::CellAddr>) -> Option<ObjectId> {
+        let Some(cell) = cell else { return self.story(story).cloned() };
+        if let Some(note) = cell.footnote_id() {
+            return self
+                .inlines
+                .get(&story)?
+                .iter()
+                .find(|(key, _)| key.kind == InlineKind::Footnote && key.local == note)
+                .map(|(_, object)| object.clone());
+        }
+        let table = self.tables.get(&(story, cell.table))?;
+        let key = crate::cells::cell_key(table.rows.get(cell.row)?, table.columns.get(cell.col)?);
+        Some(crate::cells::cell_id(table.object.as_ref()?, &key))
+    }
+
+    /// Guide order in a spread is page order followed by order within each page.
+    pub fn guide(&self, spread: u64, index: usize) -> Option<&ObjectId> {
+        self.guides.get(&spread)?.get(index)
+    }
+
     /// The object of table `table` of story `story`.
     pub fn table(&self, story: StoryId, table: u64) -> Option<&ObjectId> {
         self.tables.get(&(story, table)).and_then(|t| t.object.as_ref())

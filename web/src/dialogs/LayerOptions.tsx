@@ -28,7 +28,7 @@ export function LayerOptionsDialog({ info, id, onClose }: { info: DocumentInfo; 
   const colors = [...(named ? [] : [[colorKey, t('layer.customColor')] as const]), ...LAYER_COLORS.map(([name, rgb]) => [rgb.join(','), t(`layerColor.${name}`)] as const)]
   return (
     <DialogFrame
-      command="layer.set"
+      command="layer.set" leaseParams={{id}}
       title={t('layer.optionsTitle', { name: opened.name })}
       testId="layout-layer-options"
       preview={preview}

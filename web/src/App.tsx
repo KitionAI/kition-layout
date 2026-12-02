@@ -25,6 +25,8 @@ import {
 } from '@kition/sdk/editor'
 import kitManifest from '../../kit.json'
 import { engineManifest } from './engine'
+import { Collaboration } from './Collaboration'
+import { useLayoutLeases } from './leases'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
 import { HIDDEN_TOOLS, describe } from './layout'
@@ -103,6 +105,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const { canvasTool } = tools
   // Space and Ctrl reach the engine's tools, a modifier pressed mid-drag acts at once, a pause ends typing's undo step.
   const claimPress = useEngineModifiers(session.doc)
+  useLayoutLeases(doc, host)
   const engineTool = useMemo(() => {
     const cursor = drawnCursor(tools.active, canvasTool.cursor)
     const drawn = cursor === canvasTool.cursor ? canvasTool : { ...canvasTool, cursor }
@@ -177,7 +180,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const runQuiet = useCallback((command: string, params: Record<string, unknown>) => editor.session.run(command, params), [editor.session])
   runQuietRef.current = runQuiet
   const guides = useMemo(() => guidesOf(state), [state])
-  const guideGestures = useGuideGestures({ run: runQuiet, info: state, guides, view: viewOptions, canvas, tool: tools.active, readOnly: Boolean(host.readOnly), selected: selectedGuide, onSelect: setSelectedGuide, onMoving: setMovingGuide })
+  const guideGestures = useGuideGestures({ doc, run: runQuiet, info: state, guides, view: viewOptions, canvas, tool: tools.active, readOnly: Boolean(host.readOnly), selected: selectedGuide, onSelect: setSelectedGuide, onMoving: setMovingGuide })
   const viewMemory = useRef<RasterView | null>(null)
   const [view, setView] = useState<KitCanvasView | null>(null)
   const views = useMemo(createViewStore, [])
@@ -555,6 +558,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             }}>
               {/* The scrollbars: there only while the pasteboard is longer than the view. */}
               <CanvasScrollbars views={views} content={() => panBounds} canvas={canvas} />
+              {doc && (host.init.capabilities.includes('presence') || host.init.capabilities.includes('lease') || host.init.capabilities.includes('history-authors')) && <Collaboration doc={doc} host={host} revision={change.revision} selection={state} view={view} />}
               <GuideOverlay drag={guideGestures.drag} info={state} view={view} unit={viewOptions.unit} />
             </KitDocumentCanvas>
           </CanvasFrame>

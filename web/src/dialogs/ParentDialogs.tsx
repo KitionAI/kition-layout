@@ -29,7 +29,7 @@ export function ParentOptionsDialog({ info, parent, onClose }: { info: DocumentI
   const choices = basedOnChoices(opened.parents, label)
   return (
     <DialogFrame
-      command="layout.parents.set"
+      command="layout.parents.set" leaseParams={{parent}}
       title={t('parent.optionsTitle', { name: label })}
       testId="layout-parent-options"
       preview={preview}
@@ -77,7 +77,7 @@ export function DeleteParentDialog({ info, parent, onClose }: { info: DocumentIn
   const pages = info.editingParents ? null : pagesUsing(info.spreads, label)
   return (
     <DialogFrame
-      command="layout.parents.delete"
+      command="layout.parents.delete" leaseParams={{parent}}
       title={t('parent.deleteTitle', { name: label })}
       okLabel={t('style.deleteOk')}
       testId="layout-delete-parent"

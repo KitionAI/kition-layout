@@ -162,12 +162,7 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "merge": [
-      "structured",
-      "rich-text",
-      "binary"
-    ],
-    "leases": [],
+    "leases": ["page", "object"],
     "serverValidation": false
   },
   "objectModel": {

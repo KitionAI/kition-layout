@@ -136,7 +136,7 @@ function ObjectStyleOptionsDialog({ info, name, onClose }: { info: DocumentInfo;
   )
   return (
     <DialogFrame
-      command="style.object.edit"
+      command="style.object.edit" leaseParams={{ name }}
       title={t('objectStyle.optionsTitle', { name })}
       testId="layout-object-style-options"
       preview={preview}
@@ -224,7 +224,7 @@ function DeleteObjectStyleDialog({ info, name, onClose }: { info: DocumentInfo; 
   const [replaceWith, setReplaceWith] = useState(choices[0] ?? '[None]')
   return (
     <DialogFrame
-      command="style.object.delete"
+      command="style.object.delete" leaseParams={{ name }}
       title={t('style.deleteTitle', { name })}
       okLabel={t('style.deleteOk')}
       testId="layout-delete-object-style"

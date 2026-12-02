@@ -95,6 +95,13 @@ impl LayoutDocument {
     /// [`LayoutDocument::add_blobs`]. Only the replica's repair follows: no page is added or
     /// removed because of someone else's typing.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
+        use kition_kit::kdm::live_port::LiveRequest;
+        if let Some(request) = LiveRequest::from_import(bytes) {
+            let before = matches!(request, LiveRequest::Receive(..)).then(|| self.editor_state());
+            let damage = request.through(|key| self.session.import_changes(key).map_err(engine_error), str::to_owned)?;
+            self.before_live_receive = before;
+            return Ok(damage);
+        }
         self.session.import_changes(bytes).map_err(engine_error)
     }
 

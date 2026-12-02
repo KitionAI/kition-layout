@@ -1,3 +1,4 @@
+import { useEditLease } from '../leases'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { CopyIcon as Copy, EraserIcon as Eraser, PencilIcon as Pencil, PlusIcon as Plus, RefreshCwIcon as Redefine, Settings2Icon as Settings2, TrashIcon as Trash } from '@kition/tessera/icons/react'
 import { Choice, IconButton, PanelFooter, TextInput, useKitEditor, useReadOnly } from '@kition/sdk/editor'
@@ -29,7 +30,7 @@ type Selected = {
  * or leaving the field keeps what was typed, Escape the name it was given.
  */
 export function StylesSection({ info, kind }: { info: DocumentInfo; kind: StyleKind }) {
-  const { run, phrase: p, t } = useKitEditor()
+  const { run, phrase: p, t, session } = useKitEditor()
   const readOnly = useReadOnly()
   const names = kind === 'paragraph' ? info.paragraphStyles : info.characterStyles
   const defs = kind === 'paragraph' ? info.styleDefs.paragraph : info.styleDefs.character
@@ -49,6 +50,7 @@ export function StylesSection({ info, kind }: { info: DocumentInfo; kind: StyleK
     renamingNow.current = next
     setRenamingState(next)
   }
+  const canRename = useEditLease(session.doc,`style.${kind}.edit`,renaming ? {name:renaming.name} : undefined,() => setRenaming(null))
   const testId = kind === 'paragraph' ? 'layout-paragraph-style' : 'layout-character-style'
   const hasText = info.editingText || info.selection.length > 0
   const apply = (name: string) => {
@@ -129,7 +131,7 @@ export function StylesSection({ info, kind }: { info: DocumentInfo; kind: StyleK
           className: renaming?.name === name ? 'layout-style-renaming' : undefined,
           data: { current: name === current || undefined, overrides: name === current && overrides ? 'true' : undefined },
           label:
-            renaming?.name === name ? (
+            canRename && renaming?.name === name ? (
               // A click on the row keeps the name typed and applies the style, as on any row.
               <TextInput
                 size="3xs"
@@ -211,7 +213,7 @@ function DeleteStyleDialog({ kind, name, names, onClose }: { kind: StyleKind; na
   const [replaceWith, setReplaceWith] = useState(choices[0] ?? '')
   return (
     <DialogFrame
-      command={kind === 'paragraph' ? 'style.paragraph.delete' : 'style.character.delete'}
+      command={kind === 'paragraph' ? 'style.paragraph.delete' : 'style.character.delete'} leaseParams={{ name }}
       title={t('style.deleteTitle', { name })}
       okLabel={t('style.deleteOk')}
       testId="layout-delete-style"

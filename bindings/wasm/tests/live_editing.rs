@@ -63,19 +63,20 @@ fn live_editing_two_writers_thread_and_personal_multi_object_undo() {
     }
     let mut seq = 0;
     docs[0].execute("object.opacity", json!({"ids":[first["id"],second["id"]],"opacity":0.25})).unwrap();
-    docs[1].execute("object.opacity", json!({"ids":[third["id"]],"opacity":0.6})).unwrap();
     let batch = read(&mut docs[0], LiveRequest::Export);
     let objects: Vec<Vec<String>> = serde_json::from_slice(&read(&mut docs[1], LiveRequest::TouchedObjects(vec![batch]))).unwrap();
     assert!(objects[0].len() >= 2);
+    docs[1].execute("object.opacity", json!({"ids":[third["id"]],"opacity":0.6})).unwrap();
     submit(&mut docs, 0, &mut seq);
     submit(&mut docs, 1, &mut seq);
     fn opacities(doc: &LayoutDocument) -> Vec<f64> {
         doc.inspect().unwrap()["spreads"][0]["items"].as_array().unwrap().iter().map(|i| i["opacity"].as_f64().unwrap_or(1.0)).collect()
     }
-    assert_eq!(opacities(&docs[0]), [0.25, 0.25, 0.6]);
+    // Inspect promotes the stored f32 opacity to a JSON number. Compare the exact value.
+    assert_eq!(opacities(&docs[0]), [0.25, 0.25, f64::from(0.6_f32)]);
     assert!(docs[0].undo().unwrap().0);
     submit(&mut docs, 0, &mut seq);
-    assert_eq!(opacities(&docs[1]), [1.0, 1.0, 0.6]);
+    assert_eq!(opacities(&docs[1]), [1.0, 1.0, f64::from(0.6_f32)]);
     for (doc, text) in docs.iter_mut().zip(["雪", "🌙"]) {
         type_at(doc, &first["story"], 1, text);
     }
@@ -127,4 +128,61 @@ fn live_editing_three_writers_soak_checkpoint_and_late_join() {
         assert!(d.snapshot().unwrap() == agreed);
         assert!(checkpoint(d).snapshot().unwrap() == agreed);
     }
+}
+
+#[test]
+fn live_editing_remote_typing_moves_the_threaded_story_selection() {
+    let mut a = LayoutDocument::create(FILE, 612, 792).unwrap();
+    let first = frame(&mut a, 10);
+    a.execute("frame.thread", json!({"from":first["id"],"rect":[200,70,320,250]})).unwrap();
+    let b = checkpoint(&mut a);
+    let mut docs = [a, b];
+    for d in &mut docs {
+        write(d, LiveRequest::Start(0));
+    }
+    docs[0].execute("text.select", json!({"story":first["story"],"anchor":2,"focus":1})).unwrap();
+    type_at(&mut docs[1], &first["story"], 0, "雪");
+    submit(&mut docs, 1, &mut 0);
+    let inspected = docs[0].inspect().unwrap();
+    assert_eq!(inspected["selection"]["text"]["anchor"], 5);
+    assert_eq!(inspected["selection"]["text"]["focus"], 4);
+    assert_eq!(inspected["selection"]["selectedText"], "b");
+    assert_eq!(inspected["stories"][0]["frames"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn live_editing_concurrent_new_frames_keep_distinct_numbers_on_reopen() {
+    let mut a = LayoutDocument::create(FILE, 612, 792).unwrap();
+    let mut b = checkpoint(&mut a);
+    for doc in [&mut a, &mut b] {
+        write(doc, LiveRequest::Start(0));
+    }
+    let left = frame(&mut a, 10);
+    let right = frame(&mut b, 180);
+    a.execute("select.set", json!({"ids":[left["id"]]})).unwrap();
+    b.execute("select.set", json!({"ids":[right["id"]]})).unwrap();
+    let first = read(&mut a, LiveRequest::Export);
+    let receive = kition_kit::session::__live_receive(&b, 1, &first);
+    write(&mut b, receive);
+    write(&mut a, LiveRequest::Accept(1, first));
+    let second = read(&mut b, LiveRequest::Export);
+    let receive = kition_kit::session::__live_receive(&a, 2, &second);
+    write(&mut a, receive);
+    write(&mut b, LiveRequest::Accept(2, second));
+    for (doc, x) in [(&a, 10.), (&b, 180.)] {
+        let inspected = doc.inspect().unwrap();
+        let selected = &inspected["selection"]["items"][0];
+        let items = inspected["spreads"][0]["items"].as_array().unwrap();
+        assert_eq!(
+            items.iter().find(|it| &it["id"] == selected).unwrap()["bounds"][0].as_f64(),
+            Some(x),
+            "the selection follows the same frame through renumbering"
+        );
+    }
+    let mut reopened = checkpoint(&mut b);
+    let info = reopened.inspect().unwrap();
+    let items = info["spreads"][0]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_ne!(items[0]["id"], items[1]["id"]);
+    assert!(reopened.snapshot().unwrap() == a.snapshot().unwrap());
 }

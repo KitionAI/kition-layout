@@ -55,7 +55,7 @@ export function EffectsDialog({ info, onClose }: { info: DocumentInfo; onClose: 
   const effect = EFFECT_PAGES.find((entry) => entry.id === page)
   return (
     <DialogFrame
-      command="object.opacity"
+      command="object.opacity" leaseParams={{}}
       title={label}
       testId="layout-effects"
       preview={preview}

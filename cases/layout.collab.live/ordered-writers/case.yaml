@@ -1,0 +1,19 @@
+format: 1
+id: layout.collab.live/ordered-writers
+feature: layout.collab.live
+intent: Concurrent writers keep their edits and personal undo steps. An agreed checkpoint reproduces the file, version and snapshot bytes.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/live_editing.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-layout-kit
+      test: live_editing
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-02"
