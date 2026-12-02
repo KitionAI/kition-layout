@@ -502,8 +502,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       shownMatch.current = null
       const range = infoNow.current?.textRange
       if (previous && range?.story === previous.story && range.anchor === previous.start && range.focus === previous.end) {
-        const objects = searchArea.current.objects
-        if (objects || viewer) void runQuietRef.current('select.set', { ids: objects ?? [] }).catch(() => undefined)
+        if (viewer) void runQuietRef.current('select.set', { ids: [] }).catch(() => undefined)
         else void runQuietRef.current('text.select', { story: previous.story, anchor: previous.end, focus: previous.end }).catch(() => undefined)
       }
     },

@@ -148,6 +148,17 @@ const cases = {
     await app.focus()
     await page.keyboard.press('ControlOrMeta+j')
     await kit.getByTestId('layout-dialog').waitFor()
+    await page.keyboard.press('Escape')
+    await app.focus()
+    await page.keyboard.press('ControlOrMeta+f')
+    const field = kit.locator('.kui-find-host input').first()
+    await field.fill('Spring concert')
+    await page.waitForFunction(async () => {
+      const text = (await window.devHost.connection().ai.inspect()).details.selection.text
+      return text && text.anchor !== text.focus
+    })
+    await field.press('Escape')
+    await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.selection.text == null)
   },
 
   async panels({ page, kit, app, view }) {
