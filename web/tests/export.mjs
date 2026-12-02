@@ -93,6 +93,7 @@ try {
   // A second export takes an unused name; the host picks it.
   await exportAs('idml')
   await until(async () => (await size('Sample 2.idml')) > 0)
+  await until(async () => (await toast()).includes('Sample 2.idml'))
   step('a second export is a new file beside the first', (await size('Sample 2.idml')) > 0 && (await toast()).includes('Sample 2.idml'), await toast())
 
   // The host refuses: its error is shown, no success, nothing written, and the dialog stays open.
