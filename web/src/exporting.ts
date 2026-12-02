@@ -54,6 +54,12 @@ export function exportRequest(values: Record<string, unknown>): { command: strin
   return { command: 'file.export', params }
 }
 
+/** A successful host write must identify the file it committed. */
+export function requireWrittenPath(path: unknown, missing: string): string {
+  if (typeof path !== 'string' || !path.trim()) throw new Error(missing)
+  return path
+}
+
 export function decodeBase64(base64: string): Uint8Array {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
 }

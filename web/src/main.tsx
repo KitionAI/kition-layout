@@ -3,6 +3,7 @@ import { connectHost, createKitStrings, loadPhrases, withPhrases } from '@kition
 import '@kition/sdk/editor/styles.css'
 import './app.css'
 import './commandIcons'
+import { requireWrittenPath } from './exporting'
 import { App } from './App'
 import { CATALOGS, PHRASES, withEllipsis } from './strings'
 import manifest from '../../kit.json'
@@ -24,5 +25,8 @@ void connectHost({ id: manifest.id, version: manifest.version, capabilities: ['a
   // Kition Layout ships no catalogs of its own; this editor's phrases translate its labels.
   const phrase = withEllipsis(withPhrases(await loadPhrases({}, host.init.locale), PHRASES, host.init.locale))
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
+  const t = createKitStrings(CATALOGS, host.init.locale)
+  const write = host.exportFile
+  host.exportFile = async (path, bytes) => requireWrittenPath(await write(path, bytes), t('export.missingPath', { path }))
   root.render(<App host={host} phrase={phrase} />)
 })

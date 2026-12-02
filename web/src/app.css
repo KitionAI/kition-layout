@@ -79,6 +79,8 @@
 
 /* Panels. */
 
+.layout-navigation-slot { display: contents; }
+
 /* The dock beside the canvas: Tessera's Panel holding tabbed groups that share its height. */
 .layout-side {
   overflow: hidden;

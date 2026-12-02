@@ -154,7 +154,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-463 commands, by menu.
+464 commands, by menu.
 
 ### File > New
 
@@ -1402,6 +1402,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `idml` boolean, default `true`
   - `instructions` string
   - `pdf` boolean, default `false`
+- `file.print` (reads): Returns the selected pages as PDF for the host to print.
+  - `pages` string, Page range, for example 1-3,5. Omit for all pages.
 - `layout.documentSetup` (writes): Sets the document's page size, page count, start page, facing pages, binding, bleed and slug.
   - `adjustLayout` boolean, objects follow the new page size
   - `binding` string, one of `leftToRight` | `rightToLeft`

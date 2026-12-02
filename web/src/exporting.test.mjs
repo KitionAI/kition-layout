@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { EXTENSION, FORMATS, bytesOf, exportRequest, exportStem, exportedFiles } from './exporting.ts'
+import { EXTENSION, FORMATS, bytesOf, exportRequest, exportStem, exportedFiles, requireWrittenPath } from './exporting.ts'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 
@@ -41,6 +41,11 @@ test('names pictures of several pages by page, and an alternate layout\'s by its
   const sizes = { data: 'iVBORw==', files: [picture(1, null), picture(2, 'Square'), picture(3, 'Story / Tall')] }
   assert.deepEqual(exportedFiles(sizes, 'Poster', 'png', 3).map((file) => file.name), ['Poster.png', 'Poster-Square.png', 'Poster-Story - Tall.png'])
   assert.throws(() => exportedFiles({ bytes: 4 }, 'Poster', 'pdf', 1), /answered no file/)
+})
+
+test('a host write succeeds only with the path the host actually committed', () => {
+  for (const path of ['work/Poster 2.idml', 'work/Poster 2.epub']) assert.equal(requireWrittenPath(path, ''), path)
+  for (const path of [undefined, null, '']) assert.throws(() => requireWrittenPath(path, 'the host did not write Poster.idml'), /did not write Poster.idml/)
 })
 
 test('reads the file from data, base64 or text', () => {

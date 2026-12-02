@@ -121,6 +121,13 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
                 "overset": cs.overset_at.is_some(), "lines": cs.line_count(), "preview": preview})
         })
         .collect();
+    let mut selection = json!(st.selection);
+    if let Some(at) = st.selection.text
+        && !at.range().is_empty()
+        && let Some(selected) = d.text_story(at.story, at.cell).and_then(|story| story.text.get(at.range()))
+    {
+        selection["selectedText"] = json!(selected);
+    }
     Ok(json!({
         "title": st.title(), "path": st.path, "dirty": st.is_dirty(), "pageCount": d.page_count(),
         "settings": {"pageWidth": d.settings.page_width, "pageHeight": d.settings.page_height, "facingPages": d.settings.facing_pages, "intent": d.settings.intent},
@@ -139,8 +146,7 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
         "swatches": d.swatches.iter().map(|w| &w.name).collect::<Vec<_>>(),
         // The Swatches panel's chips: each swatch's kind and display colour (none for [None]).
         "swatchColors": d.swatches.iter().filter(|w| !w.hidden).map(|w| swatch_json(&d.swatches, w)).collect::<Vec<_>>(),
-        "selection": st.selection,
-        "selectedText": st.selection.text.and_then(|at| d.text_story(at.story, at.cell)?.text.get(at.range())),
+        "selection": selection,
         "activeLayer": st.active_layer.0,
         "tool": s.tool_id(),
         "canUndo": st.can_undo(),

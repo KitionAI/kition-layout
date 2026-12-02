@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Tabs, tabIdOf } from '@kition/tessera/ui'
 import { ChevronDownIcon as ChevronDown, ChevronRightIcon as ChevronRight } from '@kition/tessera/icons/react'
@@ -155,7 +156,7 @@ export function toggleFromTabBar(event: MouseEvent) {
  * the group above it alone, where Layout's divider moves room between the two groups beside it;
  * and DockArea has no collapse from a click on the strip's empty part or a second click on a tab.
  */
-export function LayoutDock({ info, spread, onShow, onSetup }: { info: DocumentInfo; spread: Spread | null; onShow: (spread: Spread) => void; onSetup: () => void }) {
+export function LayoutDock({ navigation, info, spread, onShow, onSetup }: { navigation: HTMLElement | null; info: DocumentInfo; spread: Spread | null; onShow: (spread: Spread) => void; onSetup: () => void }) {
   const { phrase, t } = useKitEditor()
   const spec = useMediaQuery(WIDE_WINDOW) ? WIDE_DOCK : NARROW_DOCK
   const content: Record<string, () => ReactNode> = {
@@ -178,12 +179,19 @@ export function LayoutDock({ info, spread, onShow, onSetup }: { info: DocumentIn
     if (keep) writeKitStore(KIT, STORE, next)
   }
   const patch = (group: string, kept: Kept, keep = true) => change({ ...layout, [group]: { ...layout[group], ...kept } }, keep)
+  const column = (at: number, side: 'left' | 'right') => {
+    const { groups, width } = spec.columns[at]
+    return (
+      <Panel side={side} className="layout-side" testId={side === 'right' ? 'layout-side' : 'layout-navigation'} onClick={toggleFromTabBar} bodyProps={{ className: 'layout-side-columns' }}>
+        <DockColumn key={spec.columns.length} groups={groups} width={width} layout={layout} patch={patch} change={change} content={content} label={phrase} toggle={(collapsed) => t(collapsed ? 'expand' : 'collapse')} />
+      </Panel>
+    )
+  }
   return (
-    <Panel side="right" className="layout-side" testId="layout-side" data-columns={spec.columns.length} onClick={toggleFromTabBar} bodyProps={{ className: 'layout-side-columns' }}>
-      {spec.columns.map((column, index) => (
-        <DockColumn key={spec.columns.length * 10 + index} groups={column.groups} width={column.width} layout={layout} patch={patch} change={change} content={content} label={phrase} toggle={(collapsed) => t(collapsed ? 'expand' : 'collapse')} />
-      ))}
-    </Panel>
+    <>
+      {column(0, 'right')}
+      {spec === WIDE_DOCK && navigation ? createPortal(column(1, 'left'), navigation) : null}
+    </>
   )
 }
 

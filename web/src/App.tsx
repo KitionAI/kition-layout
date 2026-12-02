@@ -14,6 +14,7 @@ import {
   type ExportField,
   type ExportOptions,
   type FileMenuRow,
+  type FindOptionsOfKit,
   type FrameTab,
   type HostConnection,
   type KitCanvasHandle,
@@ -449,6 +450,22 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       },
     }
   }, [t, phrase, host, state?.pageCount, state?.layouts.length, pageInView])
+  const shownMatch = useRef<{ story: number; start: number; end: number } | null>(null)
+  const findOptions = useMemo<FindOptionsOfKit>(() => ({
+    selectionText: () => infoNow.current?.selectedText,
+    onMatch: (answer) => {
+      const previous = shownMatch.current
+      if (answer && typeof answer.story === 'number' && typeof answer.start === 'number' && typeof answer.end === 'number') {
+        shownMatch.current = { story: answer.story, start: answer.start, end: answer.end }
+        return
+      }
+      shownMatch.current = null
+      const range = infoNow.current?.textRange
+      if (previous && range?.story === previous.story && range.anchor === previous.start && range.focus === previous.end) {
+        void runQuietRef.current('text.select', { story: previous.story, anchor: previous.end, focus: previous.end }).catch(() => undefined)
+      }
+    },
+  }), [])
   // File › Properties…: the labels of Layout's own facts.
   const propertiesOptions = useMemo(() => ({ factLabels: (key: string) => (FACTS.includes(key) ? t(`fact.${key}`) : undefined) }), [t])
 
@@ -463,15 +480,16 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const dockInfo = typingNow && deferredInfo?.textStory === state?.textStory ? deferredInfo : state
   const dockSpread = useDeferredValue(useCalmValue(spread, typingNow))
   const showSpread = useCallback((next: Spread) => canvas.current?.show(next.area), [])
+  const [navigation, setNavigation] = useState<HTMLDivElement | null>(null)
   const openSetup = useCallback(() => dialogs.current?.show('documentSetup'), [])
   const dock = useMemo(
     () =>
       dockInfo ? (
         <KitEditorProvider editor={dockEditor} tools={dockTools}>
-          <LayoutDock info={dockInfo} spread={dockSpread} onShow={showSpread} onSetup={openSetup} />
+          <LayoutDock navigation={navigation} info={dockInfo} spread={dockSpread} onShow={showSpread} onSetup={openSetup} />
         </KitEditorProvider>
       ) : null,
-    [dockEditor, dockTools, dockInfo, dockSpread, showSpread, openSetup],
+    [navigation, dockEditor, dockTools, dockInfo, dockSpread, showSpread, openSetup],
   )
   return (
     <KitEditorProvider editor={editor} tools={tools}>
@@ -486,7 +504,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         // The status bar's zoom (KitCommon CM-S2): its menu's Actual Size is View › Actual Size (100%).
         zoomControl={{ min: 0.05, max: 40, onActualSize: () => viewActions.current('actualSize') }}
         exportOptions={exportOptions}
-        findOptions={{ selectionText: () => infoNow.current?.selectedText }}
+        findOptions={findOptions}
         propertiesOptions={propertiesOptions}
         ownKeys={kitManifest.ui.keys}
         shortcuts={[
@@ -513,6 +531,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           </>
         }
         rail={<EngineToolRail hidden={HIDDEN_TOOLS} />}
+        sidebar={<div className="layout-navigation-slot" ref={setNavigation} />}
         panels={dock}
       >
         <div ref={workspace} className="kui-row" data-testid="layout-workspace" data-view={view ? `${view.zoom} ${view.x} ${view.y}` : undefined}>

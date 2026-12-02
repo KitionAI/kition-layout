@@ -3,6 +3,9 @@
   "khp": "1.0",
   "level": "basic",
   "common": "1.0",
+  "commonExempt": [
+    { "rule": "CM-S9", "reason": "At compact window sizes the tested single column combines navigation and properties to leave room for the spread. Wide windows place navigation on the left and properties on the right." }
+  ],
   "commonOwn": [
     { "command": "file.package", "reason": "Collects the editable document, linked files, licensed fonts and a report in a package folder." },
     { "command": "file.printBooklet", "reason": "Imposes printer spreads with booklet binding and spacing settings." },

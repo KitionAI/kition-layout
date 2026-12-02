@@ -39,10 +39,12 @@ try {
   await page.evaluate((allowed) => {
     const files = window.devHost.files
     const set = files.set.bind(files)
+    window.attemptedExports = []
     window.refuseWrites = null
     files.set = (name, file) => {
       const extension = name.split('.').pop().toLowerCase()
       if (extension !== 'klayout' && !allowed.includes(extension)) throw new Error(`no kit edits \`${name}\``)
+      if (allowed.includes(extension)) window.attemptedExports.push(name)
       if (window.refuseWrites?.test(name)) throw new Error('the workspace is read-only')
       return set(name, file)
     }
@@ -55,7 +57,7 @@ try {
   const dialog = kit.getByTestId('layout-export-dialog')
   const exportAs = async (format, scope) => {
     // The last export's dialog closes once the host wrote its file.
-    await dialog.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => undefined)
+    await dialog.waitFor({ state: 'hidden', timeout: 10000 })
     await kit.getByTestId('layout-menu-File').click()
     await kit.getByTestId('layout-cmd-file.export').click()
     await dialog.waitFor({ state: 'visible', timeout: 10000 })
@@ -100,15 +102,39 @@ try {
   await page.evaluate(() => {
     window.refuseWrites = /\.epub$/
   })
+  await kit.locator('.kui-toast').evaluateAll((nodes) => nodes.forEach((node) => node.setAttribute('data-before-refusal', '')))
   await exportAs('epub')
   // The failure stays in the dialog with its values (KitCommon CM-F12); no notice says it exported.
   const refusal = async () => (await kit.getByTestId('layout-export-dialog-error').textContent().catch(() => '')) ?? ''
   await until(async () => (await refusal()).includes('read-only'))
   const notices = (await kit.locator('.kui-toast').allTextContents()).join(' | ')
   step("shows the host's error when it does not write the file", (await refusal()).includes('read-only') && !notices.includes('Sample 2.epub'), `${await refusal()} / ${notices}`)
+  step('the refusal produces no success notice', !(await kit.locator('.kui-toast:not([data-before-refusal])').allTextContents()).some((notice) => notice.includes('已导出')))
   step('the dialog stays open after a refusal', await dialog.isVisible())
   step('nothing is written after a refusal', (await size('Sample 2.epub')) === 0)
   await kit.getByTestId('layout-export-dialog-cancel').click()
+
+  // The shared writer uses the document folder and stops a sequence at the first refused file.
+  await page.evaluate(async () => {
+    await window.devHost.open('work/2026/Poster.klayout', window.devHost.files.get('Sample.klayout').bytes)
+    window.refuseWrites = null
+    window.attemptedExports = []
+  })
+  await kit.locator('.kui-app[data-ready="true"]').waitFor()
+  await exportAs('idml')
+  await dialog.waitFor({ state: 'hidden' })
+  await exportAs('epub')
+  await dialog.waitFor({ state: 'hidden' })
+  await exportAs('jpg', 'allPictures')
+  await dialog.waitFor({ state: 'hidden' })
+  const written = await page.evaluate(() => window.attemptedExports)
+  step('writes beside the document in order, with the page number before the extension',
+    JSON.stringify(written) === JSON.stringify(['work/2026/Poster.idml', 'work/2026/Poster.epub', 'work/2026/Poster-1.jpg', 'work/2026/Poster-2.jpg']), JSON.stringify(written))
+  await page.evaluate(() => { window.refuseWrites = /-1\.png$/; window.attemptedExports = [] })
+  await exportAs('png', 'allPictures')
+  await until(async () => (await refusal()).includes('read-only'))
+  const attempted = await page.evaluate(() => window.attemptedExports)
+  step('a refused first page stops the remaining writes', JSON.stringify(attempted) === JSON.stringify(['work/2026/Poster-1.png']) && (await size('work/2026/Poster-2.png')) === 0, JSON.stringify(attempted))
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

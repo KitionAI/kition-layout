@@ -103,6 +103,30 @@ fn blind_projection_catalogue_has_valid_inputs_and_covers_every_journaled_comman
     eprintln!("validated {} blind projection inputs", checks.len());
 }
 
+// A single catalog row serves all export formats. Exercise the projections that used
+// to have distinct command ids, including the fixed-layout variant.
+#[test]
+fn common_export_and_find_keep_their_independent_projections() {
+    let export = Check { id: "file.export", params: "{}", setup: &[], required: &[], free: &[], editor: &["selection"], provenance: "blind" };
+    for params in [
+        r#"{"format":"idml"}"#,
+        r#"{"format":"pdf"}"#,
+        r#"{"format":"epub"}"#,
+        r#"{"format":"epub","fixedLayout":true}"#,
+        r#"{"format":"html"}"#,
+        r#"{"format":"jpg","dpi":18}"#,
+    ] {
+        let report = harness::project(&Check { params, ..export });
+        assert!(report.error.is_none(), "{params}: {:?}", report.error);
+        assert!(!report.changed_document && !report.changed_editor, "{params} changed the layout");
+    }
+    let find = Check { id: "edit.find", params: r#"{"text":"a"}"#, required: &[("$STORY", &["text"])], ..export };
+    let report = harness::project(&find);
+    assert!(report.error.is_none(), "{:?}", report.error);
+    assert!(report.missing.is_empty() && report.missing_editor.is_empty(), "{:?} {:?}", report.missing, report.missing_editor);
+    assert!(!report.changed_document);
+}
+
 // Translation rules (the projections stay independent of the declarations):
 // - Fields/positions use the model schema. Story props.* is stored as options.*.
 // - An owning list/tree/map field holds its descendants, including a field reached through

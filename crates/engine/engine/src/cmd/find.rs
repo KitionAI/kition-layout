@@ -329,7 +329,9 @@ mod tests {
         let text = s.execute("story.get", &json!({"story": sid})).unwrap()["text"].as_str().unwrap().to_string();
         assert_eq!(text, "Call (555) 1234 or (555) 9876.\ncolor and color.");
         // Paragraph metacharacter in text mode.
-        assert_eq!(s.execute("edit.find", &json!({"text": ".^pc"})).unwrap()["count"], 1);
+        let found = s.execute("edit.find", &json!({"text": ".^pc"})).unwrap();
+        assert_eq!(found["count"], 1);
+        assert_eq!(found["matches"].as_array().unwrap().len(), 1);
         s.execute("edit.find", &json!({"text": "or"})).unwrap();
         assert!(s.doc().unwrap().selection.text.is_some());
     }
