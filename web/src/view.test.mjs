@@ -121,6 +121,19 @@ test('the right-click menus offer the rows of each place, run as the menu bar ru
   }
 })
 
+test('viewer context menus keep inspection, selection and navigation', () => {
+  const ids = (spot) => contextRows(spot, true).filter((row) => row !== '-').map((row) => row.id)
+  assert.deepEqual(ids({ kind: 'object', textFrame: true, image: false, count: 1 }), ['edit.copy', 'edit.selectAll'])
+  assert.deepEqual(ids({ kind: 'text' }), ['edit.copy', 'edit.selectAll'])
+  assert.deepEqual(ids({ kind: 'parent', parent: 'A' }), [])
+  assert.deepEqual(ids({ kind: 'page', page: 1, parent: 'A' }), ['kit:view.fitPage', 'kit:view.fitSpread'])
+  assert.deepEqual(contextRows({ kind: 'layer', layer: 4 }, true), [{ id: 'layer.selectItems', params: { id: 4 } }])
+  assert.deepEqual(ids({ kind: 'ruler', spread: 0 }), ['pt', 'pc', 'in', 'mm', 'cm', 'px'].map((unit) => 'kit:view.unit.' + unit).concat('kit:view.rulers'))
+  const canvas = ids({ kind: 'canvas' })
+  assert.ok(canvas.includes('edit.selectAll') && canvas.includes('view.showTextThreads'))
+  for (const id of ['guide.deleteAll', 'edit.paste', 'kit:view.snapToGuides', 'kit:view.smartGuides']) assert.ok(!canvas.includes(id))
+})
+
 test('the View menu lists the view actions, each in Chinese', () => {
   const rows = layoutMenus([{ id: 'view.showTextThreads', title: 'Show Text Threads' }, { id: 'guide.deleteAll', title: 'Delete All Guides on Spread' }], asks).filter((row) => row.path[0] === 'View' && row.command !== '---')
   const phrase = withEllipsis((english) => PHRASES['zh-CN'][english] ?? english)

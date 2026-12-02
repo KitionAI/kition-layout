@@ -7,22 +7,24 @@ import { createServer } from 'vite'
 
 const which = process.argv[2] ?? 'chromium'
 const only = process.argv[3]
-const fixture = fileURLToPath(new URL('../../../conformance/check-overset.klayout', import.meta.url))
 const server = await createServer({ configFile: fileURLToPath(new URL('../../vite.config.ts', import.meta.url)), server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port
 const browser = await ({ chromium, webkit }[which]).launch()
 
-async function open() {
+async function open(fixture) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(15000)
   if (which === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
-  await page.route('**/sample/Sample.klayout', (route) => route.fulfill({ path: fixture }))
+  if (fixture) {
+    const path = fileURLToPath(new URL('../../../conformance/' + fixture + '.klayout', import.meta.url))
+    await page.route('**/sample/Sample.klayout', (route) => route.fulfill({ path }))
+  }
   await page.addInitScript(() => {
     window.viewerEvents = []
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (message, ...args) {
-      if (['document/saved', 'replica/changed', 'host/notify', 'files/write', 'host/write', 'host/create', 'host/pick'].includes(message?.method)) window.viewerEvents.push(message.method)
+      if (['document/saved', 'replica/changed', 'host/replicaWrite', 'host/notify', 'files/write', 'files/create', 'files/pick', 'host/write', 'host/create', 'host/pick'].includes(message?.method)) window.viewerEvents.push(message.method)
       return post.call(this, message, ...args)
     }
   })
@@ -73,24 +75,30 @@ const cases = {
     assert.deepEqual((await inspect()).selection.items, [headline.id])
     await page.mouse.dblclick(...at)
     await page.keyboard.type('typed')
-    assert.equal((await inspect()).selection.text, null)
-    assert.equal(await kit.locator('.kui-text-sink').count(), 0)
+    assert.equal((await inspect()).selection.text, undefined)
+    assert.equal(await kit.locator('.kui-text-sink, .layout-paste-catcher').count(), 0)
     await app.focus()
     await page.keyboard.press('ControlOrMeta+c')
     if (which === 'chromium') await page.waitForFunction(async () => (await navigator.clipboard.readText()) === 'Spring concert')
     await page.keyboard.press('ControlOrMeta+x')
     assert.equal(await kit.locator('.kui-toast, [role="dialog"]').count(), 0)
     for (const key of ['ControlOrMeta+v', 'Delete', 'Backspace', 'ArrowRight', 'ControlOrMeta+d', 'ControlOrMeta+k', 'ControlOrMeta+b', 'ControlOrMeta+s']) await page.keyboard.press(key)
-    await surface.evaluate((node) => {
+    const canceled = await surface.evaluate((node) => {
       const data = new DataTransfer()
       data.items.add(new File(['extra'], 'extra.txt', { type: 'text/plain' }))
-      node.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }))
+      const drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data })
+      node.dispatchEvent(drop)
       data.setData('text/plain', 'extra')
-      node.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+      const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data })
+      const cut = new ClipboardEvent('cut', { bubbles: true, cancelable: true })
+      node.dispatchEvent(paste)
+      node.dispatchEvent(cut)
+      return [drop.defaultPrevented, paste.defaultPrevented, cut.defaultPrevented]
     })
+    assert.deepEqual(canceled, [true, true, true])
     await page.keyboard.press('ControlOrMeta+2')
     await kit.locator('[data-testid="layout-workspace"][data-view^="2 "]').waitFor()
-    const drag = await point(300, 110)
+    const drag = await point(300, 230)
     const before = await view()
     await page.mouse.move(...drag)
     await page.mouse.down()
@@ -118,7 +126,7 @@ const cases = {
     await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.selection.items.length === 3)
     await kit.getByTestId('layout-ruler-x').click({ button: 'right' })
     await row('kit:view.unit.mm').click()
-    assert.equal(await kit.getByTestId('layout-ruler-x').getAttribute('data-unit'), 'mm')
+    await kit.locator('[data-testid="layout-ruler-x"][data-unit="mm"]').waitFor()
     await kit.getByTestId('layout-page-0').click({ button: 'right' })
     await row('kit:view.fitSpread').click()
     const layer = (await inspect()).layers[0].id
@@ -128,14 +136,27 @@ const cases = {
     await page.keyboard.press('ControlOrMeta+Shift+p')
     await kit.getByTestId('layout-palette-field').fill('Delete')
     assert.equal(await kit.getByTestId('layout-palette-item').count(), 0)
+    await kit.getByTestId('layout-palette-field').fill('Properties')
+    assert.equal(await kit.getByTestId('layout-palette-item').count(), 0)
     await page.keyboard.press('Escape')
+    // Copy the full overset story through the same palette a viewer can open from Help.
+    await page.mouse.click(...await point(100, 310))
+    await page.keyboard.press('ControlOrMeta+Shift+p')
+    await kit.getByTestId('layout-palette-field').fill('Copy')
+    await kit.getByTestId('layout-palette-item').click()
+    if (which === 'chromium') await page.waitForFunction(async () => (await navigator.clipboard.readText()) === 'A long programme note that does not fit its small frame. '.repeat(20))
+    await app.focus()
     await page.keyboard.press('ControlOrMeta+j')
     await kit.getByTestId('layout-dialog').waitFor()
   },
 
-  async panels({ page, kit, app }) {
+  async panels({ page, kit, app, view }) {
     await kit.getByTestId('layout-spread-0').click()
+    const first = await view()
+    await kit.getByTestId('layout-spread-1').click()
+    await kit.locator('[data-testid="layout-workspace"][data-view]:not([data-view="' + first + '"])').waitFor()
     await kit.getByTestId('layout-size-original').click()
+    await kit.locator('[data-testid="layout-workspace"][data-view="' + first + '"]').waitFor()
     await kit.getByTestId('layout-layers').waitFor()
     for (const id of ['layout-new-parent', 'layout-add-page', 'layout-pages-menu', 'layout-page-parent', 'layout-delete-page', 'layout-page-up', 'layout-document-setup', 'layout-duplicate-spread', 'layout-new-size', 'layout-delete-size', 'layout-new-layer', 'layout-layer-options', 'layout-layer-down', 'layout-delete', 'layout-group', 'layout-dock-tab-properties', 'layout-dock-tab-styles', 'layout-dock-tab-swatches']) {
       assert.equal(await kit.getByTestId(id).count(), 0, id)
@@ -150,18 +171,33 @@ const cases = {
   },
 }
 
+async function links({ page, kit, inspect }) {
+  const graphic = (await inspect()).spreads[0].items.find((item) => item.asset != null)
+  await kit.getByTestId('layout-link-go-' + graphic.asset).click()
+  await page.waitForFunction(async (id) => (await window.devHost.connection().ai.inspect()).details.selection.items[0] === id, graphic.id)
+  assert.equal(await kit.locator('[data-testid^="layout-link-relink-"], [data-testid^="layout-link-update-"], [data-testid^="layout-link-embed-"], [data-testid^="layout-link-unembed-"]').count(), 0)
+}
+
+async function checkViewer(fixture, check) {
+  const e = await open(fixture)
+  const version = () => e.page.evaluate(async () => ({
+    file: window.devHost.files.get('Sample.klayout').version,
+    replica: Array.from(new Uint8Array(await window.devHost.connection().replica.version())),
+  }))
+  const before = await version()
+  await check(e)
+  assert.deepEqual(await version(), before)
+  assert.equal(await e.page.evaluate(() => window.devHost.changes.some((change) => change.dirty)), false)
+  assert.deepEqual(await e.app.evaluate(() => window.viewerEvents), [])
+  await e.page.close()
+}
+
 try {
   assert.ok(!only || Object.hasOwn(cases, only), 'unknown viewer case')
   for (const [name, check] of Object.entries(cases)) {
     if (only && only !== name) continue
-    const e = await open()
-    const version = () => e.page.evaluate(() => window.devHost.files.get('Sample.klayout').version)
-    const before = await version()
-    await check(e)
-    assert.equal(await version(), before)
-    assert.equal(await e.page.evaluate(() => window.devHost.changes.some((change) => change.dirty)), false)
-    assert.deepEqual(await e.app.evaluate(() => window.viewerEvents), [])
-    await e.page.close()
+    await checkViewer(name === 'panels' ? null : 'check-overset', check)
+    if (name === 'panels') await checkViewer('check-low-resolution', links)
     console.log(which, name, 'passed')
   }
 } finally {

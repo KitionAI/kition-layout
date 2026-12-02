@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type RefObject } from 'react'
-import { clipboardItems, ContextMenu, MenuItem, MenuSeparator, useKitEditor, type KitCanvasHandle } from '@kition/sdk/editor'
+import { clipboardItems, ContextMenu, MenuItem, MenuSeparator, useKitEditor, useReadOnly, type KitCanvasHandle } from '@kition/sdk/editor'
 import { spreadAt, type DocumentInfo } from '../layout'
 import { VIEW_ACTIONS, itemAt, spreadOfPage, type ViewAction } from '../view'
 import type { Dialogs } from '../dialogs/DialogHost'
@@ -101,12 +101,13 @@ const VIEW_ROW = new Map(VIEW_ACTIONS.map(([action, label, shortcut]) => [`kit:v
 
 /** The open right-click menu's rows, each run as its menu bar row is (through the dialog host). */
 export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: options, onViewOption }: MenuProps) {
-  const { byId, enabled, phrase: p, t } = useKitEditor()
+  const { byId, enabled, run, phrase: p, t } = useKitEditor()
+  const viewer = useReadOnly()
   if (!menu) return <ContextMenu at={null} onClose={onClose}>{null}</ContextMenu>
   // A Pages panel menu acts on its page (and that page's spread), not the page in view.
   const place = menu.spot.kind === 'page' && info ? { page: menu.spot.page, spread: spreadOfPage(info, menu.spot.page)?.index ?? 0 } : undefined
-  const hasClipboard = menu.spot.kind === 'object' || menu.spot.kind === 'text'
-  const rows = contextRows(menu.spot)
+  const hasClipboard = !viewer && (menu.spot.kind === 'object' || menu.spot.kind === 'text')
+  const rows = contextRows(menu.spot, viewer)
   // The shared group includes its trailing separator. Keep Layout's text paste handler.
   const ownRows = hasClipboard ? rows.slice(CLIPBOARD_COMMANDS.length + 1) : rows
   const clip = (command: string) => ({ disabled: !enabled(command), onSelect: () => dialogs.current?.invoke(command) })
@@ -150,7 +151,7 @@ export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: 
             label={label}
             shortcut={variant ? null : byId.get(command)?.shortcut}
             disabled={!byId.has(command) || !enabled(id)}
-            onSelect={() => dialogs.current?.invoke(id, { place, params: forPages(command) ? { ...params, ...forPages(command) } : params })}
+            onSelect={() => viewer && id === 'edit.copy' ? void run(id) : dialogs.current?.invoke(id, { place, params: forPages(command) ? { ...params, ...forPages(command) } : params })}
             testId={`layout-context-row-${id}`}
           />
         )

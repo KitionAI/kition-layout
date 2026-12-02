@@ -95,7 +95,7 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
   const shortcuts = useFrameShortcuts()
   // Serialize a copy without marking the open document saved or changing its path.
   const { opens, host, session: { doc }, t, report } = editor
-  useEffect(() => opens?.('file.saveCopy', () => {
+  useEffect(() => host.readOnly ? undefined : opens?.('file.saveCopy', () => {
     if (!doc) return
     const copy = async () => {
       const path = host.init.document.path.replace(/(?:\.[^./]+)?$/, ' copy.klayout')

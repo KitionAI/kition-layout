@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, type RefObject } from 'react'
 import { base64, toast, useKitEditor, useKitTools, useReadOnly, type KitCanvasHandle } from '@kition/sdk/editor'
-import { spreadAt, type DocumentInfo, type Item } from './layout'
+import { findItem, spreadAt, type DocumentInfo, type Item } from './layout'
 import { LOADABLE, loadRequests, rememberThumbnail } from './images'
 import { itemAt } from './view'
 
@@ -56,6 +56,21 @@ function copiedText(answer: string | null) {
   }
 }
 
+/** Keep the object copy, and put the selected stories (or Find's text range) on the system clipboard. */
+function copyViewerSelection(editor: ReturnType<typeof useKitEditor>, info: DocumentInfo) {
+  if (!editor.enabled('edit.copy')) return
+  void editor.run('edit.copy', {})
+  if (info.selectedText) {
+    writeClipboard(Promise.resolve(info.selectedText))
+    return
+  }
+  const stories = [...new Set(info.selection.flatMap((id) => findItem(info, id)?.item.story ?? []))]
+  if (stories.length) writeClipboard(Promise.all(stories.map(async (story) => {
+    const result = await editor.query<{ text: string }>('story.get', { story })
+    return result?.text ?? ''
+  })).then((texts) => texts.join('\n')))
+}
+
 /** A field the person types in (the text sink is the editor's, not one). */
 function inField(target: EventTarget | null) {
   if (target instanceof HTMLTextAreaElement) return !target.classList.contains('kui-text-sink')
@@ -81,13 +96,18 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
   const readOnly = useReadOnly()
   const latest = useRef({ editor, info, typing, readOnly })
   latest.current = { editor, info, typing, readOnly }
+  const { opens } = editor
+  useEffect(() => readOnly ? opens?.('edit.copy', () => {
+    const { editor: current, info: selection } = latest.current
+    if (selection) copyViewerSelection(current, selection)
+  }) : undefined, [opens, readOnly])
 
   useEffect(() => {
     const catcher = document.createElement('textarea')
     catcher.className = 'layout-paste-catcher'
     catcher.setAttribute('aria-hidden', 'true')
     catcher.tabIndex = -1
-    document.body.append(catcher)
+    if (!readOnly) document.body.append(catcher)
     let pending: { plain: boolean; typing: boolean; back: HTMLElement | null; timer: number } | null = null
 
     const run = (command: string, params: Record<string, unknown> = {}) => {
@@ -115,17 +135,22 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
       if (document.querySelector('.kui-dialog-backdrop') || (event.target instanceof Element && event.target.closest('.kui-dialog'))) return
       const { typing: typingNow, readOnly: viewer, info: now } = latest.current
       if (!now) return
+      if (viewer) {
+        if (event.code === 'KeyC' && (event.shiftKey || window.getSelection()?.toString())) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (event.code === 'KeyC') void latest.current.editor.run('edit.copy')
+        return
+      }
       const inText = typingNow() && now.editingText
       if (event.code !== 'KeyV') {
         if (event.shiftKey || !inText) return
         // Copy or Cut the text: the engine's copy, and its text on the system clipboard too.
-        if (event.code === 'KeyX' && viewer) return
         event.preventDefault()
         event.stopPropagation()
         writeClipboard(run(event.code === 'KeyX' ? 'edit.cut' : 'edit.copy').then(copiedText))
         return
       }
-      if (viewer) return
       // Paste: let the browser make its paste event, with the clipboard, and keep the frame's
       // shortcut out of it.
       event.stopPropagation()
@@ -145,6 +170,10 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
     }
 
     const onPaste = (event: ClipboardEvent) => {
+      if (latest.current.readOnly && !inField(event.target)) {
+        event.preventDefault()
+        return
+      }
       if (!pending) return
       event.preventDefault()
       event.stopPropagation()
@@ -187,15 +216,20 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
       await run('frame.add', { spread: spread.index, rect: [x, y, x + TEXT_FRAME.width, y + TEXT_FRAME.height], content: 'text', text, caret: false })
     }
 
+    const onCut = (event: ClipboardEvent) => {
+      if (readOnly && !inField(event.target)) event.preventDefault()
+    }
     window.addEventListener('keydown', onKey, true)
+    window.addEventListener('cut', onCut, true)
     window.addEventListener('paste', onPaste, true)
     return () => {
       window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('cut', onCut, true)
       window.removeEventListener('paste', onPaste, true)
       if (pending) window.clearTimeout(pending.timer)
       catcher.remove()
     }
-  }, [canvas])
+  }, [canvas, readOnly])
 }
 
 /** Files dropped on the canvas region (see the module's notes). */
@@ -210,13 +244,14 @@ export function useFileDrop(region: RefObject<HTMLElement | null>, info: Documen
     if (!element) return undefined
     const files = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes('Files'))
     const over = (event: DragEvent) => {
-      if (!files(event) || latest.current.readOnly) return
+      if (!files(event)) return
       event.preventDefault()
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      if (event.dataTransfer) event.dataTransfer.dropEffect = latest.current.readOnly ? 'none' : 'copy'
     }
     const drop = (event: DragEvent) => {
-      if (!files(event) || latest.current.readOnly) return
+      if (!files(event)) return
       event.preventDefault()
+      if (latest.current.readOnly) return
       const dropped = [...(event.dataTransfer?.files ?? [])]
       // Several images at once load the place cursor with them all: each click
       // places the next, the arrows choose which, Escape drops one.

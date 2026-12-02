@@ -74,7 +74,7 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
               {t(`link.${link.status}`)}
             </span>
             {ppi.length ? <span className="kui-muted layout-count">{t('ppi', { ppi: Math.round(Math.min(...ppi)) })}</span> : null}
-            <IconButton icon={Link2} label={t('goToLink')} onClick={() => void run('linkedFile.goTo', { asset: link.asset })} data-testid={`layout-link-go-${link.asset}`} />
+            <IconButton icon={Link2} label={t('goToLink')} onClick={() => readOnly ? void run('select.set', { ids: link.uses.map((use) => use.id) }) : void run('linkedFile.goTo', { asset: link.asset })} data-testid={`layout-link-go-${link.asset}`} />
             {can ? <IconButton icon={RefreshCw} label={t('relink')} onClick={() => void relink(link)} data-testid={`layout-link-relink-${link.asset}`} /> : null}
             {!readOnly && link.status === 'modified' ? (
               <IconButton icon={RotateCw} label={t('updateLink')} onClick={() => void update(link.asset)} data-testid={`layout-link-update-${link.asset}`} />

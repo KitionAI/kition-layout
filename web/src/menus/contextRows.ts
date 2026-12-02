@@ -36,8 +36,19 @@ function parentRows(parent: string): ContextRow[] {
   return [row('layout.parents.set', { parent }), row('layout.parents.duplicate', { parent }), row('layout.parents.delete', { parent })]
 }
 
+/** Common to the viewer menus, the palette and keyboard routing. */
+export function viewerCommand(id: string) {
+  if (id.startsWith('kit:view.')) return !['lockGuides', 'snapToGuides', 'snapToDocumentGrid', 'smartGuides'].includes(id.slice('kit:view.'.length))
+  return ['edit.copy', 'edit.selectAll', 'edit.deselectAll', 'edit.find', 'view.showTextThreads', 'kit:layout.goToPage', 'kit:help.shortcuts', 'kit:help.commands', 'layer.selectItems'].includes(id)
+}
+
 /** The rows of the menu at `spot`; separators never lead, trail or come twice. */
-export function contextRows(spot: Spot): ContextRow[] {
+export function contextRows(spot: Spot, viewer = false): ContextRow[] {
+  if (viewer) {
+    if (spot.kind === 'object' || spot.kind === 'text') return rows('edit.copy', 'edit.selectAll')
+    const viewing = contextRows(spot).filter((entry) => entry !== '-' && viewerCommand(entry.id))
+    return spot.kind === 'canvas' ? [...rows('edit.selectAll', '-'), ...viewing] : viewing
+  }
   const out: ContextRow[] = (() => {
     switch (spot.kind) {
       case 'object':

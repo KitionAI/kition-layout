@@ -19,6 +19,7 @@ import {
   type HostConnection,
   type KitCanvasHandle,
   type KitCanvasView,
+  type KitTool,
   type Phrases,
   type RasterView,
   toast,
@@ -38,11 +39,12 @@ import { StatusInfo } from './StatusInfo'
 import { CanvasScrollbars, createViewStore } from './CanvasScrollbars'
 import { RULER, Ruler, rulerOrigin } from './Rulers'
 import { LayoutDialogs, type Dialogs, type OwnDialog } from './dialogs/DialogHost'
+import { viewerCommand } from './menus/contextRows'
 import { MenuHints, catchUpKey, layoutMenuTabs, menuEnabled, menuKey } from './menus/layoutMenus'
 import { LayoutContextMenu, MenuOpenerProvider, useCanvasContextMenu, type MenuOpener, type OpenMenu } from './menus/ContextMenus'
 import { LAYOUT_ZOOM_TOOL, useBlinkingCaret, useCanvasWheel, useEngineModifiers, useFocusOnOpen, useKeyboardHome, usePanelEnterReturnsFocus, useToolFlyoutDrag, useViewToolDoubleClicks } from './canvasInput'
 import { useFileDrop, useSystemClipboard } from './clipboard'
-import { VIEW_ACTIONS, VIEW_KEY_ALIASES, viewMove, type ViewAction } from './view'
+import { VIEW_ACTIONS, VIEW_KEY_ALIASES, itemAt, viewMove, type ViewAction } from './view'
 import { exportRequest, exportStem, exportedFiles, type Format } from './exporting'
 import { PlaceCursorBadge } from './PlaceCursorBadge'
 import { escapeAction } from './images'
@@ -52,7 +54,7 @@ import { errorWords } from './errorWords'
 import { drawnCursor } from './cursors'
 import { useInputMethod } from './ime'
 import { LIST_ROWS, nextListType, type ListKind } from './lists'
-import { findItem, type DocumentInfo, type Item, type Spread } from './layout'
+import { findItem, spreadAt, type DocumentInfo, type Item, type Spread } from './layout'
 import { GuideOverlay, guidesOf, useGuideGestures } from './GuideLayer'
 import { EditorViewProvider, type EditorView } from './viewContext'
 import { browserStorage, engineView, loadView, saveView, viewChange, viewChecked, type GuideRef, type ViewState } from './viewOptions'
@@ -77,6 +79,7 @@ const POLYGON_TOOLS = ['tool:polygon', 'tool:polygonFrame']
 
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
+  const viewer = host.readOnly === true
   const manifest = useMemo(engineManifest, [])
   const session = useKitSession(host, manifest, describe)
   // Every failure the frame reports is worded in the person's language, never the engine's
@@ -94,32 +97,56 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const { doc, change, state } = session
   // A row greys out where the selection is not one it works on (Group with one object), and a
   // variant row (Align Left) as its engine command does.
-  const editor = useMemo(() => ({ ...own, enabled: menuEnabled(own.enabled, state) }), [own, state])
+  const commands = useMemo(() => viewer ? own.commands.filter((command) => viewerCommand(command.id)) : own.commands, [own.commands, viewer])
+  const byId = useMemo(() => viewer ? new Map(commands.map((command) => [command.id, command])) : own.byId, [commands, own.byId, viewer])
+  const editor = useMemo(() => ({ ...own, commands, byId, enabled: menuEnabled(own.enabled, state) }), [own, commands, byId, state])
   // Every person's run goes through the dialog host.
   const dialogs = useRef<Dialogs | null>(null)
   // The text caret blinks (an engine overlay the editor hides every other moment).
   const drawOverlay = useBlinkingCaret(change.revision)
-  const tools = useEngineTools(session.tool, doc != null, change, { initial: 'selection', hostTools: HOST_TOOLS, hidden: HIDDEN, onDialog: (name, params) => dialogs.current?.engine(name, params), drawOverlay })
+  // The viewer reads selection overlays without activating an editing tool on open.
+  const readToolState = useCallback<typeof session.tool>((name, ...args) => name === 'toolState' ? session.tool(name, ...args) : Promise.resolve(null), [session.tool])
+  const tools = useEngineTools(viewer ? readToolState : session.tool, doc != null, change, { initial: 'selection', hostTools: HOST_TOOLS, hidden: HIDDEN, onDialog: viewer ? undefined : (name, params) => dialogs.current?.engine(name, params), drawOverlay })
   const canvas = useRef<KitCanvasHandle>(null)
   // The engine's tools with their drawn cursors (rotate, the hollow arrow, the eyedropper, the loaded cursors).
   const { canvasTool } = tools
   // Space and Ctrl reach the engine's tools, a modifier pressed mid-drag acts at once, a pause ends typing's undo step.
-  const claimPress = useEngineModifiers(session.doc)
+  const claimPress = useEngineModifiers(viewer ? null : session.doc)
   useLayoutLeases(doc, host)
-  const engineTool = useMemo(() => {
+  const engineTool = useMemo<KitTool>(() => {
+    if (viewer) return {
+      ...HAND_TOOL,
+      begin(start, context) {
+        const pan = HAND_TOOL.begin(start, context)
+        let dragged = false
+        return {
+          move(pointer, ctx) {
+            if (Math.hypot(pointer.clientX - start.clientX, pointer.clientY - start.clientY) > 3) dragged = true
+            if (dragged) pan?.move?.(pointer, ctx)
+          },
+          end() {
+            if (dragged || !state) return
+            const spread = spreadAt(state, start.x, start.y)
+            const item = spread && itemAt(state, spread, start.x - spread.area.x0 + spread.left, start.y - spread.area.y0)
+            if (item && start.shift) void editor.run('select.toggle', { id: item.id })
+            else void editor.run('select.set', { ids: item ? [item.id] : [] })
+          },
+        }
+      },
+    }
     const cursor = drawnCursor(tools.active, canvasTool.cursor)
     const drawn = cursor === canvasTool.cursor ? canvasTool : { ...canvasTool, cursor }
     // A press the canvas gives the engine's tool takes its count of presses in a row;
     // the view tools' presses never reach the engine.
     if (tools.active in HOST_TOOLS) return drawn
     return { ...drawn, begin: (...args: Parameters<typeof canvasTool.begin>) => (claimPress(), canvasTool.begin(...args)) }
-  }, [canvasTool, tools.active, claimPress])
+  }, [viewer, state, editor.run, canvasTool, tools.active, claimPress])
   const typing = useRef<() => boolean>(() => false)
   const runQuietRef = useRef<(command: string, params: Record<string, unknown>) => Promise<string | null>>(async () => null)
   // New objects go on the layer of what the person selected, and not on an empty layer a
   // document opened on.
-  useActiveLayer(state, session.doc, runQuietRef)
-  typing.current = () => tools.wantsText
+  useActiveLayer(state, viewer ? null : session.doc, runQuietRef)
+  typing.current = () => !viewer && tools.wantsText
   useCanvasWheel(canvas, () => typing.current())
   useFocusOnOpen(doc)
   usePanelEnterReturnsFocus(() => typing.current())
@@ -128,10 +155,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // A tool's flyout chooses by press, drag and release.
   useToolFlyoutDrag()
   // The view options: the editor's, kept for the person, told to the engine.
-  const [viewOptions, setViewOptions] = useState<ViewState>(() => loadView(browserStorage()))
+  const [viewOptions, setViewOptions] = useState<ViewState>(() => viewer ? { ...loadView(browserStorage()), screenMode: 'preview' } : loadView(browserStorage()))
   const viewShown = useRef(viewOptions)
   viewShown.current = viewOptions
-  useEffect(() => saveView(browserStorage(), viewOptions), [viewOptions])
+  useEffect(() => { if (!viewer) saveView(browserStorage(), viewOptions) }, [viewer, viewOptions])
   const [selectedGuide, setSelectedGuide] = useState<GuideRef | null>(null)
   const [movingGuide, setMovingGuide] = useState<GuideRef | null>(null)
   const rulers = viewOptions.rulers
@@ -159,13 +186,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => {
     if (!doc) return
     let live = true
-    const json = JSON.stringify(engineView(viewOptions, { selected: selectedGuide, moving: movingGuide }))
+    const options = engineView(viewOptions, { selected: selectedGuide, moving: movingGuide })
+    const json = JSON.stringify(viewer ? { ...options, viewer: true } : options)
     void doc
       .invoke('setView', json)
       .then(() => {
         if (!live) return
         // The page itself changes only with the screen mode; the overlays with every option.
-        if (shownMode.current !== null && shownMode.current !== viewOptions.screenMode) void canvas.current?.retryRender()
+        if ((viewer || shownMode.current !== null) && shownMode.current !== viewOptions.screenMode) void canvas.current?.retryRender()
         shownMode.current = viewOptions.screenMode
         refreshTools()
       })
@@ -173,9 +201,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     return () => {
       live = false
     }
-  }, [doc, viewOptions, selectedGuide, movingGuide, refreshTools])
+  }, [doc, viewer, viewOptions, selectedGuide, movingGuide, refreshTools])
   // Input methods: marked text in place at the caret, the candidate window next to it.
-  useInputMethod({ doc, canvas, typing: () => typing.current(), repaint, revision: change.revision })
+  useInputMethod({ doc: viewer ? null : doc, canvas, typing: () => typing.current(), repaint, revision: change.revision })
   const editorView = useMemo<EditorView>(() => ({ view: viewOptions, setView: (change) => setViewOptions(change), repaint, settle }), [viewOptions, repaint, settle])
   const runQuiet = useCallback((command: string, params: Record<string, unknown>) => editor.session.run(command, params), [editor.session])
   runQuietRef.current = runQuiet
@@ -193,7 +221,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const origin = state && view ? rulerOrigin(state, view) : null
   const spread = origin?.spread ?? state?.spreads[0] ?? null
   const pageInView = origin ? (origin.spread.pages.find((page) => origin.spread.area.x0 + page.bounds[0] - origin.spread.left === origin.x)?.index ?? 0) : 0
-  const { commands } = editor
   const showDialog = (name: OwnDialog) => dialogs.current?.show(name)
   const invoke = (command: string) => dialogs.current?.invoke(command)
   /** Moves the view as a View row asks (`view.ts`): fit an area, set a zoom, or fit the pasteboard. */
@@ -235,6 +262,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const infoNow = useRef(state)
   infoNow.current = state
   const runKit = (command: string) => {
+    if (viewer && !viewerCommand(command)) return
     const option = viewChange(command, viewShown.current)
     const list = LIST_ROWS.find(([kind]) => command === `kit:text.${kind}`)
     if (list) void lists.current(list[0])
@@ -272,6 +300,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       setViewOptions((now) => ({ ...now, screenMode: now.screenMode === 'normal' ? 'preview' : 'normal' }))
       return true
     }
+    if (viewer) return event.key === 'Delete' || event.key === 'Backspace'
     // X swaps the selection's fill and stroke, D gives it the default ones (the
     // engine has no command for either: a fill and a stroke command, run as one undo step).
     const letter = event.key.toLowerCase()
@@ -358,7 +387,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }
   const tabs = useMemo<FrameTab[]>(
     () => {
-      const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t) })
+      const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t), viewer })
+      if (viewer) return menus.filter((tab) => tab.view)
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
       // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New…, Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes through the host.
@@ -380,7 +410,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     },
     // The handlers read `dialogs` when they run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [commands, phrase, t, editor.byId, editor.host],
+    [commands, phrase, t, editor.byId, editor.host, viewer],
   )
   // File › Export… (KitCommon CM-F): the shared dialog over `file.export`, with Layout's scopes (every
   // page, every size, the page in view, a range), its option labels, and a run that names a
@@ -472,10 +502,12 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       shownMatch.current = null
       const range = infoNow.current?.textRange
       if (previous && range?.story === previous.story && range.anchor === previous.start && range.focus === previous.end) {
-        void runQuietRef.current('text.select', { story: previous.story, anchor: previous.end, focus: previous.end }).catch(() => undefined)
+        const objects = searchArea.current.objects
+        if (objects || viewer) void runQuietRef.current('select.set', { ids: objects ?? [] }).catch(() => undefined)
+        else void runQuietRef.current('text.select', { story: previous.story, anchor: previous.end, focus: previous.end }).catch(() => undefined)
       }
     },
-  }), [])
+  }), [viewer])
   // File › Properties…: the labels of Layout's own facts.
   const propertiesOptions = useMemo(() => ({ factLabels: (key: string) => (FACTS.includes(key) ? t(`fact.${key}`) : undefined) }), [t])
 
@@ -495,14 +527,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const dock = useMemo(
     () =>
       dockInfo ? (
-        <KitEditorProvider editor={dockEditor} tools={dockTools}>
+        <KitEditorProvider editor={dockEditor} tools={viewer ? null : dockTools}>
           <LayoutDock navigation={navigation} info={dockInfo} spread={dockSpread} onShow={showSpread} onSetup={openSetup} />
         </KitEditorProvider>
       ) : null,
-    [navigation, dockEditor, dockTools, dockInfo, dockSpread, showSpread, openSetup],
+    [viewer, navigation, dockEditor, dockTools, dockInfo, dockSpread, showSpread, openSetup],
   )
   return (
-    <KitEditorProvider editor={editor} tools={tools}>
+    <KitEditorProvider editor={editor} tools={viewer ? null : tools}>
       <EditorViewProvider value={editorView}>
       <MenuOpenerProvider value={openMenu}>
       <DialogsProvider value={dialogs}>
@@ -516,17 +548,19 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         exportOptions={exportOptions}
         findOptions={findOptions}
         propertiesOptions={propertiesOptions}
-        ownKeys={kitManifest.ui.keys}
+        ownKeys={viewer ? kitManifest.ui.keys.filter((key) => !['D', 'X', 'Shift+X'].includes(key)) : kitManifest.ui.keys}
         shortcuts={[
           { group: phrase('View'), label: phrase('Preview'), keys: ['W'] },
           ...VIEW_KEY_ALIASES.map(([key, action]) => ({ group: phrase('View'), label: phrase(VIEW_ACTIONS.find(([id]) => id === action)![1]), keys: [key] })),
-          { group: phrase('Object'), label: phrase('Swap Fill and Stroke'), keys: ['X', 'Shift+X'] },
-          { group: phrase('Object'), label: phrase('Default Fill and Stroke'), keys: ['D'] },
+          ...(viewer ? [] : [
+            { group: phrase('Object'), label: phrase('Swap Fill and Stroke'), keys: ['X', 'Shift+X'] },
+            { group: phrase('Object'), label: phrase('Default Fill and Stroke'), keys: ['D'] },
+          ]),
         ]}
         onKeyDown={(event) => {
           // The key of a row that asks first opens its dialog; a `kit:` row's key runs it.
           if (dialogs.current && menuKey(event, { commands, enabled: editor.enabled, dialogs: dialogs.current, onKitCommand: runKit })) return true
-          if (catchUpKey(event, { commands, enabled: editor.enabled, runWhenEnabled: editor.runWhenEnabled })) return true
+          if (!viewer && catchUpKey(event, { commands, enabled: editor.enabled, runWhenEnabled: editor.runWhenEnabled })) return true
           if (canvasKey(event)) return true
           // An idle tool gives Escape to the current selection (KitPointer 4.4).
           if (event.key !== 'Escape' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !state?.selected) return false
@@ -535,7 +569,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         }}
         status={
           <>
-            <span data-testid="layout-status">{tools.status ? phrase(tools.status) : state ? t(state.pageCount === 1 ? 'summaryOne' : 'summary', { pages: state.pageCount }) : ''}</span>
+            <span data-testid="layout-status">{!viewer && tools.status ? phrase(tools.status) : state ? t(state.pageCount === 1 ? 'summaryOne' : 'summary', { pages: state.pageCount }) : ''}</span>
             {state?.selected ? <span>{t('selectedCount', { count: state.selected })}</span> : null}
             {state ? <StatusInfo info={state} views={views} unit={viewOptions.unit} /> : null}
           </>
@@ -552,7 +586,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               {state ? <Ruler axis="y" info={state} view={view} unit={viewOptions.unit} onGuide={guideGestures.fromRuler} /> : <span />}
             </>
           )}>
-            <KitDocumentCanvas canvas={canvas} tool={engineTool} viewMemory={viewMemory} initialArea={state?.spreads[0]?.area ?? null} panBounds={panBounds} framed={false} animated={Boolean(state?.editingText)} onView={(next) => {
+            <KitDocumentCanvas canvas={canvas} tool={engineTool} decorate={viewer ? tools.decorate : undefined} viewMemory={viewMemory} initialArea={state?.spreads[0]?.area ?? null} panBounds={panBounds} framed={false} animated={!viewer && Boolean(state?.editingText)} onView={(next) => {
+              if (viewer) tools.viewZoom(next.zoom)
               setView(next)
               views.set(next)
             }}>
@@ -568,7 +603,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         <PolygonDoubleClick onOpen={() => showDialog('polygon')} />
         <CanvasShims info={state} canvas={canvas} workspace={workspace} typing={() => typing.current()} onOpen={openMenu} spread={() => spread?.index ?? 0} />
         <LayoutContextMenu menu={menu} info={state} onClose={() => setMenu(null)} dialogs={dialogs} onView={(action) => viewActions.current(action)} view={viewOptions} onViewOption={runKit} />
-        <PlaceCursorBadge queue={state?.placeQueue ?? []} tool={tools.active} />
+        {!viewer && <PlaceCursorBadge queue={state?.placeQueue ?? []} tool={tools.active} />}
       </EditorFrame>
       </DialogsProvider>
       </MenuOpenerProvider>

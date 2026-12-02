@@ -627,6 +627,10 @@
   cursor: crosshair;
 }
 
+.kui-app[data-view-only='true'] .layout-ruler {
+  cursor: default;
+}
+
 .layout-dialog-stack {
   display: flex;
   flex-direction: column;
