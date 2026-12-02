@@ -34,6 +34,8 @@ pub struct GuideRef {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct ViewOptions {
+    /// Show selections for inspection without editing handles.
+    pub viewer: bool,
     /// Ruler guides.
     pub guides: bool,
     /// Margin and column guides.
@@ -59,6 +61,7 @@ pub struct ViewOptions {
 impl Default for ViewOptions {
     fn default() -> Self {
         Self {
+            viewer: false,
             guides: true,
             margins: true,
             frame_edges: true,

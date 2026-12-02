@@ -136,9 +136,14 @@ impl Session {
     }
 
     pub fn overlays(&mut self, view: ViewInfo) -> Vec<Overlay> {
+        self.display_overlays(view, true)
+    }
+
+    /// A viewer can follow text threads without the active tool's handles or content grabbers.
+    pub fn display_overlays(&mut self, view: ViewInfo, include_tool: bool) -> Vec<Overlay> {
         let threads = self.prefs.show_text_threads;
         self.with_ctx(view, |t, cx| {
-            let mut out = t.overlays(cx);
+            let mut out = if include_tool { t.overlays(cx) } else { Vec::new() };
             if threads {
                 out.extend(kition_layout_tools::thread::thread_lines(cx));
             }

@@ -953,7 +953,13 @@
   "description": "Deletes the selected items (or the given ids), or the selected text."
  },
  "edit.copy": {
-  "description": "Copies the selection; for selected text it answers the text with its formatting."
+  "description": "Copies the selection; for selected text it answers the text with its formatting.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "text": { "type": "string" } } }
+   ]
+  }
  },
  "edit.cut": {
   "description": "Cuts the selection to the clipboard."
@@ -2372,7 +2378,8 @@
   "description": "Hides or locks every layer but one, or shows or unlocks all."
  },
  "layer.selectItems": {
-  "description": "Selects every object on a layer."
+  "description": "Selects every object on a layer.",
+  "output": { "type": "null" }
  },
  "layer.set": {
   "description": "Sets a layer's name, visibility, lock, printing and colour.",

@@ -1,0 +1,14 @@
+format: 1
+id: layout.editor.viewer/selection-outline
+feature: layout.editor.viewer
+intent: A selected frame keeps an inspection outline and shows no resize handles or text threading ports.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/src/lib.rs
+  license: Apache-2.0
+steps:
+  - cargo-test: { package: kition-layout-kit, filter: viewer_selection_shows_an_outline_without_handles_or_text_ports }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-02"

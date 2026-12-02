@@ -381,7 +381,7 @@ impl LayoutDocument {
             requests.push(ToolRequest::SwitchTool { id: self.session.tool_id().to_owned() });
         }
         let mut engine = chrome::overlays(&self.session, zoom, &self.view);
-        engine.extend(self.session.overlays(view).into_iter().filter_map(chrome::from_tool));
+        engine.extend(self.session.display_overlays(view, !self.view.viewer).into_iter().filter_map(chrome::from_tool));
         let overlays = engine.into_iter().filter_map(|overlay| shift(overlay, origin)).collect();
         let busy = self.session.tool_busy();
         let wants_text = self.session.wants_text();
@@ -834,6 +834,12 @@ impl KitDocument for LayoutDocument {
             print.mutates = false;
         }
         addresses::declare(&mut commands);
+        // Journaled for editor-state dependencies, but neither command changes the document.
+        for command in &mut commands {
+            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") {
+                command.mutates = false;
+            }
+        }
         commands
     }
 
@@ -1779,6 +1785,17 @@ mod tests {
         let up = doc.pointer(&event(PointerAction::Up)).unwrap();
         let handles = up.overlays.iter().filter(|overlay| matches!(overlay, ToolOverlay::Anchor { .. })).count();
         assert!(handles >= 8, "eight handles: {:?}", up.overlays);
+    }
+
+    #[test]
+    fn viewer_selection_shows_an_outline_without_handles_or_text_ports() {
+        let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
+        let frame = doc.execute("frame.add", json!({ "rect": [40, 40, 240, 140], "content": "text", "text": "Headline", "caret": false })).unwrap();
+        doc.execute("select.set", json!({ "ids": [frame["id"]] })).unwrap();
+        doc.set_view(r#"{"viewer": true, "screenMode": "preview"}"#).unwrap();
+        let overlays = doc.state(0.0, 0.0, ToolMods::default(), 1.0).overlays;
+        assert!(overlays.iter().any(|o| matches!(o, ToolOverlay::Path { .. })));
+        assert!(!overlays.iter().any(|o| matches!(o, ToolOverlay::Anchor { .. } | ToolOverlay::Handle { .. })));
     }
 
     /// The view options decide what shows over the pages; they are editor state, so the file saves

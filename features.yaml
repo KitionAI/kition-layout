@@ -9,12 +9,13 @@ features:
     dimension: [function, data-safety]
     priority: P0
     status: partial
-    gap: The shared shell's customization dialog can list editing controls in a viewer.
-    paths: [web/src/**, bindings/wasm/src/**, web/tests/hand/viewer.mjs]
+    gap: The pinned frame keeps the View and Help menus when an embed requests toolbar none.
+    paths: [web/src/**, bindings/wasm/src/**, crates/engine/engine/src/tooling.rs, web/tests/hand/viewer.mjs]
     cases:
       - regressions/issue-viewer-input
       - regressions/issue-viewer-menus
       - regressions/issue-viewer-panels
+      - layout.editor.viewer/selection-outline
     since: "2026-12-02"
   - id: layout.agent.premises
     title: An agent's edit holds the facts it observed across an outside file rewrite

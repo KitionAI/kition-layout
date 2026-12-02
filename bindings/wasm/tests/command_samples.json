@@ -1,4 +1,6 @@
 {
+ "edit.copy": { "setup": [["edit.selectAll", {}]] },
+ "layer.selectItems": { "params": { "id": 1 } },
  "file.recovery.list": {
   "params": {
    "dir": "$tmp/recovery"

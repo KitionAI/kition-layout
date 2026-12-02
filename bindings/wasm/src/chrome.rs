@@ -95,14 +95,18 @@ pub fn overlays(session: &Session, zoom: f64, view: &ViewOptions) -> Vec<ToolOve
         if view.frame_edges {
             frame_edges(doc, &layout, &mut out);
         }
-        overset_marks(session, doc, &layout, px, &mut out);
+        if !view.viewer {
+            overset_marks(session, doc, &layout, px, &mut out);
+        }
         if view.hidden_characters {
             hidden_characters(session, doc, &layout, &mut out);
         }
     }
     let sel = &st.selection;
     if let Some(ts) = sel.text {
-        text_selection(session, doc, &layout, ts, &mut out);
+        if !view.viewer || !ts.is_caret() {
+            text_selection(session, doc, &layout, ts, &mut out);
+        }
         return out;
     }
     if let Some(cells) = &sel.cells {
@@ -111,7 +115,8 @@ pub fn overlays(session: &Session, zoom: f64, view: &ViewOptions) -> Vec<ToolOve
     let mut union: Option<Rect> = None;
     let mut color = SELECTION_BLUE;
     // A selected placed graphic: the frame's outline, and the graphic's own box with its handles.
-    if sel.content
+    if !view.viewer
+        && sel.content
         && let [id] = sel.items.as_slice()
         && let (Some(it), Some(a)) = (doc.item(*id), item_xf(doc, &layout, *id))
         && let Content::Graphic(g) = &it.content
@@ -132,6 +137,9 @@ pub fn overlays(session: &Session, zoom: f64, view: &ViewOptions) -> Vec<ToolOve
         // The key object for Align shows a heavier outline.
         let weight = if sel.key == Some(*id) && sel.items.len() > 1 { 2.5 } else { 1.0 };
         out.push(path(outline(it, a), rgba(color, 255), weight));
+        if view.viewer {
+            continue;
+        }
         let b = a.transform_rect_bbox(it.bounds());
         if sel.items.len() == 1 {
             out.push(path(rect_path(b), rgba(color, 255), 1.0));
@@ -140,6 +148,9 @@ pub fn overlays(session: &Session, zoom: f64, view: &ViewOptions) -> Vec<ToolOve
         if let Content::Text(tf) = &it.content {
             ports(session, doc, it, tf.story, a, color, px, &mut out);
         }
+    }
+    if view.viewer {
+        return out;
     }
     let direct = matches!(session.tool_id(), "directSelection" | "pen" | "addAnchor" | "deleteAnchor" | "convertDirection");
     if direct {
