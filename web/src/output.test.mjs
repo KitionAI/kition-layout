@@ -6,6 +6,7 @@
 // test:unit` (node --test).
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import { exportRequest } from './exporting.ts'
 import assert from 'node:assert/strict'
 import { errorText, parseEngineError, reasonOf } from './errors.ts'
 import { REASONS, refusalReason } from './menus/context.ts'
@@ -114,6 +115,14 @@ test('Check Spelling walks on past what it changed, ignored or added; Change All
     ['spelling.change', { story: 1, start: 0, end: 5, to: 'the' }],
     ['spelling.change', { story: 2, start: 4, end: 7, to: 'the' }],
   ])
+})
+
+test('PDF parameters carry the selected marks and stay out of picture exports', () => {
+  assert.deepEqual(exportRequest({ format: 'pdf' }).params, { format: 'pdf' })
+  const options = { spreads: true, cropMarks: true, bleedMarks: false, pageInfo: true, standard: 'x4', compressImages: true, tagged: true }
+  assert.deepEqual(exportRequest({ format: 'pdf', ...options }).params, { format: 'pdf', ...options })
+  assert.deepEqual(exportRequest({ format: 'pdf', pages: '1', bleed: true, bleedMarks: true }).params, { format: 'pdf', pages: '1', bleed: true, bleedMarks: true })
+  assert.deepEqual(exportRequest({ format: 'png', ...options }).params, { format: 'png' })
 })
 
 test('Skip and Ignore All are kept per open document, Skip by occurrence', () => {

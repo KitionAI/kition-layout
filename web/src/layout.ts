@@ -75,6 +75,7 @@ export type DocumentInfo = {
   pageCount: number
   selected: number
   selection: number[]
+  selectedText: string
   editingText: boolean
   /** Table cells are selected (Esc out of a cell's text): not typing, the letter keys choose tools. */
   cellsSelected: boolean
@@ -116,6 +117,7 @@ type Inspected = {
   pageCount?: number
   spreads?: Array<{ index?: number; pages?: Array<Partial<Page>>; items?: Item[] }>
   canvas?: { spreads?: Array<{ x: number; y: number; width: number; height: number; guides?: unknown[] }> }
+  selectedText?: string | null
   selection?: { items?: number[]; text?: { story?: number } | null; cells?: unknown; anchors?: Array<[number, number, number]> }
   layers?: Layer[]
   activeLayer?: number
@@ -167,6 +169,7 @@ export function describe(info: KitEngineInfo): DocumentInfo {
     pageCount: inspected.pageCount ?? 0,
     selected: inspected.selection?.items?.length ?? 0,
     selection: inspected.selection?.items ?? [],
+    selectedText: inspected.selectedText ?? '',
     editingText: inspected.selection?.text != null,
     cellsSelected: inspected.selection?.cells != null,
     textStory: inspected.selection?.text?.story ?? null,

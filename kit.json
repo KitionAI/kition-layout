@@ -3,6 +3,14 @@
   "khp": "1.0",
   "level": "basic",
   "common": "1.0",
+  "commonOwn": [
+    { "command": "file.package", "reason": "Collects the editable document, linked files, licensed fonts and a report in a package folder." },
+    { "command": "file.printBooklet", "reason": "Imposes printer spreads with booklet binding and spacing settings." },
+    { "command": "file.exportText", "reason": "Writes the selected story as plain, rich or tagged text." },
+    { "command": "file.exportXml", "reason": "Serializes the tagged content tree in reading order." },
+    { "command": "snippet.export", "reason": "Packages selected objects with their stories, styles and images for placement in another layout." },
+    { "command": "book.exportPdf", "reason": "Assembles chapters from a book into one publication." }
+  ],
   "id": "kit.layout",
   "name": "Layout",
   "version": "0.1.0",
@@ -79,6 +87,7 @@
   "ui": {
     "mode": "embedded",
     "display": "menus",
+    "keys": ["W", "X", "Shift+X", "D", "Alt+PageUp", "Alt+PageDown"],
     "entry": "ui/index.html",
     "menus": [
       "File",

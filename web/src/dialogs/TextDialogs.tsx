@@ -127,34 +127,3 @@ export function FindChangeDialog({ onClose }: { onClose: () => void }) {
     </Dialog>
   )
 }
-
-/** A question before something that cannot be taken back (Help › Sample Document over unsaved changes). */
-export function ConfirmDialog({ title, message, confirm, onConfirm, onClose, testId }: { title: string; message: string; confirm: string; onConfirm: () => void; onClose: () => void; testId: string }) {
-  const { t } = useKitEditor()
-  return (
-    <Dialog
-      title={title}
-      onClose={onClose}
-      testId={testId}
-      actions={
-        <>
-          <Button onClick={onClose} data-testid={`${testId}-cancel`}>
-            {t('cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              onClose()
-              onConfirm()
-            }}
-            data-testid={`${testId}-ok`}
-          >
-            {confirm}
-          </Button>
-        </>
-      }
-    >
-      <p className="layout-note">{message}</p>
-    </Dialog>
-  )
-}

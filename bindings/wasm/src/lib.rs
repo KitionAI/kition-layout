@@ -771,11 +771,10 @@ impl KitDocument for LayoutDocument {
                 .collect()
         };
         commands.push(render::command());
-        // Served for a host, the kit starts no program: printing is not there (KHP A45). Nor in the
-        // page, where the engine has no spooler (`file.print` answers that printing isn't
-        // available on the web): the editor offers no Print… it cannot do.
-        if files::served() || cfg!(target_arch = "wasm32") {
+        if files::served() {
             commands.retain(|command| !files::AGENT_EXCLUDED.contains(&command.id.as_str()));
+        } else if cfg!(target_arch = "wasm32") {
+            commands.retain(|command| command.id != "file.printers");
         }
         kition_kit::files::declare(&mut commands, files::FILES);
         describe::describe(&mut commands);
@@ -783,6 +782,14 @@ impl KitDocument for LayoutDocument {
             if let Some(schema) = command.schema.as_mut() {
                 params::complete(&command.id, schema);
             }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(print) = commands.iter_mut().find(|command| command.id == "file.print") {
+            print.description = "Returns the selected pages as PDF for the host to print.".into();
+            print.params = Some("{pages?: a page range} → {format, data, bytes, pages}".into());
+            print.schema = Some(json!({"pages": {"type": "string", "description": "Page range, for example 1-3,5. Omit for all pages."}}));
+            print.output_schema = Some(json!({"type": "object"}));
+            print.mutates = false;
         }
         addresses::declare(&mut commands);
         commands

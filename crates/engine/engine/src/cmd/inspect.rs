@@ -140,6 +140,7 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
         // The Swatches panel's chips: each swatch's kind and display colour (none for [None]).
         "swatchColors": d.swatches.iter().filter(|w| !w.hidden).map(|w| swatch_json(&d.swatches, w)).collect::<Vec<_>>(),
         "selection": st.selection,
+        "selectedText": st.selection.text.and_then(|at| d.text_story(at.story, at.cell)?.text.get(at.range())),
         "activeLayer": st.active_layer.0,
         "tool": s.tool_id(),
         "canUndo": st.can_undo(),

@@ -17,8 +17,10 @@ const VIEW_MENUS = ['View', 'Help']
  * with its values), a `kit:` row through `onKitCommand`; `labels` names the rows of shared actions
  * (Find…, Cut) with the shared strings.
  */
-export function layoutMenuTabs({ commands, phrase, labels = {}, onCommand, onKitCommand, checked }: { commands: readonly KitCommand[]; phrase: Phrases; labels?: Readonly<Record<string, string>>; onCommand: (command: string) => void; onKitCommand: (command: string) => void; checked?: (command: string) => boolean | undefined }): FrameTab[] {
+export function layoutMenuTabs({ commands, phrase, labels, onCommand, onKitCommand, checked }: { commands: readonly KitCommand[]; phrase: Phrases; labels: Readonly<Record<string, string>>; onCommand: (command: string) => void; onKitCommand: (command: string) => void; checked?: (command: string) => boolean | undefined }): FrameTab[] {
   const rows = layoutMenus(commands, asks).map((row) => (labels[row.command] ? { ...row, label: labels[row.command] } : row))
+  rows.push({ path: ['Help'], label: labels['kit:help.shortcuts'], command: 'kit:help.shortcuts', shortcut: null })
+  rows.push({ path: ['Help'], label: labels['kit:help.commands'], command: 'kit:help.commands', shortcut: null })
   return catalogTabs(rows, { phrase, view: VIEW_MENUS, onCommand, onKitCommand, checked })
 }
 

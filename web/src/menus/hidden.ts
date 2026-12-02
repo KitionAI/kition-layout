@@ -23,9 +23,9 @@ export const HIDDEN: Readonly<Record<string, string>> = {
   'file.revert': HOST_FILE,
   'book.new': NOT_BUILT_PANEL('Book'),
   'library.new': NOT_BUILT_PANEL('Library'),
-  'file.saveCopy': LOCAL_FILE,
+  'file.saveCopy': 'The frame supplies the File menu row and the host writes the copy.',
   'file.package': 'Packaging copies the linked files into a local folder; not on the web.',
-  'file.print': 'Printing goes through the operating system; not on the web.',
+  'file.print': 'The frame supplies Print when the host offers printing.',
   'file.importXml': LOCAL_FILE,
   // The editor's own dialogs (File › Document Setup…, the Place button).
   'layout.documentSetup': OWN_DIALOG,

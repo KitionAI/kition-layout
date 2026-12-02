@@ -32,7 +32,7 @@ export const PURPOSE_BUILT: Readonly<Record<string, DialogKind>> = {
  * Commands whose dialog is the editor frame's (KitCommon 1.0): run without parameters they open the
  * export dialog, the properties dialog, the find bar (with its Replace row); the frame asks for them.
  */
-export const FRAME_DIALOGS: ReadonlySet<string> = new Set(['file.export', 'file.properties', 'edit.find', 'edit.replace'])
+export const FRAME_DIALOGS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.print', 'file.export', 'file.properties', 'edit.find', 'edit.replace'])
 
 /** Commands the generic dialog asks before they run. */
 export const GENERIC: ReadonlySet<string> = new Set([

@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useRef, type RefObject } from 'react'
-import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type KitCanvasHandle } from '@kition/sdk/editor'
+import { clipboardItems, ContextMenu, MenuItem, MenuSeparator, useKitEditor, type KitCanvasHandle } from '@kition/sdk/editor'
 import { spreadAt, type DocumentInfo } from '../layout'
 import { VIEW_ACTIONS, itemAt, spreadOfPage, type ViewAction } from '../view'
 import type { Dialogs } from '../dialogs/DialogHost'
 import { asks } from '../dialogs/routes'
 import { VARIANT_LABELS, engineCommandOf } from './catalog'
-import { OWN_DIALOG_ROWS, contextRows, type Spot } from './contextRows'
+import { CLIPBOARD_COMMANDS, OWN_DIALOG_ROWS, contextRows, type Spot } from './contextRows'
 import { pagesText } from '../panels/panelLogic'
 import { viewChecked, viewRowLabel, type ViewState } from '../viewOptions'
 
@@ -105,7 +105,11 @@ export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: 
   if (!menu) return <ContextMenu at={null} onClose={onClose}>{null}</ContextMenu>
   // A Pages panel menu acts on its page (and that page's spread), not the page in view.
   const place = menu.spot.kind === 'page' && info ? { page: menu.spot.page, spread: spreadOfPage(info, menu.spot.page)?.index ?? 0 } : undefined
+  const hasClipboard = menu.spot.kind === 'object' || menu.spot.kind === 'text'
   const rows = contextRows(menu.spot)
+  // The shared group includes its trailing separator. Keep Layout's text paste handler.
+  const ownRows = hasClipboard ? rows.slice(CLIPBOARD_COMMANDS.length + 1) : rows
+  const clip = (command: string) => ({ disabled: !enabled(command), onSelect: () => dialogs.current?.invoke(command) })
   // Pages chosen together in the Pages panel: its page rows act on all of them.
   const together = menu.spot.kind === 'page' && menu.spot.pages && menu.spot.pages.length > 1 ? menu.spot.pages : null
   const forPages = (command: string): Record<string, unknown> | undefined => {
@@ -116,7 +120,8 @@ export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: 
   }
   return (
     <ContextMenu at={{ x: menu.x, y: menu.y }} onClose={onClose} label={t(`context.${menu.spot.kind}`)} testId={`layout-context-${menu.spot.kind}`}>
-      {rows.map((row, index) => {
+      {hasClipboard ? clipboardItems({ cut: clip('edit.cut'), copy: clip('edit.copy'), paste: clip('edit.paste'), delete: clip('edit.delete') }) : null}
+      {ownRows.map((row, index) => {
         if (row === '-') return <MenuSeparator key={`separator-${index}`} />
         const { id, params } = row
         if (id.startsWith('kit:view.unit.')) return <MenuItem key={id} label={t(`unit.${id.slice('kit:view.unit.'.length)}`)} checked={viewChecked(id, options)} onSelect={() => onViewOption(id)} testId={`layout-context-row-${id}`} />

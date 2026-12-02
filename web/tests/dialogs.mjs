@@ -186,10 +186,18 @@ try {
   await kit.getByTestId('layout-dialog-cancel').click()
   step('Cancel keeps the pages', (await details()).pageCount === pages)
 
+  await kit.getByTestId('layout-menu-Help').click()
+  const shortcuts = kit.getByTestId('layout-control-help.shortcuts')
+  step('Help labels the shortcut list in Chinese', (await shortcuts.textContent()).includes('键盘快捷键'))
+  await shortcuts.click()
+  const list = kit.getByTestId('layout-shortcuts')
+  step('Help opens the frame list with Layout keys', (await list.textContent()).includes('互换填色和描边'))
+  await page.keyboard.press('Escape')
+
   // Help › Sample Document over an edited layout asks first; Cancel keeps it.
   await menu('Help', 'layout-cmd-file.newSample')
   step('the sample asks before it replaces an edited document', await kit.getByTestId('layout-sample-confirm').isVisible())
-  await kit.getByTestId('layout-sample-confirm-cancel').click()
+  await kit.getByTestId('layout-sample-confirm').getByTestId('cancel-btn').click()
   step('Cancel keeps the document', (await details()).pageCount === pages && (await itemOf(frame.id)) != null)
 
   // File › New…: an A4 layout in millimetres, four margins of its own, written beside the document.

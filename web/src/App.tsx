@@ -22,6 +22,7 @@ import {
   type RasterView,
   toast,
 } from '@kition/sdk/editor'
+import kitManifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
@@ -67,7 +68,7 @@ const FIND_CHANGE = 'kit:edit.findChange'
 /** Layout's facts that the shared strings do not label (`file.properties`). */
 const FACTS = ['spreads', 'pageSize', 'stories']
 /** The menu rows of shared actions, labelled with the shared strings (KitCommon CM-T1). */
-const SHARED_ROWS = (t: (key: string) => string): Readonly<Record<string, string>> => ({ 'edit.find': t('commonFind'), 'edit.replace': t('commonReplace'), 'edit.cut': t('commonCut'), 'edit.copy': t('commonCopy'), 'edit.paste': t('commonPaste'), 'edit.delete': t('commonDelete') })
+const SHARED_ROWS = (t: (key: string) => string): Readonly<Record<string, string>> => ({ 'kit:help.shortcuts': t('keyboardShortcuts'), 'kit:help.commands': t('commandPalette'), 'edit.find': t('commonFind'), 'edit.replace': t('commonReplace'), 'edit.cut': t('commonCut'), 'edit.copy': t('commonCopy'), 'edit.paste': t('commonPaste'), 'edit.delete': t('commonDelete') })
 /** The tools a double click on their button sets up (the number of sides). */
 const POLYGON_TOOLS = ['tool:polygon', 'tool:polygonFrame']
 
@@ -238,6 +239,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (command === FILE_NEW) showDialog('newDocument')
     else if (command === FILE_TEMPLATES) showDialog('templates')
     else if (command === FILE_SETUP) showDialog('documentSetup')
+    else if (command === 'kit:help.commands') showDialog('commands')
+    else if (command === 'kit:help.shortcuts') dialogs.current?.shortcuts()
     else if (command === FIND_CHANGE) showDialog('findChange')
     else if (command === 'kit:layout.goToPage') showDialog('goToPage')
     else if (command === 'kit:edit.preferences') showDialog('preferences')
@@ -354,7 +357,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t) })
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
       // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New…, Document Setup…, then the catalog's File
-      // rows (Preflight). Save a Copy… writes a local file, which the host gives the editor no way to.
+      // rows (Preflight). Save a Copy… writes through the host.
       const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
       const own: FileMenuRow[] = [
         { label: t('newDocumentMenu'), command: FILE_NEW },
@@ -363,7 +366,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       ]
       const file = fileTab(editor, { own, onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
       // New from Template… is CM-S1's first group: Layout's Templates dialog stands for it (the engine has no file.newFromTemplate).
-      const shared = (file.menu?.rows ?? []).filter((row) => row.command !== 'file.saveCopy')
+      const shared = file.menu?.rows ?? []
       const rows = [{ path: ['File'], label: t('templatesMenu'), command: FILE_TEMPLATES, shortcut: null }, { path: ['File'], label: '---', command: '---', shortcut: null }, ...shared].filter((row, index, all) => row.command !== '---' || (index > 0 && all[index - 1].command !== '---' && index < all.length - 1))
       return [
         // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
@@ -386,6 +389,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     const count = state?.pageCount ?? 1
     const sizes = state?.layouts.length ?? 1
     return {
+      defaultScope: 'all',
       scopes: [
         { id: 'all', label: t('allPages', { count }), formats: ['pdf'] },
         { id: 'allPictures', label: t('allPages', { count }), formats: pictures, params: () => ({ pages: `1-${pageNow.current.pages}` }) },
@@ -455,7 +459,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const typingNow = Boolean(state?.editingText)
   const dockEditor = useDeferredValue(useCalmValue(editor, typingNow))
   const dockTools = useDeferredValue(useCalmValue(tools, typingNow))
-  const dockInfo = useDeferredValue(useCalmValue(state, typingNow))
+  const deferredInfo = useDeferredValue(useCalmValue(state, typingNow))
+  const dockInfo = typingNow && deferredInfo?.textStory === state?.textStory ? deferredInfo : state
   const dockSpread = useDeferredValue(useCalmValue(spread, typingNow))
   const showSpread = useCallback((next: Spread) => canvas.current?.show(next.area), [])
   const openSetup = useCallback(() => dialogs.current?.show('documentSetup'), [])
@@ -481,7 +486,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         // The status bar's zoom (KitCommon CM-S2): its menu's Actual Size is View › Actual Size (100%).
         zoomControl={{ min: 0.05, max: 40, onActualSize: () => viewActions.current('actualSize') }}
         exportOptions={exportOptions}
+        findOptions={{ selectionText: () => infoNow.current?.selectedText }}
         propertiesOptions={propertiesOptions}
+        ownKeys={kitManifest.ui.keys}
+        shortcuts={[
+          { group: phrase('View'), label: phrase('Preview'), keys: ['W'] },
+          ...VIEW_KEY_ALIASES.map(([key, action]) => ({ group: phrase('View'), label: phrase(VIEW_ACTIONS.find(([id]) => id === action)![1]), keys: [key] })),
+          { group: phrase('Object'), label: phrase('Swap Fill and Stroke'), keys: ['X', 'Shift+X'] },
+          { group: phrase('Object'), label: phrase('Default Fill and Stroke'), keys: ['D'] },
+        ]}
         onKeyDown={(event) => {
           // The key of a row that asks first opens its dialog; a `kit:` row's key runs it.
           if (dialogs.current && menuKey(event, { commands, enabled: editor.enabled, dialogs: dialogs.current, onKitCommand: runKit })) return true

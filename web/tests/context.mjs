@@ -151,7 +151,7 @@ try {
   await page.mouse.click(inText.x, inText.y, { button: 'right' })
   const textMenu = kit.getByTestId('layout-context-text')
   step('a right-click in the text being typed opens the text menu', await until(() => textMenu.isVisible()))
-  step('the text menu copies and pastes', (await kit.getByTestId('layout-context-row-edit.copy').count()) === 1 && (await kit.getByTestId('layout-context-row-edit.paste').count()) === 1)
+  step('the text menu copies and pastes', (await kit.getByTestId('layout-clipboard-copy').count()) === 1 && (await kit.getByTestId('layout-clipboard-paste').count()) === 1)
   await escape()
   if (clipboard) {
     await page.keyboard.press('ControlOrMeta+a')

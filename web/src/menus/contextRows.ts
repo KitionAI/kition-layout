@@ -22,6 +22,7 @@ export type Spot =
 export type ContextRow = { id: string; params?: Record<string, unknown> } | '-'
 
 const row = (id: string, params?: Record<string, unknown>): ContextRow => (params ? { id, params } : { id })
+export const CLIPBOARD_COMMANDS = ['edit.cut', 'edit.copy', 'edit.paste', 'edit.delete'] as const
 const rows = (...ids: string[]): ContextRow[] => ids.map((id) => (id === '-' ? '-' : row(id)))
 
 /** The editor's own rows that open its dialogs: the row, its label, the dialog. */
@@ -41,19 +42,18 @@ export function contextRows(spot: Spot): ContextRow[] {
     switch (spot.kind) {
       case 'object':
         return [
-          ...rows('edit.cut', 'edit.copy', 'edit.paste', 'edit.pasteInto', 'edit.pasteInPlace', '-'),
+          ...rows(...CLIPBOARD_COMMANDS, '-', 'edit.pasteInto', 'edit.pasteInPlace', '-'),
           ...rows('transform.move', 'transform.scale', 'transform.rotate', 'transform.rotate|cw90', 'transform.rotate|ccw90', 'transform.flip|horizontal', 'transform.flip|vertical', '-'),
           ...rows('arrange.bringToFront', 'arrange.bringForward', 'arrange.sendBackward', 'arrange.sendToBack', '-'),
           ...(spot.image ? rows('object.fit|fillProportionally', 'object.fit|fitProportionally', 'object.fit|fitFrameToContent', 'object.fit|centerContent', '-') : []),
           ...(spot.textFrame ? rows('object.textFrameOptions') : []),
           ...rows('kit:object.effects', 'object.cornerOptions', '-'),
-          ...rows('object.lock', spot.group ? 'arrange.ungroup' : spot.count > 1 ? 'arrange.group' : '-', 'edit.delete'),
+          ...rows('object.lock', spot.group ? 'arrange.ungroup' : spot.count > 1 ? 'arrange.group' : '-'),
         ]
       case 'text':
         return rows(
-          'edit.cut',
-          'edit.copy',
-          'edit.paste',
+          ...CLIPBOARD_COMMANDS,
+          '-',
           'edit.pasteWithoutFormatting',
           '-',
           'edit.selectAll',

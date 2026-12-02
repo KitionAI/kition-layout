@@ -48,19 +48,24 @@ fn printers() -> Value {
 }
 
 fn print(s: &mut Session, p: &Value) -> Result<Value> {
-    let d = &s.doc()?.doc;
-    let opts = super::export::options(p, d.page_count())?;
     #[cfg(target_arch = "wasm32")]
     {
-        // Even a dry run cannot construct a native spool command in the browser.
-        let _ = opts;
-        Err(bad("file.print", "printing isn't available on the web: export a PDF and print it"))
+        if ["dryRun", "printer", "path"].iter().any(|key| p.get(key).is_some()) {
+            return Err(bad("file.print", "native printing isn't available on the web: export a PDF for the host to print"));
+        }
+        let mut params = json!({"format": "pdf"});
+        if let Some(pages) = p.get("pages") {
+            params["pages"] = pages.clone();
+        }
+        s.execute("file.export", &params)
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
         // A print job is a temporary file and a program (`lpr`): never in a hosted session (KHP
         // A29, A45), not even a dry run, which makes the temporary file.
         crate::disk::need("file.print")?;
+        let d = &s.doc()?.doc;
+        let opts = super::export::options(p, d.page_count())?;
         let copies = p.get("copies").and_then(Value::as_u64).unwrap_or(1).clamp(1, 999);
         let printer = str_param(p, "printer").map(str::to_string);
         let dry = p.get("dryRun").and_then(Value::as_bool).unwrap_or(false);
