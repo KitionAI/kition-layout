@@ -1,9 +1,21 @@
 format: 1
 kit: layout
-updated: "2026-11-23"
+updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
+  - id: layout.editor.viewer
+    title: Read a layout without editing controls
+    dimension: [function, data-safety]
+    priority: P0
+    status: partial
+    gap: The shared shell's customization dialog can list editing controls in a viewer.
+    paths: [web/src/**, bindings/wasm/src/**, web/tests/hand/viewer.mjs]
+    cases:
+      - regressions/issue-viewer-input
+      - regressions/issue-viewer-menus
+      - regressions/issue-viewer-panels
+    since: "2026-12-02"
   - id: layout.agent.premises
     title: An agent's edit holds the facts it observed across an outside file rewrite
     dimension: [data-safety, ai]

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-menus
+feature: layout.editor.viewer
+intent: "Right-click menus, the command palette and shortcuts offer viewing actions, including Copy, Select All, ruler units, page fits and Go to Page."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, menus]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

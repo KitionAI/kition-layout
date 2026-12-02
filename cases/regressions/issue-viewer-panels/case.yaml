@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-panels
+feature: layout.editor.viewer
+intent: "The viewer keeps spread, size, layer and link navigation without property fields, drawing tools, drag targets or editing buttons."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, panels]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

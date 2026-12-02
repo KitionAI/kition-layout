@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-input
+feature: layout.editor.viewer
+intent: "Opening, reading, selecting, copying and panning leave the original layout clean. Editing gestures and live, draft and batch edits cannot change it."
+layer: gate
+source:
+  kind: probe
+  from: web/tests/hand/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/hand/viewer.mjs, chromium, input]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

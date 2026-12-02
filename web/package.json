@@ -23,6 +23,7 @@
     "test:dialogs": "node tests/dialogs.mjs chromium && node tests/dialogs.mjs webkit",
     "test:keys": "node tests/keys.mjs chromium && node tests/keys.mjs webkit",
     "test:context": "node tests/context.mjs chromium && node tests/context.mjs webkit",
+    "test:viewer": "node tests/hand/viewer.mjs chromium && node tests/hand/viewer.mjs webkit",
     "test:view": "node tests/view.mjs chromium && node tests/view.mjs webkit",
     "test:preview": "node tests/preview.mjs chromium && node tests/preview.mjs webkit",
     "test:properties": "node tests/properties.mjs chromium && node tests/properties.mjs webkit",
