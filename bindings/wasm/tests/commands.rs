@@ -97,6 +97,16 @@ fn anchored_commands_take_their_custom_position_keys() {
     }
 }
 
+/// Replace and stay (CM-S7): the frame's find bar sends `stay: true` to edit.replace only when its
+/// schema takes `stay`, so the schema names it as a boolean.
+#[test]
+fn replace_takes_stay_in_its_schema() {
+    let commands = basic().commands();
+    let command = commands.iter().find(|command| command.id == "edit.replace").unwrap();
+    let schema = command.schema.as_ref().unwrap();
+    assert_eq!(schema["stay"]["type"], "boolean", "edit.replace has no boolean `stay`: {schema}");
+}
+
 /// `KITION_DUMP_COMMANDS=<file>`: writes the command list and what each read command answers on
 /// `basic.klayout` with no parameters, for writing descriptions and output schemas.
 #[test]

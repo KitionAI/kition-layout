@@ -505,7 +505,7 @@ features:
     priority: P1
     status: has
     paths: [web/src/App.tsx, web/src/exporting.ts, web/src/main.tsx, web/src/menus/**, web/src/dialogs/DialogHost.tsx, web/src/dialogs/routes.ts, web/tests/common.mjs, kit.json, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/find.rs, crates/engine/engine/src/cmd/file.rs]
-    cases: [layout.editor.common/editor]
+    cases: [layout.editor.common/editor, layout.editor.common/replace-stay]
     since: "2026-12-01"
   - id: layout.editor.display-modes
     title: "Layout opens in Menus with Home commands in a panel and drawing tools on the rail. Classic fits the ribbon to the editor width. Escape cancels paths and selections."

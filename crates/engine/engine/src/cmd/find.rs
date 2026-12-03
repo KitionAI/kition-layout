@@ -62,7 +62,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Replace…",
             ["Edit"],
             None,
-            "{text, replacement, all?: bool (every match; else the match selected, then the next is selected), matchCase?, wholeWord?, grep?, scope?, story?, range?: [start, end] in that story, attrs?: {character attributes applied to changed text}} → {count, current, replaced}",
+            "{text, replacement, all?: bool (every match; else the match selected, then the next is selected), stay?: bool (the match selected is changed and its new text stays selected; current is the match Find goes on to), matchCase?, wholeWord?, grep?, scope?, story?, range?: [start, end] in that story, attrs?: {character attributes applied to changed text}} → {count, current, replaced}",
             has_doc,
             change
         ),
@@ -231,6 +231,15 @@ fn replacement(p: &Value) -> String {
     metachars(c, bool_or(p, "grep", false))
 }
 
+/// Answers Replace and stay without moving the selection (the changed text): `current` is the
+/// match it is, or else the match Find goes on to; `story`, `start` and `end` are the changed text.
+fn kept(s: &Session, found: &[(StoryId, usize, usize)]) -> Result<Value> {
+    let Some(t) = s.doc()?.selection.text else { return Ok(json!({"count": found.len(), "current": 0})) };
+    let (a, b) = (t.range().start, t.range().end);
+    let k = found.iter().position(|m| *m == (t.story, a, b)).or_else(|| next_match(s, found, false));
+    Ok(json!({"count": found.len(), "current": k.map_or(0, |k| k + 1), "story": t.story.0, "start": a, "end": b}))
+}
+
 fn change(s: &mut Session, p: &Value) -> Result<Value> {
     let re = build(p)?;
     let grep = bool_or(p, "grep", false);
@@ -238,6 +247,8 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
     // Without `all`, only the match the selection is; when the selection is none, the next match
     // is selected first (as Find would) and nothing changes.
     let all = bool_or(p, "all", false);
+    // Replace and stay: the changed text stays selected for review instead of the next match.
+    let stay = !all && bool_or(p, "stay", false);
     let current = if all {
         None
     } else {
@@ -299,10 +310,11 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
                 let len = st.len();
                 t.anchor = t.anchor.min(len);
                 t.focus = t.focus.min(len);
-                // The replaced match: the caret goes after its new text, where Find goes on.
+                // The replaced match: the caret goes after its new text, where Find goes on; with
+                // `stay` the new text is selected.
                 if let (Some((_, a, _)), Some((_, new))) = (current, edits.first()) {
                     let end = (a + new.len()).min(len);
-                    t.anchor = end;
+                    t.anchor = if stay { a.min(end) } else { end };
                     t.focus = end;
                 }
             }
@@ -315,8 +327,12 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
         next_params["range"][1] = json!(end.saturating_add_signed(length_change as i64));
     }
     let found = matches(s, &next_params)?;
-    let k = if all { None } else { next_match(s, &found, false) };
-    let mut answer = show(s, &found, k)?;
+    let mut answer = if stay {
+        kept(s, &found)?
+    } else {
+        let k = if all { None } else { next_match(s, &found, false) };
+        show(s, &found, k)?
+    };
     answer["replaced"] = json!(replaced);
     if let Some(range) = next_params.get("range") {
         answer["range"] = range.clone();
@@ -408,6 +424,68 @@ mod tests {
         let all = s.execute("edit.replace", &json!({"text": "one", "replacement": "1", "all": true})).unwrap();
         assert_eq!((all["replaced"].clone(), all["count"].clone()), (json!(2), json!(0)));
         assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "1 two 1 two 1");
+    }
+
+    /// Replace with `stay` changes the match shown and keeps the changed text selected for review;
+    /// Find then goes on to the next match, and a Replace without `stay` still goes on.
+    #[test]
+    fn replace_and_stay_keeps_the_changed_text_selected() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "one two one two one", "caret": false})).unwrap();
+        let at = |s: &Session| s.doc().unwrap().selection.text.map(|t| (t.range().start, t.range().end));
+        let sid = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["id"].as_u64().unwrap();
+        s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        assert_eq!(at(&s), Some((8, 11)));
+        let r = s.execute("edit.replace", &json!({"text": "one", "replacement": "uno!", "stay": true})).unwrap();
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "one two uno! two one");
+        assert_eq!(at(&s), Some((8, 12)), "the changed text stays selected");
+        assert_eq!(r["replaced"], 1);
+        assert_eq!(r["count"], 2, "the matches left");
+        assert_eq!(r["current"], 2, "the match Find goes on to");
+        assert_eq!((r["story"].as_u64(), r["start"].clone(), r["end"].clone()), (Some(sid), json!(8), json!(12)));
+        // Find goes on from the changed text to the next match.
+        let next = s.execute("edit.find", &json!({"text": "one"})).unwrap();
+        assert_eq!((next["count"].clone(), next["current"].clone()), (json!(2), json!(2)));
+        assert_eq!(at(&s), Some((17, 20)));
+        // Stay on the last match: nothing follows it, Find wraps to the first.
+        let last = s.execute("edit.replace", &json!({"text": "one", "replacement": "1", "stay": true})).unwrap();
+        assert_eq!(at(&s), Some((17, 18)));
+        assert_eq!((last["replaced"].clone(), last["count"].clone(), last["current"].clone()), (json!(1), json!(1), json!(1)));
+        // Without a selected match, Replace and stay selects the next match and changes nothing.
+        let first = s.execute("edit.replace", &json!({"text": "one", "replacement": "1", "stay": true})).unwrap();
+        assert_eq!((first["replaced"].clone(), first["current"].clone()), (json!(0), json!(1)));
+        assert_eq!(at(&s), Some((0, 3)));
+        // A replacement that still matches stays selected as that match.
+        let again = s.execute("edit.replace", &json!({"text": "one", "replacement": "One", "stay": true})).unwrap();
+        assert_eq!((again["replaced"].clone(), again["count"].clone(), again["current"].clone()), (json!(1), json!(1), json!(1)));
+        assert_eq!(at(&s), Some((0, 3)));
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "One two uno! two 1");
+        // `stay: false` is today's Replace: the next match is shown.
+        s.execute("edit.find", &json!({"text": "two"})).unwrap();
+        assert_eq!(at(&s), Some((4, 7)));
+        let on = s.execute("edit.replace", &json!({"text": "two", "replacement": "2", "stay": false})).unwrap();
+        assert_eq!((on["replaced"].clone(), on["count"].clone(), on["current"].clone()), (json!(1), json!(1), json!(1)));
+        assert_eq!(at(&s), Some((11, 14)), "the next match is shown");
+    }
+
+    /// In a fixed selection, Replace and stay keeps the range's end in step with the change.
+    #[test]
+    fn replace_and_stay_in_a_fixed_selection_keeps_its_range() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("frame.add", &json!({"rect": [10, 10, 250, 200], "content": "text", "text": "ab ab ab ab", "caret": false})).unwrap();
+        let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
+        let mut params = json!({"text": "ab", "scope": "selection", "story": story, "range": [3, 8]});
+        assert_eq!(s.execute("edit.find", &params).unwrap()["current"], 1);
+        params["replacement"] = json!("xyz");
+        params["stay"] = json!(true);
+        let r = s.execute("edit.replace", &params).unwrap();
+        assert_eq!(r["range"], json!([3, 9]));
+        assert_eq!((r["replaced"].clone(), r["count"].clone(), r["current"].clone()), (json!(1), json!(1), json!(1)));
+        assert_eq!((r["start"].clone(), r["end"].clone()), (json!(3), json!(6)));
+        assert_eq!(s.execute("story.get", &json!({"story": story})).unwrap()["text"], "ab xyz ab ab");
     }
 }
 

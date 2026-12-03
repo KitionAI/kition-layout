@@ -1639,7 +1639,7 @@
   }
  },
  "edit.replace": {
-  "description": "Replaces the match the selection is with new text and shows the next match, or every match with all, in a scope; answers how many matches are left, the one shown, and how many were replaced.",
+  "description": "Replaces the match the selection is with new text and shows the next match (with stay, keeps the new text selected), or every match with all, in a scope; answers how many matches are left, the one shown, and how many were replaced.",
   "output": {
    "type": "object",
    "additionalProperties": true,
@@ -1689,6 +1689,10 @@
    "all": {
     "type": "boolean",
     "description": "every match"
+   },
+   "stay": {
+    "type": "boolean",
+    "description": "Replace and stay: the selected match is changed and its new text stays selected for review instead of the next match; current is then the match Find goes on to. Ignored with all."
    }
   }
  },

@@ -1466,7 +1466,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, a story id from file.inspect
   - `text` string, The text to find, or a GREP pattern with grep.
   - `wholeWord` boolean
-- `edit.replace` (writes): Replaces the match the selection is with new text and shows the next match, or every match with all, in a scope; answers how many matches are left, the one shown, and how many were replaced.
+- `edit.replace` (writes): Replaces the match the selection is with new text and shows the next match (with stay, keeps the new text selected), or every match with all, in a scope; answers how many matches are left, the one shown, and how many were replaced.
   - `all` boolean, every match
   - `attrs` object
   - `grep` boolean
@@ -1474,6 +1474,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `range` integer[], Start and end byte offsets in the specified story for a fixed selection.
   - `replacement` string
   - `scope` string
+  - `stay` boolean, Replace and stay: the selected match is changed and its new text stays selected for review instead of the next match; current is then the match Find goes on to. Ignored with all.
   - `story` integer, a story id from file.inspect
   - `text` string, The text to find, or a GREP pattern with grep.
   - `wholeWord` boolean

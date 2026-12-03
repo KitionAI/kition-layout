@@ -1,0 +1,21 @@
+format: 1
+id: layout.editor.common/replace-stay
+feature: layout.editor.common
+intent: >-
+  Replace and stay (CM-S7): `edit.replace` with `stay: true` changes the selected match and keeps
+  its new text selected for review instead of showing the next match, answers the matches left
+  and the one Find goes on to, and keeps a fixed selection's range in step; Find then goes on.
+  Without `stay`, Replace still shows the next match. The command's schema names `stay`, which is
+  what the frame's find bar looks for before it sends it.
+layer: unit
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/cmd/find.rs
+  license: owned
+steps:
+  - cargo-test: { package: kition-layout-engine, filter: replace_and_stay_keeps_the_changed_text_selected }
+  - cargo-test: { package: kition-layout-engine, filter: replace_and_stay_in_a_fixed_selection_keeps_its_range }
+  - cargo-test: { package: kition-layout-kit, filter: replace_takes_stay_in_its_schema }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-02"
