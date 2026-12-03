@@ -16,10 +16,11 @@ test('a command that asks opens its dialog; one that does not runs; a hidden one
   assert.equal(dialogFor('object.textFrameOptions'), 'textFrameOptions')
   assert.equal(dialogFor('layout.pages.insert'), 'insertPages')
   assert.equal(dialogFor('table.insert'), 'insertTable')
-  // Find… and Replace… are the editor frame's find bar (KitCommon CM-S7); Find/Change… is Edit's own row.
+  // Find… and Replace… are the editor frame's find bar (KitCommon CM-S7), and Edit's only find rows.
   assert.equal(dialogFor('edit.find'), null)
   assert.ok(FRAME_DIALOGS.has('edit.find') && FRAME_DIALOGS.has('edit.replace') && FRAME_DIALOGS.has('file.export'))
-  assert.ok(layoutMenus([], asks).some((row) => row.command === 'kit:edit.findChange'), 'Edit › Find/Change…')
+  const finding = layoutMenus([{ id: 'edit.find', title: 'Find' }, { id: 'edit.replace', title: 'Replace' }], asks).filter((row) => row.path[0] === 'Edit' && /find|replace/i.test(row.command))
+  assert.deepEqual(finding.map((row) => row.command), ['edit.find', 'edit.replace'], 'Edit › Find… and Replace…')
   assert.equal(dialogFor('object.cornerOptions'), 'params')
   assert.equal(dialogFor('arrange.group'), null)
   assert.equal(dialogFor('note.new'), null)

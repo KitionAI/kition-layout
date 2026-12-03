@@ -1012,7 +1012,7 @@ const SECTIONS = {
   /**
    * The keyboard's last three homeless moments: (a) after the host opens a file while
    * its own control (its workspace list) had focus, a tool key works with no click; (b) Preflight,
-   * Check Spelling and Find/Change opened from the menu close with Esc at once (focus was left on
+   * Check Spelling and the find bar opened from the menu close with Esc at once (focus was left on
    * the menu bar's button); (c) in a table cell, Esc selects the cell and the next V chooses the
    * Selection tool without typing into the cell, and Esc twice goes back to the cell's text.
    */
@@ -1034,7 +1034,7 @@ const SECTIONS = {
       const windows = [
         ['Preflight', 'layout-preflight', () => menu('File', 'layout-cmd-preflight.run')],
         ['Check Spelling', 'layout-spelling', () => menu('Edit', 'sub:拼写检查', 'layout-cmd-spelling.check')],
-        ['Find/Change', 'layout-find-dialog', () => menu('Edit', 'layout-control-edit.findChange')],
+        ['Replace', 'layout-find-bar', () => menu('Edit', 'layout-cmd-edit.replace')],
       ]
       for (const [name, testId, show] of windows) {
         await show()

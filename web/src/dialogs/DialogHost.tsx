@@ -15,13 +15,13 @@ import { LayerOptionsDialog } from './LayerOptions'
 import { DeleteParentDialog, ParentOptionsDialog } from './ParentDialogs'
 import { FRAME_DIALOGS, dialogFor, type DialogKind } from './routes'
 import { TemplatesDialog } from './Templates'
-import { FindChangeDialog, InsertTableDialog } from './TextDialogs'
+import { InsertTableDialog } from './TextDialogs'
 import { PreflightDialog, SpellingDialog, type GoTo } from './OutputDialogs'
 import { findItem } from '../layout'
 import type { RasterRect } from '@kition/sdk/editor'
 
 /** The editor's own dialogs, opened by name (menus' `kit:` rows, Home, the Pages panel, the engine's tools). */
-export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions' | 'findChange'
+export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions'
 
 /**
  * The dialog host: every way a person runs a command (a menu row, a
@@ -232,8 +232,6 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
         return <TextFrameOptionsDialog info={info} onClose={close} />
       case 'insertTable':
         return <InsertTableDialog onClose={close} />
-      case 'findChange':
-        return <FindChangeDialog selected={!!info.selectedText} onClose={close} />
       case 'preflight':
         return <PreflightDialog goTo={goTo} onClose={close} />
       case 'spelling':

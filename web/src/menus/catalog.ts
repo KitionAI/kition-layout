@@ -69,7 +69,6 @@ const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
       '-',
       c('edit.find'),
       c('edit.replace'),
-      k('edit.findChange', 'Find/Change…'),
       '-',
       '>Spelling',
       c('spelling.check'),

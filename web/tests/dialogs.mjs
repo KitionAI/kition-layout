@@ -3,7 +3,7 @@
 // Chinese and the ones that ask end in "…"; Text Frame Options opens a dialog and changes nothing
 // until OK, Cancel leaves the history as it was, OK adds exactly one step; File › New… writes an
 // A4 layout in millimetres with four margins of its own; Insert Table brings the Table menu to
-// life; Find/Change changes text; a greyed-out row says why; the sample asks before it replaces an
+// life; the shared find bar replaces text; a greyed-out row says why; the sample asks before it replaces an
 // edited document; Delete Pages asks first; a click with the Rectangle Frame tool asks the size.
 import './platform.mjs'
 import { readFileSync } from 'node:fs'
@@ -123,9 +123,8 @@ try {
   await until(async () => (await itemOf(frame.id)).corner?.size === 9)
   step('its values run', (await itemOf(frame.id)).corner?.shape === 'rounded' && (await itemOf(frame.id)).corner?.size === 9, JSON.stringify((await itemOf(frame.id)).corner))
 
-  // Layout's GREP and scope run on the same shared bar as Replace All.
-  await menu('Edit', 'layout-control-edit.findChange')
-  await kit.getByTestId('layout-find-open-bar').click()
+  // Layout's GREP and scope run on the shared find bar, opened by Edit › Replace….
+  await menu('Edit', 'layout-cmd-edit.replace')
   await kit.getByTestId('layout-find-scope').selectOption('story')
   await kit.getByTestId('layout-find-grep').check()
   await kit.getByTestId('layout-find-bar-input').fill('Kit(i[o]n)')
@@ -133,8 +132,21 @@ try {
   await kit.getByTestId('layout-find-bar-replace-all').click()
   const storyText = async () => (await one('story.get', { frame: frame.id }))?.text ?? ''
   await until(async () => (await storyText()).includes('Layout 排版 Layout'))
-  step('Find/Change › Change All changes every match', (await storyText()).includes('Layout 排版 Layout'), await storyText())
+  step('Edit › Replace… › Replace All changes every match', (await storyText()).includes('Layout 排版 Layout'), await storyText())
   step('and says how many', (await kit.getByTestId('layout-find-status').textContent())?.includes('2'), await kit.getByTestId('layout-find-status').textContent())
+  // Replace keeps the changed text selected; the next Replace goes on after it, never into it.
+  await kit.getByTestId('layout-find-bar-input').fill('Layout')
+  await kit.getByTestId('layout-find-bar-replace-input').fill('Layouts')
+  await until(async () => (await kit.getByTestId('layout-find-bar-count').textContent())?.includes('2'))
+  await kit.getByTestId('layout-find-bar-replace').click()
+  await until(async () => (await storyText()).includes('Layouts 排版 Layout'))
+  const kept = (await details()).selection.text
+  step('Replace changes the match and keeps its new text selected', (await storyText()).includes('Layouts 排版 Layout') && Math.abs((kept?.focus ?? 0) - (kept?.anchor ?? 0)) === 'Layouts'.length, JSON.stringify(kept))
+  await kit.getByTestId('layout-find-bar-replace').click()
+  await page.waitForTimeout(400)
+  await kit.getByTestId('layout-find-bar-replace').click()
+  await until(async () => (await storyText()).includes('Layouts 排版 Layouts'))
+  step('the next Replace goes on to the next match', (await storyText()).includes('Layouts 排版 Layouts') && !(await storyText()).includes('Layoutss'), await storyText())
   await kit.getByTestId('layout-find-bar-close').click()
 
   // Insert Table: greyed out until the text cursor is in text; then the Table menu comes alive.

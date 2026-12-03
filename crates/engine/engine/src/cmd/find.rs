@@ -1,4 +1,4 @@
-//! Edit › Find… and Replace… (KitCommon 1.0, CM-S7) and the Find/Change dialog: plain text and
+//! Edit › Find… and Replace… (KitCommon 1.0, CM-S7), the frame's find bar: plain text and
 //! GREP (regular expressions) with `^`/`~` metacharacters (`^p`, `^t`, `~b`, …), optional
 //! formatting in the change, scoped to the document, a story or the selection.
 
@@ -177,7 +177,8 @@ fn matches(s: &Session, p: &Value) -> Result<Vec<(StoryId, usize, usize)>> {
 }
 
 /// The match to show (0-based) among `found`: after the selection, or before it with `backward`;
-/// the match the selection is goes on to the next (or the previous). Wraps around.
+/// the match the selection is goes on to the next (or the previous). Text Replace and stay kept
+/// selected is done: going forward starts after it, not inside it. Wraps around.
 fn next_match(s: &Session, found: &[(StoryId, usize, usize)], backward: bool) -> Option<usize> {
     if found.is_empty() {
         return None;
@@ -190,7 +191,8 @@ fn next_match(s: &Session, found: &[(StoryId, usize, usize)], backward: bool) ->
     if let Some(k) = found.iter().position(|m| *m == (text.story, a, b)) {
         return Some(if backward { (k + found.len() - 1) % found.len() } else { (k + 1) % found.len() });
     }
-    let at = (rank(text.story), a);
+    let kept = s.find_kept == Some((st.uid, text.story, a, b));
+    let at = (rank(text.story), if kept { b } else { a });
     if backward {
         Some(found.iter().rposition(|m| (rank(m.0), m.1) < at).unwrap_or(found.len() - 1))
     } else {
@@ -321,6 +323,11 @@ fn change(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(count)
     })?;
+    s.find_kept = None;
+    if stay && replaced > 0 {
+        let st = s.doc()?;
+        s.find_kept = st.selection.text.map(|t| (st.uid, t.story, t.range().start, t.range().end));
+    }
     // What is left: the next match after the replaced one is shown; after Replace All, none.
     let mut next_params = p.clone();
     if let Some(end) = p["range"][1].as_u64() {
@@ -486,6 +493,56 @@ mod tests {
         assert_eq!((r["replaced"].clone(), r["count"].clone(), r["current"].clone()), (json!(1), json!(1), json!(1)));
         assert_eq!((r["start"].clone(), r["end"].clone()), (json!(3), json!(6)));
         assert_eq!(s.execute("story.get", &json!({"story": story})).unwrap()["text"], "ab xyz ab ab");
+    }
+
+    /// Text kept by Replace and stay that holds the search text without being a match ("cat" kept
+    /// as "cats") is done: Find and Replace go on to the match after it, never into it.
+    #[test]
+    fn replace_and_stay_goes_on_after_the_kept_text() {
+        let start = || {
+            let mut s = Session::new();
+            s.execute("file.new", &json!({})).unwrap();
+            s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "cat dog cat", "caret": false})).unwrap();
+            let sid = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["id"].as_u64().unwrap();
+            assert_eq!(s.execute("edit.find", &json!({"text": "cat"})).unwrap()["current"], 1);
+            let r = s.execute("edit.replace", &json!({"text": "cat", "replacement": "cats", "stay": true})).unwrap();
+            assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "cats dog cat");
+            assert_eq!((r["start"].clone(), r["end"].clone()), (json!(0), json!(4)), "the kept text is selected");
+            assert_eq!((r["count"].clone(), r["current"].clone()), (json!(2), json!(2)), "Find goes on to the match after the kept text");
+            (s, sid)
+        };
+        let at = |s: &Session| s.doc().unwrap().selection.text.map(|t| (t.range().start, t.range().end));
+        // Find goes on to the next match after the kept text.
+        let (mut s, _) = start();
+        let next = s.execute("edit.find", &json!({"text": "cat"})).unwrap();
+        assert_eq!((next["count"].clone(), next["current"].clone()), (json!(2), json!(2)));
+        assert_eq!(at(&s), Some((9, 12)));
+        // A second Replace and stay shows that match first and changes nothing ("catss" never).
+        let (mut s, sid) = start();
+        let again = s.execute("edit.replace", &json!({"text": "cat", "replacement": "cats", "stay": true})).unwrap();
+        assert_eq!((again["replaced"].clone(), again["current"].clone()), (json!(0), json!(2)));
+        assert_eq!(at(&s), Some((9, 12)));
+        let third = s.execute("edit.replace", &json!({"text": "cat", "replacement": "cats", "stay": true})).unwrap();
+        assert_eq!(third["replaced"], 1);
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "cats dog cats");
+        // A Replace without `stay` after it goes on the same way.
+        let (mut s, sid) = start();
+        let on = s.execute("edit.replace", &json!({"text": "cat", "replacement": "cats"})).unwrap();
+        assert_eq!((on["replaced"].clone(), on["current"].clone()), (json!(0), json!(2)));
+        assert_eq!(at(&s), Some((9, 12)));
+        assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "cats dog cat");
+    }
+
+    /// Without `stay`, a selection that holds the search text without being a match is where Find
+    /// starts, as before: the match inside it is found first.
+    #[test]
+    fn find_from_a_selected_word_still_starts_inside_it() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "cats dog cat", "caret": false})).unwrap();
+        let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
+        s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 4})).unwrap();
+        assert_eq!(s.execute("edit.find", &json!({"text": "cat"})).unwrap()["current"], 1);
     }
 }
 

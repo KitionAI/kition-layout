@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-replace-stay-kept-text
+feature: layout.editor.common
+intent: >-
+  After Replace and stay keeps text that holds the search text without being a match (search
+  "cat", replacement "cats"), the next Find or Replace goes on to the match after the kept text and
+  never lands inside it, so a second Replace never writes "catss". Without `stay`, Find from a
+  selected word still starts inside it.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/cmd/find.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-engine, filter: replace_and_stay_goes_on_after_the_kept_text }
+  - cargo-test: { package: kition-layout-engine, filter: find_from_a_selected_word_still_starts_inside_it }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-02"

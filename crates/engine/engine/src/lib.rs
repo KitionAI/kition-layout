@@ -306,6 +306,9 @@ pub struct Session {
     /// The word, line, paragraph or story several clicks selected: a drag after them grows the
     /// selection by that unit (`text.extendTo` with `unit`).
     pub(crate) text_unit: Option<kition_layout_doc::TextSel>,
+    /// The text Replace and stay last kept selected: (document uid, story, start, end). While it
+    /// is the selection, Find and Replace go on after it instead of into it ([`cmd::find`]).
+    pub(crate) find_kept: Option<(u64, kition_layout_doc::StoryId, usize, usize)>,
 }
 
 impl Default for Session {
@@ -333,6 +336,7 @@ impl Session {
             transforms: Default::default(),
             text_drag: false,
             text_drag_from: 0,
+            find_kept: None,
             library: None,
             conveyor: Vec::new(),
             book: None,

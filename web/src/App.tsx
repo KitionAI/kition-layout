@@ -65,11 +65,10 @@ const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 /** The view actions' keys, with their aliases. */
 const VIEW_KEYS: ReadonlyArray<readonly [string, ViewAction]> = [...VIEW_ACTIONS.map(([action, , shortcut]) => [shortcut, action] as const), ...VIEW_KEY_ALIASES]
 const HIDDEN = new Set(HIDDEN_TOOLS)
-/** File's own rows (KitCommon CM-S1, its fourth group), and Edit › Find/Change…. */
+/** File's own rows (KitCommon CM-S1, its fourth group). */
 const FILE_NEW = 'kit:file.new'
 const FILE_TEMPLATES = 'kit:file.templates'
 const FILE_SETUP = 'kit:file.documentSetup'
-const FIND_CHANGE = 'kit:edit.findChange'
 /** Layout's facts that the shared strings do not label (`file.properties`). */
 const FACTS = ['spreads', 'pageSize', 'stories']
 /** The menu rows of shared actions, labelled with the shared strings (KitCommon CM-T1). */
@@ -273,7 +272,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (command === FILE_SETUP) showDialog('documentSetup')
     else if (command === 'kit:help.commands') dialogs.current?.palette()
     else if (command === 'kit:help.shortcuts') dialogs.current?.shortcuts()
-    else if (command === FIND_CHANGE) showDialog('findChange')
     else if (command === 'kit:layout.goToPage') showDialog('goToPage')
     else if (command === 'kit:edit.preferences') showDialog('preferences')
     else if (command === 'kit:object.effects') {
@@ -461,6 +459,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Find selects each match in the engine. Keep the original search area while the bar is open.
   const searchArea = useRef<{ story?: number; range?: [number, number]; objects?: number[] }>({})
   const findOptions: FindOptionsOfKit = {
+    // Replace keeps the changed text selected for review (edit.replace takes `stay`); Enter goes on.
+    replace: 'stay',
     options: () => {
       const scopes: SearchScope[] = ['document']
       if (searchArea.current.story !== undefined) scopes.push('story')
