@@ -110,7 +110,18 @@ const HOST_FILES: HostFiles = HostFiles { size: kition_kit::host::size, read: ki
 pub(crate) fn session() -> Session {
     let mut session = if hosted() { Session::for_host(HOST_FILES) } else { Session::new() };
     session.agent_gate = Some(refuse_for_agent);
+    #[cfg(target_arch = "wasm32")]
+    {
+        session.clock = page_now;
+    }
     session
+}
+
+/// Now, from the page's clock (WebAssembly has no system clock of its own).
+#[cfg(target_arch = "wasm32")]
+#[allow(clippy::cast_possible_truncation)]
+fn page_now() -> String {
+    kition_layout_engine::cmd::comments::iso(js_sys::Date::now() as i64)
 }
 
 #[cfg(test)]

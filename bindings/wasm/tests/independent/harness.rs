@@ -232,6 +232,18 @@ impl Fixture {
         let layer = doc.inspect()?["spreads"][0]["items"][0]["layer"].clone();
         doc.execute("layer.activate", json!({"id":layer}))?;
         doc.execute("guide.add", json!({"spread":0,"page":0,"orientation":"vertical","position":20}))?;
+        // A comment thread on the first page, by the page's object id (comment anchors name objects).
+        let scene = doc.collaboration_scene()?;
+        let page_object = scene["rows"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["kind"] == "page"))
+            .and_then(|row| row["id"].as_str())
+            .ok_or("fixture has no page object")?
+            .to_owned();
+        let thread = doc.execute("comment.add", json!({"body":"Fixture thread","anchor":{"page":page_object,"point":{"x":20,"y":20}}}))?;
+        tokens.insert("$PAGEOBJ".to_owned(), json!(page_object));
+        tokens.insert("$THREAD".to_owned(), member(&thread, "thread")?);
+        tokens.insert("$COMMENT".to_owned(), member(&thread, "comment")?);
         let mut exchange = Exchange::new();
         let replica = exchange.replica(&mut doc).map_err(|error| error.to_string())?;
         let ids = ToolIds::of_replica(replica);

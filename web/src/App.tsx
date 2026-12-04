@@ -10,6 +10,7 @@ import {
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type CommentsOptions,
   type ExportOptions,
   type FileMenuRow,
   type FindOptionsOfKit,
@@ -27,6 +28,8 @@ import { engineManifest } from './engine'
 import { Collaboration } from './Collaboration'
 import { useLayoutLeases } from './leases'
 import { useLayoutAssets } from './useAssets'
+import { CommentPins, pinSpot, selectionAnchor } from './CommentPins'
+import { sceneOf } from './leases'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
 import { HIDDEN_TOOLS, describe } from './layout'
@@ -517,6 +520,32 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const showSpread = useCallback((next: Spread) => canvas.current?.show(next.area), [])
   const [navigation, setNavigation] = useState<HTMLDivElement | null>(null)
   const openSetup = useCallback(() => dialogs.current?.show('documentSetup'), [])
+  // Comments (KitCommon CM-C, Y5): the frame's button and panel over the engine's `comment.*`; a new
+  // thread goes on the selected items, else at the middle of the view on its page; a thread's row
+  // double-clicked goes to its place. Editorial notes (`note.*`) stay in the text.
+  const viewNow = useRef(view)
+  viewNow.current = view
+  const commentOptions = useMemo<CommentsOptions | undefined>(
+    () =>
+      doc
+        ? {
+            markerVariant: () => 'pin',
+            revisionKey: change.revision,
+            selectionAnchor: async () =>
+              selectionAnchor(await sceneOf(doc), viewNow.current, {
+                item: (name) => (name ? t('commentOn', { name }) : t('commentObject')),
+                page: (page) => t('commentHere', { page }),
+              }),
+            onActivate: (thread) => {
+              void sceneOf(doc).then((scene) => {
+                const spot = pinSpot(thread.anchor as Parameters<typeof pinSpot>[0], scene.rows)
+                if (spot) canvas.current?.show({ x0: spot.x - 60, y0: spot.y - 60, x1: spot.x + 60, y1: spot.y + 60 })
+              })
+            },
+          }
+        : undefined,
+    [doc, change.revision, t],
+  )
   const dock = useMemo(
     () =>
       dockInfo ? (
@@ -544,6 +573,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         saveCopy={viewer ? false : { extension: 'klayout' }}
         exportOptions={exportOptions}
         findOptions={findOptions}
+        commentOptions={commentOptions}
         propertiesOptions={propertiesOptions}
         ownKeys={viewer ? kitManifest.ui.keys.filter((key) => !['D', 'X', 'Shift+X'].includes(key)) : kitManifest.ui.keys}
         shortcuts={[
@@ -591,6 +621,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               {/* The scrollbars: there only while the pasteboard is longer than the view. */}
               <CanvasScrollbars views={views} content={() => panBounds} canvas={canvas} />
               {doc && (host.init.capabilities.includes('presence') || host.init.capabilities.includes('lease') || host.init.capabilities.includes('history-authors')) && <Collaboration doc={doc} host={host} revision={change.revision} selection={state} view={view} />}
+              {doc && <CommentPins doc={doc} view={view} revision={change.revision} />}
               <GuideOverlay drag={guideGestures.drag} info={state} view={view} unit={viewOptions.unit} />
             </KitDocumentCanvas>
           </CanvasFrame>

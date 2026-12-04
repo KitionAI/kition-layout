@@ -6,6 +6,25 @@ fn r(id: &'static str, resolves: &'static str, reads: &'static str, writes: &'st
 
 pub fn rows() -> Vec<Row> {
     vec![
+        r("comment.list", "none", "CommentThread and Comment objects; anchor items and page existence", "query only", &[]),
+        r(
+            "comment.add",
+            "anchor.ids: Item object ids; anchor.page: Page object id",
+            "anchor items and page existence; caller principal and clock",
+            "new CommentThread with its first Comment",
+            &[],
+        ),
+        r("comment.reply", "id: CommentThread object id", "thread existence and comment list", "new Comment appended to the thread", &[]),
+        r("comment.edit", "id: CommentThread; comment: Comment object id", "comment author and body", "comment body", &[]),
+        r("comment.resolve", "id: CommentThread object id", "thread existence", "thread resolved", &[]),
+        r("comment.move", "id: CommentThread; anchor.ids/page object ids", "thread existence; anchor items and page existence", "thread anchor", &[]),
+        r(
+            "comment.delete",
+            "id: CommentThread; comment?: Comment object id",
+            "thread comment list",
+            "delete the comment, or the thread with its comments",
+            &[],
+        ),
         r(
             "path.addAnchor",
             "id:item; at:nearest path point in spread coordinates",
@@ -421,6 +440,13 @@ const NO_DOCUMENT: &[(&str, &[&str])] = &[("$A", &["*"]), ("$ROOT", &["settings"
 // data/xml-file handlers are agent-gated: the harness compares only their `under`.
 pub fn checks() -> Vec<Check> {
     vec![
+        // Comments write only CommentThread and Comment objects, none of the layout's content.
+        h("comment.add", r#"{"body":"Hi","anchor":{"page":"$PAGEOBJ","point":{"x":10,"y":10}}}"#, &[], &[], UNRELATED, &[]),
+        h("comment.reply", r#"{"id":"$THREAD","body":"Re"}"#, &[], &[], UNRELATED, &[]),
+        h("comment.edit", r#"{"id":"$THREAD","comment":"$COMMENT","body":"Changed"}"#, &[], &[], UNRELATED, &[]),
+        h("comment.resolve", r#"{"id":"$THREAD"}"#, &[], &[], UNRELATED, &[]),
+        h("comment.move", r#"{"id":"$THREAD","anchor":{"page":"$PAGEOBJ","point":{"x":5,"y":5}}}"#, &[], &[], UNRELATED, &[]),
+        h("comment.delete", r#"{"id":"$THREAD"}"#, &[], &[], UNRELATED, &[]),
         h(
             "path.addAnchor",
             r#"{"id":"$A","at":[55,10]}"#,

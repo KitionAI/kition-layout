@@ -1,0 +1,26 @@
+format: 1
+id: layout.review.comments/editor
+feature: layout.review.comments
+intent: >-
+  With a frame selected, a new thread from the frame's comments panel goes on that frame and its
+  page; its pin shows on the canvas and goes when the thread is resolved; an editorial note in the
+  text adds no thread.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+tags: [browser]
+timeout_s: 60
+since: "2026-12-03"

@@ -22,6 +22,7 @@ import {
   type HostConnection,
   type KitEngine,
   type KitPresence,
+  type LeaseOptions,
   type LeaseOutcome,
 } from '@kition/sdk/editor'
 import { KitRpcError } from '@kition/sdk/protocol'
@@ -233,7 +234,7 @@ function reservations(host: HostConnection, doc: KitEngine) {
   const held = new Map<string, Held>()
   const leases = kitLeases(host)
   let closed = false
-  async function take(s: Scope, scene?: Scene): Promise<() => Promise<void>> {
+  async function take(s: Scope, scene?: Scene, options?: LeaseOptions): Promise<() => Promise<void>> {
     const key = JSON.stringify(s)
     let grant = held.get(key)
     if (grant) {
@@ -247,10 +248,15 @@ function reservations(host: HostConnection, doc: KitEngine) {
       const entered = latch(),
         done = latch()
       const conflict = leases.list().find((l) => !l.holder.self && intersects(l.scope, s, scene))
-      const finished = withObjectLease(host, conflict?.scope ?? key, async () => {
-        entered.resolve()
-        await done.promise
-      }).then((outcome) => {
+      const finished = withObjectLease(
+        host,
+        conflict?.scope ?? key,
+        async () => {
+          entered.resolve()
+          await done.promise
+        },
+        options,
+      ).then((outcome) => {
         if (!outcome.granted) throw refused(host, outcome)
       })
       grant = { ready: Promise.race([entered.promise, finished]), finished, release: done.resolve, users: 0 }
@@ -272,7 +278,7 @@ function reservations(host: HostConnection, doc: KitEngine) {
       }
     }
   }
-  async function acquire(scopes: Scope[]): Promise<Release> {
+  async function acquire(scopes: Scope[], options?: LeaseOptions): Promise<Release> {
     const releases: (() => Promise<void>)[] = []
     const keys = [...new Set(scopes.map((s) => JSON.stringify(s)))]
     const release = Object.assign(
@@ -298,7 +304,7 @@ function reservations(host: HostConnection, doc: KitEngine) {
       const scene = keys.length && leases.list().some((l) => !l.holder.self) ? await sceneOf(doc) : undefined
       for (const key of keys) {
         if (closed) throw new Error('Document closed')
-        releases.push(await take(JSON.parse(key), scene))
+        releases.push(await take(JSON.parse(key), scene, options))
       }
       if (closed) throw new Error('Document closed')
       return release
@@ -414,7 +420,8 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
       refusedPress = false
     doc.execute = async (c, p = {}, origin, agent) => {
       if ((await readCommands).has(c)) return execute(c, p, origin, agent)
-      const drop = await pool.acquire(await plan({ command: c, params: p }, agent))
+      // A comment thread is taken with the comment permission, which a person who may only comment has.
+      const drop = await pool.acquire(await plan({ command: c, params: p }, agent), c.startsWith('comment.') ? { permission: 'comment' } : undefined)
       try {
         return await execute(c, p, origin, agent)
       } finally {

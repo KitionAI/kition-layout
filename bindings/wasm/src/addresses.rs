@@ -653,7 +653,9 @@ fn declare_reads(command: &mut KitCommand) {
     ); // Paste keeps each object's own layer (cmd/object.rs duplicate_from), not the active one.
     // Session::execute runs smart reflow for every undoable command. Transform commands also
     // read scale/measurement preferences; paste/repeat use the session clipboard/history.
-    let mode = command.mutates || id.starts_with("prefs.") || id.starts_with("transform.") || id.starts_with("tool.");
+    // A comment writes only its thread (no layout content, so no smart reflow).
+    let mode =
+        (command.mutates && !id.starts_with("comment.")) || id.starts_with("prefs.") || id.starts_with("transform.") || id.starts_with("tool.");
     command.reads = match (selection, active, mode) {
         (true, true, _) => SAM,
         (true, false, true) => SM,

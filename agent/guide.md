@@ -51,6 +51,10 @@ your draft of the document and leave the file as it is; only the person merges o
   conditions, text variables, cross-reference formats and comments use their immutable
   `address`. The root is `layout`. An integer in a
   parameter is an object address only when that command declares it as one.
+- Comments (`comment.*`) name threads, comments, items and pages by their object ids (`comment.list`
+  answers them). A thread is on items (`anchor.ids`, the page shown, a `point` in points from the first
+  item's top-left corner) or on a point of a page (`anchor.page`, `anchor.point`); a comment is written
+  as you. Editorial notes (`note.*`) are notes inside the text, not comments.
 - Style and swatch lookups accept names or their queried addresses. A name that two definitions of
   the family share (a swatch in a colour group, for example) is refused: name one by its address. A style address must belong
   to the command's style family. Newly assigned names are values, not lookups. Local table and

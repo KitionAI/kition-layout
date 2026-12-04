@@ -983,6 +983,9 @@ const enUS: Catalog = {
   leasePlanFailed: 'This change could not be coordinated with the other editors, so it was not made.',
   frameRemoved: 'The text frame was removed by another editor.',
   placedFilesUnavailable: 'Pictures and other files cannot be placed here: this host does not keep them.',
+  commentOn: 'On {name}',
+  commentHere: 'Page {page}',
+  commentObject: 'Selected object',
 }
 
 const zhCN: Catalog = {
@@ -993,6 +996,9 @@ const zhCN: Catalog = {
   leasePlanFailed: '这次修改无法和其他编辑者协调，所以没有进行。',
   frameRemoved: '文本框已被另一位编辑者删除。',
   placedFilesUnavailable: '这里不能置入图片和其他文件：这个宿主不保存它们。',
+  commentOn: '在 {name} 上',
+  commentHere: '第 {page} 页',
+  commentObject: '选中的对象',
   askAgent: '询问智能体',
   summary: '{pages} 页',
   summaryOne: '{pages} 页',

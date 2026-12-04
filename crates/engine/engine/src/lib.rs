@@ -310,6 +310,8 @@ pub struct Session {
     /// The text Replace and stay last kept selected: (document uid, story, start, end). While it
     /// is the selection, Find and Replace go on after it instead of into it ([`cmd::find`]).
     pub(crate) find_kept: Option<(u64, kition_layout_doc::StoryId, usize, usize)>,
+    /// Now, ISO 8601 UTC, for a comment written without `created` (the page's clock in the editor).
+    pub clock: fn() -> String,
 }
 
 impl Default for Session {
@@ -352,6 +354,7 @@ impl Session {
             dialog_steps: Vec::new(),
             typing_format: None,
             text_unit: None,
+            clock: cmd::comments::system_now,
         }
     }
 

@@ -44,6 +44,7 @@
 
 pub mod assets;
 mod cells;
+pub mod comments;
 pub mod compare;
 mod fields;
 pub mod file;

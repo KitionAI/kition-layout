@@ -1,0 +1,22 @@
+format: 1
+id: layout.review.comments/threads
+feature: layout.review.comments
+intent: >-
+  A thread on an item (its object id and page) and one on a point of a page are listed with their
+  comments; a reply and resolve change only the thread; a page anchor without a point, an unknown
+  item and an empty comment are refused. Comments are an unsaved change, saved with the content and
+  back after reopening; each write is one undo step and the layout's content is untouched; a
+  thread is planned as its own lease and a new one takes none. An editorial note is no comment.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: comments }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

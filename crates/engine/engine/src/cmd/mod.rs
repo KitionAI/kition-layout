@@ -9,6 +9,7 @@ mod buttons;
 pub(crate) mod captions;
 mod changes;
 mod colorsettings;
+pub mod comments;
 mod conditions;
 mod content;
 mod datamerge;
@@ -187,6 +188,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(captions::specs());
         v.extend(colorsettings::specs());
         v.extend(changes::specs());
+        v.extend(comments::specs());
         v.extend(conditions::specs());
         v.extend(library::specs());
         v.extend(lists::specs());

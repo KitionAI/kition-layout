@@ -1,4 +1,179 @@
 {
+ "comment.list": {
+  "description": "Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone) and its comments. Editorial notes (note.*) are not comments.",
+  "output": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "threads": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": true
+     }
+    }
+   }
+  }
+ },
+ "comment.add": {
+  "description": "Opens a comment thread on items or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. One undo step; the layout's content is unchanged.",
+  "params": {
+   "body": {
+    "type": "string",
+    "description": "The comment's text"
+   },
+   "anchor": {
+    "type": "object",
+    "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}",
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "page": {
+      "type": "string"
+     },
+     "point": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       }
+      }
+     },
+     "label": {
+      "type": "string"
+     }
+    }
+   },
+   "author": {
+    "type": "string",
+    "description": "The writer's principal (the caller's own)"
+   },
+   "name": {
+    "type": "string",
+    "description": "The writer's display name"
+   },
+   "created": {
+    "type": "string",
+    "description": "ISO 8601 UTC; now by default"
+   }
+  }
+ },
+ "comment.reply": {
+  "description": "Adds a comment to the end of a thread, written as the caller.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "The comment thread's object id"
+   },
+   "body": {
+    "type": "string",
+    "description": "The comment's text"
+   },
+   "author": {
+    "type": "string",
+    "description": "The writer's principal (the caller's own)"
+   },
+   "name": {
+    "type": "string",
+    "description": "The writer's display name"
+   },
+   "created": {
+    "type": "string",
+    "description": "ISO 8601 UTC; now by default"
+   }
+  }
+ },
+ "comment.edit": {
+  "description": "Replaces the text of one of the caller's own comments.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "The comment thread's object id"
+   },
+   "comment": {
+    "type": "string",
+    "description": "The comment's object id"
+   },
+   "body": {
+    "type": "string",
+    "description": "The new text"
+   },
+   "author": {
+    "type": "string",
+    "description": "The writer's principal (the caller's own)"
+   }
+  }
+ },
+ "comment.resolve": {
+  "description": "Resolves a thread, or opens it again with resolved false.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "The comment thread's object id"
+   },
+   "resolved": {
+    "type": "boolean"
+   }
+  }
+ },
+ "comment.move": {
+  "description": "Moves a thread to another anchor.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "The comment thread's object id"
+   },
+   "anchor": {
+    "type": "object",
+    "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}",
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "page": {
+      "type": "string"
+     },
+     "point": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       }
+      }
+     },
+     "label": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "comment.delete": {
+  "description": "Deletes a thread, or one comment of it (its last comment deletes the thread).",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "The comment thread's object id"
+   },
+   "comment": {
+    "type": "string",
+    "description": "The comment's object id"
+   }
+  }
+ },
  "anchor.add": {
   "description": "Creates a named text anchor (hyperlink destination) at the insertion point."
  },

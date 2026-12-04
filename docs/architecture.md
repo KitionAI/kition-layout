@@ -111,6 +111,21 @@ reports which regions of the spreads changed between two versions of a document,
 repaint just those; `bindings/wasm` uses it to repaint only the changed area. The in-page editor draws that buffer to a `<canvas>`; the headless kit app renders the
 same way, with no window or GPU presentation step.
 
+## Comments
+
+Comment threads are the shared `CommentThread` and `Comment` objects (KitModel M23) in the
+replica, beside the content: the engine's `Document` does not hold them, and nothing in the content
+points at a thread. `comment.list`, `comment.add`, `comment.reply`, `comment.edit`,
+`comment.resolve`, `comment.move` and `comment.delete` (`crates/kdm/kdm-model/src/comments.rs`,
+`crates/engine/engine/src/cmd/comments.rs`) write them as one transaction each: one undo step of
+whoever wrote it, written as the caller (only its author changes a comment's text). An anchor is
+on items (`ids`, the page they were shown on, a `point` in points from the first item's top-left
+corner, so the pin follows the item) or on a point of a page (`page`, `point`). A thread whose items
+and page are gone is listed `orphaned`. A thread is leased as `object(layout, <thread>)` with the
+comment permission; a new thread takes no lease. The editor gives the frame's comments button and
+panel (`commentOptions`) and draws the pins (`web/src/CommentPins.tsx`). The layout's editorial
+notes (`note.*`, notes inside the text) are not comments and never reach the comments panel.
+
 ## File I/O
 
 Native document zip (JSON + assets); IDML both ways; PDF, EPUB, HTML, PNG/JPEG, text, XML export;

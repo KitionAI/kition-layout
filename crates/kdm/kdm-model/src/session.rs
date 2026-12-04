@@ -161,6 +161,43 @@ impl LayoutSession {
         })
     }
 
+    /// Runs comment command `id` ([`crate::comments::write`]) as one transaction of `origin`: the
+    /// threads change, the layout's content and the view do not. Answers what it wrote and how many
+    /// undo steps that made (as [`LayoutSession::record`] counts them). On failure nothing is written.
+    pub fn write_comments(
+        &mut self,
+        origin: &Origin,
+        id: &str,
+        params: &serde_json::Value,
+        caller: &crate::comments::Caller<'_>,
+    ) -> Result<(serde_json::Value, u32)> {
+        if self.group.as_ref().is_some_and(|group| undoable(origin) && group.principal != origin.principal) {
+            self.end_undo_group();
+        }
+        let before = self.replica.version();
+        let mut answer = serde_json::Value::Null;
+        let result = self.replica.transact(origin, |tx| {
+            answer = crate::comments::write(tx, id, params, caller).map_err(KdmError::Engine)?;
+            crate::repair::store_addresses(tx)?;
+            Ok(())
+        });
+        self.replica.take_changed();
+        result.map_err(kit_err)?;
+        let wrote = self.replica.version() != before;
+        if !wrote || !undoable(origin) {
+            return Ok((answer, 0));
+        }
+        let steps = match &mut self.group {
+            None => 1,
+            Some(group) if !group.counted => {
+                group.counted = true;
+                1
+            }
+            Some(_) => 0,
+        };
+        Ok((answer, steps))
+    }
+
     /// Imports a reread file's document (`after`) into this replica as one `import` transaction,
     /// then makes it the view. Only what differs between the view and `after` is written, so
     /// every surviving object keeps its identity and unchanged values stay as they are; an

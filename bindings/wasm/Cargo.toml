@@ -29,6 +29,10 @@ image = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+# The page's clock, for a comment's time (src/files.rs).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
 [dev-dependencies]
 log = { workspace = true }
 # Counted ids for the deterministic-save test (KITION_REPRODUCIBLE_IDS); never in a shipped build.

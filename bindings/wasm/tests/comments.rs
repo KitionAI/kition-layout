@@ -1,0 +1,85 @@
+//! Comment threads on a layout (Y5; KitCommon CM-C): anchored to items or to a point of a page,
+//! written as their caller, one undo step each, saved with the content; editorial notes stay in the
+//! text and are no comments.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+use kition_kit::KitDocument;
+use kition_layout_kit::LayoutDocument;
+use serde_json::{Value, json};
+
+fn scene_id(doc: &LayoutDocument, kind: &str, local: Option<u64>) -> String {
+    let scene = doc.collaboration_scene().unwrap();
+    let row = scene["rows"].as_array().unwrap().iter().find(|r| r["kind"] == kind && local.is_none_or(|l| r["local"] == l)).unwrap().clone();
+    row["id"].as_str().unwrap().to_owned()
+}
+
+fn threads(doc: &mut LayoutDocument) -> Vec<Value> {
+    doc.execute("comment.list", json!({})).unwrap()["threads"].as_array().unwrap().clone()
+}
+
+#[test]
+fn threads_on_items_and_page_points_round_trip_and_undo_one_step_each() {
+    let mut doc = LayoutDocument::create("Review.klayout", 612, 792).unwrap();
+    let frame = doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"text","text":"Headline"})).unwrap();
+    let item = scene_id(&doc, "item", frame["id"].as_u64());
+    let page = scene_id(&doc, "page", None);
+    let on_item = doc
+        .execute(
+            "comment.add",
+            json!({"body":"Tighten this","anchor":{"ids":[item],"page":page,"label":"Headline"},"created":"2026-12-03T10:00:00Z"}),
+        )
+        .unwrap();
+    let thread = on_item["thread"].as_str().unwrap().to_owned();
+    doc.execute("comment.add", json!({"body":"Space here","anchor":{"page":page,"point":{"x":300,"y":500}}})).unwrap();
+    assert!(doc.execute("comment.add", json!({"body":"x","anchor":{"page":page}})).is_err(), "a page anchor needs a point");
+    assert!(doc.execute("comment.add", json!({"body":"x","anchor":{"ids":["nope"]}})).is_err(), "an unknown item");
+    assert!(doc.execute("comment.add", json!({"body":"  ","anchor":{"page":page,"point":{"x":1,"y":1}}})).is_err(), "an empty comment");
+    doc.execute("comment.reply", json!({"id": thread, "body":"Done"})).unwrap();
+    doc.execute("comment.resolve", json!({"id": thread})).unwrap();
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 2);
+    let first = listed.iter().find(|t| t["id"] == thread.as_str()).unwrap();
+    assert_eq!(first["resolved"], true);
+    assert_eq!(first["comments"].as_array().unwrap().len(), 2);
+    assert_eq!(first["anchor"]["ids"][0], item.as_str());
+    assert_eq!(first["orphaned"], false);
+    assert!(doc.dirty(), "a comment is an unsaved change");
+
+    // Saved with the content, and back after reopening.
+    let file = doc.save(None).unwrap();
+    let mut back = LayoutDocument::open("Review.klayout", &file).unwrap();
+    assert_eq!(threads(&mut back).len(), 2);
+
+    // Each write is one undo step; the layout's content is untouched.
+    let before = doc.inspect().unwrap()["spreads"].clone();
+    doc.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread.as_str()).unwrap()["resolved"], false);
+    assert_eq!(doc.inspect().unwrap()["spreads"], before);
+
+    // The item gone, its thread is orphaned, not lost.
+    doc.execute("edit.delete", json!({"ids":[frame["id"]]})).unwrap();
+    assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread.as_str()).unwrap()["orphaned"], false, "the page is still there");
+    doc.execute("comment.delete", json!({"id": thread})).unwrap();
+    assert_eq!(threads(&mut doc).len(), 1);
+}
+
+#[test]
+fn editorial_notes_are_not_comments() {
+    let mut doc = LayoutDocument::create("Notes.klayout", 612, 792).unwrap();
+    let frame = doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"text","text":"Body"})).unwrap();
+    doc.execute("text.select", json!({"story": frame["story"], "anchor": 2, "focus": 2})).unwrap();
+    doc.execute("note.new", json!({"text":"An editorial note"})).unwrap();
+    assert!(threads(&mut doc).is_empty());
+}
+
+#[test]
+fn a_thread_is_planned_as_its_lease_and_a_new_one_takes_none() {
+    let mut doc = LayoutDocument::create("Leases.klayout", 612, 792).unwrap();
+    doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"unassigned"})).unwrap();
+    let page = scene_id(&doc, "page", None);
+    let added = doc.execute("comment.add", json!({"body":"Hi","anchor":{"page":page,"point":{"x":1,"y":1}}})).unwrap();
+    let plan = |request: Value| doc.collaboration_scopes(&request).unwrap();
+    assert!(plan(json!({"command":"comment.add","params":{"body":"x","anchor":{"page":page,"point":{"x":1,"y":1}}}})).is_empty());
+    let reply = plan(json!({"command":"comment.reply","params":{"id":added["thread"],"body":"x"}}));
+    assert_eq!(reply.len(), 1);
+    assert!(reply[0].contains(added["thread"].as_str().unwrap()));
+}

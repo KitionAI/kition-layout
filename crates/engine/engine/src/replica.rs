@@ -548,6 +548,38 @@ impl Session {
         self.origin.clone().unwrap_or_else(local_person)
     }
 
+    /// Runs comment command `id` on the active document's replica as the current origin: one undo
+    /// step of that origin's scope, labelled with the command; the layout's content is unchanged.
+    pub(crate) fn write_comments(&mut self, id: &str, params: &serde_json::Value, label: &str) -> Result<serde_json::Value> {
+        let origin = self.origin();
+        let now = (self.clock)();
+        let local = origin.kind == kition_layout_kdm::kition_kit::kdm::OriginKind::Person;
+        let principal = origin.principal.clone();
+        let st = self.doc_mut()?;
+        let kdm = st.ensure_kdm(&origin)?;
+        let caller = kition_layout_kdm::comments::Caller { principal: &principal, local, now: &now };
+        let (answer, steps) = kdm.write_comments(&origin, id, params, &caller).map_err(|error| EngineError::Other(error.to_string()))?;
+        if steps > 0 {
+            let labels = st.link.labels_mut(scope_of(&origin));
+            labels.undo.push(label.to_owned());
+            labels.redo.clear();
+        }
+        if steps > 0 || answer.is_object() {
+            // The file changes (the threads are in its content): the document is unsaved now.
+            st.doc = Arc::new((*st.doc).clone());
+            st.link.synced = st.doc.clone();
+        }
+        st.revision = st.revision.saturating_add(1);
+        Ok(answer)
+    }
+
+    /// The active document's comment threads (`comment.list`).
+    pub(crate) fn comment_threads(&mut self) -> Result<serde_json::Value> {
+        let origin = self.origin();
+        let kdm = self.doc_mut()?.ensure_kdm(&origin)?;
+        kition_layout_kdm::comments::list(kdm.replica()).map_err(EngineError::Other)
+    }
+
     /// [`Session::execute`] as `origin` (a person, an agent): the replica records the edit as
     /// theirs.
     pub fn execute_as(&mut self, id: &str, params: &serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {

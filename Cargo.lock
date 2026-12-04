@@ -1239,6 +1239,7 @@ name = "kition-layout-kit"
 version = "0.1.0"
 dependencies = [
  "image",
+ "js-sys",
  "kition-convergence",
  "kition-kit",
  "kition-layout-compose",

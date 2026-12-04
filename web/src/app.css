@@ -1006,3 +1006,19 @@
   min-width: 0;
   padding: 2px 0;
 }
+
+/* Comment pins (CommentPins.tsx): over the canvas, each pin's bottom-left corner on its spot. */
+.layout-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.layout-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}

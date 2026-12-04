@@ -20,7 +20,7 @@ fn item_rows(rows: &mut Vec<Value>, ids: &Ids, item: &Item, parent: &str, page: 
 }
 
 impl LayoutDocument {
-    pub(crate) fn collaboration_scene(&self) -> Result<Value, String> {
+    pub fn collaboration_scene(&self) -> Result<Value, String> {
         let state = self.active()?;
         let doc = &state.doc;
         let ids = state.kdm().ok_or("no replica")?.model().ids();
@@ -547,6 +547,16 @@ impl LayoutDocument {
         });
         if steps.is_empty() {
             return Ok(Vec::new());
+        }
+        // A comment thread is held while it is written (a new one is nobody else's yet); comments
+        // never change the layout, so they are planned without a trial run.
+        if steps.iter().all(|(command, _)| command.starts_with("comment.")) {
+            let threads: std::collections::BTreeSet<String> = steps
+                .iter()
+                .filter(|(command, _)| command != "comment.add")
+                .filter_map(|(_, params)| params["id"].as_str().map(|thread| object("layout", thread)))
+                .collect();
+            return Ok(threads.into_iter().collect());
         }
         let state = self.active()?;
         let Some(kdm) = state.kdm() else { return Ok(Vec::new()) };

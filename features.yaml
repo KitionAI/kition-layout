@@ -653,6 +653,16 @@ features:
     paths: [crates/kdm/kdm-model/src/assets.rs, crates/kdm/kdm-model/src/fields.rs, crates/formats/format/src/container.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/useAssets.ts]
     cases: [layout.file.asset-references/references-not-bytes, layout.file.asset-references/editor-store, layout.file.asset-references/workspace-links]
     since: "2026-12-03"
+  - id: layout.review.comments
+    title: "Comment threads on items or on a point of a page: the frame's comments panel and pins on the canvas, written as the caller, one undo step each, saved with the content; editorial notes stay in the text"
+    dimension: [collab, function]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [crates/kdm/kdm-model/src/comments.rs, crates/engine/engine/src/cmd/comments.rs, web/src/CommentPins.tsx, web/src/App.tsx, kit.json]
+    gap: "A person who may only comment cannot comment on a read-only layout yet: the engine opens it read-only."
+    cases: [layout.review.comments/threads, layout.review.comments/editor]
+    since: "2026-12-03"
   - id: layout.editor.host-theme
     title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"
     dimension: [platform]

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Comments: threads on items or on a point of a page (`comment.list`, `comment.add`,
+  `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`), with the
+  frame's comments button and panel and pins on the canvas; each write is one undo step and is
+  saved with the layout. Editorial notes (`note.*`) stay in the text and are not comments.
 - Placed files (images, PDF, PSD, TIFF, EPS) are references to the host's assets
   (`kition-asset:<sha256>` with type, size, name, pixel size, page and link): a `.klayout` file
   holds no `blobs/` entries any more (a file with one is refused as damaged), and changes, replicas

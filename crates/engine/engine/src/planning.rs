@@ -29,6 +29,7 @@ impl Session {
             host_files: self.host_files,
             agent_gate: self.agent_gate,
             typing_format: self.typing_format.clone(),
+            clock: self.clock,
             ..Session::new()
         };
         copy.add_document(base);
