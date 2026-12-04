@@ -46,8 +46,8 @@ const english = (text) => /[A-Za-z]{3,}/.test(text.replace(/PDF|ppi|RGB|Sample|w
 const menu = async (name, ...rows) => {
   await kit.getByTestId(`layout-menu-${name}`).click()
   for (const row of rows) {
-    const item = row.startsWith('sub:') ? kit.getByRole('menuitem', { name: row.slice(4), exact: true }) : kit.getByTestId(row)
-    if (row.startsWith('sub:')) await item.hover()
+    const item = row.startsWith('sub:') ? kit.getByRole('menuitem', { name: row.slice(4), exact: true }) : kit.getByTestId(row.replace(/^hover:/, ''))
+    if (row.startsWith('sub:') || row.startsWith('hover:')) await item.hover()
     else await item.click()
   }
 }
@@ -73,7 +73,7 @@ try {
   await page.waitForTimeout(300)
 
   // ---- Export PDF: the options the exporter takes, and a refusal in Chinese. ----
-  await menu('File', 'layout-cmd-file.export')
+  await menu('File', 'hover:layout-file-export-menu', 'layout-file-export-more')
   await kit.getByTestId('layout-export-dialog-format-pdf').click()
   step('PDF shows its options', (await kit.getByTestId('layout-export-dialog-field-cropMarks').count()) === 1 && (await kit.getByTestId('layout-export-dialog-field-standard').count()) === 1 && (await kit.getByTestId('layout-export-dialog-field-spreads').count()) === 1)
   step('… in Chinese', (await kit.getByTestId('layout-export-dialog').textContent()).includes('裁切标记'))

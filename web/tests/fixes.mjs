@@ -119,8 +119,8 @@ async function opened({ width = 1440, height = 900, query = '', countRenders = f
   const menu = async (name, ...rows) => {
     await kit.getByTestId(`layout-menu-${name}`).click()
     for (const row of rows) {
-      const item = row.startsWith('sub:') ? kit.getByRole('menuitem', { name: row.slice(4), exact: true }) : kit.getByTestId(row)
-      if (row.startsWith('sub:')) await item.hover()
+      const item = row.startsWith('sub:') ? kit.getByRole('menuitem', { name: row.slice(4), exact: true }) : kit.getByTestId(row.replace(/^hover:/, ''))
+      if (row.startsWith('sub:') || row.startsWith('hover:')) await item.hover()
       else await item.click()
     }
   }
@@ -173,7 +173,7 @@ const SECTIONS = {
       const cancel = (testId) => kit.getByTestId(testId).getByRole('button', { name: '取消', exact: true }).click()
       const kinds = [
         ['Document Setup', 'layout-setup-dialog', () => menu('File', 'layout-control-file.documentSetup'), { ok: () => kit.getByTestId('layout-setup-ok').click() }],
-        ['Export', 'layout-export-dialog', () => menu('File', 'layout-cmd-file.export'), { ok: async () => { await kit.getByTestId('layout-export-dialog-format-pdf').click(); await kit.getByTestId('layout-export-dialog-export').click() } }],
+        ['Export', 'layout-export-dialog', () => menu('File', 'hover:layout-file-export-menu', 'layout-file-export-more'), { ok: async () => { await kit.getByTestId('layout-export-dialog-format-pdf').click(); await kit.getByTestId('layout-export-dialog-export').click() } }],
         ['Margins and Columns', 'layout-dialog', () => menu('Layout', 'layout-cmd-layout.marginsAndColumns'), { ok: () => kit.getByTestId('layout-dialog-ok').click() }],
         ['Check Spelling', 'layout-spelling', () => menu('Edit', 'sub:拼写检查', 'layout-cmd-spelling.check'), { close: () => kit.getByTestId('layout-spelling-close').click() }],
         ['Preflight', 'layout-preflight', () => menu('File', 'layout-cmd-preflight.run'), { close: () => kit.getByTestId('layout-preflight-done').click() }],

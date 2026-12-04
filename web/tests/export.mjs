@@ -53,13 +53,14 @@ try {
   const text = (name, from, to) =>
     page.evaluate(([file, a, b]) => new TextDecoder().decode(new Uint8Array(window.devHost.files.get(file)?.bytes ?? new ArrayBuffer(0)).slice(a, b)), [name, from, to])
   const toast = () => kit.locator('.kui-toast').last().textContent({ timeout: 300 }).catch(() => '')
-  // File › Export… opens the shared export dialog (KitCommon CM-F7): a format, a scope, Export.
+  // File › Export › More Export Options… opens the shared export dialog (KitCommon CM-F7): a format, a scope, Export.
   const dialog = kit.getByTestId('layout-export-dialog')
   const exportAs = async (format, scope, name) => {
     // The last export's dialog closes once the host wrote its file.
     await dialog.waitFor({ state: 'hidden', timeout: 10000 })
     await kit.getByTestId('layout-menu-File').click()
-    await kit.getByTestId('layout-cmd-file.export').click()
+    await kit.getByTestId('layout-file-export-menu').hover()
+    await kit.getByTestId('layout-file-export-more').click()
     await dialog.waitFor({ state: 'visible', timeout: 10000 })
     await kit.getByTestId(`layout-export-dialog-format-${format}`).click()
     if (name) await kit.getByTestId('layout-export-dialog-file-name').fill(name)
