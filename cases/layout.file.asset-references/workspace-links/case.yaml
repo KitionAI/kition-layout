@@ -1,0 +1,21 @@
+format: 1
+id: layout.file.asset-references/workspace-links
+feature: layout.file.asset-references
+intent: >-
+  A linked picture keeps only a link inside the workspace as a property of its reference: a
+  relative path under the layout's folder is saved and read back; an absolute disk path, a drive
+  path, a URL or a path that climbs out with .. is never written; the picture stays a
+  kition-asset reference whatever its link says.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/session.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kdm, test: session, filter: a_linked_picture_keeps_only_a_workspace_relative_link }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

@@ -126,12 +126,16 @@ never from a file.
 
 Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` stores
 `ref: "kition-asset:<sha256>"` with the properties of the reference (`mime`, `size`, `name`,
-`pixels`, `page`, a workspace-relative `link`); the host keeps the bytes (`asset.put`, `asset.get`).
+`pixels`, `page`, `link`); the host keeps the bytes (`asset.put`, `asset.get`).
 No `.klayout` file, change, replica or blob bundle holds them, and a file with a `blobs/` entry is
 refused as damaged. The engine draws, exports and checks placed files from their bytes: the editor
 keeps what the engine places in the host's store and hands the engine the bytes of each reference
 it lacks (`wantedAssets`, `addAsset`; `web/src/assets.ts`), which is not an edit. A host without the
-asset store takes no placed file. The headless kit reads the bytes it is handed only; reading them
+asset store takes no placed file. A linked file's `link` is a property of the reference and only a
+path inside the workspace is written: relative to the layout's folder, with no `..`, drive, scheme,
+backslash or leading `/` (an absolute disk path or a URL stays in the session and never reaches the
+file). Updating a link reads that file through the host, and the new bytes become a new reference
+the editor keeps in the host's store. The headless kit reads the bytes it is handed only; reading them
 from the host (`asset.get` through `kition-headless`) comes with the next SDK. The engine's own
 snapshot (clipboard, snippets, object libraries, recovery, packages) still carries bytes; in a
 host's session it is never written to the workspace (writes there are refused, and the editor

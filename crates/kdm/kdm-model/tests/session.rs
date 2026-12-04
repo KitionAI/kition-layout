@@ -136,3 +136,35 @@ fn changes_carry_asset_references_not_bytes() {
     let bytes = s.blobs().0.get(hash).unwrap();
     assert!(!changes.windows(bytes.len().min(64)).any(|w| w == &bytes[..bytes.len().min(64)]), "the image's bytes are in no change");
 }
+
+/// Y4: a linked picture keeps only a link inside the workspace (relative to the layout's folder,
+/// never climbing out), as a property of its reference; a disk path or a URL never reaches the
+/// file, and the picture stays a reference whatever its link says.
+#[test]
+fn a_linked_picture_keeps_only_a_workspace_relative_link() {
+    let start = Arc::new(rich());
+    let mut s = LayoutSession::create(&start, &Origin::system("create")).unwrap();
+    for (link, kept) in [
+        ("Links/photo.png", true),
+        ("images/a b/photo.png", true),
+        ("/Users/someone/photo.png", false),
+        ("C:\\Pictures\\photo.png", false),
+        ("file:///tmp/photo.png", false),
+        ("../outside/photo.png", false),
+    ] {
+        let after = edited(s.document(), |d| {
+            for asset in d.assets.values_mut() {
+                Arc::make_mut(asset).link = Some(link.to_owned());
+            }
+        });
+        s.record(&person(), &after).unwrap();
+        let bytes = save_file(&s, None).unwrap().bytes;
+        let content = String::from_utf8(kition_layout_format::container::read(&bytes).unwrap().content).unwrap();
+        let escaped = serde_json::to_string(link).unwrap();
+        assert_eq!(content.contains(&escaped), kept, "{link}");
+        assert!(content.contains("\"kition-asset:"), "{link}: still a reference");
+        let (opened, _) = open_file(&bytes).unwrap();
+        let read: Vec<Option<String>> = opened.document().assets.values().map(|a| a.link.clone()).collect();
+        assert!(read.iter().all(|l| l.as_deref() == kept.then_some(link)), "{link}: {read:?}");
+    }
+}
