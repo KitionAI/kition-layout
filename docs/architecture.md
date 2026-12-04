@@ -126,6 +126,15 @@ comment permission; a new thread takes no lease. The editor gives the frame's co
 panel (`commentOptions`) and draws the pins (`web/src/CommentPins.tsx`). The layout's editorial
 notes (`note.*`, notes inside the text) are not comments and never reach the comments panel.
 
+## View state
+
+The person's view (Kit UI protocol 7n, `view-state`) is `{v: 1, page, camera}`: the page in the
+middle of the view by its object id and the canvas's camera (`x`, `y`, `zoom`), kept by the host
+per person and device and never in the file (`web/src/viewState.ts`). It is read once as the layout
+opens (a page that is gone leaves the view as it opens) and written a second after the view rests
+and when the page goes away. The view options (rulers, guides, margins, bleed, grids, hidden
+characters, snapping, units) are personal preferences kept in the browser (`web/src/viewOptions.ts`).
+
 ## File I/O
 
 Native document zip (JSON + assets); IDML both ways; PDF, EPUB, HTML, PNG/JPEG, text, XML export;

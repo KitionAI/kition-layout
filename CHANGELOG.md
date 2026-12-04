@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The page and the camera the person left are kept by the host (view state) and come back when
+  the layout opens again; never in the file.
 - Comments: threads on items or on a point of a page (`comment.list`, `comment.add`,
   `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete`), with the
   frame's comments button and panel and pins on the canvas; each write is one undo step and is

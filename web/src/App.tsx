@@ -29,6 +29,7 @@ import { Collaboration } from './Collaboration'
 import { useLayoutLeases } from './leases'
 import { useLayoutAssets } from './useAssets'
 import { CommentPins, pinSpot, selectionAnchor } from './CommentPins'
+import { useLayoutViewState } from './viewState'
 import { sceneOf } from './leases'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
@@ -525,6 +526,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // double-clicked goes to its place. Editorial notes (`note.*`) stay in the text.
   const viewNow = useRef(view)
   viewNow.current = view
+  // The person's view (Y9): the page and camera, kept by the host per person and device.
+  const keptView = useLayoutViewState(host, doc, canvas, view !== null)
   const commentOptions = useMemo<CommentsOptions | undefined>(
     () =>
       doc
@@ -617,6 +620,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               if (viewer) tools.viewZoom(next.zoom)
               setView(next)
               views.set(next)
+              keptView.moved()
             }}>
               {/* The scrollbars: there only while the pasteboard is longer than the view. */}
               <CanvasScrollbars views={views} content={() => panBounds} canvas={canvas} />

@@ -1,0 +1,26 @@
+format: 1
+id: layout.editor.view-state/reopen
+feature: layout.editor.view-state
+intent: >-
+  Once the view rests, the host keeps {v: 1, page, camera} (the page's object id and the canvas's
+  camera) for the person; the file does not change; opened again, the layout shows the camera the
+  person left.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/view-state.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/view-state.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/view-state.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+tags: [browser]
+timeout_s: 60
+since: "2026-12-03"

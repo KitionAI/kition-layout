@@ -663,6 +663,14 @@ features:
     gap: "A person who may only comment cannot comment on a read-only layout yet: the engine opens it read-only."
     cases: [layout.review.comments/threads, layout.review.comments/editor]
     since: "2026-12-03"
+  - id: layout.editor.view-state
+    title: "The person's view (the page in the middle of the view and the camera) is kept by the host per person and device, never in the file, and comes back when the layout opens again; view options stay personal preferences in the browser"
+    dimension: [platform]
+    priority: P2
+    status: has
+    paths: [web/src/viewState.ts, web/src/App.tsx]
+    cases: [layout.editor.view-state/reopen]
+    since: "2026-12-03"
   - id: layout.editor.host-theme
     title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"
     dimension: [platform]
