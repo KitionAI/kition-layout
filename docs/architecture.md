@@ -137,7 +137,9 @@ characters, snapping, units) are personal preferences kept in the browser (`web/
 
 ## File I/O
 
-Native document zip (JSON + assets); IDML both ways; PDF, EPUB, HTML, PNG/JPEG, text, XML export;
+Native document zip (JSON + assets); IDML opened read-only as an import (File › Save as Kition
+Layout writes a `.klayout` beside it and the host opens it in the tab) and written only as an
+export, with no promise of a round trip; PDF, EPUB, HTML, PNG/JPEG, text, XML export;
 placed graphics through `images` (PDF/AI pages through hayro); Word/RTF/Excel/Tagged Text through
 `textimport`. INDD is not readable. Details: [file-format-parity.md](parity/file-format-parity.md).
 
@@ -147,6 +149,11 @@ version, actor or origin). `LayoutSession::snapshot()` (the state with its versi
 written into a file: it is for the host's history store and new replicas. Anything that needs
 earlier versions (premises, a fork at a version) reads them from the live replica's change log,
 never from a file.
+
+Fonts are not in the file: a layout names its font families, and text in a family this computer
+lacks is drawn in a fallback font (its lines and pages may differ). The editor names the missing
+families when the layout opens (`font.list`); carrying fonts with a layout is not part of this
+version.
 
 Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` stores
 `ref: "kition-asset:<sha256>"` with the properties of the reference (`mime`, `size`, `name`,

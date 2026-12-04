@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An IDML package opens as an import: File › Save as Kition Layout writes a `.klayout` beside it,
+  which opens in the same tab. Fonts a layout uses that this computer lacks are named when it opens.
 - The page and the camera the person left are kept by the host (view state) and come back when
   the layout opens again; never in the file.
 - Comments: threads on items or on a point of a page (`comment.list`, `comment.add`,

@@ -30,6 +30,7 @@ import { useLayoutLeases } from './leases'
 import { useLayoutAssets } from './useAssets'
 import { CommentPins, pinSpot, selectionAnchor } from './CommentPins'
 import { useLayoutViewState } from './viewState'
+import { layoutPathFor, otherFormat } from './saveAs'
 import { sceneOf } from './leases'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
@@ -74,6 +75,8 @@ const HIDDEN = new Set(HIDDEN_TOOLS)
 const FILE_NEW = 'kit:file.new'
 const FILE_TEMPLATES = 'kit:file.templates'
 const FILE_SETUP = 'kit:file.documentSetup'
+/** File › Save as Kition Layout, with a file of another format open (an IDML package, which opens read-only as an import; Y8). */
+const FILE_SAVE_AS_LAYOUT = 'kit:file.saveAsLayout'
 /** Layout's facts that the shared strings do not label (`file.properties`). */
 const FACTS = ['spreads', 'pageSize', 'stories']
 /** The menu rows of shared actions, labelled with the shared strings (KitCommon CM-T1). */
@@ -266,6 +269,39 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   lists.current = toggleList
   const infoNow = useRef(state)
   infoNow.current = state
+  // Save as Kition Layout (Y8): an IDML package opens read-only as an import; this writes the
+  // layout as a .klayout beside it through the host, and the host opens it in this tab, where the
+  // person goes on. Writing IDML is only an export.
+  const saveAsLayout = useRef(async () => {})
+  saveAsLayout.current = async () => {
+    if (!doc) return
+    try {
+      const bytes = await doc.invoke<Uint8Array>('klayoutBytes')
+      const { path, name } = host.init.document
+      const written = await host.exportFile(layoutPathFor(path, name), bytes)
+      toast('success', t('layoutWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
+      void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
+    } catch (error) {
+      toast('error', t('layoutWriteFailed'), error instanceof Error ? error.message : String(error))
+    }
+  }
+  // Fonts are not in the file (Y6): text in a font this machine lacks is drawn in a fallback font,
+  // which can change its lines and pages; the person is told once per opened layout.
+  useEffect(() => {
+    if (!doc) return
+    let current = true
+    void doc
+      .execute('font.list', {})
+      .then((answer) => {
+        const fonts = (JSON.parse(String(answer ?? '[]')) as { family?: string; missing?: boolean }[]).filter((font) => font.missing && font.family)
+        const families = [...new Set(fonts.map((font) => font.family as string))]
+        if (current && families.length) host.notify({ level: 'warning', title: t('fontsMissing', { count: families.length, fonts: families.slice(0, 5).join(', ') }) })
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [doc, host, t])
   const runKit = (command: string) => {
     if (viewer && !viewerCommand(command)) return
     const option = viewChange(command, viewShown.current)
@@ -276,6 +312,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (command === FILE_NEW) showDialog('newDocument')
     else if (command === FILE_TEMPLATES) showDialog('templates')
     else if (command === FILE_SETUP) showDialog('documentSetup')
+    else if (command === FILE_SAVE_AS_LAYOUT) void saveAsLayout.current()
     else if (command === 'kit:help.commands') dialogs.current?.palette()
     else if (command === 'kit:help.shortcuts') dialogs.current?.shortcuts()
     else if (command === 'kit:layout.goToPage') showDialog('goToPage')
@@ -392,7 +429,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const tabs = useMemo<FrameTab[]>(
     () => {
       const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t), viewer })
-      if (viewer) return menus.filter((tab) => tab.view)
+      if (viewer) {
+        const viewing = menus.filter((tab) => tab.view)
+        if (!otherFormat(host.init.document.path)) return viewing
+        // A package of another format opened as an import (IDML): File › Save as Kition Layout.
+        const saveRow = { path: ['File'], label: t('saveAsLayout'), command: FILE_SAVE_AS_LAYOUT, shortcut: null }
+        const file = viewing.find((tab) => tab.id === 'File')
+        if (file?.menu) return viewing.map((tab) => (tab === file ? { ...file, menu: { ...file.menu!, rows: [saveRow, { path: ['File'], label: '---', command: '---', shortcut: null }, ...file.menu!.rows] } } : tab))
+        return [{ id: 'File', label: phrase('File'), view: true, menu: { rows: [saveRow] } } as FrameTab, ...viewing]
+      }
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
       // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes through the host.
@@ -400,6 +445,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       const own: FileMenuRow[] = [
         { label: t('newDocumentMenu'), command: FILE_NEW },
         { label: t('documentSetupMenu'), command: FILE_SETUP },
+        ...(otherFormat(host.init.document.path) ? [{ label: t('saveAsLayout'), command: FILE_SAVE_AS_LAYOUT }] : []),
         ...catalogFile.filter((row) => row.command !== '---' && row.command !== 'kit:file.place').map((row) => ({ label: phrase(row.label), command: row.command, shortcut: row.shortcut ?? null })),
       ]
       const file = fileTab(editor, { own, onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
@@ -729,3 +775,4 @@ function CanvasFrame({ rulers, showRulers, children }: { rulers: ReactNode; show
     </div>
   )
 }
+

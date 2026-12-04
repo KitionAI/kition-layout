@@ -39,7 +39,8 @@ function parentRows(parent: string): ContextRow[] {
 /** Common to the viewer menus, the palette and keyboard routing. */
 export function viewerCommand(id: string) {
   if (id.startsWith('kit:view.')) return !['lockGuides', 'snapToGuides', 'snapToDocumentGrid', 'smartGuides'].includes(id.slice('kit:view.'.length))
-  return ['edit.copy', 'edit.selectAll', 'edit.deselectAll', 'edit.find', 'view.showTextThreads', 'kit:layout.goToPage', 'kit:help.shortcuts', 'kit:help.commands', 'layer.selectItems'].includes(id)
+  // Save as Kition Layout: an IDML package opens read-only, as an import, and is saved as a layout (Y8).
+  return ['edit.copy', 'edit.selectAll', 'edit.deselectAll', 'edit.find', 'view.showTextThreads', 'kit:layout.goToPage', 'kit:help.shortcuts', 'kit:help.commands', 'layer.selectItems', 'kit:file.saveAsLayout'].includes(id)
 }
 
 /** The rows of the menu at `spot`; separators never lead, trail or come twice. */

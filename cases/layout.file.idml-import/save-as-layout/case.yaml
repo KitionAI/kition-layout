@@ -1,0 +1,29 @@
+format: 1
+id: layout.file.idml-import/save-as-layout
+feature: layout.file.idml-import
+intent: >-
+  A .klayout open has no Save as Kition Layout row. A layout whose text uses a font this computer
+  lacks names that font in a warning when it opens. Opened as an IDML package, File › Save as
+  Kition Layout writes a .klayout (a ZIP) beside the package and asks the host to open it in the
+  same tab.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/save-as-layout.mjs, web/src/saveAs.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, --test, web/src/saveAs.test.mjs]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/save-as-layout.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/save-as-layout.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+tags: [browser]
+timeout_s: 90
+since: "2026-12-03"

@@ -671,6 +671,15 @@ features:
     paths: [web/src/viewState.ts, web/src/App.tsx]
     cases: [layout.editor.view-state/reopen]
     since: "2026-12-03"
+  - id: layout.file.idml-import
+    title: "An IDML package opens read-only as an import and File › Save as Kition Layout writes a .klayout beside it, which the host opens in the same tab; writing IDML is only an export, with no promise of a round trip; fonts are not in the file, and the fonts a layout uses that this computer lacks are named when it opens"
+    dimension: [conversion, platform]
+    priority: P1
+    status: partial
+    paths: [web/src/App.tsx, web/src/saveAs.ts, bindings/wasm/src/lib.rs, kit.json]
+    gap: "A host that stored a replica for an IDML package opens that replica, not the package again, so a package changed outside Kition shows its stored state. Fonts travel with no file: a layout opened where its fonts are missing is drawn in fallback fonts."
+    cases: [layout.file.idml-import/save-as-layout]
+    since: "2026-12-03"
   - id: layout.editor.host-theme
     title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"
     dimension: [platform]

@@ -986,6 +986,10 @@ const enUS: Catalog = {
   commentOn: 'On {name}',
   commentHere: 'Page {page}',
   commentObject: 'Selected object',
+  saveAsLayout: 'Save as Kition Layout',
+  layoutWritten: 'Saved as {name}',
+  layoutWriteFailed: 'Could not save as a Kition layout',
+  fontsMissing: '{count} fonts are not on this computer ({fonts}): their text uses a fallback font, so lines and pages may differ.',
 }
 
 const zhCN: Catalog = {
@@ -999,6 +1003,10 @@ const zhCN: Catalog = {
   commentOn: '在 {name} 上',
   commentHere: '第 {page} 页',
   commentObject: '选中的对象',
+  saveAsLayout: '另存为 Kition 版式',
+  layoutWritten: '已另存为 {name}',
+  layoutWriteFailed: '无法另存为 Kition 版式',
+  fontsMissing: '这台电脑上没有 {count} 种字体（{fonts}）：其文字用后备字体排，行和页可能不同。',
   askAgent: '询问智能体',
   summary: '{pages} 页',
   summaryOne: '{pages} 页',

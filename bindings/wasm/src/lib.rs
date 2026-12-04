@@ -1266,6 +1266,13 @@ pub mod web {
             self.0.cancel_preview()
         }
 
+        /// The layout as a `.klayout` file, whatever the open file is (an IDML package opened
+        /// read-only and saved as a Kition layout, Y8).
+        #[wasm_bindgen(js_name = klayoutBytes)]
+        pub fn klayout_bytes(&self) -> Result<Vec<u8>, JsError> {
+            kition_kit::KitDocument::save(&self.0, Some("Layout.klayout")).map_err(error)
+        }
+
         /// Drops the gesture under way: no undo step, the document as before its press.
         #[wasm_bindgen(js_name = cancelGesture)]
         pub fn cancel_gesture(&mut self) {
