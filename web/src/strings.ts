@@ -2,8 +2,6 @@ import type { Catalog } from '@kition/sdk/editor'
 
 /** The editor's own strings (`en-US` is required; others fall back to it). */
 const enUS: Catalog = {
-  // The editor's own toolbar button (kit-editor's string), all in one language in Chinese.
-  askAgent: 'Ask Agent',
   summary: '{pages} pages',
   summaryOne: '{pages} page',
   selectedCount: '{count} selected',
@@ -1007,7 +1005,6 @@ const zhCN: Catalog = {
   layoutWritten: '已另存为 {name}',
   layoutWriteFailed: '无法另存为 Kition 版式',
   fontsMissing: '这台电脑上没有 {count} 种字体（{fonts}）：其文字用后备字体排，行和页可能不同。',
-  askAgent: '询问智能体',
   summary: '{pages} 页',
   summaryOne: '{pages} 页',
   selectedCount: '已选 {count} 个',

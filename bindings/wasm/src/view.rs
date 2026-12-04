@@ -41,8 +41,8 @@ pub struct ViewOptions {
     /// Margin and column guides.
     pub margins: bool,
     pub frame_edges: bool,
-    /// The editor's page shadow: soft, on every side (the agent's preview keeps the shadow three
-    /// pixels right and down).
+    /// The page shadow: soft, on every side, in the editor and the agent's preview alike (on by
+    /// default; off draws the old shadow three pixels right and down).
     pub soft_shadow: bool,
     /// Bleed and slug outlines.
     pub bleed: bool,
@@ -68,7 +68,7 @@ impl Default for ViewOptions {
             guides: true,
             margins: true,
             frame_edges: true,
-            soft_shadow: false,
+            soft_shadow: true,
             bleed: true,
             document_grid: false,
             baseline_grid: false,

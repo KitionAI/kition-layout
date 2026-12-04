@@ -1856,7 +1856,7 @@ mod tests {
         let saved = doc.save(None).unwrap();
         doc.mark_saved();
         let guide = |overlays: &[ToolOverlay]| overlays.iter().any(|o| matches!(o, ToolOverlay::Path { color, .. } if *color == [74, 200, 245, 255]));
-        let edges = |overlays: &[ToolOverlay]| overlays.iter().filter(|o| matches!(o, ToolOverlay::Path { color, .. } if color[3] == 190)).count();
+        let edges = |overlays: &[ToolOverlay]| overlays.iter().filter(|o| matches!(o, ToolOverlay::Path { color, .. } if color[3] == 120)).count();
         let shown = doc.state(0.0, 0.0, ToolMods::default(), 1.0).overlays;
         assert!(guide(&shown), "the ruler guide is drawn: {shown:?}");
         assert!(edges(&shown) > 0, "frame edges");

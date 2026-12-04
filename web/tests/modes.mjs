@@ -16,7 +16,7 @@ await runModeSmoke({
 })
 
 // Export… is the frame's (its top-bar button, File › Export…); the shared editor test checks it.
-const homeCommands = ['layout-home-place', 'layout-cmd-layout.pages.insert', 'layout-cmd-layout.parents.new', 'layout-home-document-setup', 'layout-home-paragraph-style', 'layout-home-templates']
+const homeCommands = ['layout-home-place', 'layout-cmd-layout.pages.insert', 'layout-cmd-layout.parents.new', 'layout-home-document-setup', 'layout-home-paragraph-style']
 const server = await createServer({ configFile: config, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await browserType.launch()

@@ -910,9 +910,9 @@ const SECTIONS = {
       const labels = await scope.allTextContents()
       step('Margins and Columns names a parent page as one while parents are edited', labels.some((text) => text.startsWith('父页面 A')) && !labels.some((text) => text.startsWith('第 A')), JSON.stringify(labels))
       await page.keyboard.press('Escape')
-      // 8e. The Ask button is all Chinese.
+      // 8e. The Ask button uses the frame's shared wording, as every kit does (owner 2026-12-03).
       const words = await kit.locator('.kui-app').evaluate((root) => [...root.querySelectorAll('[aria-label], button')].map((element) => `${element.getAttribute('aria-label') ?? ''} ${element.textContent ?? ''}`).join(' '))
-      step('no "询问 Agent" in the editor', !words.includes('询问 Agent'), words.includes('询问智能体') ? 'shows 询问智能体' : 'no ask control in this host')
+      step('the Ask button says the shared "询问 Agent"', !words.includes('询问智能体'), words.includes('询问 Agent') ? 'shows 询问 Agent' : 'no ask control in this host')
       step('smallFaultsByHand: no page errors', w.errors.length === 0, w.errors.join(' | '))
     } finally {
       await w.context.close()

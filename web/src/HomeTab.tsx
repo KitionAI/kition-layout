@@ -106,10 +106,7 @@ export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'd
         </RibbonStack>
       </RibbonGroup>
 
-      {/* Export… is the editor frame's (File › Export ›, KitCommon CM-F9). */}
-      <RibbonGroup label={t('home.templates')} icon={LayoutTemplate}>
-        <RibbonButton icon={LayoutTemplate} label={t('templatesMenu')} onClick={() => onDialog('templates')} data-testid="layout-home-templates" />
-      </RibbonGroup>
+      {/* Export… is the editor frame's (File › Export ›, KitCommon CM-F9); New from Template… is the File menu's. */}
     </>
   )
 }
