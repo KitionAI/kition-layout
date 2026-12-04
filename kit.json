@@ -146,7 +146,11 @@
       "model.export",
       "model.save",
       "model.describe",
-      "model.batch"
+      "model.batch",
+      "model.liveStart",
+      "model.liveExport",
+      "model.liveReceive",
+      "model.liveAccept"
     ]
   },
   "extras": {
