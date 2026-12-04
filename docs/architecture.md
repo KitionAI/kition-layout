@@ -70,14 +70,21 @@ The editor negotiates `live-editing` when it opens a replica under a host offeri
 
 The manifest declares the `page` and `object` lease classes. The scope is a JSON string. In the table, **object(C, I)** means `{"type":"object","page":"C","id":"I"}`, **container(C)** means `{"type":"page","page":"C"}`, and **order(C)** means `{"type":"page","page":"order:C"}`. IDs come from the replica. Page indexes, style names and local engine numbers resolve to those IDs before the request.
 
+What an edit takes is planned by running it on a copy of the session (`Session::planning_copy`) and comparing what the replica would record with the scene before it (`collaborationScopes`, `bindings/wasm/src/live.rs`); commands, scripts and dialog previews are planned this way. Presses of the canvas tools and the arrow and Delete keys take what the press hits or what is selected (`web/src/leases.ts`).
+
 | Operation | Lease and lifetime |
 | --- | --- |
-| Move, resize, edit the appearance of, or delete a frame or group | Object scope for each affected ID, with membership in its spread, page, layer and ancestor groups. A group also takes its container scope. The editor acquires before the command, drag or property edit and releases on completion or cancellation. Deletion also takes the sibling order. |
-| Type in a frame | No lease. All linked frames share the same `Story.text`. Rich text in a table cell or footnote has its own text subject. Frame geometry is separately leasable. |
-| Add a drawing object | A fresh object needs no object lease. Frame insertion, deletion, reordering and threading coordinate on the affected container order. A change to an existing frame also takes its object scope. |
+| Move, resize, edit the appearance of, or delete a frame or group | Object scope for each affected ID, with membership in its spread, page, layer and ancestor groups. A group also takes its container scope. The editor acquires before the command, drag or property edit and releases on completion or cancellation. Deletion, restacking and moving to another group, spread or layer also take the orders it leaves and joins. |
+| Type in a frame, format text | No lease. All linked frames share the same `Story.text`. Rich text in a table cell or footnote has its own text subject. Frame geometry is separately leasable. |
+| Add a frame, shape, line or path | Order of the spread or group it joins, for every frame, shape, line and pencil tool and every command that makes items. A change to an existing frame also takes its object scope. Threading takes the story's frames (`object(layout, <story>#frames)`). |
 | Insert, delete or reorder document pages or spreads | Order of `layout` through completion. Moving or deleting an existing page or spread also takes its ID and container scope. |
 | Edit parent spreads and layers | Existing targets take their object and container scopes. Structural changes take the root page order or `order(layout.layers)`, respectively. A locked container conflicts with its descendants. |
 | Edit a style, swatch or existing ruler guide | Object scope of the definition or guide through the edit. New definitions and guides have no existing target to reserve. |
+| Table structure and options, cell span, style and props | The table (in its story, and `order(<table>)` for new rows and columns); a cell in its table. |
+| Story options, inline data, conditions, text variables, cross-reference formats, hyperlinks, sections, assets | `object(layout, <id>)`; a field of a text holder as `<id>#<field>`. |
+| Document setup and the document's other settings | `object(layout, layout#<field>)`. |
+
+A dialog, a style's rename field and a guide drag also hold their subject while open. Before an edit taken earlier writes (a drag's release, a dialog's OK, a preview kept, a lease another edit of the page still holds), the editor reconfirms every lease it holds; a lease that expired and is now someone else's, or a host that cannot be reached, drops the edit and tells the person. When the plan cannot be made, the edit is refused, never run unleased.
 
 The editor collects all grants before it runs a multi-object command and releases partial grants on refusal. The holder's name and colour come from the host. A surviving text edit keeps its selection and composition across unrelated remote changes. Removal of the edited frame ends the edit, clears marked text and raises a notice. Undo and redo submit personal edits on the same ordered stream.
 

@@ -13,6 +13,7 @@ pub mod dtd;
 mod editor;
 pub mod guard;
 pub mod math;
+mod planning;
 pub mod recovery;
 pub mod replica;
 pub mod sample;

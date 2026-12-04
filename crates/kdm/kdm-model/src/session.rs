@@ -320,6 +320,21 @@ impl LayoutSession {
         self.replica.compare_changes_repaired(bytes, |tx, _| repair::repair_in(tx)).map_err(kit_err)
     }
 
+    /// What recording `after` ([`LayoutSession::record`]) would change in the replica, object by
+    /// object (ids as stored, not tool ids); nothing changes. A trial run's answer, from which the
+    /// leases of a live-editing host are planned.
+    pub fn changes_to(&self, after: &Arc<Document>) -> Result<StateDiff> {
+        let since = self.replica.version();
+        let mut draft = self.replica.fork(ActorId::random()).map_err(kit_err)?;
+        let mut ids = self.model.ids().clone();
+        let mut blobs = MemoryBlobs::default();
+        let model = &self.model;
+        draft
+            .transact(&Origin::system("plan"), |tx| write_changes(tx, model.document(), after, &mut ids, &mut blobs).map(|_| ()))
+            .map_err(kit_err)?;
+        draft.diff_since(&since).map_err(kit_err)
+    }
+
     /// The canonical state merging a draft's changes would give, the repair included
     /// (`Replica::merged_state_repaired`); nothing changes. Refuses what the merge refuses.
     pub fn merged_state(&self, bytes: &[u8]) -> Result<serde_json::Value> {

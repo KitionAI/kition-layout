@@ -171,8 +171,8 @@ features:
     dimension: [collab, data-safety]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/live.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs, web/src/leases.ts, web/src/Collaboration.tsx]
-    cases: [layout.collab.live/ordered-writers, layout.collab.live/peer-colours]
+    paths: [bindings/wasm/src/live.rs, crates/engine/engine/src/planning.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs, web/src/leases.ts, web/src/Collaboration.tsx]
+    cases: [layout.collab.live/ordered-writers, layout.collab.live/peer-colours, layout.collab.live/lease-plans, layout.collab.live/lease-commit]
     since: "2026-12-02"
   - id: layout.file.recovery
     title: "Recovery data"

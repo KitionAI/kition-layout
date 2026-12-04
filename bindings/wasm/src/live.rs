@@ -129,6 +129,7 @@ impl LayoutDocument {
         )
     }
 
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) fn collaboration_text(&self, target: &Value) -> Value {
         self.text_rects(target).map_or(Value::Null, |rects| json!(rects))
     }
@@ -140,6 +141,7 @@ impl LayoutDocument {
         Some(Affine::translate(-self.origin().to_vec2()) * slot.xf * doc.parent_xf(&loc) * doc.text_xf(doc.item(frame)?))
     }
 
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn text_rects(&self, target: &Value) -> Option<Vec<[f64; 4]>> {
         let cell = target
             .get("note")
@@ -204,5 +206,389 @@ impl LayoutDocument {
             }
         }
         Some(rects)
+    }
+}
+
+/// Commands that need no lease: they save, open or close a file, take back the person's own
+/// steps, or only move the view, the tool or the selection.
+const NO_LEASE: &[&str] = &["edit.undo", "edit.redo"];
+const NO_LEASE_PREFIX: &[&str] = &["file.", "view.", "tool.", "select.", "zoom."];
+
+/// Fields that are no one's edit: read-only numbers and addresses the bridge keeps.
+const BOOKKEEPING: &[&str] = &["number", "address", "parentLabel", "paragraphName", "characterName", "objectName", "tableName", "cellName"];
+
+/// List and tree fields whose members are planned one by one (created, moved, deleted), not as a
+/// field of their holder. A story's `frames` (its threading) is planned as a field.
+const MEMBERS: &[&str] = &[
+    "spreads",
+    "parents",
+    "layers",
+    "items",
+    "stories",
+    "paragraphStyles",
+    "characterStyles",
+    "objectStyles",
+    "tableStyles",
+    "cellStyles",
+    "swatches",
+    "assets",
+    "sections",
+    "hyperlinks",
+    "placeholders",
+    "conditions",
+    "textVariables",
+    "xrefFormats",
+    "comments",
+    "pages",
+    "guides",
+    "inlines",
+    "tables",
+    "rows",
+    "columns",
+    "cells",
+];
+
+fn order(container: &str) -> String {
+    json!({"type":"page","page":format!("order:{container}")}).to_string()
+}
+fn object(container: &str, id: &str) -> String {
+    json!({"type":"object","page":container,"id":id}).to_string()
+}
+fn page(id: &str) -> String {
+    json!({"type":"page","page":id}).to_string()
+}
+
+/// One row of [`LayoutDocument::collaboration_scene`], as the planning reads it.
+struct Row {
+    kind: String,
+    parent: String,
+    layer: Option<String>,
+    page: Option<String>,
+    index: Option<usize>,
+    name: Option<String>,
+    group: bool,
+}
+
+/// The leases of a trial run's difference, against the scene before it. See
+/// [`LayoutDocument::collaboration_scopes`].
+struct Plan {
+    rows: std::collections::HashMap<String, Row>,
+    scopes: std::collections::BTreeSet<String>,
+}
+
+impl Plan {
+    fn new(scene: &Value) -> Self {
+        let mut rows = std::collections::HashMap::new();
+        for row in scene["rows"].as_array().into_iter().flatten() {
+            let Some(id) = row["id"].as_str() else { continue };
+            let text = |key: &str| row[key].as_str().map(str::to_owned);
+            rows.insert(
+                id.to_owned(),
+                Row {
+                    kind: text("kind").unwrap_or_default(),
+                    parent: text("parent").unwrap_or_default(),
+                    layer: text("layer"),
+                    page: text("page"),
+                    name: text("name"),
+                    index: row["index"].as_u64().and_then(|i| usize::try_from(i).ok()),
+                    group: row["group"].as_bool().unwrap_or(false),
+                },
+            );
+        }
+        Self { rows, scopes: std::collections::BTreeSet::new() }
+    }
+
+    /// An existing thing in the scene: itself in each container around it (every tree parent,
+    /// its layer, its page); a group, layer, spread or page also as a container of its own; with
+    /// `structural`, the order of its parent too. False when the scene has no row for it.
+    fn hold(&mut self, id: &str, structural: bool) -> bool {
+        let Some(row) = self.rows.get(id) else { return false };
+        let mut containers = Vec::new();
+        let mut parent = Some(row.parent.clone());
+        while let Some(p) = parent.filter(|p| !p.is_empty() && !containers.contains(p)) {
+            parent = self.rows.get(&p).map(|r| r.parent.clone());
+            containers.push(p);
+        }
+        containers.extend(row.layer.clone());
+        containers.extend(row.page.clone());
+        let mut scopes: Vec<String> = containers.iter().map(|c| object(c, id)).collect();
+        if row.group || matches!(row.kind.as_str(), "layer" | "spread" | "parent" | "page") {
+            scopes.push(page(id));
+            scopes.push(order(id));
+        }
+        if structural {
+            scopes.push(order(&row.parent));
+        }
+        self.scopes.extend(scopes);
+        true
+    }
+
+    /// The order of the list or tree a position names.
+    fn order_of(&mut self, at: &kition_kit::kdm::diff::Position, spread: Option<&str>) {
+        match (at.parent.as_str(), at.field.as_str()) {
+            ("layout", "items") => {
+                if let Some(spread) = spread {
+                    self.scopes.insert(order(spread));
+                }
+            }
+            ("layout", "spreads" | "parents") => {
+                self.scopes.insert(order("layout"));
+            }
+            ("layout", "layers") => {
+                self.scopes.insert(order("layout.layers"));
+            }
+            ("layout", _) => {}
+            (parent, _) => {
+                if self.rows.get(parent).is_some_and(|r| r.kind == "spread" || r.kind == "parent") {
+                    // A spread's pages: the order of the document's pages.
+                    self.scopes.insert(order("layout"));
+                }
+                self.scopes.insert(order(parent));
+            }
+        }
+    }
+
+    /// What an edit that cannot run names: the items of its `ids`, `id` or `frame` (engine numbers
+    /// or object ids), else the selected items, each held as a change holds it.
+    fn subject(&mut self, session: &kition_layout_engine::Session, kdm: &kition_layout_kdm::LayoutSession, command: &str, params: &Value) {
+        let ids = kdm.model().ids();
+        let mut named: Vec<String> = Vec::new();
+        // A definition by its name: a swatch, or a style of the family the command names.
+        let family =
+            if command.starts_with("swatch.") { Some("swatch") } else { command.strip_prefix("style.").and_then(|rest| rest.split('.').next()) };
+        if let Some(family) = family.filter(|_| !command.ends_with(".apply")) {
+            let names: Vec<&str> = ["name", "names", "swatch", "swatches"]
+                .iter()
+                .flat_map(|key| match &params[*key] {
+                    Value::Array(values) => values.iter().filter_map(Value::as_str).collect::<Vec<_>>(),
+                    value => value.as_str().into_iter().collect(),
+                })
+                .collect();
+            let defs: Vec<String> = self
+                .rows
+                .iter()
+                .filter(|(_, r)| r.kind == family && r.name.as_deref().is_some_and(|n| names.contains(&n)))
+                .map(|(id, _)| id.clone())
+                .collect();
+            for id in defs {
+                self.hold(&id, false);
+            }
+            return;
+        }
+        for key in ["ids", "id", "frame"] {
+            let values = match &params[key] {
+                Value::Array(values) => values.clone(),
+                Value::Null => Vec::new(),
+                value => vec![value.clone()],
+            };
+            for value in values {
+                let local = value.as_u64().or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+                match (local, value.as_str()) {
+                    (Some(local), _) => named.extend(ids.item(kition_layout_doc::ItemId(local)).map(|id| id.as_str().to_owned())),
+                    (None, Some(object)) => named.push(object.to_owned()),
+                    _ => {}
+                }
+            }
+        }
+        if named.is_empty()
+            && let Some(st) = session.active()
+        {
+            named = st.selection.items.iter().filter_map(|id| ids.item(*id).map(|id| id.as_str().to_owned())).collect();
+        }
+        for id in named {
+            self.hold(&id, false);
+        }
+    }
+
+    fn between(&mut self, diff: &kition_kit::kdm::diff::StateDiff) {
+        let spread_of = |change: &kition_kit::kdm::diff::ObjectChange| -> Option<String> {
+            change.values.as_ref().and_then(|v| v.get("spread")).and_then(Value::as_str).map(str::to_owned)
+        };
+        for change in &diff.created {
+            match change.ty.as_str() {
+                // A new frame, shape, page, spread or layer goes into an order others may change.
+                "Item" | "Spread" | "Page" | "Layer" | "TableRow" | "TableColumn" => {
+                    if let Some(at) = &change.at {
+                        let spread = spread_of(change);
+                        self.order_of(at, spread.as_deref());
+                    }
+                }
+                _ => {}
+            }
+        }
+        for change in &diff.deleted {
+            // What leaves an order others may change: an item, a page, a spread, a layer.
+            let structural = matches!(change.ty.as_str(), "Item" | "Spread" | "Page" | "Layer");
+            if !self.hold(&change.id, structural) {
+                self.scopes.insert(object("layout", &change.id));
+            }
+            if let Some(at) = &change.at
+                && !matches!(change.ty.as_str(), "Item" | "Swatch" | "Style" | "Guide")
+            {
+                self.order_of(at, None);
+            }
+        }
+        for moved in &diff.moved {
+            let structural = matches!(moved.ty.as_str(), "Item" | "Spread" | "Page" | "Layer");
+            if !self.hold(&moved.id, structural) {
+                self.scopes.insert(object("layout", &moved.id));
+            }
+            let new_spread = diff
+                .changed
+                .iter()
+                .find(|c| c.id == moved.id)
+                .and_then(|c| c.edits.as_ref())
+                .and_then(|edits| edits.iter().find(|e| e.field == "spread"))
+                .and_then(|e| e.after.as_str().map(str::to_owned))
+                .or_else(|| self.rows.get(&moved.id).map(|r| r.parent.clone()));
+            let old_spread = self.rows.get(&moved.id).map(|r| r.parent.clone());
+            // A page or spread moved past others moves them too (the fewest moves name only one).
+            if let (Some(from), Some(to)) = (&moved.from, &moved.to) {
+                let shifted: Vec<String> = match moved.ty.as_str() {
+                    "Spread" if from.parent == to.parent && from.field == to.field => {
+                        let kind = if from.field == "parents" { "parent" } else { "spread" };
+                        let (low, high) = (from.index.min(to.index), from.index.max(to.index));
+                        self.rows
+                            .iter()
+                            .filter(|(_, r)| r.kind == kind && r.index.is_some_and(|i| (low..=high).contains(&i)))
+                            .map(|(id, _)| id.clone())
+                            .collect()
+                    }
+                    "Page" => self
+                        .rows
+                        .iter()
+                        .filter(|(_, r)| r.kind == "page" && (r.parent == from.parent || r.parent == to.parent))
+                        .map(|(id, _)| id.clone())
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                for id in shifted {
+                    self.hold(&id, false);
+                }
+            }
+            if let Some(at) = &moved.from {
+                self.order_of(at, old_spread.as_deref());
+            }
+            if let Some(at) = &moved.to {
+                self.order_of(at, new_spread.as_deref());
+            }
+        }
+        for change in &diff.changed {
+            let fields: Vec<&str> = change.fields.iter().map(String::as_str).filter(|f| !BOOKKEEPING.contains(f) && !MEMBERS.contains(f)).collect();
+            match change.ty.as_str() {
+                // Text and its formatting merge character by character.
+                "Story" | "Cell" | "Inline" | "Comment" => {
+                    for field in fields.iter().filter(|f| **f != "text" && **f != "body") {
+                        self.scopes.insert(object("layout", &format!("{}#{field}", change.id)));
+                    }
+                }
+                "Layout" => {
+                    for field in fields {
+                        self.scopes.insert(object("layout", &format!("layout#{field}")));
+                    }
+                }
+                "Item" => {
+                    if !fields.is_empty() {
+                        let structural = fields.iter().any(|f| matches!(*f, "spread" | "layer"));
+                        if !self.hold(&change.id, structural) {
+                            self.scopes.insert(object("layout", &change.id));
+                        }
+                    }
+                }
+                _ => {
+                    if !fields.is_empty() && !self.hold(&change.id, false) {
+                        self.scopes.insert(object("layout", &change.id));
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl LayoutDocument {
+    /// The leases (scope strings) an edit needs before it runs, planned by running it on a copy
+    /// of the document ([`kition_layout_engine::Session::planning_copy`]) and comparing what the
+    /// replica would record with the scene before it. `request` is `{command, params}` or
+    /// `{steps: [[command, params], …]}` (a script, a dialog's preview of several commands), with
+    /// an agent's saved editor `state` (JSON text) or the objects it acts `on`.
+    ///
+    /// - an existing item, guide, page, spread, layer, swatch or style it changes: the thing in
+    ///   each container around it (`object(container, id)`); a group, layer, spread or page also
+    ///   as a container (`page(id)`, `order:id`), so locking a group excludes its members;
+    /// - deleting, restacking or moving into another group, spread or layer: also the order it
+    ///   leaves and the order it joins; a new item: the order of its spread or group (frame and
+    ///   shape tools alike); pages and spreads: the document's page order (`order:layout`), layers:
+    ///   `order:layout.layers`;
+    /// - a story's options, a table's structure and options, a cell's span, style and props, an
+    ///   inline's data, a hyperlink, condition, text variable, cross-reference format, section or
+    ///   asset: the object (`object("layout", id)`, a field of a text holder as `id#field`); the
+    ///   document's own fields and settings: `object("layout", "layout#<field>")`;
+    /// - nothing for text and its formatting (they merge character by character) or for new
+    ///   definitions nobody else can hold yet.
+    ///
+    /// Nothing for a command that changes no document (a query, a file or view command, undo and
+    /// redo, which take back the person's own steps), or one that fails on the copy (it fails
+    /// when it runs as well). An error when the plan cannot be made: the editor then refuses the
+    /// edit instead of running it unleased.
+    pub fn collaboration_scopes(&self, request: &Value) -> Result<Vec<String>, String> {
+        let mut steps: Vec<(String, Value)> = Vec::new();
+        if let Some(command) = request["command"].as_str() {
+            steps.push((command.to_owned(), request.get("params").cloned().unwrap_or_else(|| json!({}))));
+        }
+        for step in request["steps"].as_array().into_iter().flatten() {
+            let command = step[0].as_str().ok_or("a step names no command")?;
+            steps.push((command.to_owned(), step.get(1).cloned().unwrap_or_else(|| json!({}))));
+        }
+        steps.retain(|(command, _)| {
+            let spec = kition_layout_engine::cmd::find_command(command);
+            !NO_LEASE.contains(&command.as_str())
+                && !NO_LEASE_PREFIX.iter().any(|prefix| command.starts_with(prefix))
+                && spec.is_none_or(|spec| spec.undoable || spec.journal)
+        });
+        if steps.is_empty() {
+            return Ok(Vec::new());
+        }
+        let state = self.active()?;
+        let Some(kdm) = state.kdm() else { return Ok(Vec::new()) };
+        let replica = kdm.replica();
+        let mut copy = self.session.planning_copy().map_err(|error| error.to_string())?;
+        if let Some(saved) = request["state"].as_str() {
+            let mut saved: Value = serde_json::from_str(saved).map_err(|error| format!("agent state: {error}"))?;
+            if let Some(object) = saved.as_object_mut() {
+                object.remove(crate::OWNER);
+            }
+            let snapshot: kition_layout_engine::EditorSnapshot = serde_json::from_value(saved).map_err(|error| format!("agent state: {error}"))?;
+            copy.restore_editor(snapshot);
+        }
+        if let Some(on) = request["on"].as_array().filter(|on| !on.is_empty()) {
+            let resolved = crate::addresses::resolve("select.set", &json!({ "ids": on }), Some(replica))?;
+            let ids = resolved["ids"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(kition_layout_engine::doc::ItemId).collect();
+            if let Some(st) = copy.active_mut() {
+                st.selection = kition_layout_engine::doc::Selection::items(ids);
+            }
+        }
+        let mut plan = Plan::new(&self.collaboration_scene()?);
+        let mut resolved = Vec::with_capacity(steps.len());
+        for (command, params) in &steps {
+            let checked = self.refuse_unknown(command, params).and_then(|()| crate::addresses::resolve(command, params, Some(replica)));
+            match checked {
+                Ok(params) => resolved.push((command.clone(), params)),
+                Err(_) => {
+                    // It fails when it runs too; the items it names (or the selection) are held,
+                    // so a conflict is told before its error.
+                    plan.subject(&copy, kdm, command, params);
+                    return Ok(plan.scopes.into_iter().collect());
+                }
+            }
+        }
+        match copy.trial(&resolved) {
+            Ok(after) => plan.between(&kdm.changes_to(&after).map_err(|error| error.to_string())?),
+            Err(_) => {
+                for (command, params) in &resolved {
+                    plan.subject(&copy, kdm, command, params);
+                }
+            }
+        }
+        Ok(plan.scopes.into_iter().collect())
     }
 }

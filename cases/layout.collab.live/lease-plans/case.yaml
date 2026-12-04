@@ -1,0 +1,25 @@
+format: 1
+id: layout.collab.live/lease-plans
+feature: layout.collab.live
+intent: >-
+  The leases an edit takes are planned by running it on a copy of the session, which changes
+  nothing. Restyling an item leases it in each container around it; deleting it also leases the
+  order it leaves, not the page order. A new frame or line leases its spread's order; a new page
+  the page order. Typing plans nothing. Table rows, condition options, text variables, story
+  options and the document setup are leased. Undo, file commands and queries plan nothing, and a
+  plan that cannot be made is an error (the editor then refuses the edit).
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/lease_plans.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-layout-kit
+      test: lease_plans
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

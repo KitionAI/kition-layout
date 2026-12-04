@@ -270,6 +270,58 @@ try {
     await refuses(command, params)
   }
   await peers(null, null)
+  // L2: a drag takes the frame's lease at the press and reconfirms it before the release writes.
+  // Mid-drag this session's lease expires and Ada takes the frame: the drag is dropped, nothing is
+  // written, and the person is told who holds it.
+  const dragged = await run('frame.add', { rect: [left + 300, 450, left + 450, 520], content: 'text', text: 'Drag me', caret: false })
+  await kit.locator('[data-kit-ui-id="tool:selection"]').first().click()
+  const otherRow = (await f.evaluate(async () => JSON.parse(await window.workerCall({ method: 'invoke', name: 'collaborationScene', args: [] })).rows)).find(
+    (r) => r.kind === 'item' && r.local === dragged.id,
+  )
+  const otherScope = JSON.stringify({ type: 'object', page: otherRow.parent, id: otherRow.id })
+  const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
+  const [vz, vx, vy] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
+  const at = d.canvas.spreads[0]
+  const centre = { x: box.x + (at.x + 375 - vx) * vz, y: box.y + (at.y + 485 - vy) * vz }
+  const otherBounds = async () => (await inspect()).spreads[0].items.find((i) => i.id === dragged.id).bounds
+  const placed = await otherBounds()
+  const unchanged = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+  await f.evaluate(() => {
+    window.messages.length = 0
+  })
+  await page.mouse.move(centre.x, centre.y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(centre.x + 30, centre.y + 10, { steps: 3 })
+    await f.waitForFunction((scope) => window.messages.some((m) => m.method === 'host/leaseAcquire' && m.params.scope === scope), otherScope)
+    await page.evaluate(
+      ({ scope, peer }) => {
+        const lease = { scope, holder: { principalId: peer.principal, name: peer.name, color: peer.color, self: false } }
+        window.devHost.setPeers([{ ...peer, selection: [] }], [lease])
+        window.devHost.connection().leasesChanged([lease])
+      },
+      { scope: otherScope, peer },
+    )
+    // The editor has heard it: Ada's lease is drawn on the frame.
+    await kit.locator('[data-mark="lease"]').first().waitFor()
+  } finally {
+    await page.mouse.up()
+  }
+  await f.waitForFunction(() =>
+    window.messages.some((m) => m.method === 'host/notify' && m.params.title === 'Ada is editing this object' && m.params.color === '#bd4776'),
+  )
+  assert.deepEqual(await otherBounds(), placed, 'a drag whose lease was lost writes nothing')
+  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version()))), unchanged)
+  await peers(null, null)
+  // Still held at the release: the same drag moves the frame.
+  await page.mouse.move(centre.x, centre.y)
+  await page.mouse.down()
+  await page.mouse.move(centre.x + 30, centre.y + 10, { steps: 3 })
+  await page.mouse.up()
+  await page.waitForFunction(
+    async ([id, x]) => (await window.devHost.connection().ai.inspect()).details.spreads[0].items.find((i) => i.id === id).bounds[0] > x,
+    [dragged.id, placed[0]],
+  )
   await page.evaluate(() => window.devHost.connection().save())
   const changed = await f.evaluate(() => window.changedCount > 0)
   assert(changed, 'control sends edit notifications')

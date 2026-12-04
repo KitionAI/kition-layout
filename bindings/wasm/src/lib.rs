@@ -20,7 +20,6 @@ mod chrome;
 mod collab;
 mod describe;
 mod ghost;
-#[cfg(target_arch = "wasm32")]
 mod live;
 pub use describe::NO_OUTPUT;
 
@@ -1187,6 +1186,15 @@ pub mod web {
             self.0.session.kdm()?.model().ids().item(hit).map(|id| id.as_str().to_owned())
         }
 
+        /// The leases an edit needs, planned by a trial run (`crate::live`): `request` is JSON
+        /// `{command, params}` or `{steps}`, with an agent's `state` or `on`; answers a JSON array
+        /// of scope strings.
+        #[wasm_bindgen(js_name = collaborationScopes)]
+        pub fn collaboration_scopes(&self, request: &str) -> Result<String, JsError> {
+            let request = serde_json::from_str(request).map_err(|e| error(e.to_string()))?;
+            self.0.collaboration_scopes(&request).map(|scopes| serde_json::Value::from(scopes).to_string()).map_err(error)
+        }
+
         /// Resolve script syntax with the engine parser before requesting its edit leases.
         #[wasm_bindgen(js_name = collaborationSteps)]
         pub fn collaboration_steps(&self, text: &str) -> Result<String, JsError> {
@@ -1256,6 +1264,12 @@ pub mod web {
         #[wasm_bindgen(js_name = cancelPreview)]
         pub fn cancel_preview(&mut self) -> bool {
             self.0.cancel_preview()
+        }
+
+        /// Drops the gesture under way: no undo step, the document as before its press.
+        #[wasm_bindgen(js_name = cancelGesture)]
+        pub fn cancel_gesture(&mut self) {
+            self.0.session.cancel_gesture();
         }
 
         /// How many presses in a row the next pointer press completes (a triple click: 3).

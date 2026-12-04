@@ -420,6 +420,16 @@ impl Session {
         Ok(())
     }
 
+    /// Drops the gesture under way: the tool starts again (its press forgotten) and the document
+    /// and selection are as they were before it, with no undo step (a release whose leases were
+    /// lost writes nothing).
+    pub fn cancel_gesture(&mut self) {
+        self.tool = kition_layout_tools::create(self.tool.id());
+        if !self.dialog_preview {
+            self.cancel_interaction();
+        }
+    }
+
     pub fn cancel_interaction(&mut self) {
         self.dialog_preview = false;
         self.dialog_steps.clear();

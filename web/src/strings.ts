@@ -976,9 +976,21 @@ const enUS: Catalog = {
   galleryRemove: 'Remove {label}',
   gradientStops: 'Gradient stops',
   gradientMidpoint: 'Midpoint {index}',
+  leaseHeld: '{name} is editing this object',
+  leaseHeldSomeone: 'Another editor is editing this object',
+  leaseUnreachable: 'The other editors cannot be reached: this change was not made. Try again when the connection is back.',
+  leaseReadOnly: 'You can view this document but not edit it.',
+  leasePlanFailed: 'This change could not be coordinated with the other editors, so it was not made.',
+  frameRemoved: 'The text frame was removed by another editor.',
 }
 
 const zhCN: Catalog = {
+  leaseHeld: '{name} 正在编辑这个对象',
+  leaseHeldSomeone: '另一位编辑者正在编辑这个对象',
+  leaseUnreachable: '连不上其他编辑者：这次修改没有进行。连接恢复后再试。',
+  leaseReadOnly: '你可以查看这份文档，但不能编辑。',
+  leasePlanFailed: '这次修改无法和其他编辑者协调，所以没有进行。',
+  frameRemoved: '文本框已被另一位编辑者删除。',
   askAgent: '询问智能体',
   summary: '{pages} 页',
   summaryOne: '{pages} 页',

@@ -1,6 +1,31 @@
+/**
+ * Leases around Layout's edits in live editing (Kit UI protocol 7b), for a host that coordinates
+ * them (One's `page` lock class).
+ *
+ * - A command, a script and a dialog's preview take the leases the engine plans for them by a trial
+ *   run (`collaborationScopes`, `bindings/wasm/src/live.rs`). When the plan cannot be made, the edit
+ *   is refused with a notice, never run unleased (L4).
+ * - A press of the selection tools takes the items it hits; a press of a frame, shape, line or pencil
+ *   tool, or of the type tool on empty canvas, takes the order of the spread it lands on (L5): the
+ *   new item joins that order. Arrow keys and Delete take the selected items.
+ * - A dialog, a style's rename field and a guide drag hold their subject's leases while open.
+ * - Before an edit that was leased earlier writes (a press's release, a dialog's OK or its preview
+ *   kept, a lease another edit of this page still holds), every lease is reconfirmed
+ *   (`kitLeases().reconfirm`): one that expired while the connection was down and is held by someone
+ *   else now, or a host that cannot be reached, drops the edit and tells the person (L2).
+ */
 import { useEffect, useRef, useState } from 'react'
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type KitPresence } from '@kition/sdk/editor'
+import {
+  createKitStrings,
+  kitLeases,
+  withObjectLease,
+  type HostConnection,
+  type KitEngine,
+  type KitPresence,
+  type LeaseOutcome,
+} from '@kition/sdk/editor'
 import { KitRpcError } from '@kition/sdk/protocol'
+import { CATALOGS } from './strings'
 
 export type Bounds = [number, number, number, number]
 export type Row = {
@@ -62,7 +87,12 @@ function itemScopes(scene: Scene, rows: Row[], structural = false): Scope[] {
 }
 
 const values = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v])
-function commandScopes(s: Scene, c: string, p: Params, agent?: Agent): Scope[] {
+/**
+ * What a dialog, a rename field or a guide drag holds while it is open, before its command runs
+ * (the command itself takes what its trial run plans): the definitions, pages, layers, guides or
+ * items its parameters name, else the selected items.
+ */
+function subjectScopes(s: Scene, c: string, p: Params, agent?: Agent): Scope[] {
   const rows = s.rows
   const by = (kind: string) => rows.filter((r) => r.kind === kind)
   const saved = agent?.state.state ? JSON.parse(agent.state.state) : null
@@ -128,7 +158,6 @@ function commandScopes(s: Scene, c: string, p: Params, agent?: Agent): Scope[] {
     const kind = c.startsWith('swatch.') ? 'swatch' : c.split('.')[1]
     return itemScopes(s, find(kind, [...values(p.name), ...values(p.names), ...values(p.swatch), ...values(p.swatches)]))
   }
-  if (['edit.duplicate', 'edit.paste', 'edit.pasteInPlace', 'edit.stepAndRepeat', 'place.load', 'line.add'].includes(c)) return []
   if (c === 'file.place') return p.frame == null ? [] : itemScopes(s, items)
   if (/^frame\.(add|grid)$/.test(c)) return spread ? [order(spread.id)] : []
   if (/^frame\.(thread|unthread)$/.test(c))
@@ -173,32 +202,56 @@ function latch() {
   })
   return { promise, resolve }
 }
+type Refusal = Extract<LeaseOutcome, { granted: false }>
 type Held = { release: () => void; finished: Promise<void>; ready: Promise<void>; users: number }
-type Release = () => Promise<void>
+/** Gives back what an edit took; `confirm` first asks whether this session still holds it all (L2). */
+export type Release = (() => Promise<void>) & { confirm: () => Promise<Refusal | null> }
+
+/** The person's words for a refusal: who holds it, or that the other editors cannot be reached. */
+function refusalTitle(host: HostConnection, refusal: Refusal) {
+  const t = createKitStrings(CATALOGS, host.init.locale)
+  if (refusal.reason === 'unavailable') return t('leaseUnreachable')
+  if (refusal.reason === 'read-only') return t('leaseReadOnly')
+  return refusal.holder ? t('leaseHeld', { name: refusal.holder.name }) : t('leaseHeldSomeone')
+}
+
+/** The error an edit refused for `refusal` rejects with (the host told the person already). */
+function refused(host: HostConnection, refusal: Refusal) {
+  return new KitRpcError(-32000, refusalTitle(host, refusal), { reason: refusal.reason, holder: refusal.holder })
+}
+
+/** Tells the person why an edit leased earlier was not written (`withObjectLease` tells a first refusal). */
+function tellRefusal(host: HostConnection, refusal: Refusal) {
+  const title = refusalTitle(host, refusal)
+  const color = refusal.holder?.color
+  host.notify(refusal.reason === 'held' ? { level: 'info', title, ...(color ? { color } : {}) } : { level: 'warning', title })
+}
 
 // withObjectLease owns the whole callback. A gesture and a panel sharing a local grant
 // keep it alive until the last operation ends. On partial acquisition, release in reverse.
 function reservations(host: HostConnection, doc: KitEngine) {
   const held = new Map<string, Held>()
+  const leases = kitLeases(host)
   let closed = false
-  async function take(s: Scope, scene?: Scene): Promise<Release> {
+  async function take(s: Scope, scene?: Scene): Promise<() => Promise<void>> {
     const key = JSON.stringify(s)
     let grant = held.get(key)
-    if (!grant) {
+    if (grant) {
+      // Another edit of this page holds it: it may have expired meanwhile (L2).
+      const outcome = await leases.reconfirm(key)
+      if (!outcome.granted) {
+        tellRefusal(host, outcome)
+        throw refused(host, outcome)
+      }
+    } else {
       const entered = latch(),
         done = latch()
-      const conflict = kitLeases(host)
-        .list()
-        .find((l) => !l.holder.self && intersects(l.scope, s, scene))
+      const conflict = leases.list().find((l) => !l.holder.self && intersects(l.scope, s, scene))
       const finished = withObjectLease(host, conflict?.scope ?? key, async () => {
         entered.resolve()
         await done.promise
       }).then((outcome) => {
-        if (!outcome.granted)
-          throw new KitRpcError(-32000, (outcome.holder?.name ?? 'Another editor') + ' is editing this object', {
-            reason: outcome.reason,
-            holder: outcome.holder,
-          })
+        if (!outcome.granted) throw refused(host, outcome)
       })
       grant = { ready: Promise.race([entered.promise, finished]), finished, release: done.resolve, users: 0 }
       held.set(key, grant)
@@ -220,21 +273,32 @@ function reservations(host: HostConnection, doc: KitEngine) {
     }
   }
   async function acquire(scopes: Scope[]): Promise<Release> {
-    const releases: Release[] = []
-    const release = async () => {
-      for (const drop of releases.splice(0).reverse()) await drop()
-    }
+    const releases: (() => Promise<void>)[] = []
+    const keys = [...new Set(scopes.map((s) => JSON.stringify(s)))]
+    const release = Object.assign(
+      async () => {
+        for (const drop of releases.splice(0).reverse()) await drop()
+      },
+      {
+        confirm: async () => {
+          // Someone else holding one of them refuses it before anything is asked again.
+          for (const key of keys) {
+            const other = leases.heldByOther(key)
+            if (other) return { granted: false as const, reason: 'held' as const, holder: other.holder }
+          }
+          for (const key of keys) {
+            const outcome = await leases.reconfirm(key)
+            if (!outcome.granted) return outcome
+          }
+          return null
+        },
+      },
+    )
     try {
-      const scene =
-        scopes.length &&
-        kitLeases(host)
-          .list()
-          .some((l) => !l.holder.self)
-          ? await sceneOf(doc)
-          : undefined
-      for (const s of new Map(scopes.map((s) => [JSON.stringify(s), s])).values()) {
+      const scene = keys.length && leases.list().some((l) => !l.holder.self) ? await sceneOf(doc) : undefined
+      for (const key of keys) {
         if (closed) throw new Error('Document closed')
-        releases.push(await take(s, scene))
+        releases.push(await take(JSON.parse(key), scene))
       }
       if (closed) throw new Error('Document closed')
       return release
@@ -252,11 +316,12 @@ function reservations(host: HostConnection, doc: KitEngine) {
   }
 }
 
+const nothing: Release = Object.assign(async () => {}, { confirm: async () => null })
 const editors = new WeakMap<KitEngine, (command: string, params: Params) => Promise<Release>>()
 
 /** A canvas gesture may finish or be cancelled while its host requests are in flight. */
 export function beginLayoutEdit(doc: KitEngine | null, command: string, params: Params): Promise<Release> {
-  return (doc && editors.get(doc)?.(command, params)) || Promise.resolve(async () => {})
+  return (doc && editors.get(doc)?.(command, params)) || Promise.resolve(nothing)
 }
 
 /** A property edit holds the same grants as its previews and final command until the field closes. */
@@ -295,6 +360,9 @@ export function useEditLease(doc: KitEngine | null, command: string, params: Par
   return !key || key === granted
 }
 
+/** Tools whose press makes a new item on the spread it lands on (L5). */
+const MAKERS = /^(rectangleFrame|ellipseFrame|polygonFrame|rectangle|ellipse|polygon|line|pencil)$/
+
 export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
   useEffect(() => {
     if (!doc || !host.init.capabilities.includes('live-editing')) return
@@ -303,7 +371,7 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
       const wasEditing = (doc.info.inspected.selection as { text?: unknown } | undefined)?.text
       const damage = await liveUpdate(request)
       if (request.method === 'liveReceive' && wasEditing && !(doc.info.inspected.selection as { text?: unknown } | undefined)?.text) {
-        host.notify({ level: 'info', title: 'The text frame was removed by another editor.' })
+        host.notify({ level: 'info', title: createKitStrings(CATALOGS, host.init.locale)('frameRemoved') })
       }
       return damage
     }
@@ -314,40 +382,39 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
   useEffect(() => {
     if (!doc || !host.init.capabilities.includes('lease') || host.readOnly) return
     const pool = reservations(host, doc)
+    const t = createKitStrings(CATALOGS, host.init.locale)
     const readCommands = doc
       .commands()
       .then((commands) => new Set(commands.filter((command) => command.mutates === false).map((command) => command.id)))
     const execute = doc.execute.bind(doc),
       tool = doc.tool.bind(doc),
       invoke = doc.invoke.bind(doc)
-    async function plan(scene: Scene, c: string, p: Params, agent?: Agent): Promise<Scope[]> {
-      if ((await readCommands).has(c)) return []
-      if (c !== 'script.run') return commandScopes(scene, c, p, agent)
-      const steps: [string, Params][] = JSON.parse(await invoke<string>('collaborationSteps', String(p.text ?? '')))
-      const scopes: Scope[] = []
-      let current = scene
-      for (const [command, params] of steps) {
-        scopes.push(...(await plan(current, command, params, agent)))
-        if (command === 'select.set' && Array.isArray(params.ids)) {
-          const ids = params.ids
-          current = {
-            ...current,
-            presence: {
-              selection: current.rows.filter((r) => r.kind === 'item' && (ids.includes(r.local) || ids.includes(r.id))).map((r) => r.id),
-            },
-          }
-        }
+    /** What the engine's trial run plans (L4: an error when it cannot plan, never an unleased edit). */
+    async function plan(request: Params, agent?: Agent): Promise<Scope[]> {
+      const state = agent?.state.state
+      const on = agent?.set?.on
+      let scopes: string[]
+      try {
+        scopes = JSON.parse(
+          await invoke<string>('collaborationScopes', JSON.stringify({ ...request, ...(state ? { state } : {}), ...(on?.length ? { on } : {}) })),
+        )
+      } catch (error) {
+        const title = t('leasePlanFailed')
+        host.notify({ level: 'warning', title })
+        throw new KitRpcError(-32000, title, { reason: 'plan', cause: String(error) })
       }
-      return scopes
+      return scopes.map((scope) => JSON.parse(scope) as Scope)
     }
-    const scopes = async (c: string, p: Params, agent?: Agent) => plan(await sceneOf(doc), c, p, agent)
-    editors.set(doc, async (c, p) => pool.acquire(await scopes(c, p)))
+    editors.set(doc, async (c, p) => {
+      const scopes = [...(await plan({ command: c, params: p })), ...subjectScopes(await sceneOf(doc), c, p)]
+      return pool.acquire(scopes)
+    })
     let gesture: Release | undefined,
       preview: Release | undefined,
-      refused = false
+      refusedPress = false
     doc.execute = async (c, p = {}, origin, agent) => {
       if ((await readCommands).has(c)) return execute(c, p, origin, agent)
-      const drop = await pool.acquire(await scopes(c, p, agent))
+      const drop = await pool.acquire(await plan({ command: c, params: p }, agent))
       try {
         return await execute(c, p, origin, agent)
       } finally {
@@ -357,8 +424,7 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
     doc.invoke = async <T>(name: string, ...args: unknown[]) => {
       if (['runSteps', 'previewSteps', 'previewCommand'].includes(name)) {
         const steps: [string, Params][] = name === 'previewCommand' ? [[String(args[0]), JSON.parse(String(args[1]))]] : JSON.parse(String(args[1]))
-        const scene = await sceneOf(doc)
-        const drop = await pool.acquire((await Promise.all(steps.map(([c, p]) => plan(scene, c, p)))).flat())
+        const drop = await pool.acquire(await plan({ steps }))
         try {
           const result = await invoke<T>(name, ...args)
           if (name !== 'runSteps') {
@@ -368,6 +434,17 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
           return result
         } finally {
           if (drop !== preview) await drop()
+        }
+      }
+      if (name === 'commitPreview' && preview) {
+        // The preview's leases were taken when it was shown; keeping it writes (L2).
+        const lost = await preview.confirm()
+        if (lost) {
+          tellRefusal(host, lost)
+          await invoke('cancelPreview')
+          await preview()
+          preview = undefined
+          throw refused(host, lost)
         }
       }
       try {
@@ -385,7 +462,7 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
       if (event?.action === 'down') {
         await gesture?.()
         gesture = undefined
-        refused = false
+        refusedPress = false
         const scene = await sceneOf(doc)
         const hit = (row: Row) =>
           row.bounds && row.bounds[0] - 4 <= event.x && row.bounds[2] + 4 >= event.x && row.bounds[1] - 4 <= event.y && row.bounds[3] + 4 >= event.y
@@ -393,22 +470,32 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
         const picked = scene.rows.find((r) => r.id === hitId)
         const selected = scene.rows.filter((r) => scene.presence.selection.includes(r.id))
         let targets: Scope[] = []
-        if (/^(rectangleFrame|ellipseFrame|polygonFrame)$/.test(scene.tool) || (['type', 'verticalType'].includes(scene.tool) && !picked)) {
+        if (MAKERS.test(scene.tool) || (['type', 'verticalType'].includes(scene.tool) && !picked)) {
           const spread = scene.rows.find((r) => ['spread', 'parent'].includes(r.kind) && hit(r))
           if (spread) targets = [order(spread.id)]
-        } else if (!['type', 'verticalType', 'hand', 'zoom', 'rectangle', 'ellipse', 'polygon', 'line', 'pencil'].includes(scene.tool)) {
+        } else if (!['type', 'verticalType', 'hand', 'zoom'].includes(scene.tool)) {
           targets = itemScopes(scene, picked && !selected.includes(picked) ? (event.mods?.shift ? [...selected, picked] : [picked]) : selected)
         }
         try {
           gesture = await pool.acquire(targets)
         } catch (error) {
-          refused = true
+          refusedPress = true
           throw error
         }
       }
       const end = event?.action === 'up' || cancel || name === 'selectTool'
       try {
-        if (refused && (event || cancel)) return await tool('toolState', [0, 0, '{}', event?.zoom ?? 1], true)
+        if (refusedPress && (event || cancel)) return await tool('toolState', [0, 0, '{}', event?.zoom ?? 1], true)
+        if (event?.action === 'up' && gesture) {
+          // The release writes: what the press took must still be this session's (L2).
+          const lost = await gesture.confirm()
+          if (lost) {
+            tellRefusal(host, lost)
+            // The engine drops the gesture and its preview; the release never reaches it.
+            await invoke('cancelGesture')
+            return await tool('toolState', [event.x, event.y, '{}', event.zoom ?? 1], true)
+          }
+        }
         if (!gesture && name === 'toolKey' && /^(Arrow|Delete$|Backspace$)/.test(String(args[0]))) {
           const scene = await sceneOf(doc)
           if (!scene.presence.caret) {
@@ -429,7 +516,7 @@ export function useLayoutLeases(doc: KitEngine | null, host: HostConnection) {
         return await tool(name, args, settled, quiet)
       } finally {
         if (end) {
-          refused = false
+          refusedPress = false
           await gesture?.()
           gesture = undefined
         }

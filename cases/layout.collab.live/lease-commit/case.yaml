@@ -1,0 +1,27 @@
+format: 1
+id: layout.collab.live/lease-commit
+feature: layout.collab.live
+intent: >-
+  A drag takes its frame's lease at the press and reconfirms it before the release writes. When
+  the lease expired mid-drag and another editor holds the frame now, the drag is dropped, nothing
+  is written (the frame and the replica version stay) and the person is told who holds it in the
+  holder's colour; when the lease is still held, the same drag moves the frame.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/live-editing.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/live-editing.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/live-editing.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+tags: [browser]
+timeout_s: 60
+since: "2026-12-03"

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Live editing: the leases an edit takes are planned by running it on a copy of the document
+  (`collaborationScopes`), so table structure, story options, conditions, text variables,
+  cross-reference formats, hyperlinks and the document's settings are coordinated too. Every
+  frame, shape, line and pencil tool takes the order of the spread it draws on. A drag's release, a
+  dialog's OK and a kept preview first reconfirm their leases; a lease lost meanwhile drops the
+  edit and tells the person. An edit whose leases cannot be planned is refused, and a host that
+  cannot be reached is named as such.
 - The frame follows the redesign: an edit saves itself (the top bar says Saved); every tool on the
   rail and in its flyouts has its own icon (Selection and Direct Selection, Pen and Pencil, the
   frame tools and the shape tools no longer look alike); every menu row has an icon, and a menu's
