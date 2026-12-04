@@ -1,5 +1,9 @@
 {
  "edit.copy": { "setup": [["edit.selectAll", {}]] },
+ "select.container": { "setup": [["edit.selectAll", {}]] },
+ "select.content": { "setup": [["edit.selectAll", {}]] },
+ "select.nextInGroup": { "setup": [["edit.selectAll", {}]] },
+ "select.previousInGroup": { "setup": [["edit.selectAll", {}]] },
  "layer.selectItems": { "params": { "id": 1 } },
  "file.recovery.list": {
   "params": {

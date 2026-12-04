@@ -110,13 +110,16 @@ function SpreadThumb({ spread, box }: { spread: Spread; box: number }) {
   const scale = Math.min(box / Math.max(1, width), box / Math.max(1, height))
   const w = Math.max(1, Math.round(width * scale))
   const h = Math.max(1, Math.round(height * scale))
+  // Drawn at a scale whose whole pixels stay on the spread: a rounded-up edge would reach past
+  // the page into its shadow on the canvas color, and the thumbnail would follow the theme.
+  const fit = Math.max(w / Math.max(1, width), h / Math.max(1, height)) * (1 + 1e-9)
   const wanted = `${change.revision}:${spread.area.x0}:${spread.area.y0}:${w}:${h}`
   useEffect(() => thumbQueue.changed(), [change.revision])
   useEffect(() => {
     if (!doc || !canvas || !shown || drawn === wanted) return undefined
     let stale = false
     thumbQueue.add(async () => {
-      const rgba = await doc.render(spread.area.x0, spread.area.y0, scale, w, h).catch(() => null)
+      const rgba = await doc.render(spread.area.x0, spread.area.y0, fit, w, h).catch(() => null)
       if (stale || !rgba) return
       canvas.width = w
       canvas.height = h
@@ -126,7 +129,7 @@ function SpreadThumb({ spread, box }: { spread: Spread; box: number }) {
     return () => {
       stale = true
     }
-  }, [canvas, doc, drawn, h, scale, shown, spread.area.x0, spread.area.y0, w, wanted])
+  }, [canvas, doc, drawn, fit, h, shown, spread.area.x0, spread.area.y0, w, wanted])
   return <canvas ref={setCanvas} width={w} height={h} className="layout-thumb" data-drawn={drawn ?? undefined} />
 }
 

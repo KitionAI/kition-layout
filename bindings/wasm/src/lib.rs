@@ -834,9 +834,10 @@ impl KitDocument for LayoutDocument {
             print.mutates = false;
         }
         addresses::declare(&mut commands);
-        // Journaled for editor-state dependencies, but neither command changes the document.
+        // Journaled for editor-state dependencies, but none of these changes the document: Copy and
+        // the selection commands (a viewer selects too; the selection is the person's, not the file's).
         for command in &mut commands {
-            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") {
+            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") || command.id.starts_with("select.") {
                 command.mutates = false;
             }
         }

@@ -4,6 +4,9 @@ import { createKitStrings, getAsset, hostKeepsAssets, putAsset, type HostConnect
 import { feedEngine, keepHeld, keepPlaced, PlacedFilesUnavailable, type AssetEngine, type AssetStore } from './assets'
 import { CATALOGS } from './strings'
 
+/** How long the document rests after a change before the asset hand-over asks the engine. */
+const SYNC_REST_MS = 250
+
 export function useLayoutAssets(doc: KitEngine | null, host: HostConnection, revision: number, canvas: RefObject<KitCanvasHandle | null>) {
   const store = useMemo<AssetStore>(
     () => ({
@@ -42,21 +45,49 @@ export function useLayoutAssets(doc: KitEngine | null, host: HostConnection, rev
       doc.execute = execute
     }
   }, [doc, host, store])
-  // After every change (a placed file, a paste, an IDML import, a collaborator's change, an undo):
+  // Whether a pointer button is held in the editor: the hand-over waits for its release.
+  const pointerHeld = useRef(false)
+  useEffect(() => {
+    const down = () => {
+      pointerHeld.current = true
+    }
+    const up = () => {
+      pointerHeld.current = false
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+    }
+  }, [])
+  // After a change (a placed file, a paste, an IDML import, a collaborator's change, an undo):
   // what the engine placed itself goes to the host's store, and what it lacks comes from there.
+  // Once the document rests and no button is held: typing and a drag's previews move the revision
+  // on every key and frame, and their pictures come first, with nothing else asked of the engine.
   useEffect(() => {
     if (!doc || !engine) return
     let open = true
-    void (async () => {
+    let rest: number | undefined
+    const sync = async () => {
       if (!host.readOnly) await keepHeld(store, engine, kept.current).catch(() => 0)
       const took = await feedEngine(store, engine, kept.current).catch(() => false)
       if (took && open) {
         await doc.refreshInfo().catch(() => undefined)
         canvas.current?.retryRender()
       }
-    })()
+    }
+    const later = () => {
+      if (open) rest = window.setTimeout(() => void sync(), SYNC_REST_MS)
+    }
+    if (pointerHeld.current) window.addEventListener('pointerup', later, { once: true, capture: true })
+    else later()
     return () => {
       open = false
+      window.clearTimeout(rest)
+      window.removeEventListener('pointerup', later, { capture: true })
     }
   }, [doc, engine, store, host, revision, canvas])
 }

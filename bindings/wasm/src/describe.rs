@@ -26,7 +26,8 @@ fn table() -> &'static HashMap<String, Entry> {
 }
 
 /// Read commands an agent is offered that answer nothing, and why.
-pub const NO_OUTPUT: &[(&str, &str)] = &[];
+pub const NO_OUTPUT: &[(&str, &str)] =
+    &[("select.set", "changes the selection only; `inspect` reads it"), ("select.toggle", "changes the selection only; `inspect` reads it")];
 
 /// Fills each command's description, output schema, and typed parameters from the table.
 pub fn describe(commands: &mut [KitCommand]) {

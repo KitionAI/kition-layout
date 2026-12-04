@@ -25,8 +25,6 @@ const SECRET: &str = "SECRET-DELETED-BEFORE-THE-FORK";
 /// A 1x1 PNG.
 const PICTURE: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 
-/// A blob the layout does not reference (one an earlier save left, or another program wrote).
-
 fn workspace(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("kition-layout-identity-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

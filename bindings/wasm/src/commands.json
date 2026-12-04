@@ -1132,7 +1132,7 @@
   "output": {
    "oneOf": [
     { "type": "null" },
-    { "type": "object", "properties": { "text": { "type": "string" } } }
+    { "type": "object", "properties": { "text": { "type": "string" } }, "additionalProperties": false }
    ]
   }
  },
@@ -4016,28 +4016,76 @@
   "description": "Runs a command script (lines of command ids with JSON parameters, or a JSON array) as one undo step."
  },
  "select.container": {
-  "description": "Selects the group or frame that holds the selection."
+  "description": "Selects the group or frame that holds the selection.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.content": {
-  "description": "Selects the graphic inside a frame, or the first object in a group."
+  "description": "Selects the graphic inside a frame, or the first object in a group.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.firstAbove": {
-  "description": "Selects the frontmost object on the spread."
+  "description": "Selects the frontmost object on the spread.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.lastBelow": {
-  "description": "Selects the backmost object on the spread."
+  "description": "Selects the backmost object on the spread.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.nextAbove": {
-  "description": "Selects the next object above the selection in the stacking order."
+  "description": "Selects the next object above the selection in the stacking order.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.nextBelow": {
-  "description": "Selects the next object below the selection in the stacking order."
+  "description": "Selects the next object below the selection in the stacking order.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.nextInGroup": {
-  "description": "Selects the next object in the selection's group."
+  "description": "Selects the next object in the selection's group.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.previousInGroup": {
-  "description": "Selects the previous object in the selection's group."
+  "description": "Selects the previous object in the selection's group.",
+  "output": {
+   "oneOf": [
+    { "type": "null" },
+    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+   ]
+  }
  },
  "select.set": {
   "description": "Selects objects by id, adding to the selection or selecting their content when asked.",

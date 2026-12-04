@@ -59,7 +59,11 @@ function usePreview(key: string, params: Record<string, unknown> | null, showDra
     }
     const cancel = async () => {
       showing = null
-      if (await doc.invoke<boolean>('cancelPreview')) await settle()
+      if (!(await doc.invoke<boolean>('cancelPreview'))) return
+      await settle()
+      // The panels (and a dialog opened next) follow the document taken back, as after a kept
+      // preview: `refreshInfo` tells the editor nothing.
+      await latest.current.told()
     }
     const show = async () => {
       if (ending) {

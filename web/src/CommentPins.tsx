@@ -44,7 +44,11 @@ export function selectionAnchor(scene: Scene, view: KitCanvasView | null, label:
 export function CommentPins({ doc, view, revision }: { doc: KitEngine; view: KitCanvasView | null; revision: number }) {
   const comments = useFrameComments()
   const [scene, setScene] = useState<Scene | null>(null)
+  // The scene is read only while a thread shows: without one, a change (a typed key) asks the
+  // engine nothing for pins.
+  const pinned = Boolean(comments?.threads.some((thread) => !thread.resolved))
   useEffect(() => {
+    if (!pinned) return undefined
     let active = true
     void sceneOf(doc)
       .then((next) => {
@@ -54,7 +58,7 @@ export function CommentPins({ doc, view, revision }: { doc: KitEngine; view: Kit
     return () => {
       active = false
     }
-  }, [doc, revision])
+  }, [doc, revision, pinned])
   if (!comments || !view || !scene || !comments.threads.length) return null
   const taken = new Map<string, number>()
   const pins = comments.threads.flatMap((thread) => {
