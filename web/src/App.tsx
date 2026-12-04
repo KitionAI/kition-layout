@@ -23,6 +23,7 @@ import {
   type RasterView,
   toast,
 } from '@kition/sdk/editor'
+import { LayoutTemplateIcon } from '@kition/tessera/icons/react'
 import kitManifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { Collaboration } from './Collaboration'
@@ -439,7 +440,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         return [{ id: 'File', label: phrase('File'), view: true, menu: { rows: [saveRow] } } as FrameTab, ...viewing]
       }
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
-      // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
+      // New from Template… first (Layout's Templates dialog, below), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes through the host.
       const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
       const own: FileMenuRow[] = [
@@ -448,14 +449,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         ...(otherFormat(host.init.document.path) ? [{ label: t('saveAsLayout'), command: FILE_SAVE_AS_LAYOUT }] : []),
         ...catalogFile.filter((row) => row.command !== '---' && row.command !== 'kit:file.place').map((row) => ({ label: phrase(row.label), command: row.command, shortcut: row.shortcut ?? null })),
       ]
-      const file = fileTab(editor, { own, onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
-      // New from Template… is CM-S1's first group: Layout's Templates dialog stands for it (the engine has no file.newFromTemplate).
-      const shared = file.menu?.rows ?? []
-      const rows = [{ path: ['File'], label: t('templatesMenu'), command: FILE_TEMPLATES, shortcut: null }, { path: ['File'], label: '---', command: '---', shortcut: null }, ...shared].filter((row, index, all) => row.command !== '---' || (index > 0 && all[index - 1].command !== '---' && index < all.length - 1))
+      // New from Template… is CM-S1's first group: Layout's Templates dialog stands for it (the engine
+      // has no file.newFromTemplate), as the row the frame draws at the top of File, above New and Open.
+      const templates = { label: t('templatesMenu'), icon: LayoutTemplateIcon, onSelect: () => runKit(FILE_TEMPLATES), testId: 'layout-control-file.templates' }
+      const file = fileTab(editor, { own, before: [templates], onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
       return [
         // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
         { id: 'home', label: t('homeTab'), ribbon: <HomeTab onDialog={showDialog} onCommand={invoke} onList={(kind) => void lists.current(kind)} /> },
-        ...menus.map((tab) => (tab.id === 'File' ? { ...file, menu: { ...file.menu!, rows } } : tab)),
+        ...menus.map((tab) => (tab.id === 'File' ? file : tab)),
       ]
     },
     // The handlers read `dialogs` when they run.
