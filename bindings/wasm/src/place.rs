@@ -291,7 +291,7 @@ impl LayoutDocument {
         } else if command == "linkedFile.unembed" {
             // Whether the graphic is linked already, and its bytes (kept in the file).
             if let Some(asset) = params.get("asset") {
-                under.premises.push(Premise::on(asset.clone()).fields(["link", "blob"]).positions(Vec::<String>::new()));
+                under.premises.push(Premise::on(asset.clone()).fields(["link", "ref"]).positions(Vec::<String>::new()));
             }
         } else if command == "layer.move" {
             if let Some(id) = params.get("id") {

@@ -1459,6 +1459,7 @@ mod tests {
         d.assets.insert(
             aid,
             Arc::new(kition_layout_doc::Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name: "red.png".into(),

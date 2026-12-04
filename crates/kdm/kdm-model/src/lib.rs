@@ -13,7 +13,7 @@
 //!   spread, a group, an ungroup and a reorder are each one tree move. Coupled values sit in one
 //!   `json` register each ([`COUPLED_VALUES`]);
 //! - spreads and parent spreads, pages, guides, layers, stories, the five style families,
-//!   swatches, assets (bytes as blobs), sections, hyperlinks, data merge placeholders, conditions,
+//!   swatches, assets (references to the host's bytes, `kition-asset:<sha256>`, [`assets`]), sections, hyperlinks, data merge placeholders, conditions,
 //!   text variables and cross-reference formats are objects in lists of the `Layout`;
 //! - a story's text is one `text` field with rich-text marks ([`marks`]): 61 character marks, the
 //!   paragraph style and 13 grouped paragraph marks on each paragraph's terminating `\n`,
@@ -42,6 +42,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod assets;
 mod cells;
 pub mod compare;
 mod fields;
@@ -242,12 +243,12 @@ impl KitModel for LayoutModel {
     }
 
     /// `.idml` when `name` says so, otherwise a `.klayout` file holding `replica`'s content (no
-    /// history, rule M16b) and the blobs its assets reference.
-    fn export(&self, replica: &Replica, name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    /// history, rule M16b); placed files are references, never bytes.
+    fn export(&self, replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         if name.to_ascii_lowercase().ends_with(".idml") {
             return Ok(kition_layout_idml::export_idml(&self.document));
         }
-        file::export_file(replica, blobs)
+        file::export_file(replica)
     }
 }
 

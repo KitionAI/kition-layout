@@ -21,7 +21,7 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L3 | `idml` | IDML import and export (designmap, spreads, parents, stories, styles, graphics, preferences; CJK and Arabic attributes) |
 | L3 | `epub` | EPUB 3 reflowable and fixed-layout export |
 | L3 | `textimport` | Word (.docx), RTF, Excel (.xlsx), Tagged Text import; text export |
-| L3 | `format` | the `.klayout` container (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4); `blobs/` the state references; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
+| L3 | `format` | the `.klayout` container (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4), placed files as `kition-asset:<sha256>` references and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
 | L4 | `tools` | tool state machines: pointer events and modifiers to commands and overlays; snapping and smart guides |
 | L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a replica, the replica session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored replica, which keeps the history |
 | L5 | `engine` | `Session`: documents and their replicas (undo is the replica's, `replica.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
@@ -66,7 +66,7 @@ code points in the text. Threading is the story's ordered frame list.
 
 ### Ordered co-editing
 
-The editor negotiates `live-editing` when it opens a replica under a host offering ordered editing. The host starts each writer at the checkpoint sequence. It receives a nonempty export against the agreed head, acknowledges the exact bytes to the author and sends the accepted batch and blobs to each peer in sequence. A late joiner starts from the saved file, replica snapshot and blobs at the same sequence. An empty export has zero bytes. Layout runs its model repair inside a rebased local transaction, including the engine numbers of independently created objects.
+The editor negotiates `live-editing` when it opens a replica under a host offering ordered editing. The host starts each writer at the checkpoint sequence. It receives a nonempty export against the agreed head, acknowledges the exact bytes to the author and sends the accepted batch to each peer in sequence; a batch carries no placed file's bytes (its blob bundle is empty). A late joiner starts from the saved file and replica snapshot at the same sequence. An empty export has zero bytes. Layout runs its model repair inside a rebased local transaction, including the engine numbers of independently created objects.
 
 The manifest declares the `page` and `object` lease classes. The scope is a JSON string. In the table, **object(C, I)** means `{"type":"object","page":"C","id":"I"}`, **container(C)** means `{"type":"page","page":"C"}`, and **order(C)** means `{"type":"page","page":"order:C"}`. IDs come from the replica. Page indexes, style names and local engine numbers resolve to those IDs before the request.
 
@@ -123,6 +123,19 @@ version, actor or origin). `LayoutSession::snapshot()` (the state with its versi
 written into a file: it is for the host's history store and new replicas. Anything that needs
 earlier versions (premises, a fork at a version) reads them from the live replica's change log,
 never from a file.
+
+Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` stores
+`ref: "kition-asset:<sha256>"` with the properties of the reference (`mime`, `size`, `name`,
+`pixels`, `page`, a workspace-relative `link`); the host keeps the bytes (`asset.put`, `asset.get`).
+No `.klayout` file, change, replica or blob bundle holds them, and a file with a `blobs/` entry is
+refused as damaged. The engine draws, exports and checks placed files from their bytes: the editor
+keeps what the engine places in the host's store and hands the engine the bytes of each reference
+it lacks (`wantedAssets`, `addAsset`; `web/src/assets.ts`), which is not an edit. A host without the
+asset store takes no placed file. The headless kit reads the bytes it is handed only; reading them
+from the host (`asset.get` through `kition-headless`) comes with the next SDK. The engine's own
+snapshot (clipboard, snippets, object libraries, recovery, packages) still carries bytes; in a
+host's session it is never written to the workspace (writes there are refused, and the editor
+hides the library and snippet commands).
 
 ## Agent control
 

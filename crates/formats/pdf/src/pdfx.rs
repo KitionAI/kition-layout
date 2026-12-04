@@ -468,7 +468,7 @@ mod tests {
         let asset = AssetId(d.alloc());
         let mime = kition_layout_images::mime(&data).into();
         let pixels = kition_layout_images::pixel_size(&data);
-        d.assets.insert(asset, Arc::new(Asset { id: asset, name: name.into(), mime, link: None, data: data.into(), pixels, page: 0 }));
+        d.assets.insert(asset, Arc::new(Asset { stored: None, id: asset, name: name.into(), mime, link: None, data: data.into(), pixels, page: 0 }));
         let lid = d.default_layer();
         let id = ItemId(d.alloc());
         let r = Rect::new(at.0, at.1, at.0 + 100.0, at.1 + 50.0);

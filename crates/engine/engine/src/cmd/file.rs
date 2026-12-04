@@ -174,6 +174,7 @@ fn file_open(s: &mut Session, p: &Value) -> Result<Value> {
         } else {
             DocState::new(from_bytes(&bytes)?, Some(path.to_string()))
         };
+        feed_linked_assets(&mut st, std::path::Path::new(path).parent());
         let mut d = (*st.doc).clone();
         super::interchange::resolve_packaged_links(&mut d, std::path::Path::new(path).parent());
         super::datamerge::resolve_sources_on_open(&mut d, Some(std::path::Path::new(path)));
@@ -190,6 +191,31 @@ fn file_open(s: &mut Session, p: &Value) -> Result<Value> {
     {
         let _ = (s, path);
         Err(EngineError::Other("use file.openBytes on the web".into()))
+    }
+}
+
+/// Outside a host (the engine's own tools): a placed file whose bytes the file does not hold (they
+/// are a host's asset) is read from its link (a package's `Links/` copy) when the bytes there hash
+/// to its reference. In a host the editor hands the engine the bytes the host keeps.
+#[cfg(not(target_arch = "wasm32"))]
+fn feed_linked_assets(st: &mut DocState, dir: Option<&std::path::Path>) {
+    if crate::disk::hosted() {
+        return;
+    }
+    let mut probe = (*st.doc).clone();
+    super::interchange::resolve_packaged_links(&mut probe, dir);
+    let mut found = kition_layout_kdm::kition_kit::session::MemoryBlobs::default();
+    for (id, asset) in &st.doc.assets {
+        let Some(stored) = asset.stored.as_ref().filter(|_| asset.data.is_empty()) else { continue };
+        let Some(link) = probe.assets.get(id).and_then(|a| a.link.clone()) else { continue };
+        if let Ok(bytes) = crate::disk::read(&link)
+            && kition_layout_kdm::kition_kit::session::sha256_hex(&bytes) == stored.hash
+        {
+            found.0.insert(stored.hash.clone(), Arc::from(bytes.as_slice()));
+        }
+    }
+    if !found.0.is_empty() {
+        let _ = st.add_asset_bytes(&found);
     }
 }
 
@@ -383,7 +409,8 @@ fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit(|d, sel| {
         let aid = AssetId(d.alloc());
         let mime = kition_layout_render::image_mime(&bytes).to_string();
-        d.assets.insert(aid, Arc::new(Asset { page: pdf_page, id: aid, name, mime, link, data: Arc::new(bytes), pixels: Some((pw, ph)) }));
+        d.assets
+            .insert(aid, Arc::new(Asset { stored: None, page: pdf_page, id: aid, name, mime, link, data: Arc::new(bytes), pixels: Some((pw, ph)) }));
         // The width the whole page (or image) gets; the height follows the proportions.
         let w = match want_w {
             Some(w) => w,
@@ -555,7 +582,16 @@ fn place_load(s: &mut Session, p: &Value) -> Result<Value> {
         let mime = kition_layout_render::image_mime(&bytes).to_string();
         d.assets.insert(
             aid,
-            Arc::new(Asset { page: 0, id: aid, name: name.clone(), mime, link: link.clone(), data: Arc::new(bytes), pixels: Some((pw, ph)) }),
+            Arc::new(Asset {
+                stored: None,
+                page: 0,
+                id: aid,
+                name: name.clone(),
+                mime,
+                link: link.clone(),
+                data: Arc::new(bytes),
+                pixels: Some((pw, ph)),
+            }),
         );
         Ok(aid)
     })?;

@@ -638,13 +638,21 @@ features:
     cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-replica]
     since: "2026-11-20"
   - id: layout.file.content-only
-    title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) and the blobs the state references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
+    title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with placed files as references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
     dimension: [platform, data-safety]
     priority: P0
     status: has
     paths: [crates/formats/format/src/container.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/headless/tests/content_file.rs, crates/kdm/kdm-model/tests/samples.rs]
     cases: [layout.file.content-only/no-history, layout.file.content-only/reopen-and-converge]
     since: "2026-11-23"
+  - id: layout.file.asset-references
+    title: "Placed files (images, PDF, PSD, TIFF, EPS) are kition-asset references the host keeps: no bytes in a .klayout file, a change or a replica; the editor puts and gets them and hands the engine the bytes it lacks; a host without the asset store takes no placed file"
+    dimension: [platform, data-safety]
+    priority: P0
+    status: has
+    paths: [crates/kdm/kdm-model/src/assets.rs, crates/kdm/kdm-model/src/fields.rs, crates/formats/format/src/container.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/useAssets.ts]
+    cases: [layout.file.asset-references/references-not-bytes, layout.file.asset-references/editor-store]
+    since: "2026-12-03"
   - id: layout.editor.host-theme
     title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"
     dimension: [platform]

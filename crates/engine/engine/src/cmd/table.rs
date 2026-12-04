@@ -1540,6 +1540,7 @@ fn place_graphic(s: &mut Session, p: &Value) -> Result<Value> {
         d.assets.insert(
             aid,
             std::sync::Arc::new(kition_layout_doc::Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name,

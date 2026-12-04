@@ -61,7 +61,8 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     assert_eq!(graphics(&before).len(), 1, "{before}");
 
     let exported = kit.model("model.export", json!({ "documentId": file })).unwrap();
-    assert!(exported["blobs"].is_string(), "the image travels with the changes: {exported}");
+    // Y2: the image travels as its kition-asset reference; the changes carry no bytes.
+    assert!(exported["blobs"].as_str().is_none_or(str::is_empty), "the changes carry no image bytes: {exported}");
     let opened = kit
         .model("model.open", json!({ "name": "Poster.klayout", "snapshot": exported["changes"], "blobs": exported["blobs"] }))
         .unwrap_or_else(|error| panic!("model.open: {}", error.message));

@@ -832,6 +832,7 @@ mod tests {
         d.assets.insert(
             aid,
             Arc::new(Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name: "Cover & Notes".into(),

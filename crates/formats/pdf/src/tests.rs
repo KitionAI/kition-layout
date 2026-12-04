@@ -217,6 +217,7 @@ fn place(d: &mut Document, data: Vec<u8>, px: (u32, u32)) {
     d.assets.insert(
         asset,
         std::sync::Arc::new(kition_layout_doc::Asset {
+            stored: None,
             id: asset,
             name: "scan.tif".into(),
             mime,

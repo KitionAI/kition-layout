@@ -102,6 +102,7 @@ pub fn rich() -> Document {
     d.assets.insert(
         asset,
         Arc::new(kition_layout_doc::Asset {
+            stored: None,
             id: asset,
             name: "dot.png".into(),
             mime: "image/png".into(),

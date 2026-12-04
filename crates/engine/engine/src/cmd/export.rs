@@ -239,6 +239,7 @@ fn flatten(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cache
         out.assets.insert(
             aid,
             std::sync::Arc::new(Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name: format!("flattened-{}.png", aid.0),
@@ -408,6 +409,7 @@ fn rasterize_where(
         out.assets.insert(
             aid,
             std::sync::Arc::new(Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name: format!("effects-{}.png", id.0),
@@ -461,6 +463,7 @@ fn rasterize_layered(d: &kition_layout_doc::Document) -> (Option<kition_layout_d
         out.assets.insert(
             aid,
             std::sync::Arc::new(kition_layout_doc::Asset {
+                stored: None,
                 page: 0,
                 id: aid,
                 name: format!("{}.png", a.name),

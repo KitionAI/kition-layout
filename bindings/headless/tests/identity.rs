@@ -26,7 +26,6 @@ const SECRET: &str = "SECRET-DELETED-BEFORE-THE-FORK";
 const PICTURE: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 
 /// A blob the layout does not reference (one an earlier save left, or another program wrote).
-const STRAY: &[u8] = b"a blob no asset of the layout names";
 
 fn workspace(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("kition-layout-identity-{name}-{}", std::process::id()));
@@ -42,8 +41,7 @@ async fn launch(dir: &Path) -> HeadlessKit {
 }
 
 /// A layout saved twice: first with two text frames, the secret one and a placed picture, then,
-/// opened from that file, with the secret frame deleted; plus a stray blob and an entry this build
-/// does not know.
+/// opened from that file, with the secret frame deleted; plus an entry this build does not know.
 fn layout() -> Vec<u8> {
     let mut doc = LayoutDocument::create("Plan.klayout", 612, 792).unwrap();
     doc.execute("frame.add", json!({ "rect": [72, 72, 300, 200], "content": "text", "text": "Kept" })).unwrap();
@@ -57,8 +55,7 @@ fn layout() -> Vec<u8> {
     let saved = doc.save(None).unwrap();
     let mut parts = container::read(&saved).unwrap();
     assert!(!holds_history(&parts.content), "the file holds no history");
-    assert_eq!(parts.blobs.len(), 1, "the picture");
-    parts.blobs.insert(container::sha256_hex(STRAY), STRAY.to_vec());
+    assert!(holds(&parts.content, "\"kition-asset:"), "the picture, by reference");
     parts.extra.push(("notes/kept.txt".into(), b"an entry another program wrote".to_vec()));
     container::write(&parts).unwrap()
 }
@@ -148,11 +145,7 @@ async fn a_layout_tells_its_identity_and_forks_into_a_new_document_without_histo
     assert!(holds(&forked.content, &format!("\"docId\":\"{fork_id}\"")), "the fork's content names the fork");
     assert!(!holds_history(&forked.content), "a fork's file holds no history");
     assert_eq!(forked.meta.kit, source.meta.kit);
-    let stray = container::sha256_hex(STRAY);
-    assert!(source.blobs.contains_key(&stray), "the source keeps what it held");
-    let mut referenced = source.blobs.clone();
-    referenced.remove(&stray);
-    assert_eq!(forked.blobs, referenced, "the fork holds the picture and no blob its layout does not reference");
+    assert!(holds(&forked.content, "\"kition-asset:"), "the fork refers to the picture as the source does");
     assert_eq!(forked.extra, source.extra, "entries the layout does not know are kept");
 
     // The fork edits, saves and opens again as any layout, under its own id.

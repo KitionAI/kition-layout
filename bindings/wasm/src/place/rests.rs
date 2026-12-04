@@ -182,7 +182,7 @@ fn rules(command: &str, params: &Value) -> Vec<Rule> {
         "linkedFile.goTo" => vec![rule(On::AllItems, &["content", "graphic"], &[])],
         // A new frame without x/y goes on the spread's first page margins, on the active layer.
         "math.insert" => vec![rule(On::SpreadPage, &["margins", "size", "x"], &[]), rule(On::ActiveLayer, &[], &[])],
-        "object.layerOptions" => vec![rule(On::TargetAssets, &["blob"], &[])],
+        "object.layerOptions" => vec![rule(On::TargetAssets, &["ref"], &[])],
         "strokeStyle.new" | "strokeStyle.delete" => vec![rule(On::Root, &["settings.strokeStyles"], &[])],
         "xml.newTag" | "xml.tagText" | "xml.tag" | "xml.mapStyle" | "xml.loadDtd" | "xml.deleteDtd" => vec![rule(On::Root, &["settings.xml"], &[])],
         // The tagged items are a `covers` place of the tag (members.rs): an item tagged otherwise does

@@ -363,6 +363,7 @@ fn place_image(
     doc.assets.insert(
         aid,
         Arc::new(Asset {
+            stored: None,
             id: aid,
             name,
             mime: kition_layout_render::image_mime(&bytes).to_string(),

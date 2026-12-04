@@ -1,0 +1,24 @@
+format: 1
+id: layout.file.asset-references/references-not-bytes
+feature: layout.file.asset-references
+intent: >-
+  A placed picture is stored as kition-asset:<sha256> with its type and size; the saved file holds
+  the reference and no bytes (a file with a blobs/ entry is refused as damaged), changes and blob
+  bundles carry none and a bundle with bytes is refused. Opened where nobody holds the bytes, the
+  engine names the reference it lacks, does not report the picture missing, refuses bytes that do
+  not hash to it, takes the right ones without an edit and saves the same file.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/assets.rs, crates/formats/format/src/container.rs, crates/kdm/kdm-model/tests/session.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: assets }
+  - cargo-test: { package: kition-layout-format, filter: refuses_damaged_and_foreign_files }
+  - cargo-test: { package: kition-layout-kdm, test: session, filter: changes_carry_asset_references_not_bytes }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

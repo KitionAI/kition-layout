@@ -1414,7 +1414,7 @@ pub mod web {
             self.0.model_batch(&request).map(|answer| answer.to_string()).map_err(error)
         }
 
-        /// Every blob the replica holds, for a peer's `addBlobs`.
+        /// The blobs a peer needs: none (placed files are the host's assets), an empty bundle.
         pub fn blobs(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(error)
         }
@@ -1424,10 +1424,35 @@ pub mod web {
             self.0.add_blobs(bytes).map_err(error)
         }
 
-        /// The blobs newly needed since `since` (empty bytes: everything the state references).
+        /// The blobs newly needed since `since`: none, an empty bundle.
         #[wasm_bindgen(js_name = blobsSince)]
         pub fn blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, JsError> {
             self.0.blobs_since(since).map_err(error)
+        }
+
+        /// The references (`kition-asset:<sha256>`) of placed files whose bytes the engine lacks,
+        /// as a JSON array: the editor asks the host for them (`getAsset`) and hands them back.
+        #[wasm_bindgen(js_name = wantedAssets)]
+        pub fn wanted_assets(&self) -> String {
+            serde_json::Value::from(self.0.wanted_assets()).to_string()
+        }
+
+        /// Hands the engine the bytes the host keeps for `reference` (not an edit).
+        #[wasm_bindgen(js_name = addAsset)]
+        pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, JsError> {
+            self.0.add_asset(reference, bytes).map_err(error)
+        }
+
+        /// `[[reference, mime], …]` of the placed files whose bytes the engine has (JSON).
+        #[wasm_bindgen(js_name = heldAssets)]
+        pub fn held_assets(&mut self) -> Result<String, JsError> {
+            self.0.held_assets().map(|held| serde_json::json!(held).to_string()).map_err(error)
+        }
+
+        /// The bytes the engine has for `reference` (empty when it has none).
+        #[wasm_bindgen(js_name = assetBytesOf)]
+        pub fn asset_bytes_of(&mut self, reference: &str) -> Result<Vec<u8>, JsError> {
+            self.0.asset_bytes_of(reference).map(Option::unwrap_or_default).map_err(error)
         }
 
         #[wasm_bindgen(js_name = kdmResets)]

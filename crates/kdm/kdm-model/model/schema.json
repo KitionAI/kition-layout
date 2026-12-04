@@ -510,7 +510,9 @@
       "toolId": { "field": "number" },
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
-        "blob": { "kind": "blob" },
+        "ref": { "kind": "string", "optional": true },
+        "mime": { "kind": "string", "optional": true },
+        "size": { "kind": "integer", "optional": true, "minimum": 0 },
         "name": { "kind": "string", "optional": true },
         "pixels": { "kind": "json", "optional": true },
         "page": { "kind": "integer", "optional": true, "minimum": 0 },

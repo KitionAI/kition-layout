@@ -16,7 +16,16 @@ fn math_item(d: &mut kition_layout_doc::Document, latex: &str, size: f64, lid: k
     let aid = AssetId(d.alloc());
     d.assets.insert(
         aid,
-        Arc::new(Asset { page: 0, id: aid, name: "math.svg".into(), mime: "image/svg+xml".into(), link: None, data: Arc::new(svg), pixels: None }),
+        Arc::new(Asset {
+            stored: None,
+            page: 0,
+            id: aid,
+            name: "math.svg".into(),
+            mime: "image/svg+xml".into(),
+            link: None,
+            data: Arc::new(svg),
+            pixels: None,
+        }),
     );
     let id = ItemId(d.alloc());
     let r = Rect::new(at.0, at.1, at.0 + w, at.1 + h);

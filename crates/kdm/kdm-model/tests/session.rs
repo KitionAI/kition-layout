@@ -88,7 +88,8 @@ fn the_file_holds_the_content_and_no_version_actor_or_origin() {
     for key in ["\"version\"", "\"lineage\"", "\"actor\"", "\"origin\"", "system:", "person:"] {
         assert!(!content.contains(key), "the content holds no version, actor or origin: {key}");
     }
-    assert!(!parts.blobs.is_empty(), "the image's blob is in the file");
+    assert!(content.contains("\"kition-asset:"), "the image is a reference to the host's bytes");
+    // The container reader refuses any `blobs/` entry, so the file read above holds no bytes.
 
     let after = edited(s.document(), |d| d.title = "Edited".into());
     s.record(&person(), &after).unwrap();
@@ -121,14 +122,17 @@ fn damaged_and_foreign_files_are_refused() {
     assert!(open_file(&broken).unwrap_err().to_string().starts_with("damaged"));
 }
 
+/// Y2: changes refer to placed files by `kition-asset:<sha256>`; the bytes stay in the session's
+/// own store (the host keeps them), never in a change.
 #[test]
-fn blobs_since_ships_only_what_changed() {
+fn changes_carry_asset_references_not_bytes() {
     let start = Arc::new(rich());
-    let mut s = LayoutSession::create(&start, &Origin::system("create")).unwrap();
-    assert!(!s.referenced_blobs().is_empty(), "the rich fixture places an image");
-    let since = s.version();
-    let after = edited(s.document(), |d| d.title = "No image".into());
-    s.record(&person(), &after).unwrap();
-    assert!(s.blobs_since(&since).is_empty());
-    assert_eq!(s.blobs_since(&Version::empty()).len(), s.referenced_blobs().len());
+    let s = LayoutSession::create(&start, &Origin::system("create")).unwrap();
+    let held = s.held_assets();
+    assert!(!held.is_empty(), "the rich fixture places an image, whose bytes the session has");
+    let changes = s.export_changes(&Version::empty()).unwrap();
+    let (reference, _) = &held[0];
+    let hash = reference.strip_prefix("kition-asset:").unwrap();
+    let bytes = s.blobs().0.get(hash).unwrap();
+    assert!(!changes.windows(bytes.len().min(64)).any(|w| w == &bytes[..bytes.len().min(64)]), "the image's bytes are in no change");
 }

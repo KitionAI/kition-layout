@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Placed files (images, PDF, PSD, TIFF, EPS) are references to the host's assets
+  (`kition-asset:<sha256>` with type, size, name, pixel size, page and link): a `.klayout` file
+  holds no `blobs/` entries any more (a file with one is refused as damaged), and changes, replicas
+  and blob bundles carry no bytes. The editor keeps placed files in the host's store and hands the
+  engine the bytes it lacks (`wantedAssets`, `addAsset`); a host without the store takes no placed
+  file.
 - Live editing: the leases an edit takes are planned by running it on a copy of the document
   (`collaborationScopes`), so table structure, story options, conditions, text variables,
   cross-reference formats, hyperlinks and the document's settings are coordinated too. Every

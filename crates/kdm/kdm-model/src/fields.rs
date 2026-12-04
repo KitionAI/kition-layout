@@ -8,10 +8,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kition_kit::kdm::ObjectId;
-use kition_kit::session::{BlobRef, BlobSink, BlobSource, TextRun};
+use kition_kit::session::{BlobSink, BlobSource, TextRun};
 use kition_layout_doc::{
-    Asset, AssetId, Cell, CharacterStyle, Content, Guide, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, Layer, ObjectStyle, Page,
-    ParagraphStyle, Placeholder, PlaceholderAnchor, PlaceholderRole, Section, Story, StoryId,
+    Asset, AssetId, AssetRef, Cell, CharacterStyle, Content, Guide, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, Layer, ObjectStyle,
+    Page, ParagraphStyle, Placeholder, PlaceholderAnchor, PlaceholderRole, Section, Story, StoryId,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -566,11 +566,30 @@ pub(crate) fn swatch_from(get: &dyn Fn(&str) -> Value, inn: &In) -> KdmResult<ki
     serde_json::from_value(v).map_err(kdm_err)
 }
 
+/// An asset's registers: the reference to its bytes (`kition-asset:<sha256>`, the bytes kept in
+/// `blobs`, the session's own store, never in the replica) and its properties.
 pub(crate) fn asset_fields(asset: &Asset, blobs: &mut dyn BlobSink) -> KdmResult<Fields> {
-    let blob = serde_json::to_value(blobs.put(&asset.data, &asset.mime)).map_err(kdm_err)?;
+    let (hash, size) = match &asset.stored {
+        Some(stored) if asset.data.is_empty() => (stored.hash.clone(), stored.size),
+        _ => {
+            let blob = blobs.put(&asset.data, &asset.mime);
+            if let Some(bytes) = blobs.get(&blob.hash) {
+                crate::assets::remember(&blob.hash, &bytes);
+            }
+            (blob.hash, blob.size)
+        }
+    };
     let pixels = asset.pixels.map(|(w, h)| json!([w, h])).unwrap_or(Value::Null);
     let link = portable_link(asset).map_or(Value::Null, |link| json!(link));
-    Ok(vec![("blob", blob), ("name", json!(asset.name)), ("pixels", pixels), ("page", json!(asset.page)), ("link", link)])
+    Ok(vec![
+        ("ref", json!(crate::assets::asset_ref(&hash))),
+        ("mime", json!(asset.mime)),
+        ("size", json!(size)),
+        ("name", json!(asset.name)),
+        ("pixels", pixels),
+        ("page", json!(asset.page)),
+        ("link", link),
+    ])
 }
 
 /// An asset's link when it is portable: relative to the document's folder (a package's
@@ -595,18 +614,30 @@ pub(crate) fn same_asset(a: &Asset, b: &Asset) -> bool {
         && a.page == b.page
         && portable_link(a) == portable_link(b)
         && (Arc::ptr_eq(&a.data, &b.data) || a.data == b.data)
+        && (!a.data.is_empty() || a.stored == b.stored)
 }
 
+/// An asset read back: its bytes from `blobs` (the session's store) or from a document of this
+/// process that holds them; otherwise none, with the reference kept in `stored`.
 pub(crate) fn asset_from(id: u64, get: &dyn Fn(&str) -> Value, blobs: &dyn BlobSource) -> KdmResult<Asset> {
-    let blob: Option<BlobRef> = serde_json::from_value(get("blob")).ok();
-    let data = blob.as_ref().and_then(|b| blobs.get(&b.hash)).map(|bytes| bytes.to_vec()).unwrap_or_default();
+    let reference = get("ref");
+    let hash = reference.as_str().and_then(crate::assets::asset_hash_of).map(str::to_owned);
+    let bytes = hash.as_deref().and_then(|hash| blobs.get(hash).or_else(|| crate::assets::recall(hash)));
+    if let (Some(hash), Some(bytes)) = (&hash, &bytes) {
+        crate::assets::remember(hash, bytes);
+    }
+    let stored = match (&hash, &bytes) {
+        (Some(hash), None) => Some(AssetRef { hash: hash.clone(), size: get("size").as_u64().unwrap_or(0) }),
+        _ => None,
+    };
     let pixels: Option<(u32, u32)> = serde_json::from_value(get("pixels")).ok().flatten();
     Ok(Asset {
+        stored,
         id: AssetId(id),
         name: get("name").as_str().unwrap_or_default().to_owned(),
-        mime: blob.map(|b| b.mime).unwrap_or_default(),
+        mime: get("mime").as_str().unwrap_or_default().to_owned(),
         link: get("link").as_str().map(str::to_owned),
-        data: Arc::new(data),
+        data: Arc::new(bytes.map(|bytes| bytes.to_vec()).unwrap_or_default()),
         pixels,
         page: get("page").as_u64().and_then(|p| u32::try_from(p).ok()).unwrap_or(0),
     })

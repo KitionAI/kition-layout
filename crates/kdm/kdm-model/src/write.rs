@@ -86,7 +86,7 @@ pub(crate) fn placeholder(ty: &str) -> Map<String, Value> {
         "Inline" => json!({ "kind": "footnote" }),
         "Hyperlink" | "Condition" | "TextVariable" | "XrefFormat" => json!({ "name": "" }),
         "Placeholder" => json!({ "source": 0, "field": "", "role": "text" }),
-        "Asset" => json!({ "blob": { "hash": kition_kit::session::sha256_hex(b""), "mime": "application/octet-stream", "size": 0 } }),
+        "Asset" => json!({}),
         _ => json!({}),
     };
     match fields {

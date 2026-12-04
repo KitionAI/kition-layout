@@ -1,18 +1,15 @@
 //! The `.klayout` file as a replica: the file holds the document's
 //! **content**, not its history (kition-sdk data model 7.3, rule M16b). [`save_file`] writes the
-//! replica's content (`content.json`, the state and nothing else, data model 7.4) and the blobs
-//! the state references; [`open_file`] loads it as the same document (same docId, same object ids)
+//! replica's content (`content.json`, the state and nothing else, data model 7.4); placed files
+//! are references to the host's bytes ([`crate::assets`]), never in the file. [`open_file`] loads it as the same document (same docId, same object ids)
 //! and repairs once; it never writes. The history lives in the host's history store (the live
 //! replica's [`LayoutSession::snapshot`]), never in the file.
 //!
 //! A file opens on top of the replica the host stored for its document through
 //! [`LayoutSession::take_file`] (`kition_kit::session::take_file`, data model 7.3).
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
-
 use kition_kit::kdm::{ActorId, KDM_VERSION, Replica, Version};
-use kition_kit::session::{BlobSource, KitError, MemoryBlobs};
+use kition_kit::session::{KitError, MemoryBlobs};
 use kition_layout_format::container::{self, Container, ContainerError, Meta};
 
 use crate::session::LayoutSession;
@@ -66,8 +63,7 @@ fn read(bytes: &[u8]) -> Result<(Container, Replica)> {
 /// docId and object ids, on a new line of changes.
 pub fn open_file(bytes: &[u8]) -> Result<(LayoutSession, FileBase)> {
     let parts = container::read(bytes).map_err(container_error)?;
-    let blobs = MemoryBlobs(parts.blobs.iter().map(|(hash, data)| (hash.clone(), Arc::from(data.as_slice()))).collect());
-    let (session, version) = LayoutSession::open_with_version(&parts.content, blobs).map_err(damaged)?;
+    let (session, version) = LayoutSession::open_with_version(&parts.content, MemoryBlobs::default()).map_err(damaged)?;
     let doc_id = session.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
@@ -81,8 +77,8 @@ fn content(replica: &Replica) -> Result<(Vec<u8>, Version)> {
     Ok((replica.content_snapshot().map_err(kit_err)?, replica.version()))
 }
 
-/// The `.klayout` bytes of `replica`'s content with `blobs` and the unknown entries `extra`.
-fn write(replica: &Replica, blobs: BTreeMap<String, Vec<u8>>, extra: Vec<(String, Vec<u8>)>) -> Result<(Vec<u8>, Version)> {
+/// The `.klayout` bytes of `replica`'s content with the unknown entries `extra`.
+fn write(replica: &Replica, extra: Vec<(String, Vec<u8>)>) -> Result<(Vec<u8>, Version)> {
     let (content, version) = content(replica)?;
     let parts = Container {
         meta: Meta {
@@ -93,7 +89,6 @@ fn write(replica: &Replica, blobs: BTreeMap<String, Vec<u8>>, extra: Vec<(String
             ..Default::default()
         },
         content,
-        blobs,
         extra,
     };
     let bytes = container::write(&parts).map_err(kit_err)?;
@@ -106,17 +101,13 @@ fn write(replica: &Replica, blobs: BTreeMap<String, Vec<u8>>, extra: Vec<(String
 pub fn save_file(session: &LayoutSession, base: Option<&FileBase>) -> Result<SavedFile> {
     let doc_id = session.doc_id().to_string();
     let extra = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
-    let blobs: BTreeMap<String, Vec<u8>> = session.referenced_blobs().into_iter().map(|(hash, bytes)| (hash, bytes.to_vec())).collect();
-    let (bytes, version) = write(session.replica(), blobs, extra.clone())?;
+    let (bytes, version) = write(session.replica(), extra.clone())?;
     Ok(SavedFile { bytes, base: FileBase { version, doc_id, extra } })
 }
 
-/// `replica` as a new `.klayout` file with the blobs its assets reference from `blobs`
-/// (`KitModel::export`): its content, as [`save_file`] writes it.
-pub(crate) fn export_file(replica: &Replica, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-    let referenced = crate::session::referenced(replica);
-    let blobs = referenced.into_iter().filter_map(|hash| blobs.get(&hash).map(|bytes| (hash, bytes.to_vec()))).collect();
-    write(replica, blobs, Vec::new()).map(|(bytes, _)| bytes)
+/// `replica` as a new `.klayout` file (`KitModel::export`): its content, as [`save_file`] writes it.
+pub(crate) fn export_file(replica: &Replica) -> Result<Vec<u8>> {
+    write(replica, Vec::new()).map(|(bytes, _)| bytes)
 }
 
 /// The replica a `.klayout` file embeds (`file.identity`, KitModel M7a): its content,
@@ -134,14 +125,11 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 
 /// `bytes` (a `.klayout` file) holding the document `snapshot` instead of its own
 /// (`file.fork`, KitModel M7a): `content.json` is the snapshot's content, `meta.json`'s docId
-/// the snapshot's, and the blobs only the ones
-/// its state references (what a save writes), so no earlier identity stays in the file. Entries
-/// this build does not know are kept.
+/// the snapshot's, so no earlier identity stays in the file. Entries this build does not know are
+/// kept.
 pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = container::read(bytes).map_err(container_error)?;
     let replica = load(snapshot)?;
-    let referenced = crate::session::referenced(&replica);
-    parts.blobs.retain(|hash, _| referenced.contains(hash));
     parts.meta.doc_id = replica.doc_id().to_string();
     parts.content = replica.content_snapshot().map_err(kit_err)?;
     container::write(&parts).map_err(kit_err)

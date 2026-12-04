@@ -164,6 +164,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
         let a = Arc::make_mut(a);
         a.mime = kition_layout_render::image_mime(&bytes).to_string();
         a.data = Arc::new(bytes.clone());
+        a.stored = None;
         a.pixels = Some(px);
         a.name = name.clone();
         a.link = Some(path.clone());
@@ -234,6 +235,7 @@ fn update(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(a) = d.assets.get_mut(aid) {
                 let a = Arc::make_mut(a);
                 a.data = Arc::new(bytes.clone());
+                a.stored = None;
                 a.pixels = Some(*px);
             }
         }

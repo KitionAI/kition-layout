@@ -67,7 +67,16 @@ fn image(d: &mut Document, name: &str, w: u32, h: u32, hue: f32) -> AssetId {
     let data = art_png(w, h, hue);
     d.assets.insert(
         id,
-        Arc::new(Asset { page: 0, id, name: name.into(), mime: "image/png".into(), link: None, data: Arc::new(data), pixels: Some((w, h)) }),
+        Arc::new(Asset {
+            stored: None,
+            page: 0,
+            id,
+            name: name.into(),
+            mime: "image/png".into(),
+            link: None,
+            data: Arc::new(data),
+            pixels: Some((w, h)),
+        }),
     );
     id
 }

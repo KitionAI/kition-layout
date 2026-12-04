@@ -5,10 +5,11 @@
 //! | `mimetype` | STORE, first, no extra field | the ASCII bytes `application/vnd.kition.layout+zip` |
 //! | `meta.json` | DEFLATE | [`Meta`] |
 //! | `content.json` | DEFLATE (level 6) | the document's content: the KDM content encoding (kition-sdk data model 7.4), its state and nothing else |
-//! | `blobs/<sha256>` | STORE | one blob's bytes, named by the lower-case hex SHA-256 its KDM value carries |
 //!
 //! The file holds no history (kition-sdk data model 7.3, rule M16b): no change log, no deleted
-//! content, no person's or agent's origin. The history lives in the host's history store.
+//! content, no person's or agent's origin. The history lives in the host's history store. It
+//! holds no placed file's bytes either: the content refers to them as `kition-asset:<sha256>`, and
+//! the host keeps them (the kit asset standard).
 //! Any other entry with a safe name is kept byte for byte and written back ([`Container::extra`]).
 //! This module knows bytes only: what `content.json` holds is the KDM's business
 //! (`kition-layout-kdm` opens it).
@@ -18,10 +19,10 @@
 //! with `..`, `\`, a leading `/` or a drive letter, duplicate
 //! names, encrypted entries, ZIP64, more than [`MAX_ENTRIES`] entries, an entry over
 //! [`MAX_ENTRY_BYTES`] or a whole archive over [`MAX_TOTAL_BYTES`] uncompressed, a `meta.json`
-//! deflated more than [`MAX_META_RATIO`]:1, and a blob whose bytes do not hash to its name
-//! ([`ContainerError::Damaged`]). A newer `formatVersion` is [`ContainerError::TooNew`].
+//! deflated more than [`MAX_META_RATIO`]:1, and any `blobs/` entry (placed files' bytes are the
+//! host's, never the file's) ([`ContainerError::Damaged`]). A newer `formatVersion` is [`ContainerError::TooNew`].
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::io::{Cursor, Read, Write};
 
 use serde::{Deserialize, Serialize};
@@ -84,8 +85,6 @@ pub struct Container {
     pub meta: Meta,
     /// `content.json`: the KDM content (`Replica::content_snapshot`).
     pub content: Vec<u8>,
-    /// Blob bytes by their SHA-256 (lower-case hex).
-    pub blobs: BTreeMap<String, Vec<u8>>,
     /// Entries this build does not know, by name, kept byte for byte.
     pub extra: Vec<(String, Vec<u8>)>,
 }
@@ -191,7 +190,6 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
     }
     let mut meta_bytes = None;
     let mut content = None;
-    let mut blobs = BTreeMap::new();
     let mut extra = Vec::new();
     for (name, data) in entries {
         if name == "mimetype" {
@@ -201,11 +199,8 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
             meta_bytes = Some(data);
         } else if name == CONTENT {
             content = Some(data);
-        } else if let Some(hash) = name.strip_prefix("blobs/") {
-            if sha256_hex(&data) != hash {
-                return Err(damaged(format!("{name}: the bytes do not match their hash")));
-            }
-            blobs.insert(hash.to_owned(), data);
+        } else if name.starts_with("blobs/") {
+            return Err(damaged(format!("{name}: a layout file holds no placed file's bytes (they are the host's assets)")));
         } else {
             extra.push((name, data));
         }
@@ -222,7 +217,7 @@ pub fn read(bytes: &[u8]) -> Result<Container, ContainerError> {
     }
     let meta: Meta = serde_json::from_value(raw).map_err(|error| damaged(format!("meta.json: {error}")))?;
     let content = content.ok_or_else(|| damaged("no content.json"))?;
-    Ok(Container { meta, content, blobs, extra })
+    Ok(Container { meta, content, extra })
 }
 
 /// Writes a `.klayout` file: the entries in the order of the module docs, unknown entries last.
@@ -246,10 +241,6 @@ pub fn write(container: &Container) -> Result<Vec<u8>, ContainerError> {
         zip.write_all(&json).map_err(io)?;
         zip.start_file(CONTENT, deflate.compression_level(Some(CONTENT_LEVEL))).map_err(zip_io)?;
         zip.write_all(&container.content).map_err(io)?;
-        for (hash, bytes) in &container.blobs {
-            zip.start_file(format!("blobs/{hash}"), stored).map_err(zip_io)?;
-            zip.write_all(bytes).map_err(io)?;
-        }
         let known = |name: &str| name == "mimetype" || name == META || name == CONTENT || name.starts_with("blobs/");
         for (name, bytes) in &container.extra {
             if !safe_name(name) || known(name) {
@@ -268,11 +259,9 @@ mod tests {
     use super::*;
 
     fn sample() -> Container {
-        let blob = b"\x89PNG fake".to_vec();
         Container {
             meta: Meta { kit: "kit.layout".into(), kdm: 1, schema_version: 1, doc_id: "doc-1".into(), ..Default::default() },
             content: b"content bytes".to_vec(),
-            blobs: BTreeMap::from([(sha256_hex(&blob), blob)]),
             extra: vec![("later/thing.json".into(), b"{}".to_vec())],
         }
     }
@@ -287,7 +276,6 @@ mod tests {
         assert_eq!(back.content, b"content bytes");
         assert_eq!(back.meta.format, FORMAT);
         assert_eq!(back.meta.kit, "kit.layout");
-        assert_eq!(back.blobs, sample().blobs);
         assert_eq!(back.extra, sample().extra, "an unknown entry survives");
         assert_eq!(write(&back).unwrap(), bytes, "writing what was read gives the same bytes");
     }
@@ -356,8 +344,11 @@ mod tests {
                 "{name}"
             );
         }
-        let wrong_hash = format!("blobs/{}", sha256_hex(b"other"));
-        assert!(bad(&zip_of(&[("mimetype", mime, false), ("meta.json", &meta, true), ("content.json", b"s", true), (&wrong_hash, b"x", false)])));
+        let blob = format!("blobs/{}", sha256_hex(b"x"));
+        assert!(
+            bad(&zip_of(&[("mimetype", mime, false), ("meta.json", &meta, true), ("content.json", b"s", true), (&blob, b"x", false)])),
+            "a file with placed files' bytes in it"
+        );
         let bomb = serde_json::to_vec(&serde_json::json!({ "format": FORMAT, "formatVersion": 1, "kit": "kit.layout", "kdm": 1, "schemaVersion": 1, "docId": "d", "pad": " ".repeat(200_000) })).unwrap();
         assert!(bad(&zip_of(&[("mimetype", mime, false), ("meta.json", &bomb, true), ("content.json", b"s", true)])), "deflate bomb");
         let newer = serde_json::to_vec(&serde_json::json!({ "format": FORMAT, "formatVersion": 9 })).unwrap();

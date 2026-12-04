@@ -11,8 +11,12 @@
 //! data model 7.3, rule M16b): opening one alone opens a replica of its content (same docId, same
 //! object ids), and opening it with the replica the host stored takes the file into that replica.
 //! The members below answer `replica/*` so a host can store the history and a replica on the same
-//! line of changes (an agent's draft) can take them in order. Placed images are blobs, encoded for transfer as
-//! `(64-char ASCII-hex sha256, u64 LE length, bytes) * N`, as every kit does.
+//! line of changes (an agent's draft) can take them in order. Placed files are references to the
+//! host's assets (`kition-asset:<sha256>`, the kit asset standard): changes, replicas and files
+//! carry no bytes, so the blob bundles of the SDK's contract (`blobs`, `blobsSince`, `addBlobs`,
+//! encoded `(64-char ASCII-hex sha256, u64 LE length, bytes) * N`) are always empty, and a
+//! non-empty one is refused. The editor hands the engine the bytes the host keeps with
+//! [`LayoutDocument::add_asset`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -39,9 +43,10 @@ impl LayoutDocument {
     /// open is an error. For any other file (IDML) a replica that does not open is ignored and the
     /// file opens as [`KitDocument::open`] opens it.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        check_no_blobs(blobs)?;
         if kition_layout_kdm::is_klayout(bytes) {
             let (file, base) = kition_layout_kdm::open_file(bytes).map_err(engine_error)?;
-            let stored = decode_blobs(blobs).and_then(|blobs| kition_layout_kdm::LayoutSession::open(snapshot, blobs).map_err(engine_error));
+            let stored = kition_layout_kdm::LayoutSession::open(snapshot, MemoryBlobs::default()).map_err(engine_error);
             let Ok(mut stored) = stored else {
                 return Self::open(name, bytes);
             };
@@ -58,9 +63,8 @@ impl LayoutDocument {
             return Ok(document);
         }
         let restored = (|| -> Result<Session, String> {
-            let blobs = decode_blobs(blobs)?;
             let mut session = crate::files::session();
-            session.open_snapshot(snapshot, blobs).map_err(engine_error)?;
+            session.open_snapshot(snapshot, MemoryBlobs::default()).map_err(engine_error)?;
             Ok(session)
         })();
         match restored {
@@ -147,20 +151,50 @@ impl LayoutDocument {
         self.command_result(command, answer)
     }
 
-    /// Every blob the replica holds, as one buffer a peer feeds into [`LayoutDocument::add_blobs`].
+    /// The blobs a peer needs: none (placed files are the host's assets), an empty bundle.
     pub fn blobs(&mut self) -> Result<Vec<u8>, String> {
-        Ok(encode_blobs(&self.session.blobs().map_err(engine_error)?))
+        Ok(encode_blobs(&MemoryBlobs::default()))
     }
 
-    /// Adds a peer's blobs (from their `blobs()` or `blobsSince()`), before importing its changes.
+    /// A peer's blobs: changes carry none, so only an empty bundle is taken.
     pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), String> {
-        let blobs = decode_blobs(bytes)?;
-        self.session.add_blobs(&blobs).map_err(engine_error)
+        check_no_blobs(bytes)
     }
 
-    /// The blobs newly needed since `since` (empty bytes: every blob the state references).
+    /// The blobs newly needed since `since`: none, an empty bundle.
     pub fn blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, String> {
-        Ok(encode_blobs(&self.session.blobs_since(&decode_version(since)?).map_err(engine_error)?))
+        decode_version(since)?;
+        Ok(encode_blobs(&MemoryBlobs::default()))
+    }
+
+    /// The references (`kition-asset:<sha256>`) of the placed files whose bytes the engine lacks.
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.session.wanted_assets()
+    }
+
+    /// Hands the engine the bytes the host keeps for `reference`: refused when they do not hash to
+    /// it. Not an edit. Answers whether they were new to it.
+    pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
+        let hash = kition_layout_kdm::assets::asset_hash_of(reference).ok_or_else(|| format!("not an asset reference: {reference}"))?;
+        if kition_layout_kdm::kition_kit::session::sha256_hex(bytes) != hash {
+            return Err(format!("the bytes do not hash to {reference}"));
+        }
+        let wanted = self.session.wanted_assets().iter().any(|r| r == reference);
+        let mut blobs = MemoryBlobs::default();
+        blobs.0.insert(hash.to_owned(), Arc::from(bytes));
+        self.session.add_blobs(&blobs).map_err(engine_error)?;
+        Ok(wanted)
+    }
+
+    /// The references of the placed files whose bytes the engine has, with their types
+    /// (`[[reference, mime], …]`): the editor keeps them in the host's store.
+    pub fn held_assets(&mut self) -> Result<Vec<(String, String)>, String> {
+        self.session.held_assets().map_err(engine_error)
+    }
+
+    /// The bytes the engine has for `reference`.
+    pub fn asset_bytes_of(&mut self, reference: &str) -> Result<Option<Vec<u8>>, String> {
+        Ok(self.session.asset_bytes(reference).map_err(engine_error)?.map(|bytes| bytes.to_vec()))
     }
 
     /// The replicated state, the replica made first if there is none yet (for the tests).
@@ -260,6 +294,15 @@ fn decode_version(since: &[u8]) -> Result<Version, String> {
     if since.is_empty() { Ok(Version::empty()) } else { Version::decode(since).map_err(|error| error.to_string()) }
 }
 
+/// Changes carry no placed files' bytes: an empty bundle is fine, anything else is refused.
+fn check_no_blobs(blobs: &[u8]) -> Result<(), String> {
+    if decode_blobs(blobs)?.0.is_empty() {
+        Ok(())
+    } else {
+        Err("a layout's changes carry no bytes (placed files are the host's assets, kition-asset:<sha256>); the blob bundle must be empty".into())
+    }
+}
+
 /// Encodes blobs for one call's worth of blob transfer: `(64-byte ASCII-hex hash, u64 LE length,
 /// bytes) * N`.
 pub(crate) fn encode_blobs(blobs: &MemoryBlobs) -> Vec<u8> {
@@ -321,13 +364,12 @@ impl kition_kit::session::model::ReplicaPort for LayoutDocument {
         self.commands()
     }
 
-    /// The placed images changes reference, before `model.import` takes the changes.
+    /// Changes carry no placed files' bytes: only an empty bundle.
     fn model_add_blobs(&mut self, blobs: &[u8]) -> Result<(), String> {
         self.add_blobs(blobs)
     }
 
-    /// The placed images a replica at `since` needs, so `model.export` answers them with the
-    /// changes and the layout opens elsewhere (an agent's draft, KHP A12) with its images.
+    /// None: changes refer to placed files by reference (the host keeps the bytes).
     fn model_blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, String> {
         self.blobs_since(since)
     }

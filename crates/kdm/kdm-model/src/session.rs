@@ -1,11 +1,12 @@
-//! [`LayoutSession`]: one document's replica, its [`LayoutModel`] view and its blobs, for the
+//! [`LayoutSession`]: one document's replica, its [`LayoutModel`] view and the bytes of its placed
+//! files it has (references to the host's assets, [`crate::assets`]; never shipped), for the
 //! engine's command bridge.
 //!
 //! It is `kition_kit::session::KitSession<LayoutModel>`'s flow on concrete, `Send` parts, as Kition
 //! Vector's and Photo's sessions are: transactions with an origin, the replica's undo, the change
 //! exchange, the repair after an import, an undo or a redo (inside a draft's merge and a restore),
 //! and the view patched from the replica.
-//! The engine enumerates and ships the image blobs, which `KitSession`'s boxed blob store does not
+//! The engine reads placed files' bytes by hash, which `KitSession`'s boxed blob store does not
 //! allow. Edits are diff-bridged: the engine changes its own [`Document`] and
 //! [`LayoutSession::record`] writes what changed as one transaction ([`write_changes`]), then
 //! adopts it as the view, so no command needs rewriting (E12).
@@ -22,7 +23,7 @@
 //! a transaction of another principal ends the group first, so a person's gesture never takes in
 //! an agent's edit (or the other way round).
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kition_kit::kdm::diff::StateDiff;
@@ -45,10 +46,6 @@ pub struct LayoutSession {
     model: LayoutModel,
     blobs: MemoryBlobs,
     group: Option<Group>,
-    /// The hashes each record, import, undo and redo started referencing, with the version right
-    /// after it, for [`LayoutSession::blobs_since`] (chronological, so `since` splits it into
-    /// "already has" and "needs").
-    blob_log: Vec<(Version, Vec<String>)>,
 }
 
 impl std::fmt::Debug for LayoutSession {
@@ -63,13 +60,13 @@ fn undoable(origin: &Origin) -> bool {
     !matches!(origin.kind, OriginKind::System | OriginKind::Import)
 }
 
-/// The blob hashes the replica's assets reference.
+/// The hashes of the bytes the replica's assets refer to (`kition-asset:<sha256>`).
 pub(crate) fn referenced(replica: &Replica) -> BTreeSet<String> {
     replica
         .objects_of_type("Asset")
         .into_iter()
-        .filter_map(|asset| replica.get(&asset, "blob").ok())
-        .filter_map(|blob| blob.get("hash").and_then(serde_json::Value::as_str).map(str::to_owned))
+        .filter_map(|asset| replica.get(&asset, "ref").ok())
+        .filter_map(|reference| reference.as_str().and_then(crate::assets::asset_hash_of).map(str::to_owned))
         .collect()
 }
 
@@ -104,7 +101,7 @@ impl LayoutSession {
         })
         .map_err(kit_err)?;
         replica.take_changed();
-        Ok(Self { replica, model: LayoutModel::from_parts(document.clone(), ids), blobs, group: None, blob_log: Vec::new() })
+        Ok(Self { replica, model: LayoutModel::from_parts(document.clone(), ids), blobs, group: None })
     }
 
     /// Opens a replica from a snapshot (a replica's, which keeps its line of changes, or a file's
@@ -123,7 +120,7 @@ impl LayoutSession {
         repair_all(&mut replica)?;
         replica.take_changed();
         let model = LayoutModel::load(&replica, &blobs)?;
-        Ok((Self { replica, model, blobs, group: None, blob_log: Vec::new() }, loaded))
+        Ok((Self { replica, model, blobs, group: None }, loaded))
     }
 
     /// The view: the document as of the last record, undo, redo or import.
@@ -145,15 +142,12 @@ impl LayoutSession {
         }
         let mut ids = self.model.ids().clone();
         let before = self.replica.version();
-        let had: HashSet<String> = self.blobs.0.keys().cloned().collect();
         let (model, blobs) = (&self.model, &mut self.blobs);
         let result = self.replica.transact(origin, |tx| write_changes(tx, model.document(), after, &mut ids, blobs).map(|_| ()));
         self.replica.take_changed();
         result.map_err(kit_err)?;
         self.model.adopt(after.clone(), ids);
         let wrote = self.replica.version() != before;
-        let added: Vec<String> = self.blobs.0.keys().filter(|hash| !had.contains(*hash)).cloned().collect();
-        self.log_added(added);
         if !wrote || !undoable(origin) {
             return Ok(0);
         }
@@ -175,15 +169,12 @@ impl LayoutSession {
     pub fn reread(&mut self, after: &Arc<Document>) -> Result<()> {
         self.end_undo_group();
         let mut ids = self.model.ids().clone();
-        let had: HashSet<String> = self.blobs.0.keys().cloned().collect();
         let (model, blobs) = (&self.model, &mut self.blobs);
         let origin = Origin::new(OriginKind::Import, "file reread");
         let result = self.replica.transact(&origin, |tx| write_changes(tx, model.document(), after, &mut ids, blobs).map(|_| ()));
         self.replica.take_changed();
         result.map_err(kit_err)?;
         self.model.adopt(after.clone(), ids);
-        let added: Vec<String> = self.blobs.0.keys().filter(|hash| !had.contains(*hash)).cloned().collect();
-        self.log_added(added);
         Ok(())
     }
 
@@ -377,49 +368,9 @@ impl LayoutSession {
     /// ran inside). Answers the step's scope, `None` when nothing was written.
     fn took_in(&mut self, before: &Version, scope: Option<UndoScope>) -> Result<(Option<UndoScope>, Damage)> {
         let wrote = self.replica.version() != *before;
-        let referenced_now = referenced(&self.replica);
         let changed = self.replica.take_changed();
         let damage = self.refresh(&changed)?;
-        if wrote {
-            let added: Vec<String> = referenced_now.into_iter().filter(|hash| self.blobs.0.contains_key(hash)).collect();
-            self.log_added(added);
-        }
         Ok((scope.filter(|_| wrote), damage))
-    }
-
-    /// The blobs a peer at `since` needs to reach this session's state: the hashes logged for a
-    /// version `since` does not include, still in the store. An empty `since` answers every blob
-    /// the current state references (a creating transaction or a loaded snapshot is never logged).
-    pub fn blobs_since(&self, since: &Version) -> Vec<(String, Arc<[u8]>)> {
-        if *since == Version::empty() {
-            return referenced(&self.replica).into_iter().filter_map(|hash| self.blobs.0.get(&hash).cloned().map(|bytes| (hash, bytes))).collect();
-        }
-        let mut seen = BTreeSet::new();
-        let mut out = Vec::new();
-        for (version, hashes) in &self.blob_log {
-            if since.includes(version) {
-                continue;
-            }
-            for hash in hashes {
-                if seen.insert(hash.clone())
-                    && let Some(bytes) = self.blobs.0.get(hash)
-                {
-                    out.push((hash.clone(), bytes.clone()));
-                }
-            }
-        }
-        out
-    }
-
-    /// The blobs the current state references (what a file needs).
-    pub fn referenced_blobs(&self) -> Vec<(String, Arc<[u8]>)> {
-        self.blobs_since(&Version::empty())
-    }
-
-    fn log_added(&mut self, added: Vec<String>) {
-        if !added.is_empty() {
-            self.blob_log.push((self.replica.version(), added));
-        }
     }
 
     pub fn export_changes(&self, since: &Version) -> Result<Vec<u8>> {
@@ -469,21 +420,39 @@ impl LayoutSession {
         &self.blobs
     }
 
-    /// Adds blobs (a peer's, before importing its changes). Answers whether the view changed:
-    /// blobs the state already references that were missing (they came after their changes)
-    /// reload the images that show them.
+    /// The references the state holds whose bytes this session has, with each one's type.
+    pub fn held_assets(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = self
+            .replica
+            .objects_of_type("Asset")
+            .into_iter()
+            .filter_map(|asset| {
+                let reference = self.replica.get(&asset, "ref").ok()?;
+                let hash = crate::assets::asset_hash_of(reference.as_str()?)?;
+                self.blobs.0.contains_key(hash).then(|| {
+                    let mime = self.replica.get(&asset, "mime").ok().and_then(|m| m.as_str().map(str::to_owned)).unwrap_or_default();
+                    (crate::assets::asset_ref(hash), mime)
+                })
+            })
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// Adds placed files' bytes the host handed back for references the document holds
+    /// ([`crate::assets`]; never a peer's: changes carry no bytes). Answers whether the view
+    /// changed: bytes the state references that were missing reload the files that show them.
     pub fn add_blobs(&mut self, blobs: &MemoryBlobs) -> Result<bool> {
         let needed = referenced(&self.replica);
         let mut late = false;
-        let mut added = Vec::new();
         for (hash, bytes) in &blobs.0 {
             if !self.blobs.0.contains_key(hash) {
                 late |= needed.contains(hash);
                 self.blobs.0.insert(hash.clone(), bytes.clone());
-                added.push(hash.clone());
+                crate::assets::remember(hash, bytes);
             }
         }
-        self.log_added(added);
         if !late {
             return Ok(false);
         }

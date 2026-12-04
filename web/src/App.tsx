@@ -26,6 +26,7 @@ import kitManifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { Collaboration } from './Collaboration'
 import { useLayoutLeases } from './leases'
+import { useLayoutAssets } from './useAssets'
 import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
 import { HIDDEN_TOOLS, describe } from './layout'
@@ -112,6 +113,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Space and Ctrl reach the engine's tools, a modifier pressed mid-drag acts at once, a pause ends typing's undo step.
   const claimPress = useEngineModifiers(viewer ? null : session.doc)
   useLayoutLeases(doc, host)
+  useLayoutAssets(doc, host, change.revision, canvas)
   const engineTool = useMemo<KitTool>(() => {
     if (viewer) return {
       ...HAND_TOOL,

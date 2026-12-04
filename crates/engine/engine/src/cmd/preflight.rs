@@ -195,7 +195,9 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
                             page,
                             details: Value::Null,
                         }),
-                        Some(a) if a.data.is_empty() => out.push(Issue {
+                        // No bytes and no reference to any (a file whose graphic is gone); bytes the
+                        // host keeps but the engine was not handed yet are not missing.
+                        Some(a) if a.data.is_empty() && a.stored.as_ref().is_none_or(|stored| stored.size == 0) => out.push(Issue {
                             severity: "error",
                             kind: "missingLink",
                             message: format!("Missing link: {}", a.link.as_deref().unwrap_or(&a.name)),
@@ -206,7 +208,11 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
                         Some(a) => {
                             // Effective ppi: pixels per inch at the placed size. Placed PDF and
                             // SVG pages export as vectors; their `pixels` is only the preview's.
-                            let vector = kition_layout_images::is_pdf(&a.data) || kition_layout_images::is_svg(&a.data);
+                            let vector = if a.data.is_empty() {
+                                matches!(a.mime.as_str(), "application/pdf" | "image/svg+xml")
+                            } else {
+                                kition_layout_images::is_pdf(&a.data) || kition_layout_images::is_svg(&a.data)
+                            };
                             if let Some((pw, _)) = a.pixels.filter(|_| !vector) {
                                 let placed_w = (g.xf * it.xf).as_coeffs()[0].hypot((g.xf * it.xf).as_coeffs()[1]) * g.size.0;
                                 let ppi = pw as f64 / (placed_w / 72.0).max(1e-6);

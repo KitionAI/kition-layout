@@ -430,7 +430,8 @@ pub const LAYER_COLORS: &[(&str, [u8; 3])] = &[
     ("Gold", [255, 153, 0]),
 ];
 
-/// An embedded file (placed image / PDF). Bytes are stored next to the JSON in the native format.
+/// A placed file (image, PDF, PSD, TIFF, EPS). The document refers to its bytes by their SHA-256
+/// (`kition-asset:<hash>`, the host keeps them); `data` holds them while the engine has them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
@@ -442,12 +443,23 @@ pub struct Asset {
     pub link: Option<String>,
     #[serde(skip)]
     pub data: Arc<Vec<u8>>,
+    /// The reference the document holds when the engine does not have the bytes (read from a
+    /// replica or a file without them): `data` is then empty. `None` while `data` holds the bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stored: Option<AssetRef>,
     /// Pixel size for raster images.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pixels: Option<(u32, u32)>,
     /// The page shown from a multi-page PDF (0-based; Image Import Options).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub page: u32,
+}
+
+/// A placed file's bytes by reference: their SHA-256 (lower-case hex) and length.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AssetRef {
+    pub hash: String,
+    pub size: u64,
 }
 
 fn is_zero(v: &u32) -> bool {

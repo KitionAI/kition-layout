@@ -1,0 +1,21 @@
+format: 1
+id: layout.file.asset-references/editor-store
+feature: layout.file.asset-references
+intent: >-
+  The editor keeps a placed file's bytes in the host's store before the command runs, refuses a
+  placed file with a notice when the host keeps no assets, keeps what the engine placed itself once,
+  and hands the engine the bytes it lacks that the host has.
+layer: gate
+source:
+  kind: synthetic
+  from: web/src/assets.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, --test, web/src/assets.test.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-03"

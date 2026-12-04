@@ -5,9 +5,7 @@
 //! writes) without the repair on open, so a sample of a broken layout stays as it is.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use kition_layout_format::container;
 use kition_layout_kdm::kition_kit::kdm::{ActorId, Replica};
@@ -37,10 +35,10 @@ fn samples() -> Vec<String> {
     found
 }
 
-/// The file the kit saves for `content` (a `content.json`), with `blobs`.
-fn kit_save(content: &[u8], blobs: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
+/// The file the kit saves for `content` (a `content.json`; placed files are references).
+fn kit_save(content: &[u8]) -> Vec<u8> {
     let replica = Replica::load(schema(), content, ActorId::random()).unwrap();
-    let blobs = MemoryBlobs(blobs.iter().map(|(hash, bytes)| (hash.clone(), Arc::from(bytes.as_slice()))).collect());
+    let blobs = MemoryBlobs::default();
     let model = LayoutModel::load(&replica, &blobs).unwrap();
     model.export(&replica, "Sample.klayout", &blobs).unwrap()
 }
@@ -53,6 +51,6 @@ fn every_committed_sample_loads_and_saves_to_its_own_bytes() {
         let bytes = std::fs::read(repo().join(&sample)).unwrap();
         let parts = container::read(&bytes).unwrap_or_else(|error| panic!("{sample}: {error}"));
         assert!(parts.extra.is_empty(), "{sample}: a sample holds no entries the kit does not write");
-        assert_eq!(kit_save(&parts.content, &parts.blobs), bytes, "{sample} saves to its own bytes");
+        assert_eq!(kit_save(&parts.content), bytes, "{sample} saves to its own bytes");
     }
 }

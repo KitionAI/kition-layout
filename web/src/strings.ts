@@ -982,6 +982,7 @@ const enUS: Catalog = {
   leaseReadOnly: 'You can view this document but not edit it.',
   leasePlanFailed: 'This change could not be coordinated with the other editors, so it was not made.',
   frameRemoved: 'The text frame was removed by another editor.',
+  placedFilesUnavailable: 'Pictures and other files cannot be placed here: this host does not keep them.',
 }
 
 const zhCN: Catalog = {
@@ -991,6 +992,7 @@ const zhCN: Catalog = {
   leaseReadOnly: '你可以查看这份文档，但不能编辑。',
   leasePlanFailed: '这次修改无法和其他编辑者协调，所以没有进行。',
   frameRemoved: '文本框已被另一位编辑者删除。',
+  placedFilesUnavailable: '这里不能置入图片和其他文件：这个宿主不保存它们。',
   askAgent: '询问智能体',
   summary: '{pages} 页',
   summaryOne: '{pages} 页',

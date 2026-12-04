@@ -1563,7 +1563,16 @@ mod image_content_cache_tests {
         let id = AssetId(doc.alloc());
         doc.assets.insert(
             id,
-            Arc::new(Asset { id, name: name.into(), mime: "image/png".into(), link: None, data: Arc::new(bytes), pixels: None, page: 0 }),
+            Arc::new(Asset {
+                stored: None,
+                id,
+                name: name.into(),
+                mime: "image/png".into(),
+                link: None,
+                data: Arc::new(bytes),
+                pixels: None,
+                page: 0,
+            }),
         );
         id
     }

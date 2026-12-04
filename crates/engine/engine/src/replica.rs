@@ -316,6 +316,20 @@ impl DocState {
     /// The document follows its replica (after an undo, a redo or an import): the view becomes the
     /// document, the selection keeps what still exists, and the document is clean again when the
     /// replica is back at the saved state (`check_saved`).
+    /// Placed files' bytes for references the document holds ([`Session::add_blobs`]): the view
+    /// reloads them; not an edit, and a saved document stays saved.
+    pub(crate) fn add_asset_bytes(&mut self, blobs: &MemoryBlobs) -> Result<()> {
+        let clean = !self.is_dirty();
+        let Some(kdm) = self.link.kdm.as_mut() else { return Ok(()) };
+        if kdm.add_blobs(blobs).map_err(kdm_error)? {
+            self.follow_kdm(false);
+            if clean {
+                self.saved_doc = self.doc.clone();
+            }
+        }
+        Ok(())
+    }
+
     fn follow_kdm(&mut self, check_saved: bool) {
         let Some(kdm) = self.link.kdm.as_ref() else { return };
         let view = view_of(kdm, &self.doc);
@@ -602,22 +616,49 @@ impl Session {
         self.active_kdm()?.export_changes(since).map_err(kdm_error)
     }
 
-    /// Every blob the active document's replica holds.
+    /// The placed files' bytes the active document's replica has (never shipped: changes and files
+    /// carry references, `kition-asset:<sha256>`).
     pub fn blobs(&mut self) -> Result<MemoryBlobs> {
         Ok(self.active_kdm()?.blobs().clone())
     }
 
-    /// The blobs a peer at `since` needs (`Version::empty()`: every blob the state references).
-    pub fn blobs_since(&mut self, since: &Version) -> Result<MemoryBlobs> {
-        Ok(MemoryBlobs(self.active_kdm()?.blobs_since(since).into_iter().collect()))
+    /// Hands the engine placed files' bytes the host keeps (`asset.get`), for the references the
+    /// document holds: the files that show them reload. Not an edit: no undo step, and a document
+    /// that was saved stays saved.
+    pub fn add_blobs(&mut self, blobs: &MemoryBlobs) -> Result<()> {
+        self.active_kdm()?;
+        self.doc_mut()?.add_asset_bytes(blobs)
     }
 
-    /// Adds a peer's blobs (before importing its changes).
-    pub fn add_blobs(&mut self, blobs: &MemoryBlobs) -> Result<()> {
-        if self.active_kdm()?.add_blobs(blobs).map_err(kdm_error)? {
-            self.doc_mut()?.follow_kdm(false);
-        }
-        Ok(())
+    /// The references (`kition-asset:<sha256>`) of the active document's placed files whose bytes
+    /// the engine does not have: the editor asks the host for them.
+    pub fn wanted_assets(&self) -> Vec<String> {
+        let Some(st) = self.active() else { return Vec::new() };
+        let mut refs: Vec<String> = st
+            .doc
+            .assets
+            .values()
+            .filter(|asset| asset.data.is_empty())
+            .filter_map(|asset| asset.stored.as_ref())
+            .filter(|stored| stored.size > 0)
+            .map(|stored| kition_layout_kdm::assets::asset_ref(&stored.hash))
+            .collect();
+        refs.sort();
+        refs.dedup();
+        refs
+    }
+
+    /// The references of the active document's placed files whose bytes the engine has, with their
+    /// type: what the editor keeps in the host's store (a file placed by path, an IDML package's
+    /// images, a paste from another document).
+    pub fn held_assets(&mut self) -> Result<Vec<(String, String)>> {
+        Ok(self.active_kdm()?.held_assets())
+    }
+
+    /// The bytes of a placed file the engine has, by its reference.
+    pub fn asset_bytes(&mut self, reference: &str) -> Result<Option<std::sync::Arc<[u8]>>> {
+        let Some(hash) = kition_layout_kdm::assets::asset_hash_of(reference) else { return Ok(None) };
+        Ok(self.active_kdm()?.blobs().0.get(hash).cloned())
     }
 
     /// Imports a collaborator's (or stored) changes into the active document's replica. Local
@@ -821,7 +862,6 @@ mod tests {
     fn exchange(from: &mut Session, to: &mut Session) {
         let since = to.version().unwrap();
         let changes = from.export_changes(&since).unwrap();
-        to.add_blobs(&from.blobs_since(&since).unwrap()).unwrap();
         to.import_changes(&changes).unwrap();
     }
 
