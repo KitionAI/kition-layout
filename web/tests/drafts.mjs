@@ -19,6 +19,8 @@ const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 context.setDefaultTimeout(15000)
 const page = await context.newPage()
+// The editor's autosave off: this test saves an edit with the save key, so the edit must wait for it.
+await page.addInitScript(() => window.localStorage.setItem('kit.layout.autosave', 'off'))
 const errors = []
 let failures = 0
 page.on('pageerror', (error) => errors.push(error.message))

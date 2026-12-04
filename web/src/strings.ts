@@ -153,7 +153,7 @@ const enUS: Catalog = {
   'home.styles': 'Styles',
   'home.templates': 'Templates',
   // Menus and dialogs.
-  newDocumentMenu: 'New…',
+  newDocumentMenu: 'New Layout…',
   'unit.cm': 'Centimeters',
   'side.top': 'Top',
   'side.bottom': 'Bottom',
@@ -1128,7 +1128,7 @@ const zhCN: Catalog = {
   'home.styles': '样式',
   'home.templates': '模板',
   // Menus and dialogs.
-  newDocumentMenu: '新建…',
+  newDocumentMenu: '新建版面…',
   'unit.cm': '厘米',
   'side.top': '上',
   'side.bottom': '下',

@@ -1,8 +1,9 @@
 import { ListIcon, ListOrderedIcon, BringToFrontIcon as BringToFront, FilePlusCornerIcon as FilePlus2, FrameIcon as Frame, GroupIcon as Group, ImagePlusIcon as ImagePlus, LayoutTemplateIcon as LayoutTemplate, PilcrowIcon as Pilcrow, SendToBackIcon as SendToBack, Settings2Icon as Settings2, TypeIcon as Type, UngroupIcon as Ungroup } from '@kition/tessera/icons/react'
-import { CommandButton, MenuItem, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, ToolButton, base64, toolIcon, useFrameMode, useHostPick, useKitEditor, useKitTools } from '@kition/sdk/editor'
+import { CommandButton, MenuItem, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, ToolButton, base64, useFrameMode, useHostPick, useKitEditor, useKitTools } from '@kition/sdk/editor'
 import type { DocumentInfo } from './layout'
 import type { ListKind } from './lists'
 import { shownName } from './strings'
+import { layoutToolIcon } from './toolRail'
 import { PLACE_TYPES } from './panels/Links'
 import { LOADABLE, loadRequests, rememberThumbnail } from './images'
 
@@ -13,7 +14,7 @@ function HomeTool({ id, size = 'large' }: { id: string; size?: 'large' | 'small'
   const { phrase: p } = useKitEditor()
   const tool = tools?.tools.find((item) => item.id === id)
   if (mode === 'menus' || !tool) return null
-  return <ToolButton tool={id} icon={toolIcon(tool.icon, id)} label={p(tool.label)} size={size} testId={`layout-home-tool-${id}`} />
+  return <ToolButton tool={id} icon={layoutToolIcon(id, tool.icon)} label={p(tool.label)} size={size} testId={`layout-home-tool-${id}`} />
 }
 
 /**
@@ -105,7 +106,7 @@ export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'd
         </RibbonStack>
       </RibbonGroup>
 
-      {/* Export… is the editor frame's (its button in the top bar, File › Export…, KitCommon CM-F9). */}
+      {/* Export… is the editor frame's (File › Export ›, KitCommon CM-F9). */}
       <RibbonGroup label={t('home.templates')} icon={LayoutTemplate}>
         <RibbonButton icon={LayoutTemplate} label={t('templatesMenu')} onClick={() => onDialog('templates')} data-testid="layout-home-templates" />
       </RibbonGroup>

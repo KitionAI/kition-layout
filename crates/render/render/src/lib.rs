@@ -124,8 +124,11 @@ pub struct RenderOptions {
     pub hidden: Vec<kition_layout_doc::ItemId>,
     /// Draw text smaller than this many pixels as grey bars ("greeking"); 0 = never.
     pub greek_below_px: f64,
-    /// Drop shadow on pages (screen view).
+    /// Drop shadow on pages (screen view): three pixels right and down.
     pub page_shadow: bool,
+    /// With `page_shadow`, a soft shadow instead: faint on every side, a pixel deeper below (the
+    /// editor's canvas).
+    pub soft_shadow: bool,
     /// Pink highlight behind text set in fonts that aren't installed (screen view).
     pub highlight_missing_fonts: bool,
     /// Preferences › Composition: yellow behind lines whose word spacing breaks the paragraph's
@@ -178,6 +181,7 @@ impl Default for RenderOptions {
             hidden: vec![],
             greek_below_px: 0.0,
             page_shadow: false,
+            soft_shadow: false,
             highlight_missing_fonts: false,
             highlight_hj: false,
             highlight_keeps: false,
@@ -375,7 +379,18 @@ impl Renderer {
         // Paper.
         if f.opts.paper {
             let paper = doc.resolve_color(kition_layout_color::swatch::PAPER, 1.0).unwrap_or(kition_layout_color::Color::WHITE);
-            if f.opts.page_shadow {
+            if f.opts.page_shadow && f.opts.soft_shadow {
+                // Rings of faint black out to five pixels, one pixel lower: darkest at the page's
+                // edge, gone at the fifth pixel, on all four sides.
+                ctx.set_transform(f.view);
+                ctx.set_paint(peniko::Color::from_rgba8(0, 0, 0, 9));
+                for p in &sp.pages {
+                    for ring in 1..=5 {
+                        let s = f64::from(ring) * f.px;
+                        ctx.fill_rect(&(p.bounds().inflate(s, s) + Vec2::new(0.0, f.px)));
+                    }
+                }
+            } else if f.opts.page_shadow {
                 ctx.set_transform(f.view);
                 ctx.set_paint(peniko::Color::from_rgba8(0, 0, 0, 90));
                 for p in &sp.pages {

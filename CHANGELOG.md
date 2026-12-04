@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The frame follows the redesign: an edit saves itself (the top bar says Saved); every tool on the
+  rail and in its flyouts has its own icon (Selection and Direct Selection, Pen and Pencil, the
+  frame tools and the shape tools no longer look alike); every menu row has an icon, and a menu's
+  submenus differ; File's own New… is New Layout…. On the canvas the page casts a soft shadow on
+  every side, and margin and column guides in the default colours are a quiet grey.
 - Layout opens in Menus. Home keeps the drawing tools on the rail, and Classic keeps its full ribbon.
 - Layout follows KitCommon 1.0, the actions every kit shares. File › Export… and the top bar's export
   button open the shared export dialog; one command, `file.export`, writes every format (its

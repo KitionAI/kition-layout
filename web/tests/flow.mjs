@@ -12,6 +12,8 @@ const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 if (which === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 const page = await context.newPage()
+// The editor's autosave off: this test saves with the Save button, which shows only while an edit waits.
+await page.addInitScript(() => window.localStorage.setItem('kit.layout.autosave', 'off'))
 const errors = []
 let failures = 0
 page.on('pageerror', (error) => errors.push(error.message))

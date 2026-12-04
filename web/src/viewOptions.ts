@@ -121,6 +121,8 @@ export function engineView(view: ViewState, guides: { selected?: GuideRef | null
     guides: view.guides,
     margins: view.margins,
     frameEdges: view.frameEdges,
+    // The editor's pages cast a soft shadow on every side.
+    softShadow: true,
     bleed: view.bleed,
     documentGrid: view.documentGrid,
     baselineGrid: view.baselineGrid,

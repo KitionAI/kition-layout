@@ -35,6 +35,7 @@
     "test:fixes": "node tests/fixes.mjs chromium && node tests/fixes.mjs webkit",
     "test:styles": "node tests/styles.mjs chromium && node tests/styles.mjs webkit",
     "test:perf": "node tests/perf.mjs chromium && node tests/perf.mjs webkit",
+    "test:frame-ui": "node tests/frame-ui.mjs chromium && node tests/frame-ui.mjs webkit",
     "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"
   },
   "dependencies": {

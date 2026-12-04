@@ -22,6 +22,11 @@ const SMART_GUIDE: [u8; 4] = [255, 0, 170, 255];
 pub(crate) const CONTENT_BOX: [u8; 4] = [196, 120, 40, 255];
 /// Ruler guides (cyan by default) and a selected one.
 const RULER_GUIDE: [u8; 4] = [74, 200, 245, 255];
+/// Margins and columns in the document's default colours: a quiet grey, so the guides do not
+/// outshout the page. Colours a person chose for them (Preferences) are drawn as chosen.
+const QUIET_GUIDE: [u8; 4] = [150, 156, 178, 150];
+/// Frame edges: the layer's colour, faint (an empty frame still shows where it is).
+const FRAME_EDGE_ALPHA: u8 = 120;
 /// The most hidden-character marks drawn at once (a long story's spaces).
 const MAX_MARKS: usize = 20_000;
 /// The most grid lines drawn per page and direction.
@@ -29,6 +34,11 @@ const MAX_GRID_LINES: usize = 2_000;
 
 fn rgba([r, g, b]: [u8; 3], alpha: u8) -> [u8; 4] {
     [r, g, b, alpha]
+}
+
+/// A margin or column guide's colour: `color` as chosen, or the quiet grey for the default.
+fn guide_color(color: [u8; 3], default: [u8; 3]) -> [u8; 4] {
+    if color == default { QUIET_GUIDE } else { rgba(color, 255) }
 }
 
 fn path(path: BezPath, color: [u8; 4], width: f32) -> ToolOverlay {
@@ -198,6 +208,7 @@ pub fn overlays(session: &Session, zoom: f64, view: &ViewOptions) -> Vec<ToolOve
 /// baseline grid, margins and columns, then the ruler guides.
 fn page_aids(doc: &Document, layout: &CanvasLayout, zoom: f64, view: &ViewOptions, out: &mut Vec<ToolOverlay>) {
     let s = &doc.settings;
+    let defaults = kition_layout_doc::DocSettings::default();
     for (spread_index, slot) in layout.slots.iter().enumerate() {
         let Some(sp) = doc.spread(slot.spread) else { continue };
         let m = slot.xf;
@@ -226,11 +237,11 @@ fn page_aids(doc: &Document, layout: &CanvasLayout, zoom: f64, view: &ViewOption
                 }
             }
             if view.margins {
-                out.push(path(m * rect_path(page.margin_rect()), rgba(s.margin_color, 255), 1.0));
+                out.push(path(m * rect_path(page.margin_rect()), guide_color(s.margin_color, defaults.margin_color), 1.0));
                 let cols = page.column_rects();
                 if cols.len() > 1 {
                     for (i, c) in cols.iter().enumerate() {
-                        let color = rgba(s.column_color, 255);
+                        let color = guide_color(s.column_color, defaults.column_color);
                         if i > 0 {
                             out.push(line(m * Point::new(c.x0, c.y0), m * Point::new(c.x0, c.y1), color));
                         }
@@ -343,7 +354,7 @@ fn frame_edges(doc: &Document, layout: &CanvasLayout, out: &mut Vec<ToolOverlay>
         if it.hidden || doc.layer(it.layer).is_some_and(|l| !l.visible) {
             return;
         }
-        let color = rgba(layer_color(doc, it), 190);
+        let color = rgba(layer_color(doc, it), FRAME_EDGE_ALPHA);
         if let Content::Group { items } = &it.content {
             for child in items {
                 edges(doc, child, a * it.xf, out);

@@ -225,6 +225,7 @@ impl LayoutDocument {
             background: Some(self.pasteboard),
             paper: true,
             page_shadow: true,
+            soft_shadow: self.view.soft_shadow,
             greek_below_px: 3.0,
             printing_only: preview,
             ..Default::default()

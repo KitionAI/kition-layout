@@ -1,7 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import {
   EditorFrame,
-  EngineToolRail,
   HAND_TOOL,
   KitDocumentCanvas,
   KitEditorProvider,
@@ -31,6 +30,7 @@ import { useEngineBackdrop } from './backdrop'
 import { CATALOGS } from './strings'
 import { HIDDEN_TOOLS, describe } from './layout'
 import { HomeTab } from './HomeTab'
+import { LayoutToolRail } from './toolRail'
 import { LayoutDock } from './panels/dock'
 import { DialogsProvider } from './panels/dialogsContext'
 import { defaultFillStroke, layerToActivate, swapFillStroke } from './panels/panelLogic'
@@ -388,7 +388,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       const menus = layoutMenuTabs({ commands, phrase, onCommand: invoke, onKitCommand: runKit, checked: (command) => viewChecked(command, viewShown.current), labels: SHARED_ROWS(t), viewer })
       if (viewer) return menus.filter((tab) => tab.view)
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
-      // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New…, Document Setup…, then the catalog's File
+      // New from Template… first (Layout's Templates dialog), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes through the host.
       const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
       const own: FileMenuRow[] = [
@@ -530,6 +530,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       <MenuOpenerProvider value={openMenu}>
       <DialogsProvider value={dialogs}>
       <EditorFrame
+        // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
+        // shows only while an edit waits. A read-only document has nothing to save.
+        autosave={!viewer}
         tabs={tabs}
         defaultTab="home"
         canvas={frameCanvas}
@@ -566,7 +569,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             {state ? <StatusInfo info={state} views={views} unit={viewOptions.unit} /> : null}
           </>
         }
-        rail={<EngineToolRail hidden={HIDDEN_TOOLS} />}
+        rail={<LayoutToolRail hidden={HIDDEN_TOOLS} />}
         sidebar={<div className="layout-navigation-slot" ref={setNavigation} />}
         panels={dock}
       >
