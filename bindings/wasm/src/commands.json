@@ -24,6 +24,7 @@
    },
    "anchor": {
     "type": "object",
+    "additionalProperties": true,
     "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}",
     "properties": {
      "ids": {
@@ -37,6 +38,7 @@
      },
      "point": {
       "type": "object",
+      "additionalProperties": true,
       "properties": {
        "x": {
         "type": "number"
@@ -132,6 +134,7 @@
    },
    "anchor": {
     "type": "object",
+    "additionalProperties": true,
     "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}",
     "properties": {
      "ids": {
@@ -145,6 +148,7 @@
      },
      "point": {
       "type": "object",
+      "additionalProperties": true,
       "properties": {
        "x": {
         "type": "number"
@@ -4092,9 +4096,9 @@
   "params": {
    "key": {
     "description": "the key object Align aligns to: one of the selected objects; null drops it",
-    "type": [
-     "integer",
-     "null"
+    "oneOf": [
+     { "type": "integer" },
+     { "type": "null" }
     ]
    }
   }
@@ -4518,16 +4522,16 @@
    },
    "basedOn": {
     "description": "an object style name; null for none",
-    "type": [
-     "string",
-     "null"
+    "oneOf": [
+     { "type": "string" },
+     { "type": "null" }
     ]
    },
    "fill": {
     "description": "a swatch name; null leaves the fill out of the style",
-    "type": [
-     "string",
-     "null"
+    "oneOf": [
+     { "type": "string" },
+     { "type": "null" }
     ]
    },
    "fillTint": {
@@ -4536,9 +4540,9 @@
    },
    "stroke": {
     "description": "a swatch name; null leaves the stroke out of the style",
-    "type": [
-     "string",
-     "null"
+    "oneOf": [
+     { "type": "string" },
+     { "type": "null" }
     ]
    },
    "strokeTint": {
@@ -4551,16 +4555,16 @@
    },
    "paragraphStyle": {
     "description": "a paragraph style name; null for none",
-    "type": [
-     "string",
-     "null"
+    "oneOf": [
+     { "type": "string" },
+     { "type": "null" }
     ]
    },
    "textFrame": {
     "description": "{columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out",
-    "type": [
-     "object",
-     "null"
+    "oneOf": [
+     { "type": "object", "additionalProperties": true },
+     { "type": "null" }
     ]
    },
    "fromSelection": {
@@ -4689,7 +4693,8 @@
    },
    "gradient": {
     "description": "{kind: linear|radial, stops: [{location: 0 to 100, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 13 to 87, to the next stop}]}",
-    "type": "object"
+    "type": "object",
+    "additionalProperties": true
    }
   }
  },
@@ -4722,7 +4727,8 @@
    },
    "gradient": {
     "description": "a gradient swatch's {kind: linear|radial, stops: [{location: 0 to 100, color, midpoint: 13 to 87}]}",
-    "type": "object"
+    "type": "object",
+    "additionalProperties": true
    }
   }
  },
