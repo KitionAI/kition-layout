@@ -510,7 +510,7 @@
       "toolId": { "field": "number" },
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
-        "ref": { "kind": "string", "optional": true },
+        "asset": { "kind": "string", "optional": true },
         "mime": { "kind": "string", "optional": true },
         "size": { "kind": "integer", "optional": true, "minimum": 0 },
         "name": { "kind": "string", "optional": true },

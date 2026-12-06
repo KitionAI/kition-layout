@@ -8,10 +8,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kition_kit::kdm::ObjectId;
+use kition_kit::kdm::asset::asset_hash_of;
 use kition_kit::session::{BlobSink, BlobSource, TextRun};
 use kition_layout_doc::{
-    Asset, AssetId, AssetRef, Cell, CharacterStyle, Content, Guide, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, Layer, ObjectStyle,
-    Page, ParagraphStyle, Placeholder, PlaceholderAnchor, PlaceholderRole, Section, Story, StoryId,
+    Asset, AssetId, Cell, CharacterStyle, Content, Guide, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, Layer, ObjectStyle, Page,
+    ParagraphStyle, Placeholder, PlaceholderAnchor, PlaceholderRole, Section, StoredAsset, Story, StoryId,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -566,23 +567,28 @@ pub(crate) fn swatch_from(get: &dyn Fn(&str) -> Value, inn: &In) -> KdmResult<ki
     serde_json::from_value(v).map_err(kdm_err)
 }
 
-/// An asset's registers: the reference to its bytes (`kition-asset:<sha256>`, the bytes kept in
-/// `blobs`, the session's own store, never in the replica) and its properties.
+/// An asset's registers: the asset reference to its bytes (KitModel M30: `asset`,
+/// `kition-asset:<sha256>`, with `mime`, `size` and `name`; the bytes kept in `blobs`, the
+/// session's own store, never in the replica) and the members that describe them for the layout
+/// (`pixels`, `page`, `link`).
 pub(crate) fn asset_fields(asset: &Asset, blobs: &mut dyn BlobSink) -> KdmResult<Fields> {
-    let (hash, size) = match &asset.stored {
-        Some(stored) if asset.data.is_empty() => (stored.hash.clone(), stored.size),
+    let (reference, size) = match &asset.stored {
+        Some(stored) if asset.data.is_empty() => (stored.asset.clone(), stored.size),
         _ => {
             let blob = blobs.put(&asset.data, &asset.mime);
-            if let Some(bytes) = blobs.get(&blob.hash) {
-                crate::assets::remember(&blob.hash, &bytes);
+            if let Some(hash) = blob.hash()
+                && let Some(bytes) = blobs.get(hash)
+            {
+                crate::assets::remember(hash, &bytes);
             }
-            (blob.hash, blob.size)
+            let size = blob.size.unwrap_or(asset.data.len() as u64);
+            (blob.asset, size)
         }
     };
     let pixels = asset.pixels.map(|(w, h)| json!([w, h])).unwrap_or(Value::Null);
     let link = portable_link(asset).map_or(Value::Null, |link| json!(link));
     Ok(vec![
-        ("ref", json!(crate::assets::asset_ref(&hash))),
+        ("asset", json!(reference)),
         ("mime", json!(asset.mime)),
         ("size", json!(size)),
         ("name", json!(asset.name)),
@@ -620,14 +626,14 @@ pub(crate) fn same_asset(a: &Asset, b: &Asset) -> bool {
 /// An asset read back: its bytes from `blobs` (the session's store) or from a document of this
 /// process that holds them; otherwise none, with the reference kept in `stored`.
 pub(crate) fn asset_from(id: u64, get: &dyn Fn(&str) -> Value, blobs: &dyn BlobSource) -> KdmResult<Asset> {
-    let reference = get("ref");
-    let hash = reference.as_str().and_then(crate::assets::asset_hash_of).map(str::to_owned);
+    let reference = get("asset");
+    let hash = reference.as_str().and_then(asset_hash_of).map(str::to_owned);
     let bytes = hash.as_deref().and_then(|hash| blobs.get(hash).or_else(|| crate::assets::recall(hash)));
     if let (Some(hash), Some(bytes)) = (&hash, &bytes) {
         crate::assets::remember(hash, bytes);
     }
     let stored = match (&hash, &bytes) {
-        (Some(hash), None) => Some(AssetRef { hash: hash.clone(), size: get("size").as_u64().unwrap_or(0) }),
+        (Some(_), None) => reference.as_str().map(|asset| StoredAsset { asset: asset.to_owned(), size: get("size").as_u64().unwrap_or(0) }),
         _ => None,
     };
     let pixels: Option<(u32, u32)> = serde_json::from_value(get("pixels")).ok().flatten();

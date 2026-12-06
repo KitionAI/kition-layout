@@ -1,7 +1,8 @@
-//! Placed files by reference (the kit asset standard): an `Asset` object stores
-//! `ref: "kition-asset:<sha256>"` with the properties of the reference (`mime`, `size`, `name`,
-//! `pixels`, `page`, `link`); the bytes are the host's (`asset.put`, `asset.get`) and are never in
-//! the replica, a change or a `.klayout` file.
+//! Placed files by reference (the kit asset standard): an `Asset` object is an asset reference
+//! (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `name` and `size`) with
+//! the members that describe the bytes for the layout beside it (`pixels`, `page`, `link`); the
+//! bytes are the host's (`asset.put`, `asset.get`) and are never in the replica, a change or a
+//! `.klayout` file. The reference's prefix and hash are kition-kdm's ([`kition_kit::kdm::asset`]).
 //!
 //! The engine draws, exports and checks placed files from their bytes, so the bytes it has are
 //! kept by hash while some document of this process still holds them ([`remember`], [`recall`]):
@@ -11,20 +12,6 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
-
-/// The prefix of a reference (`ASSET_REF_PREFIX` of the Kit UI protocol).
-pub const ASSET_REF_PREFIX: &str = "kition-asset:";
-
-/// `kition-asset:<hash>`.
-pub fn asset_ref(hash: &str) -> String {
-    format!("{ASSET_REF_PREFIX}{hash}")
-}
-
-/// The hash a reference names: 64 lower-case hex digits after the prefix.
-pub fn asset_hash_of(reference: &str) -> Option<&str> {
-    let hash = reference.strip_prefix(ASSET_REF_PREFIX)?;
-    (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).then_some(hash)
-}
 
 fn known() -> &'static Mutex<HashMap<String, Weak<[u8]>>> {
     static KNOWN: OnceLock<Mutex<HashMap<String, Weak<[u8]>>>> = OnceLock::new();

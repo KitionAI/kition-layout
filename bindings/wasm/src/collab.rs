@@ -175,7 +175,8 @@ impl LayoutDocument {
     /// Hands the engine the bytes the host keeps for `reference`: refused when they do not hash to
     /// it. Not an edit. Answers whether they were new to it.
     pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
-        let hash = kition_layout_kdm::assets::asset_hash_of(reference).ok_or_else(|| format!("not an asset reference: {reference}"))?;
+        let hash =
+            kition_layout_kdm::kition_kit::kdm::asset::asset_hash_of(reference).ok_or_else(|| format!("not an asset reference: {reference}"))?;
         if kition_layout_kdm::kition_kit::session::sha256_hex(bytes) != hash {
             return Err(format!("the bytes do not hash to {reference}"));
         }

@@ -26,6 +26,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use kition_kit::kdm::asset::{asset_hash_of, asset_ref};
 use kition_kit::kdm::diff::StateDiff;
 use kition_kit::kdm::{ActorId, DocId, KdmError, ObjectId, Origin, OriginKind, Replica, Tx, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{BlobSource, Damage, KitError, KitModel, MemoryBlobs};
@@ -60,13 +61,13 @@ fn undoable(origin: &Origin) -> bool {
     !matches!(origin.kind, OriginKind::System | OriginKind::Import)
 }
 
-/// The hashes of the bytes the replica's assets refer to (`kition-asset:<sha256>`).
+/// The hashes of the bytes the replica's assets refer to (their `asset`, `kition-asset:<sha256>`).
 pub(crate) fn referenced(replica: &Replica) -> BTreeSet<String> {
     replica
         .objects_of_type("Asset")
         .into_iter()
-        .filter_map(|asset| replica.get(&asset, "ref").ok())
-        .filter_map(|reference| reference.as_str().and_then(crate::assets::asset_hash_of).map(str::to_owned))
+        .filter_map(|asset| replica.get(&asset, "asset").ok())
+        .filter_map(|reference| reference.as_str().and_then(asset_hash_of).map(str::to_owned))
         .collect()
 }
 
@@ -464,11 +465,11 @@ impl LayoutSession {
             .objects_of_type("Asset")
             .into_iter()
             .filter_map(|asset| {
-                let reference = self.replica.get(&asset, "ref").ok()?;
-                let hash = crate::assets::asset_hash_of(reference.as_str()?)?;
+                let reference = self.replica.get(&asset, "asset").ok()?;
+                let hash = asset_hash_of(reference.as_str()?)?;
                 self.blobs.0.contains_key(hash).then(|| {
                     let mime = self.replica.get(&asset, "mime").ok().and_then(|m| m.as_str().map(str::to_owned)).unwrap_or_default();
-                    (crate::assets::asset_ref(hash), mime)
+                    (asset_ref(hash), mime)
                 })
             })
             .collect();

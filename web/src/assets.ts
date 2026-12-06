@@ -1,8 +1,8 @@
 /**
  * Placed files (images, PDF, PSD, TIFF, EPS) in the host's asset store (Kit UI protocol 7k,
- * `asset.put` and `asset.get`; the kit asset standard). The layout refers to a placed file as
- * `kition-asset:<sha256>` with its type, size, name, pixel size, page and link; the file, a
- * change and a replica never hold the bytes. On the person's machine the host keeps them in the
+ * `asset.put` and `asset.get`; the kit asset standard). The layout refers to a placed file by an
+ * asset reference (`asset`: `kition-asset:<sha256>`, with its type, name and size) beside its pixel
+ * size, page and link; the file, a change and a replica never hold the bytes. On the person's machine the host keeps them in the
  * workspace's `.kition/objects/`, on Kition One in its object store.
  *
  * - Placing (Place…, a paste, a drop, the Links panel's relink: `file.place`, `place.load`,

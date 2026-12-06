@@ -89,6 +89,7 @@ fn the_file_holds_the_content_and_no_version_actor_or_origin() {
         assert!(!content.contains(key), "the content holds no version, actor or origin: {key}");
     }
     assert!(content.contains("\"kition-asset:"), "the image is a reference to the host's bytes");
+    assert!(content.contains("\"asset\":\"kition-asset:"), "the image is an asset reference (KitModel M30)");
     // The container reader refuses any `blobs/` entry, so the file read above holds no bytes.
 
     let after = edited(s.document(), |d| d.title = "Edited".into());

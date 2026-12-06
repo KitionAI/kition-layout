@@ -430,8 +430,10 @@ pub const LAYER_COLORS: &[(&str, [u8; 3])] = &[
     ("Gold", [255, 153, 0]),
 ];
 
-/// A placed file (image, PDF, PSD, TIFF, EPS). The document refers to its bytes by their SHA-256
-/// (`kition-asset:<hash>`, the host keeps them); `data` holds them while the engine has them.
+/// A placed file (image, PDF, PSD, TIFF, EPS). The document refers to its bytes by an asset
+/// reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `name` and
+/// `size`; the host keeps the bytes), beside the members that describe them for the layout
+/// (`link`, `pixels`, `page`); `data` holds the bytes while the engine has them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
@@ -445,8 +447,9 @@ pub struct Asset {
     pub data: Arc<Vec<u8>>,
     /// The reference the document holds when the engine does not have the bytes (read from a
     /// replica or a file without them): `data` is then empty. `None` while `data` holds the bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stored: Option<AssetRef>,
+    /// Written as the reference's own `asset` and `size` members, beside `name` and `mime`.
+    #[serde(flatten)]
+    pub stored: Option<StoredAsset>,
     /// Pixel size for raster images.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pixels: Option<(u32, u32)>,
@@ -455,10 +458,12 @@ pub struct Asset {
     pub page: u32,
 }
 
-/// A placed file's bytes by reference: their SHA-256 (lower-case hex) and length.
+/// The reference to a placed file's bytes the engine does not have: the asset reference's
+/// `asset` (`kition-asset:<sha256>`) and `size` members (KitModel M30); the reference's `mime` and
+/// `name` are the [`Asset`]'s own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AssetRef {
-    pub hash: String,
+pub struct StoredAsset {
+    pub asset: String,
     pub size: u64,
 }
 

@@ -673,7 +673,7 @@ impl Session {
             .filter(|asset| asset.data.is_empty())
             .filter_map(|asset| asset.stored.as_ref())
             .filter(|stored| stored.size > 0)
-            .map(|stored| kition_layout_kdm::assets::asset_ref(&stored.hash))
+            .map(|stored| stored.asset.clone())
             .collect();
         refs.sort();
         refs.dedup();
@@ -689,7 +689,7 @@ impl Session {
 
     /// The bytes of a placed file the engine has, by its reference.
     pub fn asset_bytes(&mut self, reference: &str) -> Result<Option<std::sync::Arc<[u8]>>> {
-        let Some(hash) = kition_layout_kdm::assets::asset_hash_of(reference) else { return Ok(None) };
+        let Some(hash) = kition_layout_kdm::kition_kit::kdm::asset::asset_hash_of(reference) else { return Ok(None) };
         Ok(self.active_kdm()?.blobs().0.get(hash).cloned())
     }
 

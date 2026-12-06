@@ -207,11 +207,12 @@ fn feed_linked_assets(st: &mut DocState, dir: Option<&std::path::Path>) {
     let mut found = kition_layout_kdm::kition_kit::session::MemoryBlobs::default();
     for (id, asset) in &st.doc.assets {
         let Some(stored) = asset.stored.as_ref().filter(|_| asset.data.is_empty()) else { continue };
+        let Some(hash) = kition_layout_kdm::kition_kit::kdm::asset::asset_hash_of(&stored.asset) else { continue };
         let Some(link) = probe.assets.get(id).and_then(|a| a.link.clone()) else { continue };
         if let Ok(bytes) = crate::disk::read(&link)
-            && kition_layout_kdm::kition_kit::session::sha256_hex(&bytes) == stored.hash
+            && kition_layout_kdm::kition_kit::session::sha256_hex(&bytes) == hash
         {
-            found.0.insert(stored.hash.clone(), Arc::from(bytes.as_slice()));
+            found.0.insert(hash.to_owned(), Arc::from(bytes.as_slice()));
         }
     }
     if !found.0.is_empty() {
