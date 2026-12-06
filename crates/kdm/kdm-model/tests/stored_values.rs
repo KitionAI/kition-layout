@@ -435,8 +435,8 @@ fn stored_values_take_the_forms_of_the_value_rules() {
     let item = of("Item").find(|o| o["name"] == "Everything").unwrap();
     assert_eq!(item["blend"], json!("multiply"));
     assert_eq!(item["effects"]["dropShadow"]["spread"], json!(0.1), "10% as a fraction");
-    assert_eq!(item["effects"]["dropShadow"]["angle"], json!(120.0), "clockwise, as written");
-    assert_eq!(item["effects"]["bevel"]["depth"], json!(1.0));
+    assert_eq!(item["effects"]["dropShadow"]["angle"].as_f64(), Some(120.0), "clockwise, as written");
+    assert_eq!(item["effects"]["bevel"]["depth"].as_f64(), Some(1.0));
     assert_eq!(item["path"]["subpaths"][0]["anchors"][1]["kind"], json!("smooth"));
     let layout = of("Layout").next().unwrap();
     assert_eq!(layout["settings"]["created"], json!("2025-12-06T00:00:00Z"));
@@ -444,7 +444,7 @@ fn stored_values_take_the_forms_of_the_value_rules() {
     assert_eq!(layout["settings"]["xml"]["tags"][0]["color"], json!("#0080FF"));
     assert_eq!(layout["setup"]["marginColor"], json!("#FF38FF"));
     assert_eq!(layout["setup"]["advancedType"]["superscriptSize"], json!(0.583));
-    assert_eq!(layout["setup"]["globalLight"], json!(-120.0), "the default light, 120° counter-clockwise, stored clockwise");
+    assert_eq!(layout["setup"]["globalLight"].as_f64(), Some(-120.0), "the default light, 120° counter-clockwise, stored clockwise");
     assert!(of("Layer").all(|layer| layer["color"].as_str().is_some_and(|c| c.len() == 7 && c.starts_with('#'))));
     let page = of("Page").find(|p| p["props"]["transition"].is_object()).unwrap();
     assert_eq!(page["props"]["transition"]["durationMs"], json!(1500));
