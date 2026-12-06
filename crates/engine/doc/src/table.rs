@@ -277,8 +277,8 @@ pub struct TableOptions {
     pub direction: crate::TextDirection,
     /// Outer border (overrides the outer cell edges).
     pub border: CellStroke,
-    /// Per-side borders; absent sides use the legacy uniform `border`.
-    #[serde(skip_serializing_if = "no_borders")]
+    /// Per-side borders (top, left, bottom, right); absent sides use the legacy uniform `border`.
+    #[serde(skip_serializing_if = "no_borders", with = "sides")]
     pub borders: [Option<CellStroke>; 4],
     pub space_before: f64,
     pub space_after: f64,
@@ -297,6 +297,40 @@ pub struct TableOptions {
 
 fn no_borders(borders: &[Option<CellStroke>; 4]) -> bool {
     borders.iter().all(Option::is_none)
+}
+
+/// Four optional sides (top, left, bottom, right) serialized as an object holding the sides that
+/// are set, `{"top": …, "right": …}`, so a side that is not set is left out (KitModel M28 d).
+pub(crate) mod sides {
+    use serde::ser::SerializeMap;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    const NAMES: [&str; 4] = ["top", "left", "bottom", "right"];
+
+    pub fn serialize<T: Serialize, S: Serializer>(sides: &[Option<T>; 4], serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(sides.iter().filter(|side| side.is_some()).count()))?;
+        for (name, side) in NAMES.iter().zip(sides) {
+            if let Some(value) = side {
+                map.serialize_entry(name, value)?;
+            }
+        }
+        map.end()
+    }
+
+    /// A side left out is `None` (serde reads a missing `Option` member as `None`).
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Sides<T> {
+        top: Option<T>,
+        left: Option<T>,
+        bottom: Option<T>,
+        right: Option<T>,
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(deserializer: D) -> Result<[Option<T>; 4], D::Error> {
+        let sides = Sides::<T>::deserialize(deserializer)?;
+        Ok([sides.top, sides.left, sides.bottom, sides.right])
+    }
 }
 
 impl TableOptions {

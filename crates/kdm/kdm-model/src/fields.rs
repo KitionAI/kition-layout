@@ -158,10 +158,11 @@ pub(crate) fn item_fields(item: &Item, spread: Option<&ObjectId>, out: &Out<'_>)
     match kind.as_str() {
         Some("text") => text_options = content.remove("options").unwrap_or(Value::Null),
         Some("graphic") => {
-            if let Some(asset) = content.get("asset") {
-                let mapped = out.asset(asset).unwrap_or(Value::Null);
-                content.insert("asset".into(), mapped);
-            }
+            // An asset no object holds is left out (read back as none), never written as `null`.
+            match content.get("asset").and_then(|asset| out.asset(asset)) {
+                Some(mapped) => content.insert("asset".into(), mapped),
+                None => content.remove("asset"),
+            };
             graphic = Value::Object(content);
         }
         _ => {}
@@ -179,17 +180,17 @@ pub(crate) fn item_fields(item: &Item, spread: Option<&ObjectId>, out: &Out<'_>)
         _ => Value::Null,
     };
     let overrides = props.remove("overrides").and_then(|v| out.item(&v)).unwrap_or(Value::Null);
-    if let Some(Value::Object(caption)) = props.get_mut("liveCaption")
-        && let Some(source) = caption.get("source")
-    {
-        let mapped = out.item(source).unwrap_or(Value::Null);
-        caption.insert("source".into(), mapped);
+    if let Some(Value::Object(caption)) = props.get_mut("liveCaption") {
+        match caption.get("source").and_then(|source| out.item(source)) {
+            Some(mapped) => caption.insert("source".into(), mapped),
+            None => caption.remove("source"),
+        };
     }
-    if let Some(Value::Object(media)) = props.get_mut("media")
-        && let Some(poster) = media.get("poster")
-    {
-        let mapped = out.asset(poster).unwrap_or(Value::Null);
-        media.insert("poster".into(), mapped);
+    if let Some(Value::Object(media)) = props.get_mut("media") {
+        match media.get("poster").and_then(|poster| out.asset(poster)) {
+            Some(mapped) => media.insert("poster".into(), mapped),
+            None => media.remove("poster"),
+        };
     }
     let mut props = json_or_null(props);
     for v in registers.iter_mut().chain([&mut text_options, &mut graphic, &mut props]) {
@@ -230,10 +231,8 @@ pub(crate) fn item_from(id: u64, get: &dyn Fn(&str) -> Value, inn: &In) -> KdmRe
         Value::Object(m) => m,
         _ => Map::new(),
     };
-    if let Some(Value::Object(caption)) = map.get_mut("liveCaption")
-        && let Some(source) = caption.get("source")
-    {
-        let mapped = inn.item(source).unwrap_or(Value::from(0));
+    if let Some(Value::Object(caption)) = map.get_mut("liveCaption") {
+        let mapped = caption.get("source").and_then(|source| inn.item(source)).unwrap_or(Value::from(0));
         caption.insert("source".into(), mapped);
     }
     if let Some(Value::Object(media)) = map.get_mut("media")
@@ -675,7 +674,7 @@ pub(crate) fn style_fields(family: usize, style: &impl Serialize, out: &Out<'_>)
     if family == PARAGRAPH
         && let Some(Value::Object(para)) = map.remove("para")
     {
-        for (key, value) in para {
+        for (key, value) in para.into_iter().filter(|(_, v)| !v.is_null()) {
             let group = marks::para_group(&key).ok_or_else(|| kdm_err(format!("paragraph attribute `{key}` has no cluster")))?;
             if let Value::Object(g) = attrs.entry(group).or_insert_with(|| Value::Object(Map::new())) {
                 g.insert(key, value);
@@ -863,11 +862,11 @@ pub(crate) fn cell_fields(cell: &Cell, out: &Out<'_>) -> KdmResult<Option<(Field
             Value::Null
         })
     };
-    if let Some(Value::Object(graphic)) = map.get_mut("graphic")
-        && let Some(asset) = graphic.get("asset")
-    {
-        let mapped = out.asset(asset).unwrap_or(Value::Null);
-        graphic.insert("asset".into(), mapped);
+    if let Some(Value::Object(graphic)) = map.get_mut("graphic") {
+        match graphic.get("asset").and_then(|asset| out.asset(asset)) {
+            Some(mapped) => graphic.insert("asset".into(), mapped),
+            None => graphic.remove("asset"),
+        };
     }
     map.insert("story".into(), crate::text::nested_extras(&cell.text)?);
     let mut props = Value::Object(map);
@@ -898,10 +897,8 @@ pub(crate) fn cell_from(get: &dyn Fn(&str) -> Value, runs: &[TextRun], inn: &In)
     let span = get("span");
     map.insert("rowSpan".into(), span.get("rowSpan").cloned().unwrap_or(json!(1)));
     map.insert("colSpan".into(), span.get("colSpan").cloned().unwrap_or(json!(1)));
-    if let Some(Value::Object(graphic)) = map.get_mut("graphic")
-        && let Some(asset) = graphic.get("asset")
-    {
-        let mapped = inn.asset(asset).unwrap_or(Value::from(0));
+    if let Some(Value::Object(graphic)) = map.get_mut("graphic") {
+        let mapped = graphic.get("asset").and_then(|asset| inn.asset(asset)).unwrap_or(Value::from(0));
         graphic.insert("asset".into(), mapped);
     }
     let mut v = Value::Object(map);

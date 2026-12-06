@@ -1,0 +1,432 @@
+//! The schema describes every value a layout stores (`KitModel` M31), and what the kit writes has
+//! the described shapes (plan 2026-12-05-office-shared-types, step 9): a layout using every stored
+//! feature, the same layout after an edit, every committed `.klayout` and the minimal file of
+//! `docs/format.md` conform to the schema and the published shared types
+//! (`kition_kdm::testing::conformance`).
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+// The values below are long `json!` literals.
+#![recursion_limit = "512"]
+
+mod common;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use common::{actor, apply_change, linked, linked_story, main_story, replica_of};
+use kition_layout_doc::geom::{Rect, shapes};
+use kition_layout_doc::{AnchorPosition, AnchoredObject, Document, Item, ItemId, Kerning, NOTE_MARK, Shape, Table};
+use kition_layout_format::container;
+use kition_layout_kdm::kition_kit::kdm::Replica;
+use kition_layout_kdm::kition_kit::session::MemoryBlobs;
+use kition_layout_kdm::{read_document, schema};
+use serde_json::{Value, json};
+
+/// The value the schema leaves undescribed: a comment thread's `anchor`, which keeps the reserved
+/// definition `kition_kdm::comment::COMMENT_THREAD_TYPE_JSON` gives it (`{"kind": "json"}`).
+const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
+
+/// Whether `replica` conforms (the schema describes every value but [`UNDESCRIBED`], every type
+/// it names resolves, and the content holds what it describes), and the report.
+fn conforms(replica: &Replica) -> (bool, String) {
+    let report = kition_layout_kdm::kition_kit::kdm::testing::conformance(replica).unwrap_or_else(|e| panic!("conformance: {e}"));
+    let clean = report.undescribed == UNDESCRIBED && report.unresolved.is_empty() && report.violations.is_empty();
+    (clean, report.to_string())
+}
+
+/// A stroke for a cell edge or a table border.
+fn cell_stroke() -> Value {
+    json!({ "weight": 1, "color": "Brand", "tint": 1, "kind": { "kind": "dashed", "pattern": [3, 1] } })
+}
+
+/// Every character attribute, set.
+fn every_char_attr() -> Value {
+    json!({
+        "fontFamily": "Inter", "fontStyle": "Bold", "size": 11, "leading": { "kind": "points", "value": 14 },
+        "kerning": { "kind": "manual", "value": -20 }, "tracking": 25, "leadingAki": 0.25, "trailingAki": 0.25, "tsume": 0.1,
+        "jidori": 3, "characterAlignment": "emCenter", "leadingModel": "akiBelow", "kentenCharacter": "*", "hScale": 0.9,
+        "vScale": 1.1, "baselineShift": 1.5, "skew": 10, "fill": "Brand", "fillTint": 0.8, "stroke": "Brand 30", "strokeTint": 0.5,
+        "strokeWeight": 0.25, "capitalization": "smallCaps", "position": "superscript", "underline": true, "strikethrough": true,
+        "underlineWeight": 1, "underlineOffset": 2, "underlineColor": "Brand", "underlineTint": 1, "strikethroughWeight": 0.5,
+        "strikethroughOffset": 3, "strikethroughColor": "Brand", "strikethroughTint": 0.5, "glyphForm": "jis04", "ligatures": false,
+        "noBreak": true, "tateChuYoko": true, "tateChuYokoXOffset": 1, "tateChuYokoYOffset": -1, "ruby": "kana", "kenten": true,
+        "warichu": true, "warichuLines": 3, "warichuSize": 40, "warichuLineSpacing": 1, "warichuAlignment": "center",
+        "warichuCharsBeforeBreak": 2, "warichuCharsAfterBreak": 2, "digits": "native", "characterDirection": "rightToLeft",
+        "allowKashidas": false, "diacriticPosition": "loose", "diacriticXOffset": 10, "diacriticYOffset": -10,
+        "positionalForm": "initial", "language": "German: 2006 Reform", "otfFeatures": ["ss01", "onum"], "conditions": ["Draft"],
+        "change": "inserted", "xmlTag": "Emphasis"
+    })
+}
+
+/// Every paragraph attribute, set.
+fn every_para_attr() -> Value {
+    let rule = json!({ "on": true, "weight": 1, "color": "Brand", "tint": 1, "columnWidth": false, "offset": 2, "leftIndent": 1, "rightIndent": 1 });
+    json!({
+        "align": "towardsSpine", "direction": "rightToLeft", "leftIndent": 12, "rightIndent": 6, "firstLineIndent": -6,
+        "lastLineIndent": 3, "spaceBefore": 4, "spaceAfter": 8, "dropCapLines": 2, "dropCapChars": 1,
+        "nestedStyles": [
+            { "style": "Emphasis", "through": true, "count": 1, "until": { "kind": "chars", "chars": ":" } },
+            { "style": "Emphasis", "through": false, "count": 2, "until": { "kind": "words" } }
+        ],
+        "grepStyles": [{ "style": "Emphasis", "pattern": "\\d+" }], "nestedLineStyles": [{ "style": "Emphasis", "lines": 1 }],
+        "gridAlign": "allLines", "composer": "singleLine", "hyphenate": false, "hyphMinWord": 6, "hyphAfterFirst": 3,
+        "hyphBeforeLast": 3, "hyphLimit": 2, "hyphZone": 24, "hyphCapitalized": false, "hyphLastWord": false, "hyphAcrossColumn": false,
+        "hyphWeight": 0.3, "wordSpaceMin": 0.75, "wordSpaceDesired": 1, "wordSpaceMax": 1.5, "letterSpaceMin": -0.05,
+        "letterSpaceDesired": 0, "letterSpaceMax": 0.1, "glyphScaleMin": 0.97, "glyphScaleDesired": 1, "glyphScaleMax": 1.03,
+        "autoLeading": 1.25, "singleWordJustify": "center", "kashidas": false, "arabicJustification": "naskh",
+        "paragraphKashidaWidth": 2, "koreanCharBreaks": true, "keepWithNext": 2, "keepLinesTogether": true, "keepAllLines": false,
+        "keepFirst": 3, "keepLast": 3, "startParagraph": "nextPage", "spanColumns": { "kind": "split", "columns": 2 },
+        "splitInsideGutter": 6, "splitOutsideGutter": 2, "ruleAbove": rule.clone(), "ruleBelow": rule,
+        "tabs": [{ "position": 72, "align": "char", "leader": ".", "alignOn": "," }, { "position": 144, "align": "right" }],
+        "listType": "numbers", "listName": "Figures", "startAt": 3, "bulletChar": "*", "numberStyle": "upperRoman",
+        "numberExpression": "^#.^t", "listSeparator": "\t", "balanceRagged": true, "opticalMargin": true,
+        "kinsoku": { "name": "Hard", "noStart": ",.", "noEnd": "(", "inseparable": "-", "hanging": "," },
+        "mojikumi": "Tight", "kinsokuType": "pushInFirst", "kinsokuHang": "regular", "bunriKinshi": true, "rensuuji": false,
+        "treatIdeographicSpaceAsSpace": true, "shadingOn": true, "shadingColor": "Brand", "shadingTint": 0.2,
+        "shadingOffsets": [1, 2, 3, 4], "borderOn": true, "borderWeights": [1, 1, 1, 1], "borderColor": "Brand 30", "borderTint": 1,
+        "borderOffsets": [2, 2, 2, 2]
+    })
+}
+
+/// A text frame's options, every one set.
+fn every_frame_option() -> Value {
+    json!({
+        "columns": 2, "columnsKind": "flexibleWidth", "gutter": 12, "columnWidth": 100, "balanceColumns": true, "inset": [4, 4, 4, 4],
+        "verticalJustification": "justify", "vjParagraphSpacingLimit": 10, "firstBaseline": "capHeight", "firstBaselineMin": 2,
+        "ignoreWrap": true, "autoSize": "heightOnly", "autoSizeRef": 1, "columnRule": true, "columnRuleWeight": 0.5,
+        "columnRuleColor": "Brand", "columnRuleTint": 1, "columnRuleOffset": 0, "columnRuleTopInset": 2, "columnRuleBottomInset": 2,
+        "baselineGrid": [0, 12], "path": { "start": 5, "flip": true, "align": "center" }
+    })
+}
+
+/// An item using every member an item stores.
+fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value {
+    let color = |c: &str| json!(c);
+    json!({
+        "id": id, "name": "Everything", "layer": layer, "shape": "polygon",
+        "path": { "subpaths": [{ "anchors": [
+            { "p": [0, 0] }, { "p": [100, 0], "in": [90, 0], "out": [110, 0], "kind": "Smooth" }, { "p": [100, 100] }, { "p": [0, 100] }
+        ], "closed": true }] },
+        "xf": [1, 0, 0, 1, 50, 600],
+        "fill": { "swatch": "Sunset", "tint": 0.8, "gradientAngle": 45, "gradientVector": [0, 0, 100, 100], "overprint": true },
+        "stroke": {
+            "swatch": "Brand", "tint": 1, "weight": 2, "type": { "kind": "stripes", "bands": [[0, 0.3], [0.6, 1]] }, "align": "inside",
+            "cap": "round", "join": "bevel", "miterLimit": 4, "start": "triangle", "end": "circleSolid", "gapSwatch": "Paper",
+            "gapTint": 0.5, "overprint": false, "gapOverprint": true
+        },
+        "corners": { "corners": [
+            { "shape": "rounded", "size": 6 }, { "shape": "bevel", "size": 4 }, { "shape": "inset", "size": 2 }, { "shape": "fancy", "size": 8 }
+        ] },
+        "opacity": 0.9, "blend": "Multiply",
+        "effects": {
+            "dropShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 120, "globalLight": true, "distance": 3, "size": 4, "spread": 10 },
+            "feather": 2,
+            "innerShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 2, "size": 3, "choke": 5 },
+            "outerGlow": { "on": true, "color": color("Brand 30"), "opacity": 0.6, "size": 5, "spread": 10 },
+            "gradientFeather": { "on": true, "radial": true, "angle": 30, "start": 0.1, "end": 0.9, "vector": [0, 0, 1, 1] },
+            "innerGlow": { "on": true, "color": color("Brand"), "opacity": 0.4, "size": 2, "choke": 0, "center": true },
+            "bevel": { "on": true, "size": 3, "depth": 100, "angle": 120, "globalLight": true, "highlight": "Paper", "highlightOpacity": 0.75, "shadow": "Black", "shadowOpacity": 0.75 },
+            "satin": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 3, "size": 5, "invert": true },
+            "directionalFeather": { "on": true, "widths": [1, 2, 3, 4] }
+        },
+        "wrap": { "mode": "contour", "offsets": [1, 2, 3, 4], "invert": true, "side": "largestArea" },
+        "locked": false, "hidden": false, "nonprinting": true, "objectStyle": "Every object",
+        "content": { "type": "unassigned" },
+        "label": "everything", "altText": "A box",
+        "liquid": { "resizeWidth": true, "resizeHeight": false, "pinTop": true, "pinBottom": false, "pinLeft": true, "pinRight": false },
+        "exportOptions": { "artifact": true, "rasterize": false, "align": "center", "pageBreakBefore": true },
+        "formField": { "kind": "comboBox", "name": "Choice", "value": "A", "options": ["A", "B"], "multiline": true, "required": true, "fontSize": 10 },
+        "liveCaption": { "source": caption_of, "template": "<name>" },
+        "pdfHiddenLayers": ["Notes"],
+        "media": { "playOnPageLoad": true, "loop": true, "controls": false, "poster": poster },
+        "button": { "kind": "goToPage", "page": 1 },
+        "states": ["Off", "On"], "activeState": 1, "xmlTag": "Figure", "isolate": true, "knockout": true
+    })
+}
+
+/// [`linked`] and what it leaves out: every document setting and setting entry, every style family
+/// with every attribute, gradient, spot and grey swatches, every kind of text variable, a page with
+/// a liquid rule, a transition, a guide and uneven columns, a layer's guide settings, an item with
+/// every member, a text frame with every option, every character and paragraph attribute on the
+/// text, an anchored object placed by custom position, an editorial note, an index entry with a
+/// range, a vertical linked story, a table with every option (borders on two sides) and a cell with
+/// every member, and a footnote holding an anchored object and a table (stories kept as data).
+fn every_stored_value() -> Document {
+    let mut d = linked();
+    let layer = d.default_layer();
+    let sid = main_story(&d);
+    let nested_item = ItemId(d.alloc());
+    let everything = d.alloc();
+    let unstyled = d.alloc();
+    {
+        let story = d.story_mut(sid).unwrap();
+        let note = Arc::make_mut(&mut story.notes[0]);
+        let oval = Item::new(nested_item, layer, Shape::Oval, shapes::ellipse(Rect::new(0.0, 0.0, 10.0, 10.0)));
+        note.text.insert_object(1, AnchoredObject::new(oval, AnchorPosition::default()));
+        let mut table = Table::new(5, 1, 2, 0, 0, 100.0);
+        table.cell_mut(0, 0).unwrap().text.insert(0, "Nested");
+        note.text.insert_table(0, table);
+        let end = story.len();
+        story.insert(end, &NOTE_MARK.to_string());
+        story.fix_marks();
+    }
+    let assets: Vec<u64> = d.assets.keys().map(|a| a.0).collect();
+    let asset = assets[0];
+    let original_assets = d.assets.clone();
+    let mut v = serde_json::to_value(&d).unwrap();
+    let oval =
+        v["spreads"].as_array().unwrap().iter().flat_map(|s| s["items"].as_array().unwrap()).find(|i| i["shape"] == "oval").unwrap()["id"].clone();
+    let s = sid.0.to_string();
+    let linked_sid = linked_story(&d).0.to_string();
+
+    // The setup and the settings.
+    v["settings"]["rightToLeftBinding"] = json!(true);
+    v["settings"]["lists"] = json!([{ "name": "Figures", "continueAcrossStories": true }]);
+    v["settings"]["primaryStory"] = json!(sid.0);
+    v["colorGroups"] = json!([{ "name": "Brand colours", "swatches": ["Brand", "Brand 30"] }]);
+    v["xml"] = json!({ "root": "Root", "tags": [{ "name": "Story", "color": [0, 128, 255] }], "styleMap": [["Story", "[Basic Paragraph]"]], "dtd": "<!ELEMENT Root ANY>" });
+    v["articles"] = json!([{ "name": "Main", "items": [oval], "export": true }]);
+    v["strokeStyles"] = json!([{ "name": "Dashes", "kind": { "kind": "dashed", "pattern": [4, 2] } }]);
+    v["inks"] = json!({ "allToProcess": false, "toProcess": ["Spot Red"], "aliases": [["Spot Blue", "Process Cyan"]] });
+    v["endnoteStory"] = json!(sid.0);
+    v["dataMerge"]["sources"] = json!([{
+        "id": 0, "path": "data.csv", "relativePath": "data.csv", "name": "data.csv", "delimiter": "semicolon", "sheet": "Sheet1",
+        "fields": [{ "name": "Name", "kind": "text" }, { "name": "Photo", "kind": "image" }], "rows": [["Ada", "ada.png"]],
+        "fingerprint": { "size": 20, "mtime": 1_700_000_000 }, "status": "modified", "warnings": ["Row 2 is short"]
+    }]);
+    v["dataMerge"]["options"] = json!({
+        "records": "range", "one": 1, "range": "1-3", "perPage": "multiple", "arrange": "columns", "insets": [1, 2, 3, 4],
+        "columnSpacing": 6, "rowSpacing": 6, "fitting": "fitContentToFrame", "center": true, "linkImages": false, "limit": 10
+    });
+    v["userWords"] = json!(["Kition"]);
+    v["hyphenationExceptions"] = json!(["hy~phen~ation"]);
+    v["toc"] = json!({ "story": sid.0, "title": "Contents", "entries": [{ "style": "[Basic Paragraph]", "level": 1 }], "pageNumbers": true });
+    v["index"] = json!({
+        "story": sid.0, "title": "Index", "sectionHeadings": true, "runIn": false, "followingTopic": " ", "betweenPages": ", ",
+        "pageRange": "-", "betweenEntries": "; ", "beforeCrossRef": ". "
+    });
+    v["created"] = json!(1_764_979_200);
+    v["footnoteOptions"]["rule"]["color"] = json!("Brand");
+
+    // Styles: every family with every attribute.
+    let styles = &mut v["styles"];
+    styles["compositeFonts"] = json!([{ "name": "CJK Mix", "entries": [{
+        "name": "Kanji", "characters": "kanji", "family": "Noto Serif CJK JP", "style": "Regular", "relativeSize": 1,
+        "horizontalScale": 1, "verticalScale": 1, "baselineShift": 0, "scaleOption": false
+    }] }]);
+    styles["mojikumiTables"] = json!([{ "name": "Tight", "basedOn": "", "overrides": [{
+        "targetClass": 1, "sideClass": 2, "after": true, "minimum": 0, "desired": 0.25, "maximum": 0.5, "priority": 1, "doesNotFloat": false
+    }] }]);
+    styles["exportTags"] = json!({ "Every": { "tag": "h1", "class": "title" } });
+    styles["paragraph"].as_array_mut().unwrap().push(json!({
+        "name": "Every", "basedOn": "[Basic Paragraph]", "nextStyle": "Gone", "para": every_para_attr(), "chars": every_char_attr(), "shortcut": "Ctrl+1"
+    }));
+    styles["character"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "name": "Every character", "basedOn": "Gone", "chars": every_char_attr(), "shortcut": "Ctrl+2" }));
+    styles["object"].as_array_mut().unwrap().push(json!({
+        "name": "Every object", "fill": { "swatch": "Brand", "tint": 1, "overprint": false }, "stroke": { "swatch": "Brand", "weight": 1 },
+        "paragraphStyle": "Every", "textFrame": every_frame_option()
+    }));
+    styles["table"].as_array_mut().unwrap().push(json!({
+        "name": "Every table", "headerSameAsBody": false, "footerSameAsBody": true, "leftColumnSameAsBody": true, "rightColumnSameAsBody": false,
+        "header": "Every cell", "body": "Every cell", "footer": "Every cell", "leftColumn": "Every cell", "rightColumn": "Every cell",
+        "border": cell_stroke(), "borders": [{ "weight": 2 }, {}, { "color": "Brand" }, { "kind": { "kind": "dotted" } }],
+        "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 1, "skipLast": 0 },
+        "rowFills": { "first": 2, "firstColor": "Brand" }, "columnFills": { "next": 1 },
+        "rowStrokes": { "first": 1, "firstStroke": { "weight": 1 } }, "columnStrokes": { "next": 1, "nextStroke": { "tint": 0.5 } },
+        "spaceBefore": 3, "spaceAfter": 3
+    }));
+    styles["cell"].as_array_mut().unwrap().push(json!({
+        "name": "Every cell", "fill": "Brand", "fillTint": 0.3, "insets": [2, 2, 2, 2], "insetOverrides": { "top": 1, "right": 5 },
+        "vj": "center", "stroke": cell_stroke(), "strokes": [{ "weight": 1 }, {}, {}, { "color": "Brand" }], "paragraphStyle": "Every"
+    }));
+
+    // Swatches: a gradient, a spot colour and a grey.
+    let swatches = v["swatches"].as_array_mut().unwrap();
+    swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "Linear", "stops": [
+        { "offset": 0, "color": { "model": "rgb", "r": 1, "g": 0.5, "b": 0 }, "opacity": 1, "midpoint": 0.5 },
+        { "offset": 1, "color": { "model": "cmyk", "c": 0, "m": 1, "y": 0, "k": 0 }, "opacity": 0.5, "midpoint": 0.4 }
+    ] } }, "locked": false, "named": true }));
+    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "model": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "color_type": "spot" }, "locked": false, "named": true, "hidden": true }));
+    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "model": "gray", "k": 0.5 }, "color_type": "process" }, "locked": true, "named": true }));
+
+    // Text variables of every kind.
+    let variables = v["textVariables"].as_array_mut().unwrap();
+    for (name, kind) in [
+        ("Last page", json!({ "type": "lastPageNumber", "section": true })),
+        ("File", json!({ "type": "fileName", "extension": true })),
+        ("Made", json!({ "type": "creationDate", "format": "d MMMM yyyy" })),
+        ("Changed", json!({ "type": "modificationDate", "format": "yyyy-MM-dd" })),
+        ("Printed", json!({ "type": "outputDate", "format": "yyyy" })),
+        ("Header", json!({ "type": "runningHeader", "style": "Every", "use": "lastOnPage", "character": false })),
+    ] {
+        let mut entry = kind;
+        entry["name"] = json!(name);
+        entry["before"] = json!("[");
+        entry["after"] = json!("]");
+        variables.push(entry);
+    }
+
+    // A page, a layer, a section.
+    let page = &mut v["spreads"][0]["pages"][0];
+    page["liquid"] = json!("scale");
+    page["transition"] = json!({ "kind": "wipe", "duration": 1.5, "horizontal": true });
+    page["guides"] = json!([{ "orientation": "vertical", "position": 100, "spread": false, "locked": true, "layer": layer.0, "liquid": true }]);
+    page["columns"] = json!({ "count": 2, "gutter": 12, "positions": [0, 200, 212, 400] });
+    v["layers"][0]["showGuides"] = json!(false);
+    v["layers"][0]["suppressWrapWhenHidden"] = json!(true);
+    v["sections"][0]["marker"] = json!("A");
+
+    // Items: one with every member, one naming an object style no object has; a text frame with
+    // every option; a fitted, cropped graphic.
+    let items = v["spreads"][0]["items"].as_array_mut().unwrap();
+    items.push(every_item_member(everything, layer.0, oval.as_u64().unwrap(), asset));
+    let mut plain = every_item_member(unstyled, layer.0, oval.as_u64().unwrap(), asset);
+    plain["objectStyle"] = json!("Gone");
+    plain["button"] = json!({ "kind": "goToUrl", "url": "https://example.com" });
+    for key in ["formField", "media", "states", "activeState", "liveCaption"] {
+        plain.as_object_mut().unwrap().remove(key);
+    }
+    plain["name"] = json!("Unstyled");
+    items.push(plain);
+    for item in items.iter_mut() {
+        if item["content"]["type"] == "text" {
+            item["content"]["options"] = every_frame_option();
+        }
+        if item["content"]["type"] == "graphic" {
+            item["content"]["autoFit"] = json!("fillProportionally");
+            item["content"]["fitAlign"] = json!(0);
+            item["content"]["crop"] = json!([1, 2, 3, 4]);
+        }
+    }
+
+    // The main story: every attribute, an anchored object placed by custom position, an editorial
+    // note, an index entry's range, a table with every option and a cell with every member.
+    let story = &mut v["stories"][&s];
+    story["chars"][0]["over"] = every_char_attr();
+    story["paras"][0]["para"] = every_para_attr();
+    story["objects"][0]["position"] = json!({
+        "kind": "custom", "xRelative": "pageMargin", "yRelative": "anchor", "xOffset": -6, "yOffset": 2, "objectPoint": 2, "refPoint": 0,
+        "keepWithinColumn": true
+    });
+    story["notes"][0]["text"]["objects"][0]["position"] = json!({ "kind": "aboveLine", "align": "center", "spaceBefore": 2, "spaceAfter": 2 });
+    let last = story["editorial"].as_array().unwrap().len() - 1;
+    story["editorial"][last]["author"] = json!("Editor");
+    story["editorial"][last]["text"] = json!("Check the figure.");
+    story["indexRefs"][0]["sort"] = json!(["typography", "kerning"]);
+    story["indexRefs"][0]["range"] = json!({ "type": "see", "value": "Kerning" });
+    let table = &mut story["tables"]["77"];
+    table["style"] = json!("Every table");
+    table["options"] = json!({
+        "direction": "rightToLeft", "border": cell_stroke(), "borders": { "top": cell_stroke(), "right": cell_stroke() }, "spaceBefore": 4,
+        "spaceAfter": 4, "repeatHeader": true, "repeatFooter": true,
+        "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 0, "skipLast": 0 },
+        "altCols": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 2, "nextColor": "Paper", "nextTint": 1, "skipFirst": 1, "skipLast": 1 },
+        "rowStrokes": { "first": 1, "next": 1, "firstStroke": cell_stroke(), "nextStroke": cell_stroke(), "skipFirst": 0, "skipLast": 0 },
+        "columnStrokes": { "first": 2, "next": 1, "firstStroke": cell_stroke(), "nextStroke": cell_stroke(), "skipFirst": 1, "skipLast": 0 }
+    });
+    table["rows"][0] = json!({ "height": 20, "mode": "exactly", "kind": "header" });
+    let cell = &mut table["cells"][1];
+    cell["insets"] = json!([1, 2, 3, 4]);
+    cell["vj"] = json!("bottom");
+    cell["rotation"] = json!(90);
+    cell["strokes"] = json!([cell_stroke(), cell_stroke(), cell_stroke(), cell_stroke()]);
+    cell["borderOverrides"] = json!([true, false, false, false]);
+    cell["strokeDefined"] = json!([true, true, false, false]);
+    cell["strokePriorities"] = json!([1, 0, 0, 2]);
+    cell["style"] = json!("Every cell");
+    cell["graphic"] =
+        json!({ "asset": asset, "size": [1, 1], "xf": [10, 0, 0, 10, 0, 0], "autoFit": "fitProportionally", "fitAlign": 4, "crop": [0, 0, 0, 0] });
+    table["cells"][2]["style"] = json!("Gone");
+    let linked_story = &mut v["stories"][&linked_sid];
+    linked_story["vertical"] = json!(true);
+    linked_story["link"] = json!([sid.0, 3]);
+
+    let mut e: Document = serde_json::from_value(v).unwrap_or_else(|error| panic!("the document's JSON: {error}"));
+    e.assets = original_assets;
+    e.check().unwrap_or_else(|error| panic!("{error:?}"));
+    e
+}
+
+/// A layout using every stored feature conforms to the schema, so does the same layout after an
+/// edit (written by `write_changes`), and it reads back as it was written.
+#[test]
+fn a_layout_using_every_feature_conforms_to_the_schema() {
+    let doc = every_stored_value();
+    let (mut replica, mut blobs, mut ids) = replica_of(&doc);
+    let (clean, report) = conforms(&replica);
+    assert!(clean, "{report}");
+    common::assert_same("every stored value read back", &doc, &common::read(&replica, &blobs));
+
+    let mut after = doc.clone();
+    let sid = main_story(&after);
+    after.title = "Edited".into();
+    after.story_mut(sid).unwrap().format_chars(0..3, |f| f.over.kerning = Some(Kerning::Optical));
+    assert!(apply_change(&mut replica, &mut blobs, &doc, &after, &mut ids));
+    let (clean, report) = conforms(&replica);
+    assert!(clean, "after an edit:\n{report}");
+}
+
+/// A table's per-side borders and a cell style's per-side insets store only the sides that are
+/// set, as an object (`KitModel` M28 d: no `null`), and an anchored object's custom position names
+/// its members in lower camel case (M28 a).
+#[test]
+fn sides_and_anchor_positions_are_stored_without_null_in_camel_case() {
+    let doc = every_stored_value();
+    let (replica, _, _) = replica_of(&doc);
+    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    let objects: Vec<&Value> = content["objects"].as_object().unwrap().values().collect();
+    let table = objects.iter().find(|o| o["$type"] == "Table" && o["options"]["borders"].is_object()).unwrap();
+    let borders = table["options"]["borders"].as_object().unwrap();
+    assert_eq!(borders.keys().collect::<Vec<_>>(), ["right", "top"], "{borders:?}");
+    let style = objects.iter().find(|o| o["$type"] == "Style" && o["name"] == "Every cell").unwrap();
+    assert_eq!(style["attrs"]["insetOverrides"], json!({ "top": 1, "right": 5 }));
+    let custom = objects.iter().find(|o| o["$type"] == "Inline" && o["data"]["position"]["kind"] == "custom").unwrap();
+    assert_eq!(custom["data"]["position"]["xRelative"], json!("pageMargin"), "{custom}");
+    assert_eq!(custom["data"]["position"]["keepWithinColumn"], json!(true), "{custom}");
+}
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// Every committed `.klayout` (`conformance/`, `cases/`, `web/public/`) conforms to the schema.
+#[test]
+fn every_committed_klayout_conforms_to_the_schema() {
+    let mut files = Vec::new();
+    let mut folders: Vec<PathBuf> = ["conformance", "cases", "web/public"].iter().map(|dir| repo().join(dir)).collect();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "klayout") {
+                files.push(path);
+            }
+        }
+    }
+    assert!(files.len() >= 19, "the committed files: {files:?}");
+    for file in files {
+        let bytes = std::fs::read(&file).unwrap();
+        let parts = container::read(&bytes).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let replica = Replica::load(schema(), &parts.content, actor(3)).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let (clean, report) = conforms(&replica);
+        assert!(clean, "{}:\n{report}", file.display());
+    }
+}
+
+/// The minimal file `docs/format.md` shows loads, conforms to the schema and reads as a layout of
+/// one page holding one rectangle.
+#[test]
+fn the_format_pages_minimal_file_conforms() {
+    let page = std::fs::read_to_string(repo().join("docs/format.md")).unwrap();
+    let section = &page[page.find("## A minimal file").unwrap()..];
+    let start = section.find("```json\n").unwrap() + "```json\n".len();
+    let text = &section[start..start + section[start..].find("```").unwrap()];
+    let replica = Replica::load(schema(), text.as_bytes(), actor(4)).unwrap_or_else(|error| panic!("the minimal file: {error}"));
+    let (clean, report) = conforms(&replica);
+    assert!(clean, "{report}");
+    let (doc, _) = read_document(&replica, &MemoryBlobs::default()).unwrap_or_else(|error| panic!("the minimal file reads: {error}"));
+    assert_eq!((doc.title.as_str(), doc.page_count(), doc.spreads[0].items.len()), ("Flyer", 1, 1));
+}

@@ -394,7 +394,7 @@ pub struct CellStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub insets: Option<[f64; 4]>,
     /// Per-side values override `insets`; top, left, bottom, right.
-    #[serde(skip_serializing_if = "no_inset_attrs")]
+    #[serde(skip_serializing_if = "no_inset_attrs", with = "crate::table::sides")]
     pub inset_overrides: [Option<f64>; 4],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vj: Option<crate::item::VerticalJustification>,

@@ -8,7 +8,9 @@
       "batchOps": { "*": { "direct": true } },
       "label": "title",
       "derived": {
-        "compositionFrames": { "description": "for each story, a digest of the frame areas, options, wrap exclusions and pages its composition reads" },
+        "compositionFrames": {
+          "description": "for each story, a digest of the frame areas, options, wrap exclusions and pages its composition reads"
+        },
         "layerCount": { "description": "number of layers used for a new layer's default name and color" },
         "layerIds": { "description": "sorted layer identities, without their order or properties" },
         "usedLayerIds": { "description": "sorted identities of layers used by top-level items on document and parent spreads" },
@@ -18,8 +20,184 @@
       },
       "fields": {
         "title": { "kind": "string" },
-        "setup": { "kind": "json", "optional": true },
-        "settings": { "kind": "map" },
+        "setup": { "kind": "json", "optional": true, "description": "The document setup.", "type": "Setup" },
+        "settings": {
+          "kind": "map",
+          "description": "The document's other settings, one entry each.",
+          "entries": {
+            "created": { "kind": "integer", "description": "When the document was made, in seconds since 1970 (UTC).", "optional": true },
+            "modified": {
+              "kind": "integer",
+              "description": "A time earlier versions of the kit wrote; read and kept, no longer written.",
+              "optional": true
+            },
+            "styleDefaults": {
+              "members": {
+                "defaultParagraph": { "kind": "string" },
+                "defaultCharacter": { "kind": "string" },
+                "defaultTextFrame": { "kind": "string" },
+                "defaultGraphicFrame": { "kind": "string" }
+              },
+              "description": "The styles new text and frames take, by name.",
+              "optional": true
+            },
+            "endnoteOptions": {
+              "members": {
+                "style": {
+                  "values": [
+                    "arabic",
+                    "upperRoman",
+                    "lowerRoman",
+                    "upperLetters",
+                    "lowerLetters",
+                    "arabicLeadingZero",
+                    "arabicThreeDigits",
+                    "arabicFourDigits",
+                    "symbols"
+                  ]
+                },
+                "startAt": { "kind": "integer", "minimum": 0 },
+                "prefix": { "kind": "string" },
+                "suffix": { "kind": "string" },
+                "heading": { "kind": "string" },
+                "headingStyle": { "kind": "string" },
+                "paraStyle": { "kind": "string" },
+                "separator": { "kind": "string" }
+              },
+              "optional": true
+            },
+            "endnoteStory": { "kind": "string", "description": "The story the endnotes are set in, by its object id.", "optional": true },
+            "footnoteOptions": {
+              "members": {
+                "style": {
+                  "values": [
+                    "arabic",
+                    "upperRoman",
+                    "lowerRoman",
+                    "upperLetters",
+                    "lowerLetters",
+                    "arabicLeadingZero",
+                    "arabicThreeDigits",
+                    "arabicFourDigits",
+                    "symbols"
+                  ]
+                },
+                "startAt": { "kind": "integer", "minimum": 0 },
+                "restart": { "values": [ "never", "page", "spread", "section" ] },
+                "prefix": { "kind": "string" },
+                "suffix": { "kind": "string" },
+                "affixIn": { "values": [ "none", "reference", "text", "both" ] },
+                "refPosition": { "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ] },
+                "refCharStyle": { "kind": "string" },
+                "paraStyle": { "kind": "string" },
+                "separator": { "kind": "string" },
+                "spaceBefore": { "kind": "number", "unit": "pt" },
+                "spaceBetween": { "kind": "number", "unit": "pt" },
+                "firstBaseline": { "values": [ "ascent", "capHeight", "leading", "xHeight", "fixed" ] },
+                "firstBaselineMin": { "kind": "number", "unit": "pt" },
+                "spanColumns": { "kind": "boolean" },
+                "rule": { "type": "NoteRule" }
+              },
+              "optional": true
+            },
+            "colorGroups": {
+              "items": { "members": { "name": { "kind": "string" }, "swatches": { "items": { "kind": "string" }, "description": "By name." } } },
+              "description": "Swatch groups.",
+              "optional": true
+            },
+            "xml": {
+              "members": {
+                "root": { "kind": "string" },
+                "tags": { "items": { "members": { "name": { "kind": "string" }, "color": { "type": "Rgb8" } } } },
+                "styleMap": { "items": { "tuple": [ { "kind": "string", "description": "Tag." }, { "kind": "string", "description": "Style." } ] } },
+                "dtd": { "kind": "string", "optional": true }
+              },
+              "description": "XML structure settings.",
+              "optional": true
+            },
+            "articles": {
+              "items": {
+                "members": {
+                  "name": { "kind": "string" },
+                  "items": { "items": { "kind": "string", "description": "The item, by its object id." } },
+                  "export": { "kind": "boolean" }
+                }
+              },
+              "description": "Articles, each its items in reading order.",
+              "optional": true
+            },
+            "strokeStyles": {
+              "items": { "members": { "name": { "kind": "string" }, "kind": { "type": "StrokeType" } } },
+              "description": "Stroke styles.",
+              "optional": true
+            },
+            "inks": {
+              "members": {
+                "allToProcess": { "kind": "boolean" },
+                "toProcess": { "items": { "kind": "string" }, "description": "Spot inks printed as process." },
+                "aliases": {
+                  "items": { "tuple": [ { "kind": "string", "description": "Ink." }, { "kind": "string", "description": "Printed as." } ] }
+                }
+              },
+              "description": "Ink settings.",
+              "optional": true
+            },
+            "dataMerge": {
+              "members": {
+                "sources": { "items": { "type": "DataSource" }, "optional": true },
+                "options": { "type": "MergeOptions", "optional": true }
+              },
+              "description": "Data merge sources and options; the placeholders are objects of their own.",
+              "optional": true
+            },
+            "bookmarks": { "items": { "type": "Bookmark" }, "optional": true },
+            "userWords": { "items": { "kind": "string" }, "description": "Words added to the spelling dictionary.", "optional": true },
+            "hyphenationExceptions": {
+              "items": { "kind": "string" },
+              "description": "Words with their hyphenation points (`hy~phen`).",
+              "optional": true
+            },
+            "toc": {
+              "members": {
+                "story": { "kind": "string", "description": "The story the contents are set in, by its object id.", "optional": true },
+                "title": { "kind": "string" },
+                "entries": {
+                  "items": {
+                    "members": {
+                      "style": { "kind": "string", "description": "The paragraph style, by name." },
+                      "level": { "kind": "integer", "minimum": 0 }
+                    }
+                  }
+                },
+                "pageNumbers": { "kind": "boolean" }
+              },
+              "description": "Table of contents.",
+              "optional": true
+            },
+            "index": {
+              "members": {
+                "story": { "kind": "string", "description": "The story the index is set in, by its object id.", "optional": true },
+                "title": { "kind": "string" },
+                "sectionHeadings": { "kind": "boolean" },
+                "runIn": { "kind": "boolean" },
+                "followingTopic": { "kind": "string" },
+                "betweenPages": { "kind": "string" },
+                "pageRange": { "kind": "string" },
+                "betweenEntries": { "kind": "string" },
+                "beforeCrossRef": { "kind": "string" }
+              },
+              "description": "The generated index.",
+              "optional": true
+            },
+            "compositeFonts": { "items": { "type": "CompositeFont" }, "optional": true },
+            "mojikumiTables": { "items": { "type": "MojikumiTable" }, "optional": true },
+            "exportTags": {
+              "members": { "*": { "members": { "tag": { "kind": "string" }, "class": { "kind": "string" } } } },
+              "description": "Export tags, by paragraph or character style name.",
+              "optional": true
+            }
+          }
+        },
         "spreads": { "kind": "list", "of": "Spread" },
         "parents": { "kind": "list", "of": "Spread" },
         "layers": { "kind": "list", "of": "Layer" },
@@ -65,15 +243,15 @@
       },
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
-        "size": { "kind": "json" },
-        "margins": { "kind": "json", "optional": true },
-        "columns": { "kind": "json", "optional": true },
+        "size": { "kind": "json", "type": "Size", "description": "The page size." },
+        "margins": { "kind": "json", "optional": true, "type": "Margins", "description": "The page margins." },
+        "columns": { "kind": "json", "optional": true, "type": "Columns", "description": "The page columns." },
         "parent": { "kind": "ref", "of": "Spread", "optional": true },
         "showParentItems": { "kind": "boolean", "optional": true },
         "x": { "kind": "number", "optional": true },
         "side": { "kind": "string", "optional": true },
         "overridden": { "kind": "list", "of": "Item" },
-        "props": { "kind": "json", "optional": true }
+        "props": { "kind": "json", "optional": true, "type": "PageExtras" }
       }
     },
     "Guide": {
@@ -81,7 +259,7 @@
       "toolId": { "field": "address" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
-        "line": { "kind": "json" },
+        "line": { "kind": "json", "type": "GuideLine" },
         "layer": { "kind": "ref", "of": "Layer", "optional": true }
       }
     },
@@ -96,11 +274,11 @@
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "color": { "kind": "json", "optional": true },
+        "color": { "kind": "json", "optional": true, "type": "Rgb8", "description": "The layer's highlight colour." },
         "visible": { "kind": "boolean", "optional": true },
         "locked": { "kind": "boolean", "optional": true },
         "printable": { "kind": "boolean", "optional": true },
-        "props": { "kind": "json", "optional": true }
+        "props": { "kind": "json", "optional": true, "type": "LayerExtras" }
       }
     },
     "Section": {
@@ -109,7 +287,7 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "start": { "kind": "ref", "of": "Page" },
-        "numbering": { "kind": "json", "optional": true }
+        "numbering": { "kind": "json", "optional": true, "type": "SectionNumbering" }
       }
     },
     "Item": {
@@ -117,7 +295,12 @@
       "label": "name",
       "toolId": { "field": "number" },
       "derived": {
-        "queryFill": {}, "queryStroke": {}, "queryWeight": {}, "queryKind": {}, "queryLayer": {}, "queryLabel": {},
+        "queryFill": {},
+        "queryStroke": {},
+        "queryWeight": {},
+        "queryKind": {},
+        "queryLayer": {},
+        "queryLabel": {},
         "boundsX0": { "description": "left bound in parent coordinates, including transform and owned children" },
         "boundsY0": { "description": "top bound in parent coordinates, including transform and owned children" },
         "boundsX1": { "description": "right bound in parent coordinates, including transform and owned children" },
@@ -131,24 +314,34 @@
         "layer": { "kind": "ref", "of": "Layer", "optional": true },
         "name": { "kind": "string", "optional": true },
         "key": { "kind": "string", "optional": true, "sample": false },
-        "xf": { "kind": "json", "position": true },
-        "path": { "kind": "json", "optional": true },
-        "fill": { "kind": "json", "optional": true },
-        "stroke": { "kind": "json", "optional": true },
-        "corners": { "kind": "json", "optional": true },
+        "xf": {
+          "kind": "json",
+          "position": true,
+          "type": "Affine",
+          "description": "From the item's own space to its parent's (the spread, or the group)."
+        },
+        "path": { "kind": "json", "optional": true, "type": "PathData" },
+        "fill": { "kind": "json", "optional": true, "type": "Fill" },
+        "stroke": { "kind": "json", "optional": true, "type": "Stroke" },
+        "corners": { "kind": "json", "optional": true, "type": "Corners" },
         "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1 },
         "blend": { "kind": "string", "optional": true },
-        "effects": { "kind": "json", "optional": true },
-        "wrap": { "kind": "json", "optional": true },
+        "effects": { "kind": "json", "optional": true, "type": "Effects" },
+        "wrap": { "kind": "json", "optional": true, "type": "TextWrap" },
         "locked": { "kind": "boolean", "optional": true },
         "hidden": { "kind": "boolean", "optional": true },
         "nonprinting": { "kind": "boolean", "optional": true },
         "objectStyle": { "kind": "ref", "of": "Style", "optional": true },
-        "textOptions": { "kind": "json", "optional": true },
-        "graphic": { "kind": "json", "optional": true },
+        "textOptions": { "kind": "json", "optional": true, "type": "TextFrameOptions", "description": "A text frame's options." },
+        "graphic": {
+          "kind": "json",
+          "optional": true,
+          "type": "Graphic",
+          "description": "A graphic frame's graphic; its `asset` is an `Asset` object's id."
+        },
         "overrides": { "kind": "ref", "of": "Item", "optional": true },
         "altText": { "kind": "string", "optional": true },
-        "props": { "kind": "json", "optional": true }
+        "props": { "kind": "json", "optional": true, "type": "ItemExtras" }
       }
     },
     "Story": {
@@ -161,93 +354,102 @@
         "text": {
           "kind": "text",
           "marks": {
-            "cStyle": { "expand": "after" },
-            "fontFamily": { "expand": "after" },
-            "fontStyle": { "expand": "after" },
-            "size": { "expand": "after" },
-            "leading": { "expand": "after" },
-            "kerning": { "expand": "after" },
-            "tracking": { "expand": "after" },
-            "leadingAki": { "expand": "after" },
-            "trailingAki": { "expand": "after" },
-            "tsume": { "expand": "after" },
-            "jidori": { "expand": "after" },
-            "characterAlignment": { "expand": "after" },
-            "leadingModel": { "expand": "after" },
-            "kentenCharacter": { "expand": "after" },
-            "hScale": { "expand": "after" },
-            "vScale": { "expand": "after" },
-            "baselineShift": { "expand": "after" },
-            "skew": { "expand": "after" },
-            "fill": { "expand": "after" },
-            "fillTint": { "expand": "after" },
-            "stroke": { "expand": "after" },
-            "strokeTint": { "expand": "after" },
-            "strokeWeight": { "expand": "after" },
-            "capitalization": { "expand": "after" },
-            "position": { "expand": "after" },
-            "underline": { "expand": "after" },
-            "strikethrough": { "expand": "after" },
-            "underlineWeight": { "expand": "after" },
-            "underlineOffset": { "expand": "after" },
-            "underlineColor": { "expand": "after" },
-            "underlineTint": { "expand": "after" },
-            "strikethroughWeight": { "expand": "after" },
-            "strikethroughOffset": { "expand": "after" },
-            "strikethroughColor": { "expand": "after" },
-            "strikethroughTint": { "expand": "after" },
-            "glyphForm": { "expand": "after" },
-            "ligatures": { "expand": "after" },
-            "noBreak": { "expand": "after" },
-            "tateChuYoko": { "expand": "after" },
-            "tateChuYokoXOffset": { "expand": "after" },
-            "tateChuYokoYOffset": { "expand": "after" },
-            "ruby": { "expand": "after" },
-            "kenten": { "expand": "after" },
-            "warichu": { "expand": "after" },
-            "warichuLines": { "expand": "after" },
-            "warichuSize": { "expand": "after" },
-            "warichuLineSpacing": { "expand": "after" },
-            "warichuAlignment": { "expand": "after" },
-            "warichuCharsBeforeBreak": { "expand": "after" },
-            "warichuCharsAfterBreak": { "expand": "after" },
-            "digits": { "expand": "after" },
-            "characterDirection": { "expand": "after" },
-            "allowKashidas": { "expand": "after" },
-            "diacriticPosition": { "expand": "after" },
-            "diacriticXOffset": { "expand": "after" },
-            "diacriticYOffset": { "expand": "after" },
-            "positionalForm": { "expand": "after" },
-            "language": { "expand": "after" },
-            "otfFeatures": { "expand": "after" },
-            "conditions": { "expand": "after" },
-            "change": { "expand": "after" },
-            "xmlTag": { "expand": "after" },
-            "pStyle": { "expand": "none" },
-            "pAlign": { "expand": "none" },
-            "pIndents": { "expand": "none" },
-            "pSpacing": { "expand": "none" },
-            "pDropCap": { "expand": "none" },
-            "pNested": { "expand": "none" },
-            "pHyphenation": { "expand": "none" },
-            "pJustification": { "expand": "none" },
-            "pKeeps": { "expand": "none" },
-            "pRules": { "expand": "none" },
-            "pTabs": { "expand": "none" },
-            "pList": { "expand": "none" },
-            "pCjk": { "expand": "none" },
-            "pDecor": { "expand": "none" },
-            "table": { "expand": "none" },
-            "inline": { "expand": "none" },
-            "variable": { "expand": "none" },
-            "hyperlink": { "expand": "none" },
-            "placeholder": { "expand": "none" }
+            "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
+            "fontFamily": { "expand": "after", "kind": "string" },
+            "fontStyle": { "expand": "after", "kind": "string" },
+            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "leading": { "expand": "after", "type": "Leading" },
+            "kerning": { "expand": "after", "type": "Kerning" },
+            "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
+            "leadingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space before, in ems." },
+            "trailingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space after, in ems." },
+            "tsume": { "expand": "after", "kind": "number", "unit": "ratio", "description": "Proportional compression, 0 to 1." },
+            "jidori": { "expand": "after", "kind": "integer", "minimum": 0, "description": "The em cells the run is set in; 0 is off." },
+            "characterAlignment": { "expand": "after", "values": [ "baseline", "emTop", "emCenter", "emBottom", "icfTop", "icfBottom" ] },
+            "leadingModel": { "expand": "after", "values": [ "roman", "akiBelow", "akiAbove", "center", "centerDown" ] },
+            "kentenCharacter": { "expand": "after", "kind": "string", "description": "The emphasis character; empty for the sesame dot." },
+            "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
+            "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
+            "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
+            "position": {
+              "expand": "after",
+              "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ]
+            },
+            "underline": { "expand": "after", "kind": "boolean" },
+            "strikethrough": { "expand": "after", "kind": "boolean" },
+            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "glyphForm": { "expand": "after", "kind": "string" },
+            "ligatures": { "expand": "after", "kind": "boolean" },
+            "noBreak": { "expand": "after", "kind": "boolean" },
+            "tateChuYoko": { "expand": "after", "kind": "boolean" },
+            "tateChuYokoXOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "tateChuYokoYOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "ruby": { "expand": "after", "kind": "string", "description": "The reading set small above the text." },
+            "kenten": { "expand": "after", "kind": "boolean" },
+            "warichu": { "expand": "after", "kind": "boolean" },
+            "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
+            "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
+            "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuCharsAfterBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "digits": { "expand": "after", "values": [ "default", "arabic", "hindi", "farsi", "native" ] },
+            "characterDirection": { "expand": "after", "values": [ "default", "leftToRight", "rightToLeft" ] },
+            "allowKashidas": { "expand": "after", "kind": "boolean" },
+            "diacriticPosition": { "expand": "after", "values": [ "default", "openType", "openTypeFromBaseline", "loose", "medium", "tight" ] },
+            "diacriticXOffset": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 1000 },
+            "diacriticYOffset": {
+              "expand": "after",
+              "kind": "number",
+              "description": "In thousandths of an em; positive is up.",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "positionalForm": { "expand": "after", "kind": "string" },
+            "language": { "expand": "after", "kind": "string", "description": "The language by name (`English: USA`)." },
+            "otfFeatures": { "expand": "after", "items": { "kind": "string" }, "description": "Extra OpenType features (`ss01`)." },
+            "conditions": { "expand": "after", "items": { "kind": "string" }, "description": "The conditions the text is shown under, by name." },
+            "change": { "expand": "after", "values": [ "none", "inserted", "deleted" ] },
+            "xmlTag": { "expand": "after", "kind": "string" },
+            "pStyle": { "expand": "none", "type": "StyleRef", "description": "The paragraph style, on the paragraph's break." },
+            "pAlign": { "expand": "none", "type": "ParaAlign", "description": "On the paragraph's break." },
+            "pIndents": { "expand": "none", "type": "ParaIndents", "description": "On the paragraph's break." },
+            "pSpacing": { "expand": "none", "type": "ParaSpacing", "description": "On the paragraph's break." },
+            "pDropCap": { "expand": "none", "type": "ParaDropCap", "description": "On the paragraph's break." },
+            "pNested": { "expand": "none", "type": "ParaNested", "description": "On the paragraph's break." },
+            "pHyphenation": { "expand": "none", "type": "ParaHyphenation", "description": "On the paragraph's break." },
+            "pJustification": { "expand": "none", "type": "ParaJustification", "description": "On the paragraph's break." },
+            "pKeeps": { "expand": "none", "type": "ParaKeeps", "description": "On the paragraph's break." },
+            "pRules": { "expand": "none", "type": "ParaRules", "description": "On the paragraph's break." },
+            "pTabs": { "expand": "none", "type": "ParaTabs", "description": "On the paragraph's break." },
+            "pList": { "expand": "none", "type": "ParaList", "description": "On the paragraph's break." },
+            "pCjk": { "expand": "none", "type": "ParaCjk", "description": "On the paragraph's break." },
+            "pDecor": { "expand": "none", "type": "ParaDecor", "description": "On the paragraph's break." },
+            "table": { "expand": "none", "kind": "string", "description": "The table anchored at the paragraph (on its break), by its object id." },
+            "inline": { "expand": "none", "kind": "string", "description": "The inline object the character stands for, by its object id." },
+            "variable": { "expand": "none", "kind": "string", "description": "The text variable the character shows, by its object id." },
+            "hyperlink": { "expand": "none", "kind": "string", "description": "The hyperlink the text starts, by its object id." },
+            "placeholder": { "expand": "none", "kind": "string", "description": "The data merge placeholder the text is, by its object id." }
           }
         },
         "frames": { "kind": "list", "of": "Item" },
         "inlines": { "kind": "list", "of": "Inline" },
         "tables": { "kind": "list", "of": "Table" },
-        "options": { "kind": "json", "optional": true }
+        "options": { "kind": "json", "optional": true, "type": "StoryOptions" }
       }
     },
     "Inline": {
@@ -256,91 +458,108 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "number": { "kind": "integer", "optional": true, "readOnly": true },
-        "kind": { "kind": "enum", "values": [ "anchoredObject", "footnote", "endnote", "crossReference", "textAnchor", "indexEntry", "editorialNote" ] },
+        "kind": {
+          "kind": "enum",
+          "values": [ "anchoredObject", "footnote", "endnote", "crossReference", "textAnchor", "indexEntry", "editorialNote" ]
+        },
         "item": { "kind": "ref", "of": "Item", "optional": true },
-        "data": { "kind": "json", "optional": true },
+        "data": { "kind": "json", "optional": true, "type": "InlineData" },
         "text": {
           "kind": "text",
           "marks": {
-            "cStyle": { "expand": "after" },
-            "fontFamily": { "expand": "after" },
-            "fontStyle": { "expand": "after" },
-            "size": { "expand": "after" },
-            "leading": { "expand": "after" },
-            "kerning": { "expand": "after" },
-            "tracking": { "expand": "after" },
-            "leadingAki": { "expand": "after" },
-            "trailingAki": { "expand": "after" },
-            "tsume": { "expand": "after" },
-            "jidori": { "expand": "after" },
-            "characterAlignment": { "expand": "after" },
-            "leadingModel": { "expand": "after" },
-            "kentenCharacter": { "expand": "after" },
-            "hScale": { "expand": "after" },
-            "vScale": { "expand": "after" },
-            "baselineShift": { "expand": "after" },
-            "skew": { "expand": "after" },
-            "fill": { "expand": "after" },
-            "fillTint": { "expand": "after" },
-            "stroke": { "expand": "after" },
-            "strokeTint": { "expand": "after" },
-            "strokeWeight": { "expand": "after" },
-            "capitalization": { "expand": "after" },
-            "position": { "expand": "after" },
-            "underline": { "expand": "after" },
-            "strikethrough": { "expand": "after" },
-            "underlineWeight": { "expand": "after" },
-            "underlineOffset": { "expand": "after" },
-            "underlineColor": { "expand": "after" },
-            "underlineTint": { "expand": "after" },
-            "strikethroughWeight": { "expand": "after" },
-            "strikethroughOffset": { "expand": "after" },
-            "strikethroughColor": { "expand": "after" },
-            "strikethroughTint": { "expand": "after" },
-            "glyphForm": { "expand": "after" },
-            "ligatures": { "expand": "after" },
-            "noBreak": { "expand": "after" },
-            "tateChuYoko": { "expand": "after" },
-            "tateChuYokoXOffset": { "expand": "after" },
-            "tateChuYokoYOffset": { "expand": "after" },
-            "ruby": { "expand": "after" },
-            "kenten": { "expand": "after" },
-            "warichu": { "expand": "after" },
-            "warichuLines": { "expand": "after" },
-            "warichuSize": { "expand": "after" },
-            "warichuLineSpacing": { "expand": "after" },
-            "warichuAlignment": { "expand": "after" },
-            "warichuCharsBeforeBreak": { "expand": "after" },
-            "warichuCharsAfterBreak": { "expand": "after" },
-            "digits": { "expand": "after" },
-            "characterDirection": { "expand": "after" },
-            "allowKashidas": { "expand": "after" },
-            "diacriticPosition": { "expand": "after" },
-            "diacriticXOffset": { "expand": "after" },
-            "diacriticYOffset": { "expand": "after" },
-            "positionalForm": { "expand": "after" },
-            "language": { "expand": "after" },
-            "otfFeatures": { "expand": "after" },
-            "conditions": { "expand": "after" },
-            "change": { "expand": "after" },
-            "xmlTag": { "expand": "after" },
-            "pStyle": { "expand": "none" },
-            "pAlign": { "expand": "none" },
-            "pIndents": { "expand": "none" },
-            "pSpacing": { "expand": "none" },
-            "pDropCap": { "expand": "none" },
-            "pNested": { "expand": "none" },
-            "pHyphenation": { "expand": "none" },
-            "pJustification": { "expand": "none" },
-            "pKeeps": { "expand": "none" },
-            "pRules": { "expand": "none" },
-            "pTabs": { "expand": "none" },
-            "pList": { "expand": "none" },
-            "pCjk": { "expand": "none" },
-            "pDecor": { "expand": "none" },
-            "table": { "expand": "none" },
-            "inline": { "expand": "none" },
-            "variable": { "expand": "none" }
+            "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
+            "fontFamily": { "expand": "after", "kind": "string" },
+            "fontStyle": { "expand": "after", "kind": "string" },
+            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "leading": { "expand": "after", "type": "Leading" },
+            "kerning": { "expand": "after", "type": "Kerning" },
+            "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
+            "leadingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space before, in ems." },
+            "trailingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space after, in ems." },
+            "tsume": { "expand": "after", "kind": "number", "unit": "ratio", "description": "Proportional compression, 0 to 1." },
+            "jidori": { "expand": "after", "kind": "integer", "minimum": 0, "description": "The em cells the run is set in; 0 is off." },
+            "characterAlignment": { "expand": "after", "values": [ "baseline", "emTop", "emCenter", "emBottom", "icfTop", "icfBottom" ] },
+            "leadingModel": { "expand": "after", "values": [ "roman", "akiBelow", "akiAbove", "center", "centerDown" ] },
+            "kentenCharacter": { "expand": "after", "kind": "string", "description": "The emphasis character; empty for the sesame dot." },
+            "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
+            "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
+            "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
+            "position": {
+              "expand": "after",
+              "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ]
+            },
+            "underline": { "expand": "after", "kind": "boolean" },
+            "strikethrough": { "expand": "after", "kind": "boolean" },
+            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "glyphForm": { "expand": "after", "kind": "string" },
+            "ligatures": { "expand": "after", "kind": "boolean" },
+            "noBreak": { "expand": "after", "kind": "boolean" },
+            "tateChuYoko": { "expand": "after", "kind": "boolean" },
+            "tateChuYokoXOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "tateChuYokoYOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "ruby": { "expand": "after", "kind": "string", "description": "The reading set small above the text." },
+            "kenten": { "expand": "after", "kind": "boolean" },
+            "warichu": { "expand": "after", "kind": "boolean" },
+            "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
+            "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
+            "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuCharsAfterBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "digits": { "expand": "after", "values": [ "default", "arabic", "hindi", "farsi", "native" ] },
+            "characterDirection": { "expand": "after", "values": [ "default", "leftToRight", "rightToLeft" ] },
+            "allowKashidas": { "expand": "after", "kind": "boolean" },
+            "diacriticPosition": { "expand": "after", "values": [ "default", "openType", "openTypeFromBaseline", "loose", "medium", "tight" ] },
+            "diacriticXOffset": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 1000 },
+            "diacriticYOffset": {
+              "expand": "after",
+              "kind": "number",
+              "description": "In thousandths of an em; positive is up.",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "positionalForm": { "expand": "after", "kind": "string" },
+            "language": { "expand": "after", "kind": "string", "description": "The language by name (`English: USA`)." },
+            "otfFeatures": { "expand": "after", "items": { "kind": "string" }, "description": "Extra OpenType features (`ss01`)." },
+            "conditions": { "expand": "after", "items": { "kind": "string" }, "description": "The conditions the text is shown under, by name." },
+            "change": { "expand": "after", "values": [ "none", "inserted", "deleted" ] },
+            "xmlTag": { "expand": "after", "kind": "string" },
+            "pStyle": { "expand": "none", "type": "StyleRef", "description": "The paragraph style, on the paragraph's break." },
+            "pAlign": { "expand": "none", "type": "ParaAlign", "description": "On the paragraph's break." },
+            "pIndents": { "expand": "none", "type": "ParaIndents", "description": "On the paragraph's break." },
+            "pSpacing": { "expand": "none", "type": "ParaSpacing", "description": "On the paragraph's break." },
+            "pDropCap": { "expand": "none", "type": "ParaDropCap", "description": "On the paragraph's break." },
+            "pNested": { "expand": "none", "type": "ParaNested", "description": "On the paragraph's break." },
+            "pHyphenation": { "expand": "none", "type": "ParaHyphenation", "description": "On the paragraph's break." },
+            "pJustification": { "expand": "none", "type": "ParaJustification", "description": "On the paragraph's break." },
+            "pKeeps": { "expand": "none", "type": "ParaKeeps", "description": "On the paragraph's break." },
+            "pRules": { "expand": "none", "type": "ParaRules", "description": "On the paragraph's break." },
+            "pTabs": { "expand": "none", "type": "ParaTabs", "description": "On the paragraph's break." },
+            "pList": { "expand": "none", "type": "ParaList", "description": "On the paragraph's break." },
+            "pCjk": { "expand": "none", "type": "ParaCjk", "description": "On the paragraph's break." },
+            "pDecor": { "expand": "none", "type": "ParaDecor", "description": "On the paragraph's break." },
+            "table": {
+              "expand": "none",
+              "kind": "integer",
+              "minimum": 0,
+              "description": "On a paragraph's break: the table anchored there, by its number in the story kept as data."
+            },
+            "inline": { "expand": "none", "kind": "string", "description": "The inline object the character stands for, by its object id." },
+            "variable": { "expand": "none", "kind": "string", "description": "The text variable the character shows, by its object id." }
           }
         }
       }
@@ -352,26 +571,29 @@
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "style": { "kind": "ref", "of": "Style", "optional": true },
-        "options": { "kind": "json", "optional": true },
+        "options": { "kind": "json", "optional": true, "type": "TableExtras" },
         "rows": { "kind": "list", "of": "TableRow" },
         "columns": { "kind": "list", "of": "TableColumn" },
-        "cells": { "kind": "map", "owns": true }
+        "cells": {
+          "kind": "map",
+          "owns": true,
+          "members": {
+            "*": { "kind": "string", "description": "A cell, by its object id; the key is the row's and the column's object ids, `<row>/<column>`." }
+          }
+        }
       }
     },
     "TableRow": {
       "batchOps": { "*": { "direct": true } },
       "toolId": { "field": "address" },
-      "fields": {
-        "address": { "kind": "string", "optional": true, "readOnly": true },
-        "props": { "kind": "json", "optional": true }
-      }
+      "fields": { "address": { "kind": "string", "optional": true, "readOnly": true }, "props": { "kind": "json", "optional": true, "type": "Row" } }
     },
     "TableColumn": {
       "batchOps": { "*": { "direct": true } },
       "toolId": { "field": "address" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
-        "props": { "kind": "json", "optional": true }
+        "props": { "kind": "json", "optional": true, "type": "Column" }
       }
     },
     "Cell": {
@@ -379,95 +601,112 @@
       "label": "text",
       "toolId": { "field": "address" },
       "derived": {
-        "styleSource": { "premiseOnly": true, "description": "digest of the formatting, first stroke and first paragraph style a new cell style copies from this cell" }
+        "styleSource": {
+          "premiseOnly": true,
+          "description": "digest of the formatting, first stroke and first paragraph style a new cell style copies from this cell"
+        }
       },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
-        "span": { "kind": "json", "optional": true },
+        "span": { "kind": "json", "optional": true, "type": "CellSpan" },
         "style": { "kind": "ref", "of": "Style", "optional": true },
-        "props": { "kind": "json", "optional": true },
+        "props": { "kind": "json", "optional": true, "type": "CellExtras" },
         "text": {
           "kind": "text",
           "marks": {
-            "cStyle": { "expand": "after" },
-            "fontFamily": { "expand": "after" },
-            "fontStyle": { "expand": "after" },
-            "size": { "expand": "after" },
-            "leading": { "expand": "after" },
-            "kerning": { "expand": "after" },
-            "tracking": { "expand": "after" },
-            "leadingAki": { "expand": "after" },
-            "trailingAki": { "expand": "after" },
-            "tsume": { "expand": "after" },
-            "jidori": { "expand": "after" },
-            "characterAlignment": { "expand": "after" },
-            "leadingModel": { "expand": "after" },
-            "kentenCharacter": { "expand": "after" },
-            "hScale": { "expand": "after" },
-            "vScale": { "expand": "after" },
-            "baselineShift": { "expand": "after" },
-            "skew": { "expand": "after" },
-            "fill": { "expand": "after" },
-            "fillTint": { "expand": "after" },
-            "stroke": { "expand": "after" },
-            "strokeTint": { "expand": "after" },
-            "strokeWeight": { "expand": "after" },
-            "capitalization": { "expand": "after" },
-            "position": { "expand": "after" },
-            "underline": { "expand": "after" },
-            "strikethrough": { "expand": "after" },
-            "underlineWeight": { "expand": "after" },
-            "underlineOffset": { "expand": "after" },
-            "underlineColor": { "expand": "after" },
-            "underlineTint": { "expand": "after" },
-            "strikethroughWeight": { "expand": "after" },
-            "strikethroughOffset": { "expand": "after" },
-            "strikethroughColor": { "expand": "after" },
-            "strikethroughTint": { "expand": "after" },
-            "glyphForm": { "expand": "after" },
-            "ligatures": { "expand": "after" },
-            "noBreak": { "expand": "after" },
-            "tateChuYoko": { "expand": "after" },
-            "tateChuYokoXOffset": { "expand": "after" },
-            "tateChuYokoYOffset": { "expand": "after" },
-            "ruby": { "expand": "after" },
-            "kenten": { "expand": "after" },
-            "warichu": { "expand": "after" },
-            "warichuLines": { "expand": "after" },
-            "warichuSize": { "expand": "after" },
-            "warichuLineSpacing": { "expand": "after" },
-            "warichuAlignment": { "expand": "after" },
-            "warichuCharsBeforeBreak": { "expand": "after" },
-            "warichuCharsAfterBreak": { "expand": "after" },
-            "digits": { "expand": "after" },
-            "characterDirection": { "expand": "after" },
-            "allowKashidas": { "expand": "after" },
-            "diacriticPosition": { "expand": "after" },
-            "diacriticXOffset": { "expand": "after" },
-            "diacriticYOffset": { "expand": "after" },
-            "positionalForm": { "expand": "after" },
-            "language": { "expand": "after" },
-            "otfFeatures": { "expand": "after" },
-            "conditions": { "expand": "after" },
-            "change": { "expand": "after" },
-            "xmlTag": { "expand": "after" },
-            "pStyle": { "expand": "none" },
-            "pAlign": { "expand": "none" },
-            "pIndents": { "expand": "none" },
-            "pSpacing": { "expand": "none" },
-            "pDropCap": { "expand": "none" },
-            "pNested": { "expand": "none" },
-            "pHyphenation": { "expand": "none" },
-            "pJustification": { "expand": "none" },
-            "pKeeps": { "expand": "none" },
-            "pRules": { "expand": "none" },
-            "pTabs": { "expand": "none" },
-            "pList": { "expand": "none" },
-            "pCjk": { "expand": "none" },
-            "pDecor": { "expand": "none" },
-            "table": { "expand": "none" },
-            "inline": { "expand": "none" },
-            "variable": { "expand": "none" }
+            "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
+            "fontFamily": { "expand": "after", "kind": "string" },
+            "fontStyle": { "expand": "after", "kind": "string" },
+            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "leading": { "expand": "after", "type": "Leading" },
+            "kerning": { "expand": "after", "type": "Kerning" },
+            "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
+            "leadingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space before, in ems." },
+            "trailingAki": { "expand": "after", "kind": "number", "unit": "ratio", "description": "CJK space after, in ems." },
+            "tsume": { "expand": "after", "kind": "number", "unit": "ratio", "description": "Proportional compression, 0 to 1." },
+            "jidori": { "expand": "after", "kind": "integer", "minimum": 0, "description": "The em cells the run is set in; 0 is off." },
+            "characterAlignment": { "expand": "after", "values": [ "baseline", "emTop", "emCenter", "emBottom", "icfTop", "icfBottom" ] },
+            "leadingModel": { "expand": "after", "values": [ "roman", "akiBelow", "akiAbove", "center", "centerDown" ] },
+            "kentenCharacter": { "expand": "after", "kind": "string", "description": "The emphasis character; empty for the sesame dot." },
+            "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
+            "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
+            "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
+            "position": {
+              "expand": "after",
+              "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ]
+            },
+            "underline": { "expand": "after", "kind": "boolean" },
+            "strikethrough": { "expand": "after", "kind": "boolean" },
+            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
+            "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
+            "glyphForm": { "expand": "after", "kind": "string" },
+            "ligatures": { "expand": "after", "kind": "boolean" },
+            "noBreak": { "expand": "after", "kind": "boolean" },
+            "tateChuYoko": { "expand": "after", "kind": "boolean" },
+            "tateChuYokoXOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "tateChuYokoYOffset": { "expand": "after", "kind": "number", "unit": "pt" },
+            "ruby": { "expand": "after", "kind": "string", "description": "The reading set small above the text." },
+            "kenten": { "expand": "after", "kind": "boolean" },
+            "warichu": { "expand": "after", "kind": "boolean" },
+            "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
+            "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
+            "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "warichuCharsAfterBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
+            "digits": { "expand": "after", "values": [ "default", "arabic", "hindi", "farsi", "native" ] },
+            "characterDirection": { "expand": "after", "values": [ "default", "leftToRight", "rightToLeft" ] },
+            "allowKashidas": { "expand": "after", "kind": "boolean" },
+            "diacriticPosition": { "expand": "after", "values": [ "default", "openType", "openTypeFromBaseline", "loose", "medium", "tight" ] },
+            "diacriticXOffset": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 1000 },
+            "diacriticYOffset": {
+              "expand": "after",
+              "kind": "number",
+              "description": "In thousandths of an em; positive is up.",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "positionalForm": { "expand": "after", "kind": "string" },
+            "language": { "expand": "after", "kind": "string", "description": "The language by name (`English: USA`)." },
+            "otfFeatures": { "expand": "after", "items": { "kind": "string" }, "description": "Extra OpenType features (`ss01`)." },
+            "conditions": { "expand": "after", "items": { "kind": "string" }, "description": "The conditions the text is shown under, by name." },
+            "change": { "expand": "after", "values": [ "none", "inserted", "deleted" ] },
+            "xmlTag": { "expand": "after", "kind": "string" },
+            "pStyle": { "expand": "none", "type": "StyleRef", "description": "The paragraph style, on the paragraph's break." },
+            "pAlign": { "expand": "none", "type": "ParaAlign", "description": "On the paragraph's break." },
+            "pIndents": { "expand": "none", "type": "ParaIndents", "description": "On the paragraph's break." },
+            "pSpacing": { "expand": "none", "type": "ParaSpacing", "description": "On the paragraph's break." },
+            "pDropCap": { "expand": "none", "type": "ParaDropCap", "description": "On the paragraph's break." },
+            "pNested": { "expand": "none", "type": "ParaNested", "description": "On the paragraph's break." },
+            "pHyphenation": { "expand": "none", "type": "ParaHyphenation", "description": "On the paragraph's break." },
+            "pJustification": { "expand": "none", "type": "ParaJustification", "description": "On the paragraph's break." },
+            "pKeeps": { "expand": "none", "type": "ParaKeeps", "description": "On the paragraph's break." },
+            "pRules": { "expand": "none", "type": "ParaRules", "description": "On the paragraph's break." },
+            "pTabs": { "expand": "none", "type": "ParaTabs", "description": "On the paragraph's break." },
+            "pList": { "expand": "none", "type": "ParaList", "description": "On the paragraph's break." },
+            "pCjk": { "expand": "none", "type": "ParaCjk", "description": "On the paragraph's break." },
+            "pDecor": { "expand": "none", "type": "ParaDecor", "description": "On the paragraph's break." },
+            "table": {
+              "expand": "none",
+              "kind": "integer",
+              "minimum": 0,
+              "description": "On a paragraph's break: the table anchored there, by its number in the story kept as data."
+            },
+            "inline": { "expand": "none", "kind": "string", "description": "The inline object the character stands for, by its object id." },
+            "variable": { "expand": "none", "kind": "string", "description": "The text variable the character shows, by its object id." }
           }
         }
       }
@@ -487,7 +726,142 @@
         "basedOn": { "kind": "ref", "of": "Style", "optional": true },
         "next": { "kind": "ref", "of": "Style", "optional": true },
         "group": { "kind": "string", "optional": true },
-        "attrs": { "kind": "map" }
+        "attrs": {
+          "kind": "map",
+          "description": "The style's attributes, one entry each (which keys a style holds depends on its family).",
+          "entries": {
+            "basedOnName": { "kind": "string", "description": "A parent style no object of the family has, by name.", "optional": true },
+            "nextStyleName": { "kind": "string", "description": "A next style no object of the family has, by name.", "optional": true },
+            "shortcut": { "kind": "string", "description": "A keyboard shortcut.", "optional": true },
+            "pAlign": { "type": "ParaAlign", "description": "Paragraph styles.", "optional": true },
+            "pIndents": { "type": "ParaIndents", "description": "Paragraph styles.", "optional": true },
+            "pSpacing": { "type": "ParaSpacing", "description": "Paragraph styles.", "optional": true },
+            "pDropCap": { "type": "ParaDropCap", "description": "Paragraph styles.", "optional": true },
+            "pNested": { "type": "ParaNested", "description": "Paragraph styles.", "optional": true },
+            "pHyphenation": { "type": "ParaHyphenation", "description": "Paragraph styles.", "optional": true },
+            "pJustification": { "type": "ParaJustification", "description": "Paragraph styles.", "optional": true },
+            "pKeeps": { "type": "ParaKeeps", "description": "Paragraph styles.", "optional": true },
+            "pRules": { "type": "ParaRules", "description": "Paragraph styles.", "optional": true },
+            "pTabs": { "type": "ParaTabs", "description": "Paragraph styles.", "optional": true },
+            "pList": { "type": "ParaList", "description": "Paragraph styles.", "optional": true },
+            "pCjk": { "type": "ParaCjk", "description": "Paragraph styles.", "optional": true },
+            "pDecor": { "type": "ParaDecor", "description": "Paragraph styles.", "optional": true },
+            "fontFamily": { "kind": "string", "optional": true },
+            "fontStyle": { "kind": "string", "optional": true },
+            "size": { "kind": "number", "unit": "pt", "optional": true },
+            "leading": { "type": "Leading", "optional": true },
+            "kerning": { "type": "Kerning", "optional": true },
+            "tracking": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
+            "leadingAki": { "kind": "number", "unit": "ratio", "description": "CJK space before, in ems.", "optional": true },
+            "trailingAki": { "kind": "number", "unit": "ratio", "description": "CJK space after, in ems.", "optional": true },
+            "tsume": { "kind": "number", "unit": "ratio", "description": "Proportional compression, 0 to 1.", "optional": true },
+            "jidori": { "kind": "integer", "description": "The em cells the run is set in; 0 is off.", "optional": true },
+            "characterAlignment": { "values": [ "baseline", "emTop", "emCenter", "emBottom", "icfTop", "icfBottom" ], "optional": true },
+            "leadingModel": { "values": [ "roman", "akiBelow", "akiAbove", "center", "centerDown" ], "optional": true },
+            "kentenCharacter": { "kind": "string", "description": "The emphasis character; empty for the sesame dot.", "optional": true },
+            "hScale": { "kind": "number", "unit": "ratio", "optional": true },
+            "vScale": { "kind": "number", "unit": "ratio", "optional": true },
+            "baselineShift": { "kind": "number", "unit": "pt", "optional": true },
+            "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle.", "optional": true },
+            "fill": { "type": "StyleFill", "optional": true },
+            "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
+            "stroke": { "type": "StyleStroke", "optional": true },
+            "strokeTint": { "kind": "number", "unit": "ratio", "optional": true },
+            "strokeWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "capitalization": { "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ], "optional": true },
+            "position": {
+              "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ],
+              "optional": true
+            },
+            "underline": { "kind": "boolean", "optional": true },
+            "strikethrough": { "kind": "boolean", "optional": true },
+            "underlineWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "underlineOffset": { "kind": "number", "unit": "pt", "optional": true },
+            "underlineColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
+            "underlineTint": { "kind": "number", "unit": "ratio", "optional": true },
+            "strikethroughWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "strikethroughOffset": { "kind": "number", "unit": "pt", "optional": true },
+            "strikethroughColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
+            "strikethroughTint": { "kind": "number", "unit": "ratio", "optional": true },
+            "glyphForm": { "kind": "string", "optional": true },
+            "ligatures": { "kind": "boolean", "optional": true },
+            "noBreak": { "kind": "boolean", "optional": true },
+            "tateChuYoko": { "kind": "boolean", "optional": true },
+            "tateChuYokoXOffset": { "kind": "number", "unit": "pt", "optional": true },
+            "tateChuYokoYOffset": { "kind": "number", "unit": "pt", "optional": true },
+            "ruby": { "kind": "string", "description": "The reading set small above the text.", "optional": true },
+            "kenten": { "kind": "boolean", "optional": true },
+            "warichu": { "kind": "boolean", "optional": true },
+            "warichuLines": { "kind": "integer", "optional": true },
+            "warichuSize": { "kind": "number", "description": "A percentage of the size.", "optional": true },
+            "warichuLineSpacing": { "kind": "number", "unit": "pt", "description": "0 is automatic.", "optional": true },
+            "warichuAlignment": { "values": [ "auto", "left", "center", "right", "justify" ], "optional": true },
+            "warichuCharsBeforeBreak": { "kind": "integer", "optional": true },
+            "warichuCharsAfterBreak": { "kind": "integer", "optional": true },
+            "digits": { "values": [ "default", "arabic", "hindi", "farsi", "native" ], "optional": true },
+            "characterDirection": { "values": [ "default", "leftToRight", "rightToLeft" ], "optional": true },
+            "allowKashidas": { "kind": "boolean", "optional": true },
+            "diacriticPosition": { "values": [ "default", "openType", "openTypeFromBaseline", "loose", "medium", "tight" ], "optional": true },
+            "diacriticXOffset": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
+            "diacriticYOffset": { "kind": "number", "description": "In thousandths of an em; positive is up.", "optional": true },
+            "positionalForm": { "kind": "string", "optional": true },
+            "language": { "kind": "string", "description": "The language by name (`English: USA`).", "optional": true },
+            "otfFeatures": { "items": { "kind": "string" }, "description": "Extra OpenType features (`ss01`).", "optional": true },
+            "conditions": { "items": { "kind": "string" }, "description": "The conditions the text is shown under, by name.", "optional": true },
+            "change": { "values": [ "none", "inserted", "deleted" ], "optional": true },
+            "xmlTag": { "kind": "string", "optional": true },
+            "paragraphStyle": { "kind": "string", "description": "Object and cell styles: the paragraph style, by name.", "optional": true },
+            "textFrame": { "type": "TextFrameOptions", "description": "Object styles.", "optional": true },
+            "headerSameAsBody": { "kind": "boolean", "optional": true },
+            "footerSameAsBody": { "kind": "boolean", "optional": true },
+            "leftColumnSameAsBody": { "kind": "boolean", "optional": true },
+            "rightColumnSameAsBody": { "kind": "boolean", "optional": true },
+            "header": { "kind": "string", "description": "Table styles: the header cells' style, by name.", "optional": true },
+            "body": { "kind": "string", "optional": true },
+            "footer": { "kind": "string", "optional": true },
+            "leftColumn": { "kind": "string", "optional": true },
+            "rightColumn": { "kind": "string", "optional": true },
+            "border": { "type": "CellStroke", "description": "Table styles.", "optional": true },
+            "borders": {
+              "tuple": [ { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" } ],
+              "description": "In the order top, left, bottom, right.",
+              "optional": true
+            },
+            "altRows": { "type": "AltFills", "optional": true },
+            "rowFills": { "type": "AltFillsAttrs", "optional": true },
+            "columnFills": { "type": "AltFillsAttrs", "optional": true },
+            "rowStrokes": { "type": "AltStrokesAttrs", "optional": true },
+            "columnStrokes": { "type": "AltStrokesAttrs", "optional": true },
+            "spaceBefore": { "kind": "number", "unit": "pt", "description": "Table styles.", "optional": true },
+            "spaceAfter": { "kind": "number", "unit": "pt", "description": "Table styles.", "optional": true },
+            "insets": {
+              "tuple": [
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" }
+              ],
+              "description": "In the order top, left, bottom, right; cell styles.",
+              "optional": true
+            },
+            "insetOverrides": {
+              "members": {
+                "top": { "kind": "number", "unit": "pt", "optional": true },
+                "left": { "kind": "number", "unit": "pt", "optional": true },
+                "bottom": { "kind": "number", "unit": "pt", "optional": true },
+                "right": { "kind": "number", "unit": "pt", "optional": true }
+              },
+              "description": "Cell styles: the insets the style sets, by side.",
+              "optional": true
+            },
+            "vj": { "values": [ "top", "center", "bottom", "justify" ], "description": "Cell styles.", "optional": true },
+            "strokes": {
+              "tuple": [ { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" } ],
+              "description": "In the order top, left, bottom, right; cell styles.",
+              "optional": true
+            }
+          }
+        }
       }
     },
     "Swatch": {
@@ -497,7 +871,7 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "value": { "kind": "json" },
+        "value": { "kind": "json", "type": "SwatchValue" },
         "group": { "kind": "string", "optional": true },
         "locked": { "kind": "boolean", "optional": true },
         "hidden": { "kind": "boolean", "optional": true },
@@ -514,7 +888,15 @@
         "mime": { "kind": "string", "optional": true },
         "size": { "kind": "integer", "optional": true, "minimum": 0 },
         "name": { "kind": "string", "optional": true },
-        "pixels": { "kind": "json", "optional": true },
+        "pixels": {
+          "kind": "json",
+          "optional": true,
+          "tuple": [
+            { "kind": "integer", "unit": "px", "minimum": 0, "description": "Width." },
+            { "kind": "integer", "unit": "px", "minimum": 0, "description": "Height." }
+          ],
+          "description": "A raster image's size in pixels."
+        },
         "page": { "kind": "integer", "optional": true, "minimum": 0 },
         "link": { "kind": "string", "optional": true }
       }
@@ -551,7 +933,7 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "value": { "kind": "json", "optional": true }
+        "value": { "kind": "json", "optional": true, "type": "ConditionValue" }
       }
     },
     "TextVariable": {
@@ -561,7 +943,7 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "value": { "kind": "json", "optional": true }
+        "value": { "kind": "json", "optional": true, "type": "TextVariableValue" }
       }
     },
     "XrefFormat": {
@@ -571,7 +953,7 @@
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "value": { "kind": "json", "optional": true }
+        "value": { "kind": "json", "optional": true, "type": "XrefFormatValue" }
       }
     },
     "CommentThread": {
@@ -595,5 +977,1900 @@
         "created": { "kind": "string" }
       }
     }
+  },
+  "definitions": {
+    "Affine": {
+      "tuple": [
+        { "kind": "number", "description": "a" },
+        { "kind": "number", "description": "b" },
+        { "kind": "number", "description": "c" },
+        { "kind": "number", "description": "d" },
+        { "kind": "number", "unit": "pt", "description": "e: the x translation." },
+        { "kind": "number", "unit": "pt", "description": "f: the y translation." }
+      ],
+      "description": "A 2-D transform `[a, b, c, d, e, f]` mapping (x, y) to (a·x + c·y + e, b·x + d·y + f); a to d are unitless, e and f in points."
+    },
+    "AltFills": {
+      "members": {
+        "first": { "kind": "integer", "minimum": 0 },
+        "firstColor": { "type": "SwatchName" },
+        "firstTint": { "kind": "number", "unit": "ratio" },
+        "next": { "kind": "integer", "minimum": 0 },
+        "nextColor": { "type": "SwatchName" },
+        "nextTint": { "kind": "number", "unit": "ratio" },
+        "skipFirst": { "kind": "integer", "minimum": 0 },
+        "skipLast": { "kind": "integer", "minimum": 0 }
+      },
+      "description": "Alternating fills: the first pattern for `first` rows (or columns), the next for `next`."
+    },
+    "AltFillsAttrs": {
+      "members": {
+        "first": { "kind": "integer", "minimum": 0, "optional": true },
+        "firstColor": { "type": "SwatchName", "optional": true },
+        "firstTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "next": { "kind": "integer", "minimum": 0, "optional": true },
+        "nextColor": { "type": "SwatchName", "optional": true },
+        "nextTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "skipFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "skipLast": { "kind": "integer", "minimum": 0, "optional": true }
+      }
+    },
+    "AltStrokes": {
+      "members": {
+        "first": { "kind": "integer", "minimum": 0 },
+        "next": { "kind": "integer", "minimum": 0 },
+        "firstStroke": { "type": "CellStroke" },
+        "nextStroke": { "type": "CellStroke" },
+        "skipFirst": { "kind": "integer", "minimum": 0 },
+        "skipLast": { "kind": "integer", "minimum": 0 }
+      },
+      "description": "Alternating strokes."
+    },
+    "AltStrokesAttrs": {
+      "members": {
+        "first": { "kind": "integer", "minimum": 0, "optional": true },
+        "next": { "kind": "integer", "minimum": 0, "optional": true },
+        "firstStroke": { "type": "CellStrokeAttrs", "optional": true },
+        "nextStroke": { "type": "CellStrokeAttrs", "optional": true },
+        "skipFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "skipLast": { "kind": "integer", "minimum": 0, "optional": true }
+      }
+    },
+    "AnchorPosition": {
+      "tag": "kind",
+      "variants": {
+        "inline": { "members": { "yOffset": { "kind": "number", "unit": "pt" } } },
+        "aboveLine": {
+          "members": {
+            "align": { "values": [ "left", "center", "right" ] },
+            "spaceBefore": { "kind": "number", "unit": "pt" },
+            "spaceAfter": { "kind": "number", "unit": "pt" }
+          }
+        },
+        "custom": {
+          "members": {
+            "xRelative": { "values": [ "anchor", "textFrame", "columnEdge", "pageMargin", "pageEdge" ] },
+            "yRelative": { "values": [ "anchor", "textFrame", "columnEdge", "pageMargin", "pageEdge" ] },
+            "xOffset": { "kind": "number", "unit": "pt" },
+            "yOffset": { "kind": "number", "unit": "pt" },
+            "objectPoint": { "kind": "integer", "minimum": 0, "description": "The object's reference point, 0 to 8 row by row." },
+            "refPoint": { "kind": "integer", "minimum": 0, "description": "The reference point it aligns to, 0 to 8 row by row." },
+            "keepWithinColumn": { "kind": "boolean" }
+          }
+        }
+      },
+      "description": "Where an anchored object sits."
+    },
+    "Bevel": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "size": { "kind": "number", "unit": "pt" },
+        "depth": { "kind": "number", "description": "A percentage (100 is the whole)." },
+        "angle": { "kind": "number", "unit": "deg" },
+        "globalLight": { "kind": "boolean", "optional": true },
+        "highlight": { "kind": "string", "description": "The highlight swatch, by name." },
+        "highlightOpacity": { "kind": "number", "unit": "ratio" },
+        "shadow": { "kind": "string", "description": "The shadow swatch, by name." },
+        "shadowOpacity": { "kind": "number", "unit": "ratio" }
+      }
+    },
+    "Bookmark": {
+      "members": {
+        "name": { "kind": "string" },
+        "page": { "kind": "string", "description": "The page it goes to, by its object id." },
+        "children": { "items": { "type": "Bookmark" }, "optional": true }
+      },
+      "description": "A PDF bookmark."
+    },
+    "ButtonAction": {
+      "tag": "kind",
+      "variants": {
+        "goToPage": { "members": { "page": { "kind": "integer", "minimum": 0, "description": "The page, by its index in the document." } } },
+        "goToFirstPage": {},
+        "goToLastPage": {},
+        "goToNextPage": {},
+        "goToPreviousPage": {},
+        "goToUrl": { "members": { "url": { "kind": "string" } } }
+      },
+      "description": "What a button does."
+    },
+    "CellData": {
+      "members": {
+        "rowSpan": { "kind": "integer", "minimum": 0 },
+        "colSpan": { "kind": "integer", "minimum": 0 },
+        "text": { "type": "StoryData" },
+        "fill": { "type": "SwatchName" },
+        "fillTint": { "kind": "number", "unit": "ratio" },
+        "insets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "vj": { "values": [ "top", "center", "bottom", "justify" ] },
+        "rotation": { "kind": "number", "unit": "deg" },
+        "strokes": {
+          "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "borderOverrides": {
+          "tuple": [
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "strokeDefined": {
+          "tuple": [
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "strokePriorities": {
+          "tuple": [
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "graphic": { "type": "Graphic", "optional": true },
+        "style": { "kind": "string", "description": "The cell style, by name.", "optional": true }
+      },
+      "description": "A cell kept as data, in the engine's form."
+    },
+    "CellExtras": {
+      "members": {
+        "fill": { "type": "SwatchName" },
+        "fillTint": { "kind": "number", "unit": "ratio" },
+        "insets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "vj": { "values": [ "top", "center", "bottom", "justify" ] },
+        "rotation": { "kind": "number", "unit": "deg" },
+        "strokes": {
+          "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "borderOverrides": {
+          "tuple": [
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
+            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "strokeDefined": {
+          "tuple": [
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
+            { "kind": "boolean", "description": "The edge has stroke attributes of its own." }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "strokePriorities": {
+          "tuple": [
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." },
+            { "kind": "integer", "description": "The edge's priority where strokes meet." }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "graphic": { "type": "Graphic", "optional": true },
+        "$style": { "kind": "string", "description": "A cell style no object of the document has, by name.", "optional": true },
+        "story": { "type": "StoryData", "description": "The cell's story beyond its text." }
+      },
+      "description": "A cell's formatting."
+    },
+    "CellSpan": {
+      "members": { "rowSpan": { "kind": "integer", "minimum": 0 }, "colSpan": { "kind": "integer", "minimum": 0 } },
+      "description": "A merged cell's span; left out for one row and one column."
+    },
+    "CellStroke": {
+      "members": {
+        "weight": { "kind": "number", "unit": "pt" },
+        "color": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "kind": { "type": "StrokeType" }
+      }
+    },
+    "CellStrokeAttrs": {
+      "members": {
+        "weight": { "kind": "number", "unit": "pt", "optional": true },
+        "color": { "type": "SwatchName", "optional": true },
+        "tint": { "kind": "number", "unit": "ratio", "optional": true },
+        "kind": { "type": "StrokeType", "optional": true }
+      },
+      "description": "A cell edge's stroke attributes that are set."
+    },
+    "CharAttrs": {
+      "members": {
+        "fontFamily": { "kind": "string", "optional": true },
+        "fontStyle": { "kind": "string", "optional": true },
+        "size": { "kind": "number", "unit": "pt", "optional": true },
+        "leading": { "type": "Leading", "optional": true },
+        "kerning": { "type": "Kerning", "optional": true },
+        "tracking": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
+        "leadingAki": { "kind": "number", "unit": "ratio", "description": "CJK space before, in ems.", "optional": true },
+        "trailingAki": { "kind": "number", "unit": "ratio", "description": "CJK space after, in ems.", "optional": true },
+        "tsume": { "kind": "number", "unit": "ratio", "description": "Proportional compression, 0 to 1.", "optional": true },
+        "jidori": { "kind": "integer", "minimum": 0, "description": "The em cells the run is set in; 0 is off.", "optional": true },
+        "characterAlignment": { "values": [ "baseline", "emTop", "emCenter", "emBottom", "icfTop", "icfBottom" ], "optional": true },
+        "leadingModel": { "values": [ "roman", "akiBelow", "akiAbove", "center", "centerDown" ], "optional": true },
+        "kentenCharacter": { "kind": "string", "description": "The emphasis character; empty for the sesame dot.", "optional": true },
+        "hScale": { "kind": "number", "unit": "ratio", "optional": true },
+        "vScale": { "kind": "number", "unit": "ratio", "optional": true },
+        "baselineShift": { "kind": "number", "unit": "pt", "optional": true },
+        "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle.", "optional": true },
+        "fill": { "type": "SwatchName", "description": "The swatch the characters are filled with.", "optional": true },
+        "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "stroke": { "type": "SwatchName", "description": "The swatch the characters are outlined with.", "optional": true },
+        "strokeTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "strokeWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "capitalization": { "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ], "optional": true },
+        "position": {
+          "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ],
+          "optional": true
+        },
+        "underline": { "kind": "boolean", "optional": true },
+        "strikethrough": { "kind": "boolean", "optional": true },
+        "underlineWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "underlineOffset": { "kind": "number", "unit": "pt", "optional": true },
+        "underlineColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
+        "underlineTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "strikethroughWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "strikethroughOffset": { "kind": "number", "unit": "pt", "optional": true },
+        "strikethroughColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
+        "strikethroughTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphForm": { "kind": "string", "optional": true },
+        "ligatures": { "kind": "boolean", "optional": true },
+        "noBreak": { "kind": "boolean", "optional": true },
+        "tateChuYoko": { "kind": "boolean", "optional": true },
+        "tateChuYokoXOffset": { "kind": "number", "unit": "pt", "optional": true },
+        "tateChuYokoYOffset": { "kind": "number", "unit": "pt", "optional": true },
+        "ruby": { "kind": "string", "description": "The reading set small above the text.", "optional": true },
+        "kenten": { "kind": "boolean", "optional": true },
+        "warichu": { "kind": "boolean", "optional": true },
+        "warichuLines": { "kind": "integer", "minimum": 0, "optional": true },
+        "warichuSize": { "kind": "number", "description": "A percentage of the size.", "optional": true },
+        "warichuLineSpacing": { "kind": "number", "unit": "pt", "description": "0 is automatic.", "optional": true },
+        "warichuAlignment": { "values": [ "auto", "left", "center", "right", "justify" ], "optional": true },
+        "warichuCharsBeforeBreak": { "kind": "integer", "minimum": 0, "optional": true },
+        "warichuCharsAfterBreak": { "kind": "integer", "minimum": 0, "optional": true },
+        "digits": { "values": [ "default", "arabic", "hindi", "farsi", "native" ], "optional": true },
+        "characterDirection": { "values": [ "default", "leftToRight", "rightToLeft" ], "optional": true },
+        "allowKashidas": { "kind": "boolean", "optional": true },
+        "diacriticPosition": { "values": [ "default", "openType", "openTypeFromBaseline", "loose", "medium", "tight" ], "optional": true },
+        "diacriticXOffset": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
+        "diacriticYOffset": { "kind": "number", "description": "In thousandths of an em; positive is up.", "optional": true },
+        "positionalForm": { "kind": "string", "optional": true },
+        "language": { "kind": "string", "description": "The language by name (`English: USA`).", "optional": true },
+        "otfFeatures": { "items": { "kind": "string" }, "description": "Extra OpenType features (`ss01`).", "optional": true },
+        "conditions": { "items": { "kind": "string" }, "description": "The conditions the text is shown under, by name.", "optional": true },
+        "change": { "values": [ "none", "inserted", "deleted" ], "optional": true },
+        "xmlTag": { "kind": "string", "optional": true }
+      },
+      "description": "Character attributes set on the text or in a style; an attribute not set is left out."
+    },
+    "Color": {
+      "tag": "model",
+      "variants": {
+        "rgb": {
+          "members": {
+            "r": { "kind": "number", "unit": "ratio" },
+            "g": { "kind": "number", "unit": "ratio" },
+            "b": { "kind": "number", "unit": "ratio" }
+          }
+        },
+        "cmyk": {
+          "members": {
+            "c": { "kind": "number", "unit": "ratio" },
+            "m": { "kind": "number", "unit": "ratio" },
+            "y": { "kind": "number", "unit": "ratio" },
+            "k": { "kind": "number", "unit": "ratio" }
+          }
+        },
+        "gray": { "members": { "k": { "kind": "number", "unit": "ratio", "description": "The black ink, 0 white to 1 black." } } }
+      },
+      "description": "A colour in its model; every component a fraction, 0 to 1."
+    },
+    "Column": { "members": { "width": { "kind": "number", "unit": "pt" } } },
+    "Columns": {
+      "members": {
+        "count": { "kind": "integer", "minimum": 0 },
+        "gutter": { "kind": "number", "unit": "pt" },
+        "positions": { "items": { "kind": "number", "unit": "pt" }, "description": "Uneven column edges, from the left margin.", "optional": true }
+      }
+    },
+    "CompositeFont": {
+      "members": {
+        "name": { "kind": "string" },
+        "entries": {
+          "items": {
+            "members": {
+              "name": { "kind": "string" },
+              "characters": { "kind": "string" },
+              "family": { "kind": "string" },
+              "style": { "kind": "string" },
+              "relativeSize": { "kind": "number", "unit": "ratio" },
+              "horizontalScale": { "kind": "number", "unit": "ratio" },
+              "verticalScale": { "kind": "number", "unit": "ratio" },
+              "baselineShift": { "kind": "number", "unit": "ratio" },
+              "scaleOption": { "kind": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "ConditionValue": {
+      "members": { "color": { "type": "Rgb8", "description": "Its highlight colour." }, "visible": { "kind": "boolean" } },
+      "description": "A condition for conditional text."
+    },
+    "Content": {
+      "tag": "type",
+      "variants": {
+        "unassigned": {},
+        "text": {
+          "members": {
+            "story": { "kind": "integer", "minimum": 0, "description": "The story the frame shows, by its engine number." },
+            "options": { "type": "TextFrameOptions" }
+          }
+        },
+        "graphic": {
+          "members": {
+            "asset": { "type": "EngineId", "description": "The placed file: an `Asset` object." },
+            "size": {
+              "tuple": [ { "kind": "number", "unit": "pt", "description": "Width." }, { "kind": "number", "unit": "pt", "description": "Height." } ],
+              "description": "The graphic's own size."
+            },
+            "xf": { "type": "Affine", "description": "From the graphic's space to the frame's inner space." },
+            "autoFit": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame", "centerContent" ] },
+            "fitAlign": { "kind": "integer", "minimum": 0, "description": "The reference point fitting aligns to, 0 to 8 row by row (4 the centre)." },
+            "crop": {
+              "tuple": [
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" }
+              ],
+              "description": "In the order top, left, bottom, right; negative adds space."
+            }
+          }
+        },
+        "group": { "members": { "items": { "items": { "type": "EngineItem" } } } }
+      },
+      "description": "What a frame holds."
+    },
+    "Corner": {
+      "members": {
+        "shape": { "values": [ "none", "rounded", "inverseRounded", "inset", "bevel", "fancy" ] },
+        "size": { "kind": "number", "unit": "pt" }
+      }
+    },
+    "Corners": {
+      "members": {
+        "corners": {
+          "tuple": [ { "type": "Corner" }, { "type": "Corner" }, { "type": "Corner" }, { "type": "Corner" } ],
+          "description": "In path order (a rectangle's top-left, top-right, bottom-right, bottom-left)."
+        }
+      }
+    },
+    "DataSource": {
+      "members": {
+        "id": { "kind": "integer", "minimum": 0 },
+        "path": { "kind": "string", "description": "Where the source was read from.", "optional": true },
+        "relativePath": { "kind": "string", "optional": true },
+        "name": { "kind": "string" },
+        "delimiter": { "values": [ "comma", "tab", "semicolon" ] },
+        "sheet": { "kind": "string", "optional": true },
+        "fields": { "items": { "members": { "name": { "kind": "string" }, "kind": { "values": [ "text", "image", "qr" ] } } } },
+        "rows": { "items": { "items": { "kind": "string" } }, "description": "The records, each its values in field order." },
+        "fingerprint": {
+          "members": {
+            "size": { "kind": "integer", "minimum": 0, "description": "Bytes." },
+            "mtime": { "kind": "integer", "description": "When the source was last changed, in seconds since 1970." }
+          },
+          "optional": true
+        },
+        "status": { "values": [ "ok", "missing", "modified" ] },
+        "warnings": { "items": { "kind": "string" }, "optional": true }
+      },
+      "description": "A data merge source with its records."
+    },
+    "DirectionalFeather": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "widths": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right."
+        }
+      }
+    },
+    "DropShadow": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "color": { "type": "SwatchName" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "angle": { "kind": "number", "unit": "deg" },
+        "globalLight": { "kind": "boolean", "description": "Uses the document's light angle instead of `angle`.", "optional": true },
+        "distance": { "kind": "number", "unit": "pt" },
+        "size": { "kind": "number", "unit": "pt" },
+        "spread": { "kind": "number", "description": "A percentage (100 is the whole)." }
+      }
+    },
+    "Effects": {
+      "members": {
+        "dropShadow": { "type": "DropShadow" },
+        "feather": { "kind": "number", "unit": "pt", "description": "The basic feather width; 0 is off." },
+        "innerShadow": { "type": "InnerShadow", "optional": true },
+        "outerGlow": { "type": "OuterGlow", "optional": true },
+        "gradientFeather": { "type": "GradientFeather", "optional": true },
+        "innerGlow": { "type": "InnerGlow", "optional": true },
+        "bevel": { "type": "Bevel", "optional": true },
+        "satin": { "type": "Satin", "optional": true },
+        "directionalFeather": { "type": "DirectionalFeather", "optional": true }
+      },
+      "description": "An item's transparency effects; an effect left at its default is left out."
+    },
+    "EngineId": {
+      "description": "An object named in a value: its object id where the value is a field of its own, or the engine's number for it inside a story kept as data (a footnote's or a cell's).",
+      "oneOf": [ { "kind": "string", "description": "The object id." }, { "kind": "integer", "minimum": 0, "description": "The engine's number." } ]
+    },
+    "EngineItem": {
+      "members": {
+        "id": { "kind": "integer", "minimum": 0, "description": "The item's engine number." },
+        "name": { "kind": "string", "optional": true },
+        "layer": { "kind": "integer", "minimum": 0, "description": "The layer, by its engine number." },
+        "shape": { "values": [ "rectangle", "oval", "polygon", "graphicLine", "path", "group" ] },
+        "path": { "type": "PathData" },
+        "xf": { "type": "Affine" },
+        "fill": { "type": "Fill" },
+        "stroke": { "type": "Stroke" },
+        "corners": { "type": "Corners" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "blend": {
+          "values": [
+            "Normal",
+            "Darken",
+            "Multiply",
+            "ColorBurn",
+            "Lighten",
+            "Screen",
+            "ColorDodge",
+            "Overlay",
+            "SoftLight",
+            "HardLight",
+            "Difference",
+            "Exclusion",
+            "Hue",
+            "Saturation",
+            "Color",
+            "Luminosity"
+          ]
+        },
+        "effects": { "type": "Effects" },
+        "wrap": { "type": "TextWrap" },
+        "locked": { "kind": "boolean" },
+        "hidden": { "kind": "boolean" },
+        "nonprinting": { "kind": "boolean" },
+        "objectStyle": { "kind": "string", "description": "The object style, by name." },
+        "content": { "type": "Content" },
+        "overrides": { "kind": "integer", "minimum": 0, "description": "The parent item it overrides, by its engine number.", "optional": true },
+        "altText": { "kind": "string", "optional": true },
+        "label": { "kind": "string", "description": "A label scripts and the editor read (`kition.background`).", "optional": true },
+        "liquid": { "type": "ObjectLiquid", "optional": true },
+        "exportOptions": { "type": "ExportOptions", "optional": true },
+        "formField": { "type": "FormField", "optional": true },
+        "liveCaption": { "type": "LiveCaption", "optional": true },
+        "pdfHiddenLayers": { "items": { "kind": "string" }, "description": "Layers of a placed PDF that are hidden, by name.", "optional": true },
+        "media": { "type": "MediaOptions", "optional": true },
+        "button": { "type": "ButtonAction", "optional": true },
+        "states": { "items": { "kind": "string" }, "description": "A multi-state object's state names.", "optional": true },
+        "activeState": { "kind": "integer", "minimum": 0, "optional": true },
+        "xmlTag": { "kind": "string", "optional": true },
+        "isolate": { "kind": "boolean", "optional": true },
+        "knockout": { "kind": "boolean", "optional": true }
+      },
+      "description": "An item kept as data (an object anchored in a footnote or a cell), in the engine's form."
+    },
+    "ExportOptions": {
+      "members": {
+        "artifact": { "kind": "boolean" },
+        "rasterize": { "kind": "boolean" },
+        "align": { "kind": "string", "description": "How an export aligns the item (`left`, `center`, `right`, empty for none)." },
+        "pageBreakBefore": { "kind": "boolean" }
+      }
+    },
+    "Fill": {
+      "members": {
+        "swatch": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "gradientAngle": {
+          "kind": "number",
+          "unit": "deg",
+          "description": "The angle of a gradient swatch; left out to fit the item.",
+          "optional": true
+        },
+        "gradientVector": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space.",
+          "optional": true
+        },
+        "overprint": { "kind": "boolean" }
+      },
+      "description": "An item's fill."
+    },
+    "Footnote": { "members": { "id": { "kind": "integer", "minimum": 0 }, "text": { "type": "StoryData" } } },
+    "FormField": {
+      "members": {
+        "kind": { "values": [ "textField", "checkBox", "comboBox", "listBox", "signature" ] },
+        "name": { "kind": "string" },
+        "value": { "kind": "string", "optional": true },
+        "options": { "items": { "kind": "string" }, "optional": true },
+        "multiline": { "kind": "boolean", "optional": true },
+        "required": { "kind": "boolean", "optional": true },
+        "fontSize": { "kind": "number", "unit": "pt", "description": "0 is automatic." }
+      },
+      "description": "A PDF form field."
+    },
+    "Gradient": { "members": { "kind": { "values": [ "Linear", "Radial", "Freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
+    "GradientFeather": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "radial": { "kind": "boolean" },
+        "angle": { "kind": "number", "unit": "deg" },
+        "start": { "kind": "number", "unit": "ratio" },
+        "end": { "kind": "number", "unit": "ratio" },
+        "vector": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "`[x0, y0, x1, y1]` in the item's space.",
+          "optional": true
+        }
+      }
+    },
+    "GradientStop": {
+      "members": {
+        "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
+        "color": { "type": "Color" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "midpoint": { "kind": "number", "unit": "ratio", "description": "Where the blend to the next stop is half way." }
+      }
+    },
+    "Graphic": {
+      "members": {
+        "asset": { "type": "EngineId", "description": "The placed file: an `Asset` object." },
+        "size": {
+          "tuple": [ { "kind": "number", "unit": "pt", "description": "Width." }, { "kind": "number", "unit": "pt", "description": "Height." } ],
+          "description": "The graphic's own size."
+        },
+        "xf": { "type": "Affine", "description": "From the graphic's space to the frame's inner space." },
+        "autoFit": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame", "centerContent" ] },
+        "fitAlign": { "kind": "integer", "minimum": 0, "description": "The reference point fitting aligns to, 0 to 8 row by row (4 the centre)." },
+        "crop": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right; negative adds space."
+        }
+      },
+      "description": "A placed graphic in a frame or cell."
+    },
+    "GuideLine": {
+      "members": {
+        "orientation": { "values": [ "horizontal", "vertical" ] },
+        "position": { "kind": "number", "unit": "pt" },
+        "spread": { "kind": "boolean", "description": "Spans the spread." },
+        "locked": { "kind": "boolean" },
+        "liquid": { "kind": "boolean", "optional": true },
+        "page": { "kind": "string", "description": "The page, by its object id." }
+      },
+      "description": "A ruler guide."
+    },
+    "IndexRange": {
+      "tag": "type",
+      "variants": {
+        "currentPage": {},
+        "toEndOfStory": {},
+        "suppressPageRange": {},
+        "nextParagraphs": { "members": { "value": { "kind": "integer", "minimum": 0 } } },
+        "see": { "members": { "value": { "kind": "string" } } },
+        "seeAlso": { "members": { "value": { "kind": "string" } } }
+      }
+    },
+    "IndexRef": {
+      "members": {
+        "topics": { "items": { "kind": "string" }, "description": "The topic and its subtopics, outermost first." },
+        "sort": { "items": { "kind": "string" }, "description": "How each level sorts.", "optional": true },
+        "range": { "type": "IndexRange" }
+      },
+      "description": "An index entry."
+    },
+    "InlineData": {
+      "description": "What an inline object holds beside its text, told apart by the member its kind has.",
+      "variants": {
+        "position": { "members": { "position": { "type": "AnchorPosition" } } },
+        "story": { "members": { "story": { "type": "StoryData", "description": "A footnote's or endnote's story beyond its text." } } },
+        "format": {
+          "members": {
+            "format": { "kind": "string", "description": "The cross-reference format, by name." },
+            "target": { "kind": "string", "description": "The text anchor (an `Inline`), by its object id.", "optional": true }
+          }
+        },
+        "name": { "members": { "name": { "kind": "string", "description": "A text anchor's name." } } },
+        "topics": {
+          "members": {
+            "topics": { "items": { "kind": "string" }, "description": "The topic and its subtopics, outermost first." },
+            "sort": { "items": { "kind": "string" }, "description": "How each level sorts.", "optional": true },
+            "range": { "type": "IndexRange" }
+          }
+        },
+        "author": { "members": { "author": { "kind": "string", "description": "An editorial note's author." } } }
+      }
+    },
+    "InnerGlow": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "color": { "type": "SwatchName" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "size": { "kind": "number", "unit": "pt" },
+        "choke": { "kind": "number", "description": "A percentage (100 is the whole)." },
+        "center": { "kind": "boolean" }
+      }
+    },
+    "InnerShadow": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "color": { "type": "SwatchName" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "angle": { "kind": "number", "unit": "deg" },
+        "globalLight": { "kind": "boolean", "optional": true },
+        "distance": { "kind": "number", "unit": "pt" },
+        "size": { "kind": "number", "unit": "pt" },
+        "choke": { "kind": "number", "description": "A percentage (100 is the whole)." }
+      }
+    },
+    "ItemExtras": {
+      "description": "The members of an item that are not registers of their own.",
+      "members": {
+        "label": { "kind": "string", "description": "A label scripts and the editor read (`kition.background`).", "optional": true },
+        "liquid": { "type": "ObjectLiquid", "optional": true },
+        "exportOptions": { "type": "ExportOptions", "optional": true },
+        "formField": { "type": "FormField", "optional": true },
+        "liveCaption": { "type": "LiveCaption", "optional": true },
+        "pdfHiddenLayers": { "items": { "kind": "string" }, "description": "Layers of a placed PDF that are hidden, by name.", "optional": true },
+        "media": { "type": "MediaOptions", "optional": true },
+        "button": { "type": "ButtonAction", "optional": true },
+        "states": { "items": { "kind": "string" }, "description": "A multi-state object's state names.", "optional": true },
+        "activeState": { "kind": "integer", "minimum": 0, "optional": true },
+        "xmlTag": { "kind": "string", "optional": true },
+        "isolate": { "kind": "boolean", "optional": true },
+        "knockout": { "kind": "boolean", "optional": true },
+        "objectStyle": { "kind": "string", "description": "An object style no object of the document has, by name.", "optional": true }
+      }
+    },
+    "Kerning": {
+      "tag": "kind",
+      "variants": {
+        "metrics": {},
+        "optical": {},
+        "none": {},
+        "manual": { "members": { "value": { "kind": "number", "description": "In thousandths of an em." } } }
+      }
+    },
+    "Kinsoku": {
+      "members": {
+        "name": { "kind": "string" },
+        "noStart": { "kind": "string" },
+        "noEnd": { "kind": "string" },
+        "inseparable": { "kind": "string" },
+        "hanging": { "kind": "string" }
+      },
+      "description": "A kinsoku set: the characters each rule names."
+    },
+    "LayerExtras": {
+      "members": { "showGuides": { "kind": "boolean" }, "suppressWrapWhenHidden": { "kind": "boolean" } },
+      "description": "The layer's other members."
+    },
+    "Leading": {
+      "tag": "kind",
+      "variants": { "auto": {}, "points": { "members": { "value": { "kind": "number", "unit": "pt" } } } },
+      "description": "Line spacing: automatic, or in points."
+    },
+    "LiveCaption": {
+      "members": { "source": { "type": "EngineId", "description": "The item the caption describes." }, "template": { "kind": "string" } },
+      "description": "A caption that follows another item's metadata."
+    },
+    "Margins": {
+      "members": {
+        "top": { "kind": "number", "unit": "pt" },
+        "bottom": { "kind": "number", "unit": "pt" },
+        "inside": { "kind": "number", "unit": "pt" },
+        "outside": { "kind": "number", "unit": "pt" }
+      }
+    },
+    "MediaOptions": {
+      "members": {
+        "playOnPageLoad": { "kind": "boolean" },
+        "loop": { "kind": "boolean" },
+        "controls": { "kind": "boolean" },
+        "poster": { "type": "EngineId", "description": "The poster image: an `Asset` object.", "optional": true }
+      }
+    },
+    "MergeOptions": {
+      "members": {
+        "records": { "values": [ "all", "one", "range" ] },
+        "one": { "kind": "integer", "minimum": 0, "description": "The record, from 1, when `records` is `one`." },
+        "range": { "kind": "string" },
+        "perPage": { "values": [ "single", "multiple" ] },
+        "arrange": { "values": [ "rows", "columns" ] },
+        "insets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, right, bottom, left."
+        },
+        "columnSpacing": { "kind": "number", "unit": "pt" },
+        "rowSpacing": { "kind": "number", "unit": "pt" },
+        "fitting": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame" ] },
+        "center": { "kind": "boolean" },
+        "linkImages": { "kind": "boolean" },
+        "limit": { "kind": "integer", "minimum": 0, "optional": true }
+      }
+    },
+    "MojikumiTable": {
+      "members": {
+        "name": { "kind": "string" },
+        "basedOn": { "kind": "string" },
+        "overrides": {
+          "items": {
+            "members": {
+              "targetClass": { "kind": "integer", "description": "The character class." },
+              "sideClass": { "kind": "integer", "description": "The class beside it." },
+              "after": { "kind": "boolean" },
+              "minimum": { "kind": "number", "unit": "ratio", "description": "In ems." },
+              "desired": { "kind": "number", "unit": "ratio", "description": "In ems." },
+              "maximum": { "kind": "number", "unit": "ratio", "description": "In ems." },
+              "priority": { "kind": "integer" },
+              "doesNotFloat": { "kind": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "NestedStyle": {
+      "members": {
+        "style": { "kind": "string", "description": "The character style, by name." },
+        "through": { "kind": "boolean" },
+        "count": { "kind": "integer", "minimum": 0 },
+        "until": { "type": "NestedUntil" }
+      }
+    },
+    "NestedUntil": {
+      "tag": "kind",
+      "variants": {
+        "sentences": {},
+        "words": {},
+        "characters": {},
+        "letters": {},
+        "digits": {},
+        "tab": {},
+        "forcedLineBreak": {},
+        "emSpace": {},
+        "enSpace": {},
+        "chars": { "members": { "chars": { "kind": "string", "description": "Any of these characters." } } }
+      }
+    },
+    "NoteRule": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "weight": { "kind": "number", "unit": "pt" },
+        "color": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "width": { "kind": "number", "unit": "pt" },
+        "offset": { "kind": "number", "unit": "pt" },
+        "leftIndent": { "kind": "number", "unit": "pt" }
+      }
+    },
+    "ObjectLiquid": {
+      "members": {
+        "resizeWidth": { "kind": "boolean" },
+        "resizeHeight": { "kind": "boolean" },
+        "pinTop": { "kind": "boolean" },
+        "pinBottom": { "kind": "boolean" },
+        "pinLeft": { "kind": "boolean" },
+        "pinRight": { "kind": "boolean" }
+      },
+      "description": "How a liquid page rule moves and resizes the item."
+    },
+    "OuterGlow": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "color": { "type": "SwatchName" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "size": { "kind": "number", "unit": "pt" },
+        "spread": { "kind": "number", "description": "A percentage (100 is the whole)." }
+      }
+    },
+    "PageExtras": {
+      "members": {
+        "liquid": {
+          "values": [ "scale", "reCenter", "guideBased", "objectBased" ],
+          "description": "The liquid page rule; left out when off.",
+          "optional": true
+        },
+        "transition": {
+          "members": {
+            "kind": { "values": [ "blinds", "box", "comb", "cover", "dissolve", "fade", "push", "split", "uncover", "wipe", "zoomIn", "zoomOut" ] },
+            "duration": { "kind": "number", "description": "In seconds." },
+            "horizontal": { "kind": "boolean" }
+          },
+          "description": "A page transition for interactive export.",
+          "optional": true
+        }
+      },
+      "description": "The page's other members."
+    },
+    "ParaAlign": {
+      "members": {
+        "align": {
+          "values": [
+            "left",
+            "center",
+            "right",
+            "leftJustified",
+            "centerJustified",
+            "rightJustified",
+            "fullyJustified",
+            "towardsSpine",
+            "awayFromSpine"
+          ],
+          "optional": true
+        },
+        "direction": { "values": [ "leftToRight", "rightToLeft" ], "optional": true },
+        "singleWordJustify": {
+          "values": [
+            "left",
+            "center",
+            "right",
+            "leftJustified",
+            "centerJustified",
+            "rightJustified",
+            "fullyJustified",
+            "towardsSpine",
+            "awayFromSpine"
+          ],
+          "optional": true
+        }
+      }
+    },
+    "ParaAttrs": {
+      "members": {
+        "align": {
+          "values": [
+            "left",
+            "center",
+            "right",
+            "leftJustified",
+            "centerJustified",
+            "rightJustified",
+            "fullyJustified",
+            "towardsSpine",
+            "awayFromSpine"
+          ],
+          "optional": true
+        },
+        "direction": { "values": [ "leftToRight", "rightToLeft" ], "optional": true },
+        "leftIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "rightIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "firstLineIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "lastLineIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceBefore": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceAfter": { "kind": "number", "unit": "pt", "optional": true },
+        "dropCapLines": { "kind": "integer", "minimum": 0, "optional": true },
+        "dropCapChars": { "kind": "integer", "minimum": 0, "optional": true },
+        "nestedStyles": { "items": { "type": "NestedStyle" }, "optional": true },
+        "grepStyles": {
+          "items": {
+            "members": {
+              "style": { "kind": "string", "description": "The character style, by name." },
+              "pattern": { "kind": "string", "description": "A regular expression." }
+            }
+          },
+          "optional": true
+        },
+        "nestedLineStyles": {
+          "items": {
+            "members": { "style": { "kind": "string", "description": "The character style, by name." }, "lines": { "kind": "integer", "minimum": 0 } }
+          },
+          "optional": true
+        },
+        "gridAlign": { "values": [ "none", "allLines", "firstLineOnly" ], "optional": true },
+        "composer": { "values": [ "paragraph", "singleLine" ], "optional": true },
+        "hyphenate": { "kind": "boolean", "optional": true },
+        "hyphMinWord": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphAfterFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphBeforeLast": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphLimit": { "kind": "integer", "minimum": 0, "description": "0 is unlimited.", "optional": true },
+        "hyphZone": { "kind": "number", "unit": "pt", "optional": true },
+        "hyphCapitalized": { "kind": "boolean", "optional": true },
+        "hyphLastWord": { "kind": "boolean", "optional": true },
+        "hyphAcrossColumn": { "kind": "boolean", "optional": true },
+        "hyphWeight": { "kind": "number", "unit": "ratio", "description": "Better spacing (0) to fewer hyphens (1).", "optional": true },
+        "wordSpaceMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "wordSpaceDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "wordSpaceMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a fraction of the size.", "optional": true },
+        "singleWordJustify": {
+          "values": [
+            "left",
+            "center",
+            "right",
+            "leftJustified",
+            "centerJustified",
+            "rightJustified",
+            "fullyJustified",
+            "towardsSpine",
+            "awayFromSpine"
+          ],
+          "optional": true
+        },
+        "kashidas": { "kind": "boolean", "optional": true },
+        "arabicJustification": { "kind": "string", "optional": true },
+        "paragraphKashidaWidth": { "kind": "number", "description": "A kept kashida width setting.", "optional": true },
+        "koreanCharBreaks": { "kind": "boolean", "optional": true },
+        "keepWithNext": { "kind": "integer", "minimum": 0, "description": "Lines.", "optional": true },
+        "keepLinesTogether": { "kind": "boolean", "optional": true },
+        "keepAllLines": { "kind": "boolean", "optional": true },
+        "keepFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "keepLast": { "kind": "integer", "minimum": 0, "optional": true },
+        "startParagraph": { "values": [ "anywhere", "nextColumn", "nextFrame", "nextPage", "nextOddPage", "nextEvenPage" ], "optional": true },
+        "spanColumns": {
+          "tag": "kind",
+          "variants": {
+            "single": {},
+            "span": { "members": { "columns": { "kind": "integer", "minimum": 0 } } },
+            "split": { "members": { "columns": { "kind": "integer", "minimum": 0 } } }
+          },
+          "optional": true
+        },
+        "splitInsideGutter": { "kind": "number", "unit": "pt", "optional": true },
+        "splitOutsideGutter": { "kind": "number", "unit": "pt", "optional": true },
+        "ruleAbove": { "type": "Rule", "optional": true },
+        "ruleBelow": { "type": "Rule", "optional": true },
+        "tabs": { "items": { "type": "TabStop" }, "optional": true },
+        "listType": { "values": [ "none", "bullets", "numbers" ], "optional": true },
+        "listName": { "kind": "string", "description": "A named list; empty for the story's own.", "optional": true },
+        "startAt": { "kind": "integer", "minimum": 0, "optional": true },
+        "bulletChar": { "kind": "string", "optional": true },
+        "numberStyle": {
+          "values": [
+            "arabic",
+            "upperRoman",
+            "lowerRoman",
+            "upperLetters",
+            "lowerLetters",
+            "arabicLeadingZero",
+            "arabicThreeDigits",
+            "arabicFourDigits",
+            "symbols"
+          ],
+          "optional": true
+        },
+        "numberExpression": { "kind": "string", "description": "The label: `^#` is the number.", "optional": true },
+        "listSeparator": { "kind": "string", "optional": true },
+        "balanceRagged": { "kind": "boolean", "optional": true },
+        "opticalMargin": { "kind": "boolean", "optional": true },
+        "kinsoku": { "type": "Kinsoku", "optional": true },
+        "mojikumi": { "kind": "string", "description": "A mojikumi table, by name.", "optional": true },
+        "kinsokuType": { "kind": "string", "optional": true },
+        "kinsokuHang": { "values": [ "none", "regular", "force" ], "optional": true },
+        "bunriKinshi": { "kind": "boolean", "optional": true },
+        "rensuuji": { "kind": "boolean", "optional": true },
+        "treatIdeographicSpaceAsSpace": { "kind": "boolean", "optional": true },
+        "shadingOn": { "kind": "boolean", "optional": true },
+        "shadingColor": { "type": "SwatchName", "optional": true },
+        "shadingTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "shadingOffsets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "borderOn": { "kind": "boolean", "optional": true },
+        "borderWeights": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "borderColor": { "type": "SwatchName", "optional": true },
+        "borderTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "borderOffsets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        }
+      },
+      "description": "Paragraph attributes set on the paragraph or in a style; an attribute not set is left out."
+    },
+    "ParaCjk": {
+      "members": {
+        "kinsoku": { "type": "Kinsoku", "optional": true },
+        "mojikumi": { "kind": "string", "description": "A mojikumi table, by name.", "optional": true },
+        "kinsokuType": { "kind": "string", "optional": true },
+        "kinsokuHang": { "values": [ "none", "regular", "force" ], "optional": true },
+        "bunriKinshi": { "kind": "boolean", "optional": true },
+        "rensuuji": { "kind": "boolean", "optional": true },
+        "treatIdeographicSpaceAsSpace": { "kind": "boolean", "optional": true },
+        "koreanCharBreaks": { "kind": "boolean", "optional": true }
+      }
+    },
+    "ParaDecor": {
+      "members": {
+        "shadingOn": { "kind": "boolean", "optional": true },
+        "shadingColor": { "type": "SwatchName", "optional": true },
+        "shadingTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "shadingOffsets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "borderOn": { "kind": "boolean", "optional": true },
+        "borderWeights": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "borderColor": { "type": "SwatchName", "optional": true },
+        "borderTint": { "kind": "number", "unit": "ratio", "optional": true },
+        "borderOffsets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right.",
+          "optional": true
+        },
+        "balanceRagged": { "kind": "boolean", "optional": true },
+        "opticalMargin": { "kind": "boolean", "optional": true }
+      }
+    },
+    "ParaDropCap": {
+      "members": {
+        "dropCapLines": { "kind": "integer", "minimum": 0, "optional": true },
+        "dropCapChars": { "kind": "integer", "minimum": 0, "optional": true }
+      }
+    },
+    "ParaHyphenation": {
+      "members": {
+        "hyphenate": { "kind": "boolean", "optional": true },
+        "hyphMinWord": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphAfterFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphBeforeLast": { "kind": "integer", "minimum": 0, "optional": true },
+        "hyphLimit": { "kind": "integer", "minimum": 0, "description": "0 is unlimited.", "optional": true },
+        "hyphZone": { "kind": "number", "unit": "pt", "optional": true },
+        "hyphCapitalized": { "kind": "boolean", "optional": true },
+        "hyphLastWord": { "kind": "boolean", "optional": true },
+        "hyphAcrossColumn": { "kind": "boolean", "optional": true },
+        "hyphWeight": { "kind": "number", "unit": "ratio", "description": "Better spacing (0) to fewer hyphens (1).", "optional": true }
+      }
+    },
+    "ParaIndents": {
+      "members": {
+        "leftIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "rightIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "firstLineIndent": { "kind": "number", "unit": "pt", "optional": true },
+        "lastLineIndent": { "kind": "number", "unit": "pt", "optional": true }
+      }
+    },
+    "ParaJustification": {
+      "members": {
+        "wordSpaceMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "wordSpaceDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "wordSpaceMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "letterSpaceMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleMin": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleDesired": { "kind": "number", "unit": "ratio", "optional": true },
+        "glyphScaleMax": { "kind": "number", "unit": "ratio", "optional": true },
+        "composer": { "values": [ "paragraph", "singleLine" ], "optional": true },
+        "kashidas": { "kind": "boolean", "optional": true },
+        "arabicJustification": { "kind": "string", "optional": true },
+        "paragraphKashidaWidth": { "kind": "number", "description": "A kept kashida width setting.", "optional": true }
+      }
+    },
+    "ParaKeeps": {
+      "members": {
+        "keepWithNext": { "kind": "integer", "minimum": 0, "description": "Lines.", "optional": true },
+        "keepLinesTogether": { "kind": "boolean", "optional": true },
+        "keepAllLines": { "kind": "boolean", "optional": true },
+        "keepFirst": { "kind": "integer", "minimum": 0, "optional": true },
+        "keepLast": { "kind": "integer", "minimum": 0, "optional": true },
+        "startParagraph": { "values": [ "anywhere", "nextColumn", "nextFrame", "nextPage", "nextOddPage", "nextEvenPage" ], "optional": true },
+        "spanColumns": {
+          "tag": "kind",
+          "variants": {
+            "single": {},
+            "span": { "members": { "columns": { "kind": "integer", "minimum": 0 } } },
+            "split": { "members": { "columns": { "kind": "integer", "minimum": 0 } } }
+          },
+          "optional": true
+        },
+        "splitInsideGutter": { "kind": "number", "unit": "pt", "optional": true },
+        "splitOutsideGutter": { "kind": "number", "unit": "pt", "optional": true }
+      }
+    },
+    "ParaList": {
+      "members": {
+        "listType": { "values": [ "none", "bullets", "numbers" ], "optional": true },
+        "listName": { "kind": "string", "description": "A named list; empty for the story's own.", "optional": true },
+        "startAt": { "kind": "integer", "minimum": 0, "optional": true },
+        "bulletChar": { "kind": "string", "optional": true },
+        "numberStyle": {
+          "values": [
+            "arabic",
+            "upperRoman",
+            "lowerRoman",
+            "upperLetters",
+            "lowerLetters",
+            "arabicLeadingZero",
+            "arabicThreeDigits",
+            "arabicFourDigits",
+            "symbols"
+          ],
+          "optional": true
+        },
+        "numberExpression": { "kind": "string", "description": "The label: `^#` is the number.", "optional": true },
+        "listSeparator": { "kind": "string", "optional": true }
+      }
+    },
+    "ParaNested": {
+      "members": {
+        "nestedStyles": { "items": { "type": "NestedStyle" }, "optional": true },
+        "grepStyles": {
+          "items": {
+            "members": {
+              "style": { "kind": "string", "description": "The character style, by name." },
+              "pattern": { "kind": "string", "description": "A regular expression." }
+            }
+          },
+          "optional": true
+        },
+        "nestedLineStyles": {
+          "items": {
+            "members": { "style": { "kind": "string", "description": "The character style, by name." }, "lines": { "kind": "integer", "minimum": 0 } }
+          },
+          "optional": true
+        }
+      }
+    },
+    "ParaRules": { "members": { "ruleAbove": { "type": "Rule", "optional": true }, "ruleBelow": { "type": "Rule", "optional": true } } },
+    "ParaSpacing": {
+      "members": {
+        "spaceBefore": { "kind": "number", "unit": "pt", "optional": true },
+        "spaceAfter": { "kind": "number", "unit": "pt", "optional": true },
+        "autoLeading": { "kind": "number", "unit": "ratio", "description": "Automatic leading as a fraction of the size.", "optional": true },
+        "gridAlign": { "values": [ "none", "allLines", "firstLineOnly" ], "optional": true }
+      }
+    },
+    "ParaTabs": { "members": { "tabs": { "items": { "type": "TabStop" }, "optional": true } } },
+    "PathAnchor": {
+      "members": {
+        "p": { "type": "Point", "description": "The anchor point." },
+        "in": { "type": "Point", "description": "The incoming handle; left out where it sits on the anchor.", "optional": true },
+        "out": { "type": "Point", "description": "The outgoing handle; left out where it sits on the anchor.", "optional": true },
+        "kind": { "values": [ "Corner", "Smooth" ], "description": "A smooth anchor; left out for a corner.", "optional": true }
+      }
+    },
+    "PathData": {
+      "members": {
+        "subpaths": {
+          "items": { "members": { "anchors": { "items": { "type": "PathAnchor" } }, "closed": { "kind": "boolean" } } },
+          "description": "The subpaths, each its anchors in order and whether it is closed."
+        }
+      },
+      "description": "An outline in the item's own space, in points."
+    },
+    "Point": {
+      "tuple": [ { "kind": "number", "unit": "pt", "description": "x" }, { "kind": "number", "unit": "pt", "description": "y" } ],
+      "description": "A point, `[x, y]`, in points."
+    },
+    "Rgb8": {
+      "tuple": [
+        { "kind": "integer", "minimum": 0, "description": "Red, 0 to 255." },
+        { "kind": "integer", "minimum": 0, "description": "Green, 0 to 255." },
+        { "kind": "integer", "minimum": 0, "description": "Blue, 0 to 255." }
+      ],
+      "description": "A display colour as red, green and blue, each 0 to 255."
+    },
+    "Row": {
+      "members": {
+        "height": { "kind": "number", "unit": "pt" },
+        "mode": { "values": [ "atLeast", "exactly" ] },
+        "kind": { "values": [ "header", "body", "footer" ] }
+      }
+    },
+    "Rule": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "weight": { "kind": "number", "unit": "pt" },
+        "color": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "columnWidth": { "kind": "boolean" },
+        "offset": { "kind": "number", "unit": "pt" },
+        "leftIndent": { "kind": "number", "unit": "pt" },
+        "rightIndent": { "kind": "number", "unit": "pt" }
+      },
+      "description": "A paragraph rule."
+    },
+    "Satin": {
+      "members": {
+        "on": { "kind": "boolean" },
+        "color": { "type": "SwatchName" },
+        "opacity": { "kind": "number", "unit": "ratio" },
+        "angle": { "kind": "number", "unit": "deg" },
+        "distance": { "kind": "number", "unit": "pt" },
+        "size": { "kind": "number", "unit": "pt" },
+        "invert": { "kind": "boolean" }
+      }
+    },
+    "SectionNumbering": {
+      "members": {
+        "startNumber": { "kind": "integer", "minimum": 0, "optional": true },
+        "style": {
+          "values": [
+            "arabic",
+            "upperRoman",
+            "lowerRoman",
+            "upperLetters",
+            "lowerLetters",
+            "arabicLeadingZero",
+            "arabicThreeDigits",
+            "arabicFourDigits",
+            "symbols"
+          ]
+        },
+        "prefix": { "kind": "string", "optional": true },
+        "marker": { "kind": "string", "optional": true },
+        "includePrefix": { "kind": "boolean" }
+      },
+      "description": "How the section numbers its pages."
+    },
+    "Setup": {
+      "members": {
+        "intent": { "values": [ "print", "web", "mobile" ] },
+        "pageWidth": { "kind": "number", "unit": "pt" },
+        "pageHeight": { "kind": "number", "unit": "pt" },
+        "facingPages": { "kind": "boolean" },
+        "rightToLeftBinding": { "kind": "boolean", "optional": true },
+        "primaryTextFrame": { "kind": "boolean" },
+        "bleed": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, bottom, inside, outside."
+        },
+        "slug": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, bottom, inside, outside."
+        },
+        "horizontalUnits": {
+          "values": [ "points", "picas", "inches", "inchesDecimal", "millimeters", "centimeters", "ciceros", "agates", "pixels", "q", "ha" ],
+          "description": "The unit the editor shows."
+        },
+        "verticalUnits": {
+          "values": [ "points", "picas", "inches", "inchesDecimal", "millimeters", "centimeters", "ciceros", "agates", "pixels", "q", "ha" ]
+        },
+        "baselineGrid": {
+          "members": {
+            "start": { "kind": "number", "unit": "pt" },
+            "increment": { "kind": "number", "unit": "pt" },
+            "relativeTo": { "values": [ "topOfPage", "topMargin" ] },
+            "color": { "type": "Rgb8" },
+            "viewThreshold": { "kind": "number", "unit": "ratio", "description": "The zoom below which the grid is hidden." }
+          }
+        },
+        "grid": {
+          "members": {
+            "horizontal": { "kind": "number", "unit": "pt" },
+            "vertical": { "kind": "number", "unit": "pt" },
+            "subdivisions": { "kind": "integer", "minimum": 0 },
+            "color": { "type": "Rgb8" },
+            "inBack": { "kind": "boolean" }
+          }
+        },
+        "pasteboard": {
+          "tuple": [
+            { "kind": "number", "unit": "pt", "description": "Horizontal." },
+            { "kind": "number", "unit": "pt", "description": "Vertical." }
+          ],
+          "description": "The pasteboard around the spreads."
+        },
+        "marginColor": { "type": "Rgb8" },
+        "columnColor": { "type": "Rgb8" },
+        "bleedColor": { "type": "Rgb8" },
+        "slugColor": { "type": "Rgb8" },
+        "keyboardIncrement": { "kind": "number", "unit": "pt" },
+        "lists": {
+          "items": { "members": { "name": { "kind": "string" }, "continueAcrossStories": { "kind": "boolean" } } },
+          "description": "Named lists.",
+          "optional": true
+        },
+        "primaryStory": { "kind": "string", "description": "The story of the primary text frames, by its object id.", "optional": true },
+        "chapterNumber": { "kind": "integer", "minimum": 0 },
+        "globalLight": { "kind": "number", "unit": "deg", "description": "The document's light angle for effects." },
+        "advancedType": {
+          "members": {
+            "superscriptSize": { "kind": "number", "description": "A percentage (100 is the whole)." },
+            "superscriptPosition": { "kind": "number", "description": "A percentage (100 is the whole)." },
+            "subscriptSize": { "kind": "number", "description": "A percentage (100 is the whole)." },
+            "subscriptPosition": { "kind": "number", "description": "A percentage (100 is the whole)." }
+          }
+        },
+        "blendSpace": { "values": [ "cmyk", "rgb" ] },
+        "overprintBlack": { "kind": "boolean" },
+        "trackChanges": { "kind": "boolean" },
+        "glyphFallback": { "kind": "boolean" }
+      },
+      "description": "The document setup."
+    },
+    "Sides": {
+      "members": {
+        "top": { "type": "CellStroke", "optional": true },
+        "left": { "type": "CellStroke", "optional": true },
+        "bottom": { "type": "CellStroke", "optional": true },
+        "right": { "type": "CellStroke", "optional": true }
+      },
+      "description": "A stroke for each side that has one."
+    },
+    "Size": { "members": { "width": { "kind": "number", "unit": "pt" }, "height": { "kind": "number", "unit": "pt" } } },
+    "StoryData": {
+      "members": {
+        "id": { "kind": "integer", "minimum": 0, "description": "The story's engine number." },
+        "text": { "kind": "string", "description": "The text; left out where the `text` field holds it.", "optional": true },
+        "paras": {
+          "items": {
+            "members": {
+              "style": { "kind": "string", "description": "The paragraph style, by name." },
+              "para": { "type": "ParaAttrs", "optional": true },
+              "chars": { "type": "CharAttrs", "optional": true },
+              "table": { "kind": "integer", "minimum": 0, "description": "The table anchored at the paragraph, by its number.", "optional": true }
+            }
+          },
+          "description": "One format per paragraph; left out where the `text` field holds them.",
+          "optional": true
+        },
+        "chars": {
+          "items": {
+            "members": {
+              "len": { "kind": "integer", "minimum": 0, "description": "In bytes of UTF-8." },
+              "style": { "kind": "string", "description": "The character style, by name." },
+              "over": { "type": "CharAttrs", "optional": true }
+            }
+          },
+          "description": "Character runs; left out where the `text` field holds them.",
+          "optional": true
+        },
+        "rev": { "kind": "integer", "minimum": 0, "description": "The engine's revision counter.", "optional": true },
+        "frames": { "items": { "kind": "integer", "minimum": 0 }, "description": "The frames the story flows through, by engine number." },
+        "direction": { "values": [ "leftToRight", "rightToLeft" ] },
+        "vertical": { "kind": "boolean", "optional": true },
+        "tables": { "members": { "*": { "type": "TableData" } }, "description": "The story's tables, by number.", "optional": true },
+        "notes": { "items": { "type": "Footnote" }, "optional": true },
+        "endnotes": { "items": { "type": "Footnote" }, "optional": true },
+        "anchors": {
+          "items": { "members": { "id": { "kind": "integer", "minimum": 0 }, "name": { "kind": "string" } } },
+          "description": "Text anchors.",
+          "optional": true
+        },
+        "xrefs": {
+          "items": {
+            "members": {
+              "target": { "kind": "integer", "minimum": 0, "description": "The text anchor, by number." },
+              "format": { "kind": "string", "description": "The cross-reference format, by name." }
+            }
+          },
+          "description": "Cross-references.",
+          "optional": true
+        },
+        "indexRefs": { "items": { "type": "IndexRef" }, "optional": true },
+        "objects": {
+          "items": { "members": { "item": { "type": "EngineItem" }, "position": { "type": "AnchorPosition" } } },
+          "description": "Anchored objects.",
+          "optional": true
+        },
+        "editorial": {
+          "items": { "members": { "id": { "kind": "integer", "minimum": 0 }, "author": { "kind": "string" }, "text": { "kind": "string" } } },
+          "description": "Editorial notes.",
+          "optional": true
+        },
+        "link": {
+          "tuple": [
+            { "kind": "integer", "minimum": 0, "description": "The story it copies, by number." },
+            { "kind": "integer", "minimum": 0, "description": "Its revision when copied." }
+          ],
+          "optional": true
+        }
+      },
+      "description": "A story kept as data inside a value (a cell's, a footnote's), in the engine's form."
+    },
+    "StoryOptions": {
+      "members": {
+        "direction": { "values": [ "leftToRight", "rightToLeft" ] },
+        "vertical": { "kind": "boolean", "optional": true },
+        "link": {
+          "tuple": [
+            { "kind": "string", "description": "The story it copies, by its object id." },
+            { "kind": "integer", "minimum": 0, "description": "Its revision when copied." }
+          ],
+          "description": "A linked story.",
+          "optional": true
+        }
+      },
+      "description": "A story's options."
+    },
+    "Stroke": {
+      "members": {
+        "swatch": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "weight": { "kind": "number", "unit": "pt" },
+        "type": { "type": "StrokeType" },
+        "align": { "values": [ "center", "inside", "outside" ] },
+        "cap": { "values": [ "butt", "round", "projecting" ] },
+        "join": { "values": [ "miter", "round", "bevel" ] },
+        "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight." },
+        "start": {
+          "values": [
+            "none",
+            "simpleWide",
+            "simple",
+            "triangle",
+            "triangleWide",
+            "barbed",
+            "curved",
+            "circle",
+            "circleSolid",
+            "square",
+            "squareSolid",
+            "bar"
+          ]
+        },
+        "end": {
+          "values": [
+            "none",
+            "simpleWide",
+            "simple",
+            "triangle",
+            "triangleWide",
+            "barbed",
+            "curved",
+            "circle",
+            "circleSolid",
+            "square",
+            "squareSolid",
+            "bar"
+          ]
+        },
+        "gapSwatch": { "kind": "string", "description": "The swatch painting the gaps of a dashed or striped stroke, by name." },
+        "gapTint": { "kind": "number", "unit": "ratio" },
+        "overprint": { "kind": "boolean" },
+        "gapOverprint": { "kind": "boolean", "optional": true }
+      },
+      "description": "An item's stroke."
+    },
+    "StrokeType": {
+      "tag": "kind",
+      "variants": {
+        "solid": {},
+        "dotted": {},
+        "thickThin": {},
+        "thinThick": {},
+        "thinThin": {},
+        "thickThick": {},
+        "thinThickThin": {},
+        "thickThinThick": {},
+        "wavy": {},
+        "hashed": {},
+        "dashed": { "members": { "pattern": { "items": { "kind": "number", "unit": "pt" }, "description": "Dash and gap lengths, alternating." } } },
+        "stripes": {
+          "members": {
+            "bands": {
+              "items": {
+                "tuple": [
+                  { "kind": "number", "unit": "ratio", "description": "Start." },
+                  { "kind": "number", "unit": "ratio", "description": "End." }
+                ]
+              },
+              "description": "The stripes across the stroke, each its start and end as fractions of the weight."
+            }
+          }
+        },
+        "style": {
+          "members": { "name": { "kind": "string", "description": "A stroke style of the document (the `strokeStyles` setting), by name." } }
+        }
+      },
+      "description": "The kind of line a stroke draws."
+    },
+    "StyleFill": {
+      "description": "Paragraph, character and cell styles: a swatch; object styles: a fill.",
+      "oneOf": [
+        { "kind": "string", "description": "A swatch name no swatch object has." },
+        {
+          "members": {
+            "ref": { "kind": "string", "description": "The swatch, by its object id.", "optional": true },
+            "name": { "kind": "string", "optional": true },
+            "swatch": { "type": "SwatchName", "optional": true },
+            "tint": { "kind": "number", "unit": "ratio", "optional": true },
+            "gradientAngle": {
+              "kind": "number",
+              "unit": "deg",
+              "description": "The angle of a gradient swatch; left out to fit the item.",
+              "optional": true
+            },
+            "gradientVector": {
+              "tuple": [
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" },
+                { "kind": "number", "unit": "pt" }
+              ],
+              "description": "A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space.",
+              "optional": true
+            },
+            "overprint": { "kind": "boolean", "optional": true }
+          },
+          "description": "A swatch of the document (`ref`, `name`), or an object style's fill."
+        }
+      ]
+    },
+    "StyleRef": {
+      "description": "A style: its object id, or the name it had where no style of the family has it.",
+      "oneOf": [
+        { "kind": "string", "description": "The style, by its object id." },
+        {
+          "members": { "name": { "kind": "string", "description": "The style's name." } },
+          "description": "A style no object of the family has, by name."
+        }
+      ]
+    },
+    "StyleStroke": {
+      "description": "Paragraph and character styles: a swatch; object styles: a stroke; cell styles: the stroke of all four edges.",
+      "oneOf": [
+        { "kind": "string", "description": "A swatch name no swatch object has." },
+        {
+          "members": {
+            "ref": { "kind": "string", "description": "The swatch, by its object id.", "optional": true },
+            "name": { "kind": "string", "optional": true },
+            "swatch": { "type": "SwatchName", "optional": true },
+            "tint": { "kind": "number", "unit": "ratio", "optional": true },
+            "weight": { "kind": "number", "unit": "pt", "optional": true },
+            "type": { "type": "StrokeType", "optional": true },
+            "align": { "values": [ "center", "inside", "outside" ], "optional": true },
+            "cap": { "values": [ "butt", "round", "projecting" ], "optional": true },
+            "join": { "values": [ "miter", "round", "bevel" ], "optional": true },
+            "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight.", "optional": true },
+            "start": {
+              "values": [
+                "none",
+                "simpleWide",
+                "simple",
+                "triangle",
+                "triangleWide",
+                "barbed",
+                "curved",
+                "circle",
+                "circleSolid",
+                "square",
+                "squareSolid",
+                "bar"
+              ],
+              "optional": true
+            },
+            "end": {
+              "values": [
+                "none",
+                "simpleWide",
+                "simple",
+                "triangle",
+                "triangleWide",
+                "barbed",
+                "curved",
+                "circle",
+                "circleSolid",
+                "square",
+                "squareSolid",
+                "bar"
+              ],
+              "optional": true
+            },
+            "gapSwatch": { "kind": "string", "description": "The swatch painting the gaps of a dashed or striped stroke, by name.", "optional": true },
+            "gapTint": { "kind": "number", "unit": "ratio", "optional": true },
+            "overprint": { "kind": "boolean", "optional": true },
+            "gapOverprint": { "kind": "boolean", "optional": true },
+            "color": { "type": "SwatchName", "optional": true },
+            "kind": { "type": "StrokeType", "optional": true }
+          },
+          "description": "A swatch of the document (`ref`, `name`), an object style's stroke, or a cell style's stroke of all four edges (`weight`, `color`, `tint`, `kind`)."
+        }
+      ]
+    },
+    "SwatchName": {
+      "description": "A colour named by its swatch: the swatch's object id with the name it had when written, or a bare name where no swatch of the document has it (`[None]`, a swatch that is gone).",
+      "oneOf": [
+        { "kind": "string", "description": "A swatch name no swatch object of the document has." },
+        {
+          "members": {
+            "ref": { "kind": "string", "description": "The swatch, by its object id." },
+            "name": { "kind": "string", "description": "The swatch's name when written; read when the swatch is gone." }
+          },
+          "description": "A swatch of the document."
+        }
+      ]
+    },
+    "SwatchValue": {
+      "tag": "kind",
+      "variants": {
+        "none": {},
+        "paper": { "members": { "color": { "type": "Color" } } },
+        "registration": {},
+        "color": {
+          "members": {
+            "color": { "type": "Color" },
+            "color_type": {
+              "values": [ "process", "spot" ],
+              "description": "Process or spot (the one member named in snake case: case inputs hold it so)."
+            }
+          }
+        },
+        "tint": {
+          "members": { "base": { "type": "SwatchName", "description": "The swatch tinted." }, "tint": { "kind": "number", "unit": "ratio" } }
+        },
+        "gradient": { "members": { "gradient": { "type": "Gradient" } } }
+      },
+      "description": "What a swatch paints."
+    },
+    "TableData": {
+      "members": {
+        "id": { "kind": "integer", "minimum": 0, "description": "The table's number in its story." },
+        "rows": { "items": { "type": "Row" } },
+        "columns": { "items": { "type": "Column" } },
+        "cells": { "items": { "type": "CellData" }, "description": "Row by row." },
+        "options": { "type": "TableOptions" },
+        "style": { "kind": "string", "description": "The table style, by name.", "optional": true }
+      },
+      "description": "A table kept as data, in the engine's form."
+    },
+    "TableExtras": {
+      "members": {
+        "direction": { "values": [ "leftToRight", "rightToLeft" ] },
+        "border": { "type": "CellStroke" },
+        "borders": { "type": "Sides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
+        "spaceBefore": { "kind": "number", "unit": "pt" },
+        "spaceAfter": { "kind": "number", "unit": "pt" },
+        "repeatHeader": { "kind": "boolean" },
+        "repeatFooter": { "kind": "boolean" },
+        "altRows": { "type": "AltFills", "optional": true },
+        "altCols": { "type": "AltFills", "optional": true },
+        "rowStrokes": { "type": "AltStrokes", "optional": true },
+        "columnStrokes": { "type": "AltStrokes", "optional": true },
+        "$style": { "kind": "string", "description": "A table style no object of the document has, by name.", "optional": true }
+      },
+      "description": "A table's options."
+    },
+    "TableOptions": {
+      "members": {
+        "direction": { "values": [ "leftToRight", "rightToLeft" ] },
+        "border": { "type": "CellStroke" },
+        "borders": { "type": "Sides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
+        "spaceBefore": { "kind": "number", "unit": "pt" },
+        "spaceAfter": { "kind": "number", "unit": "pt" },
+        "repeatHeader": { "kind": "boolean" },
+        "repeatFooter": { "kind": "boolean" },
+        "altRows": { "type": "AltFills", "optional": true },
+        "altCols": { "type": "AltFills", "optional": true },
+        "rowStrokes": { "type": "AltStrokes", "optional": true },
+        "columnStrokes": { "type": "AltStrokes", "optional": true }
+      },
+      "description": "A table's options."
+    },
+    "TabStop": {
+      "members": {
+        "position": { "kind": "number", "unit": "pt" },
+        "align": { "values": [ "left", "center", "right", "char" ] },
+        "leader": { "kind": "string", "optional": true },
+        "alignOn": { "kind": "string", "optional": true }
+      }
+    },
+    "TextFrameOptions": {
+      "members": {
+        "columns": { "kind": "integer", "minimum": 0 },
+        "columnsKind": { "values": [ "fixedNumber", "fixedWidth", "flexibleWidth" ] },
+        "gutter": { "kind": "number", "unit": "pt" },
+        "columnWidth": { "kind": "number", "unit": "pt" },
+        "balanceColumns": { "kind": "boolean" },
+        "inset": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "verticalJustification": { "values": [ "top", "center", "bottom", "justify" ] },
+        "vjParagraphSpacingLimit": { "kind": "number", "unit": "pt" },
+        "firstBaseline": { "values": [ "ascent", "capHeight", "leading", "xHeight", "fixed" ] },
+        "firstBaselineMin": { "kind": "number", "unit": "pt" },
+        "ignoreWrap": { "kind": "boolean" },
+        "autoSize": { "values": [ "off", "heightOnly", "widthOnly", "heightAndWidth", "heightAndWidthProportionally" ] },
+        "autoSizeRef": { "kind": "integer", "minimum": 0, "description": "The reference point that stays put, 0 to 8 row by row (4 the centre)." },
+        "columnRule": { "kind": "boolean" },
+        "columnRuleWeight": { "kind": "number", "unit": "pt" },
+        "columnRuleColor": { "type": "SwatchName" },
+        "columnRuleTint": { "kind": "number", "unit": "ratio" },
+        "columnRuleOffset": { "kind": "number", "unit": "pt" },
+        "columnRuleTopInset": { "kind": "number", "unit": "pt" },
+        "columnRuleBottomInset": { "kind": "number", "unit": "pt" },
+        "baselineGrid": {
+          "tuple": [ { "kind": "number", "unit": "pt", "description": "Start." }, { "kind": "number", "unit": "pt", "description": "Increment." } ],
+          "description": "The frame's own baseline grid.",
+          "optional": true
+        },
+        "path": {
+          "members": {
+            "start": { "kind": "number", "unit": "pt", "description": "Where the text starts along the path." },
+            "flip": { "kind": "boolean" },
+            "align": { "values": [ "baseline", "ascender", "descender", "center" ] }
+          },
+          "description": "Type on a path.",
+          "optional": true
+        }
+      },
+      "description": "A text frame's options."
+    },
+    "TextVariableValue": {
+      "members": {
+        "before": { "kind": "string", "description": "Text before.", "optional": true },
+        "after": { "kind": "string", "description": "Text after.", "optional": true }
+      },
+      "tag": "type",
+      "variants": {
+        "custom": { "members": { "text": { "kind": "string" } } },
+        "lastPageNumber": { "members": { "section": { "kind": "boolean", "description": "Of the section, not the document." } } },
+        "chapterNumber": {},
+        "fileName": { "members": { "extension": { "kind": "boolean" } } },
+        "creationDate": { "members": { "format": { "kind": "string", "description": "The date format." } } },
+        "modificationDate": { "members": { "format": { "kind": "string" } } },
+        "outputDate": { "members": { "format": { "kind": "string" } } },
+        "runningHeader": {
+          "members": {
+            "style": { "kind": "string", "description": "The paragraph or character style, by name." },
+            "use": { "values": [ "firstOnPage", "lastOnPage" ] },
+            "character": { "kind": "boolean", "description": "`style` is a character style." }
+          }
+        }
+      },
+      "description": "What a text variable shows."
+    },
+    "TextWrap": {
+      "members": {
+        "mode": { "values": [ "none", "boundingBox", "contour", "jumpObject", "jumpToNextColumn" ] },
+        "offsets": {
+          "tuple": [
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" },
+            { "kind": "number", "unit": "pt" }
+          ],
+          "description": "In the order top, left, bottom, right."
+        },
+        "invert": { "kind": "boolean" },
+        "side": { "values": [ "bothSides", "rightSide", "leftSide", "towardsSpine", "awayFromSpine", "largestArea" ] }
+      }
+    },
+    "XrefFormatValue": { "members": { "definition": { "kind": "string", "description": "The format, with its building blocks (`<pageNum />`)." } } }
   }
 }

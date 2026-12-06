@@ -220,10 +220,15 @@ pub fn char_attrs(marks: &BTreeMap<String, Value>) -> KdmResult<CharAttrs> {
 }
 
 /// The set attributes of `attrs` grouped into paragraph marks: each group present holds the
-/// object of its set fields.
+/// object of its set fields. An attribute set to "none" (`Some(None)`, such as a list's start
+/// number) serializes as `null`, which a stored value never holds (KitModel M28 d); it reads back
+/// as not set either way, so it is left out, as [`char_marks`] leaves it out.
 pub fn para_marks(attrs: &ParaAttrs) -> KdmResult<Map<String, Value>> {
     let mut out = Map::new();
     for (key, value) in object_of(serde_json::to_value(attrs).map_err(kdm_err)?) {
+        if value.is_null() {
+            continue;
+        }
         let group = para_group(&key).ok_or_else(|| kdm_err(format!("paragraph attribute `{key}` has no mark")))?;
         if let Value::Object(fields) = out.entry(group).or_insert_with(|| Value::Object(Map::new())) {
             fields.insert(key, value);
