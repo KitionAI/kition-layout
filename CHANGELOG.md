@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A placed file is stored as the shared asset reference (`asset`, `kition-asset:<sha256>`, with
+  `mime`, `name` and `size`) beside its pixel size, page and link, in the `.klayout` file, changes
+  and the engine's own snapshot; the `.klayout` file is read and written by kition-sdk's shared
+  document container, which writes the same bytes as before.
 - An IDML package opens as an import: File › Save as Kition Layout writes a `.klayout` beside it,
   which opens in the same tab. Fonts a layout uses that this computer lacks are named when it opens.
 - The page and the camera the person left are kept by the host (view state) and come back when

@@ -21,7 +21,7 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L3 | `idml` | IDML import and export (designmap, spreads, parents, stories, styles, graphics, preferences; CJK and Arabic attributes) |
 | L3 | `epub` | EPUB 3 reflowable and fixed-layout export |
 | L3 | `textimport` | Word (.docx), RTF, Excel (.xlsx), Tagged Text import; text export |
-| L3 | `format` | the `.klayout` container (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4), placed files as `kition-asset:<sha256>` references and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
+| L3 | `format` | the `.klayout` file, kition-sdk's Kition document file (`kition-container`, KitModel M25 to M27) for the layout's format (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4), placed files as asset references (`kition-asset:<sha256>`, M30) and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only; a `blobs/` entry refused) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
 | L4 | `tools` | tool state machines: pointer events and modifiers to commands and overlays; snapping and smart guides |
 | L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a replica, the replica session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored replica, which keeps the history |
 | L5 | `engine` | `Session`: documents and their replicas (undo is the replica's, `replica.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
@@ -155,9 +155,13 @@ lacks is drawn in a fallback font (its lines and pages may differ). The editor n
 families when the layout opens (`font.list`); carrying fonts with a layout is not part of this
 version.
 
-Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` stores
-`ref: "kition-asset:<sha256>"` with the properties of the reference (`mime`, `size`, `name`,
-`pixels`, `page`, `link`); the host keeps the bytes (`asset.put`, `asset.get`).
+Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` is an asset
+reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `size` and
+`name`) with the members that describe the bytes for the layout beside it (`pixels`, `page`,
+`link`), for example `{"asset":"kition-asset:<sha256>","mime":"image/png","name":"photo.png",
+"size":48213,"pixels":[400,400],"page":0,"link":"Links/photo.png"}`; the engine's own snapshot
+writes a reference it holds without the bytes the same way. The host keeps the bytes
+(`asset.put`, `asset.get`).
 No `.klayout` file, change, replica or blob bundle holds them, and a file with a `blobs/` entry is
 refused as damaged. The engine draws, exports and checks placed files from their bytes: the editor
 keeps what the engine places in the host's store and hands the engine the bytes of each reference
