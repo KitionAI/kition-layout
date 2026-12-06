@@ -220,6 +220,124 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | `mojikumiTables` | array of [`MojikumiTable`](#mojikumitable) |  |  |  |
 | `exportTags` | object of object: `tag`, `class` |  |  | Export tags, by paragraph or character style name. |
 
+`Layout.settings.styleDefaults` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `defaultParagraph` | string |  | required |  |
+| `defaultCharacter` | string |  | required |  |
+| `defaultTextFrame` | string |  | required |  |
+| `defaultGraphicFrame` | string |  | required |  |
+
+`Layout.settings.endnoteOptions` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | one of `arabic`, `upperRoman`, `lowerRoman`, `upperLetters`, `lowerLetters`, `arabicLeadingZero`, `arabicThreeDigits`, `arabicFourDigits`, `symbols` |  | required |  |
+| `startAt` | integer (≥ 0) |  | required |  |
+| `prefix` | string |  | required |  |
+| `suffix` | string |  | required |  |
+| `heading` | string |  | required |  |
+| `headingStyle` | string |  | required |  |
+| `paraStyle` | string |  | required |  |
+| `separator` | string |  | required |  |
+
+`Layout.settings.footnoteOptions` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | one of `arabic`, `upperRoman`, `lowerRoman`, `upperLetters`, `lowerLetters`, `arabicLeadingZero`, `arabicThreeDigits`, `arabicFourDigits`, `symbols` |  | required |  |
+| `startAt` | integer (≥ 0) |  | required |  |
+| `restart` | one of `never`, `page`, `spread`, `section` |  | required |  |
+| `prefix` | string |  | required |  |
+| `suffix` | string |  | required |  |
+| `affixIn` | one of `none`, `reference`, `text`, `both` |  | required |  |
+| `refPosition` | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  | required |  |
+| `refCharStyle` | string |  | required |  |
+| `paraStyle` | string |  | required |  |
+| `separator` | string |  | required |  |
+| `spaceBefore` | number | points | required |  |
+| `spaceBetween` | number | points | required |  |
+| `firstBaseline` | one of `ascent`, `capHeight`, `leading`, `xHeight`, `fixed` |  | required |  |
+| `firstBaselineMin` | number | points | required |  |
+| `spanColumns` | boolean |  | required |  |
+| `rule` | [`NoteRule`](#noterule) |  | required |  |
+
+`Layout.settings.colorGroups[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `swatches` | array of string |  | required | By name. |
+
+`Layout.settings.xml` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `root` | string |  | required |  |
+| `tags` | array of object: `name`, `color` |  | required |  |
+| `styleMap` | array of [string, string] |  | required |  |
+| `dtd` | string |  |  |  |
+
+`Layout.settings.articles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `items` | array of string |  | required |  |
+| `export` | boolean |  | required |  |
+
+`Layout.settings.strokeStyles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `kind` | [`StrokeType`](#stroketype) |  | required |  |
+
+`Layout.settings.inks` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `allToProcess` | boolean |  | required |  |
+| `toProcess` | array of string |  | required | Spot inks printed as process. |
+| `aliases` | array of [string, string] |  | required |  |
+
+`Layout.settings.dataMerge` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `sources` | array of [`DataSource`](#datasource) |  |  |  |
+| `options` | [`MergeOptions`](#mergeoptions) |  |  |  |
+
+`Layout.settings.toc` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `story` | string |  |  | The story the contents are set in, by its object id. |
+| `title` | string |  | required |  |
+| `entries` | array of object: `style`, `level` |  | required |  |
+| `pageNumbers` | boolean |  | required |  |
+
+`Layout.settings.index` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `story` | string |  |  | The story the index is set in, by its object id. |
+| `title` | string |  | required |  |
+| `sectionHeadings` | boolean |  | required |  |
+| `runIn` | boolean |  | required |  |
+| `followingTopic` | string |  | required |  |
+| `betweenPages` | string |  | required |  |
+| `pageRange` | string |  | required |  |
+| `betweenEntries` | string |  | required |  |
+| `beforeCrossRef` | string |  | required |  |
+
+`Layout.settings.exportTags` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | object: `tag`, `class` |  | required |  |
+
 ### `Asset`
 
 tool id `` + `number`.
@@ -807,6 +925,15 @@ tool id `` + `address`.
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  |  | Cell styles. |
 | `strokes` | [[`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs)] |  |  | In the order top, left, bottom, right; cell styles. |
 
+`Style.attrs.insetOverrides` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | number | points |  |  |
+| `left` | number | points |  |  |
+| `bottom` | number | points |  |  |
+| `right` | number | points |  |  |
+
 ### `Swatch`
 
 tool id `` + `address`.
@@ -1162,6 +1289,20 @@ Told apart by `model`:
 | `name` | string |  | required |  |
 | `entries` | array of object: `name`, `characters`, `family`, `style`, `relativeSize`, `horizontalScale`, `verticalScale`, `baselineShift` and 1 more |  | required |  |
 
+`CompositeFont.entries[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `characters` | string |  | required |  |
+| `family` | string |  | required |  |
+| `style` | string |  | required |  |
+| `relativeSize` | number | fraction | required |  |
+| `horizontalScale` | number | fraction | required |  |
+| `verticalScale` | number | fraction | required |  |
+| `baselineShift` | number | fraction | required |  |
+| `scaleOption` | boolean |  | required |  |
+
 ### `ConditionValue`
 
 A condition for conditional text.
@@ -1214,6 +1355,20 @@ A data merge source with its records.
 | `fingerprint` | object: `size`, `mtime` |  |  |  |
 | `status` | one of `ok`, `missing`, `modified` |  | required |  |
 | `warnings` | array of string |  |  |  |
+
+`DataSource.fields[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `kind` | one of `text`, `image`, `qr` |  | required |  |
+
+`DataSource.fingerprint` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `size` | integer (≥ 0) |  | required | Bytes. |
+| `mtime` | integer |  | required | When the source was last changed, in seconds since 1970. |
 
 ### `DirectionalFeather`
 
@@ -1576,6 +1731,19 @@ A caption that follows another item's metadata.
 | `basedOn` | string |  | required |  |
 | `overrides` | array of object: `targetClass`, `sideClass`, `after`, `minimum`, `desired`, `maximum`, `priority`, `doesNotFloat` |  | required |  |
 
+`MojikumiTable.overrides[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `targetClass` | integer |  | required | The character class. |
+| `sideClass` | integer |  | required | The class beside it. |
+| `after` | boolean |  | required |  |
+| `minimum` | number | fraction | required | In ems. |
+| `desired` | number | fraction | required | In ems. |
+| `maximum` | number | fraction | required | In ems. |
+| `priority` | integer |  | required |  |
+| `doesNotFloat` | boolean |  | required |  |
+
 ### `NestedStyle`
 
 | Member | Value | Unit | Default | Meaning |
@@ -1645,6 +1813,14 @@ The page's other members.
 | --- | --- | --- | --- | --- |
 | `liquid` | one of `scale`, `reCenter`, `guideBased`, `objectBased` |  |  | The liquid page rule; left out when off. |
 | `transition` | object: `kind`, `durationMs`, `horizontal` |  |  | A page transition for interactive export. |
+
+`PageExtras.transition` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `kind` | one of `blinds`, `box`, `comb`, `cover`, `dissolve`, `fade`, `push`, `split`, `uncover`, `wipe`, `zoomIn`, `zoomOut` |  | required |  |
+| `durationMs` | integer (≥ 0) | milliseconds | required |  |
+| `horizontal` | boolean |  | required |  |
 
 ### `ParaAlign`
 
@@ -1738,6 +1914,27 @@ Paragraph attributes set on the paragraph or in a style; an attribute not set is
 | `borderTint` | number | fraction |  |  |
 | `borderOffsets` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
 
+`ParaAttrs.grepStyles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | string |  | required | The character style, by name. |
+| `pattern` | string |  | required | A regular expression. |
+
+`ParaAttrs.nestedLineStyles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | string |  | required | The character style, by name. |
+| `lines` | integer (≥ 0) |  | required |  |
+
+`ParaAttrs.spanColumns` variants:
+
+Told apart by `kind`:
+- `single`: no further members
+- `span`: `columns`: integer (≥ 0)
+- `split`: `columns`: integer (≥ 0)
+
 ### `ParaCjk`
 
 | Member | Value | Unit | Default | Meaning |
@@ -1830,6 +2027,13 @@ Paragraph attributes set on the paragraph or in a style; an attribute not set is
 | `splitInsideGutter` | number | points |  |  |
 | `splitOutsideGutter` | number | points |  |  |
 
+`ParaKeeps.spanColumns` variants:
+
+Told apart by `kind`:
+- `single`: no further members
+- `span`: `columns`: integer (≥ 0)
+- `split`: `columns`: integer (≥ 0)
+
 ### `ParaList`
 
 | Member | Value | Unit | Default | Meaning |
@@ -1849,6 +2053,20 @@ Paragraph attributes set on the paragraph or in a style; an attribute not set is
 | `nestedStyles` | array of [`NestedStyle`](#nestedstyle) |  |  |  |
 | `grepStyles` | array of object: `style`, `pattern` |  |  |  |
 | `nestedLineStyles` | array of object: `style`, `lines` |  |  |  |
+
+`ParaNested.grepStyles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | string |  | required | The character style, by name. |
+| `pattern` | string |  | required | A regular expression. |
+
+`ParaNested.nestedLineStyles[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | string |  | required | The character style, by name. |
+| `lines` | integer (≥ 0) |  | required |  |
 
 ### `ParaRules`
 
@@ -1888,6 +2106,13 @@ An outline in the item's own space, in points.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `subpaths` | array of object: `anchors`, `closed` |  | required | The subpaths, each its anchors in order and whether it is closed. |
+
+`PathData.subpaths[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `anchors` | array of [`PathAnchor`](#pathanchor) |  | required |  |
+| `closed` | boolean |  | required |  |
 
 ### `Point`
 
@@ -1976,6 +2201,42 @@ The document setup.
 | `trackChanges` | boolean |  | required |  |
 | `glyphFallback` | boolean |  | required |  |
 
+`Setup.baselineGrid` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | number | points | required |  |
+| `increment` | number | points | required |  |
+| `relativeTo` | one of `topOfPage`, `topMargin` |  | required |  |
+| `color` | [`DisplayColor`](#displaycolor) |  | required |  |
+| `viewThreshold` | number | fraction | required | The zoom below which the grid is hidden. |
+
+`Setup.grid` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `horizontal` | number | points | required |  |
+| `vertical` | number | points | required |  |
+| `subdivisions` | integer (≥ 0) |  | required |  |
+| `color` | [`DisplayColor`](#displaycolor) |  | required |  |
+| `inBack` | boolean |  | required |  |
+
+`Setup.lists[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `continueAcrossStories` | boolean |  | required |  |
+
+`Setup.advancedType` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `superscriptSize` | number | fraction | required | A fraction of the font size. |
+| `superscriptPosition` | number | fraction | required | A fraction of the font size. |
+| `subscriptSize` | number | fraction | required | A fraction of the font size. |
+| `subscriptPosition` | number | fraction | required | A fraction of the font size. |
+
 ### `Sides`
 
 A stroke for each side that has one.
@@ -2017,6 +2278,58 @@ A story kept as data inside a value (a cell's, a footnote's), in the engine's fo
 | `objects` | array of object: `item`, `position` |  |  | Anchored objects. |
 | `editorial` | array of object: `id`, `author`, `text` |  |  | Editorial notes. |
 | `link` | [integer (≥ 0), integer (≥ 0)] |  |  |  |
+
+`StoryData.paras[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `style` | string |  | required | The paragraph style, by name. |
+| `para` | [`ParaAttrs`](#paraattrs) |  |  |  |
+| `chars` | [`CharAttrs`](#charattrs) |  |  |  |
+| `table` | integer (≥ 0) |  |  | The table anchored at the paragraph, by its number. |
+
+`StoryData.chars[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `len` | integer (≥ 0) |  | required | In bytes of UTF-8. |
+| `style` | string |  | required | The character style, by name. |
+| `over` | [`CharAttrs`](#charattrs) |  |  |  |
+
+`StoryData.tables` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | [`TableData`](#tabledata) |  | required |  |
+
+`StoryData.anchors[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | integer (≥ 0) |  | required |  |
+| `name` | string |  | required |  |
+
+`StoryData.xrefs[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `target` | integer (≥ 0) |  | required | The text anchor, by number. |
+| `format` | string |  | required | The cross-reference format, by name. |
+
+`StoryData.objects[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `item` | [`EngineItem`](#engineitem) |  | required |  |
+| `position` | [`AnchorPosition`](#anchorposition) |  | required |  |
+
+`StoryData.editorial[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | integer (≥ 0) |  | required |  |
+| `author` | string |  | required |  |
+| `text` | string |  | required |  |
 
 ### `StoryOptions`
 
@@ -2197,6 +2510,14 @@ A text frame's options.
 | `columnRuleBottomInset` | number | points | required |  |
 | `baselineGrid` | [number, number] |  |  | The frame's own baseline grid. |
 | `path` | object: `start`, `flip`, `align` |  |  | Type on a path. |
+
+`TextFrameOptions.path` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | number | points | required | Where the text starts along the path. |
+| `flip` | boolean |  | required |  |
+| `align` | one of `baseline`, `ascender`, `descender`, `center` |  | required |  |
 
 ### `TextVariableValue`
 
