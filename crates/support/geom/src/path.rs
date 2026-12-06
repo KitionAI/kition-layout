@@ -16,6 +16,7 @@ pub enum FillRule {
 
 /// How an anchor's handles behave when edited.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AnchorKind {
     /// Handles move independently (or there are none).
     #[default]
@@ -425,9 +426,9 @@ mod tests {
         let smooth = Anchor { p: Point::new(1.0, 2.0), h_in: Point::new(0.0, 2.0), h_out: Point::new(2.0, 2.0), kind: AnchorKind::Smooth };
         let back: Anchor = serde_json::from_str(&serde_json::to_string(&smooth).unwrap()).unwrap();
         assert_eq!(back, smooth);
-        let v1 = r#"{"p":{"x":1.0,"y":2.0},"in":{"x":0.0,"y":2.0},"out":{"x":2.0,"y":2.0},"kind":"Smooth"}"#;
+        let v1 = r#"{"p":{"x":1.0,"y":2.0},"in":{"x":0.0,"y":2.0},"out":{"x":2.0,"y":2.0},"kind":"smooth"}"#;
         assert_eq!(serde_json::from_str::<Anchor>(v1).unwrap(), smooth);
-        let v1_corner = r#"{"p":{"x":1.0,"y":2.0},"in":{"x":1.0,"y":2.0},"out":{"x":1.0,"y":2.0},"kind":"Corner"}"#;
+        let v1_corner = r#"{"p":{"x":1.0,"y":2.0},"in":{"x":1.0,"y":2.0},"out":{"x":1.0,"y":2.0},"kind":"corner"}"#;
         assert_eq!(serde_json::from_str::<Anchor>(v1_corner).unwrap(), corner);
     }
 

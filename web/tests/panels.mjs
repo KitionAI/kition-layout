@@ -288,20 +288,20 @@ try {
   step('… and leaves no step', (await history()) === beforeEffects && !(await details()).canRedo)
   await kit.getByTestId('layout-effects-button').click()
   await until(async () => (await kit.getByTestId('layout-effects-dialog').count()) === 1)
-  await kit.getByTestId('layout-effects-blend').selectOption('Multiply')
+  await kit.getByTestId('layout-effects-blend').selectOption('multiply')
   await fill('layout-effects-opacity', '40')
   await kit.getByTestId('layout-effects-on-dropShadow').check()
   await until(async () => (await itemOf(11))?.effects?.dropShadow?.on === true)
   await kit.getByTestId('layout-effects-ok').click()
   const effected = async () => {
     const item = await itemOf(11)
-    return Math.abs((item?.opacity ?? 0) - 0.4) < 1e-6 && item?.blend === 'Multiply' && item?.effects?.dropShadow?.on === true
+    return Math.abs((item?.opacity ?? 0) - 0.4) < 1e-6 && item?.blend === 'multiply' && item?.effects?.dropShadow?.on === true
   }
   step('OK keeps opacity, blend mode and shadow', await until(effected), JSON.stringify({ opacity: (await itemOf(11))?.opacity, blend: (await itemOf(11))?.blend }))
   step('… as one undo step', (await history()) === beforeEffects + 1)
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('ControlOrMeta+z')
-  step('Undo takes them all back', await until(async () => (await itemOf(11))?.opacity === 1 && (await itemOf(11))?.blend === 'Normal' && (await itemOf(11))?.effects?.dropShadow?.on === false))
+  step('Undo takes them all back', await until(async () => (await itemOf(11))?.opacity === 1 && (await itemOf(11))?.blend === 'normal' && (await itemOf(11))?.effects?.dropShadow?.on === false))
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

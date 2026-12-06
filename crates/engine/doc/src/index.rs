@@ -17,7 +17,7 @@ pub const INDEX_MARK: char = '\u{E00D}';
 
 /// The page range a reference covers.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "type", content = "value")]
+#[serde(rename_all = "camelCase", tag = "kind", content = "value")]
 pub enum IndexRange {
     #[default]
     CurrentPage,

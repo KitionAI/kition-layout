@@ -132,8 +132,8 @@ fn is_zero_u8(v: &u8) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct PageTransition {
     pub kind: TransitionKind,
-    /// Seconds.
-    #[serde(default = "one_second")]
+    /// Seconds (stored as whole milliseconds, `durationMs`).
+    #[serde(rename = "durationMs", default = "one_second", with = "crate::stored::millis")]
     pub duration: f64,
     /// Horizontal (else vertical) for blinds, split; inward (else outward) for box, split.
     #[serde(default)]

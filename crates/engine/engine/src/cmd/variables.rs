@@ -8,7 +8,7 @@ use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "variable.list", "Text Variables", [], None, "{} → [{index, name, type, …, value (page 1)}]", has_doc, |s, _| {
+        cmd!(query "variable.list", "Text Variables", [], None, "{} → [{index, name, kind, …, value (page 1)}]", has_doc, |s, _| {
             let d = &s.doc()?.doc;
             Ok(Value::Array(
                 d.text_variables

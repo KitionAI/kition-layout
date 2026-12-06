@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::Color;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum GradientKind {
     #[default]
     Linear,

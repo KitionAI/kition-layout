@@ -224,9 +224,12 @@ fn add_subpaths(entry: &mut Value, doc: &Document, item: &Item) {
 }
 
 /// Every effect with all its settings (the defaults too), for the Effects dialog.
+/// Every effect of an item in the units its command takes (`object.dropShadow`, ...): angles
+/// counter-clockwise and `spread`, `choke` and `depth` as percentages, the engine's own units,
+/// where the file stores them clockwise and as fractions.
 fn effects(effects: &kition_layout_doc::Effects) -> Value {
     let value = |part: Result<Value, serde_json::Error>| part.unwrap_or(Value::Null);
-    json!({
+    let mut out = json!({
         "dropShadow": value(serde_json::to_value(&effects.drop_shadow)),
         "innerShadow": value(serde_json::to_value(&effects.inner_shadow)),
         "outerGlow": value(serde_json::to_value(&effects.outer_glow)),
@@ -236,7 +239,25 @@ fn effects(effects: &kition_layout_doc::Effects) -> Value {
         "feather": effects.feather,
         "directionalFeather": value(serde_json::to_value(&effects.directional_feather)),
         "gradientFeather": value(serde_json::to_value(&effects.gradient_feather)),
-    })
+    });
+    let own = [
+        ("dropShadow", "angle", effects.drop_shadow.angle),
+        ("dropShadow", "spread", effects.drop_shadow.spread),
+        ("innerShadow", "angle", effects.inner_shadow.angle),
+        ("innerShadow", "choke", effects.inner_shadow.choke),
+        ("outerGlow", "spread", effects.outer_glow.spread),
+        ("innerGlow", "choke", effects.inner_glow.choke),
+        ("bevel", "angle", effects.bevel.angle),
+        ("bevel", "depth", effects.bevel.depth),
+        ("satin", "angle", effects.satin.angle),
+        ("gradientFeather", "angle", effects.gradient_feather.angle),
+    ];
+    for (effect, key, v) in own {
+        if let Some(entry) = out.get_mut(effect).and_then(Value::as_object_mut) {
+            entry.insert(key.into(), json!(v));
+        }
+    }
+    out
 }
 
 fn extend_story(entry: &mut Value, doc: &Document, scratch: &Session) {

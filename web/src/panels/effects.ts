@@ -7,7 +7,7 @@
  */
 
 /** The blend modes, as the engine names them. */
-export const BLEND_MODES = ['Normal', 'Multiply', 'Screen', 'Overlay', 'SoftLight', 'HardLight', 'ColorDodge', 'ColorBurn', 'Darken', 'Lighten', 'Difference', 'Exclusion', 'Hue', 'Saturation', 'Color', 'Luminosity'] as const
+export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'softLight', 'hardLight', 'colorDodge', 'colorBurn', 'darken', 'lighten', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'] as const
 
 export type EffectField = {
   key: string
@@ -81,7 +81,7 @@ export function effectsDraft(item: EffectsItem | undefined): EffectsDraft {
     }
     effects[page.id] = values
   }
-  return { opacity: String(round((item?.opacity ?? 1) * 100)), blend: item?.blend ?? 'Normal', effects }
+  return { opacity: String(round((item?.opacity ?? 1) * 100)), blend: item?.blend ?? 'normal', effects }
 }
 
 const value = (field: EffectField, text: string): unknown => {

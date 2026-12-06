@@ -139,7 +139,12 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
             let based = info.and_then(|i| i.based_on).and_then(|b| d.parent_index(b)).and_then(|b| d.parents.get(b)).and_then(|b| b.parent.as_ref()).map(|b| b.label());
             json!({"id": p.id.0, "label": info.map(|i| i.label()), "prefix": info.map(|i| &i.prefix), "name": info.map(|i| &i.name), "basedOn": based, "pages": p.pages.len(), "items": p.items.len()})
         }).collect::<Vec<_>>(),
-        "layers": d.layers,
+        // Each layer's colour as `[r, g, b]`, as `layer.set` takes it (the file stores `#RRGGBB`).
+        "layers": d.layers.iter().map(|l| {
+            let mut v = json!(l);
+            v["color"] = json!(l.color);
+            v
+        }).collect::<Vec<_>>(),
         "stories": stories,
         "paragraphStyles": d.styles.paragraph.iter().map(|p| &p.name).collect::<Vec<_>>(),
         "characterStyles": d.styles.character.iter().map(|p| &p.name).collect::<Vec<_>>(),

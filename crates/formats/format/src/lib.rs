@@ -165,7 +165,7 @@ fn vertical_frames(v: &Value, out: &mut HashSet<u64>, depth: usize) {
     match v {
         Value::Object(m) => {
             if let (Some(id), Some(c)) = (m.get("id").and_then(Value::as_u64), m.get("content"))
-                && c.get("type").and_then(Value::as_str) == Some("text")
+                && c.get("kind").and_then(Value::as_str) == Some("text")
                 && c.get("options").and_then(|o| o.get("vertical")).and_then(Value::as_bool) == Some(true)
             {
                 out.insert(id);

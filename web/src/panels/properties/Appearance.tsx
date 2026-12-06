@@ -94,7 +94,7 @@ export function AppearanceGroup({ info, item }: { info: DocumentInfo; item: Insp
         </div>
         <NumberField scrubSnap={false} label={p('Opacity')} value={Math.round((item.opacity ?? 1) * 100)} min={0} max={100} step={1} unit="%" track onChange={(value, final) => final && void run('object.opacity', { opacity: value / 100, ids })} testId="layout-opacity" />
         <span className="layout-color">
-          <Choice label={t('effects.blend')} value={item.blend ?? 'Normal'} choices={BLEND_MODES.map((mode) => [mode, t(`blend.${mode}`)] as const)} onChange={(blend) => void run('object.opacity', { opacity: item.opacity ?? 1, blend, ids })} testId="layout-blend" />
+          <Choice label={t('effects.blend')} value={item.blend ?? 'normal'} choices={BLEND_MODES.map((mode) => [mode, t(`blend.${mode}`)] as const)} onChange={(blend) => void run('object.opacity', { opacity: item.opacity ?? 1, blend, ids })} testId="layout-blend" />
           <Button onClick={() => dialogs?.current?.show('effects')} data-testid="layout-effects-button">
             {p('Effects…')}
           </Button>

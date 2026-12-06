@@ -152,7 +152,7 @@ pub(crate) fn item_fields(item: &Item, spread: Option<&ObjectId>, out: &Out<'_>)
         Value::Object(c) => c,
         _ => Map::new(),
     };
-    let kind = content.remove("type").unwrap_or_else(|| json!("unassigned"));
+    let kind = content.remove("kind").unwrap_or_else(|| json!("unassigned"));
     let mut text_options = Value::Null;
     let mut graphic = Value::Null;
     match kind.as_str() {
@@ -268,7 +268,7 @@ pub(crate) fn item_from(id: u64, get: &dyn Fn(&str) -> Value, inn: &In) -> KdmRe
         Some("text") => {
             let story = inn.frame_story.get(&id).copied().unwrap_or(0);
             let mut c = Map::new();
-            c.insert("type".into(), json!("text"));
+            c.insert("kind".into(), json!("text"));
             c.insert("story".into(), Value::from(story));
             let options = get("textOptions");
             if !options.is_null() {
@@ -283,11 +283,11 @@ pub(crate) fn item_from(id: u64, get: &dyn Fn(&str) -> Value, inn: &In) -> KdmRe
             };
             let asset = c.get("asset").and_then(|a| inn.asset(a)).unwrap_or(Value::from(0));
             c.insert("asset".into(), asset);
-            c.insert("type".into(), json!("graphic"));
+            c.insert("kind".into(), json!("graphic"));
             Value::Object(c)
         }
-        Some("group") => json!({ "type": "group", "items": [] }),
-        _ => json!({ "type": "unassigned" }),
+        Some("group") => json!({ "kind": "group", "items": [] }),
+        _ => json!({ "kind": "unassigned" }),
     };
     map.insert("content".into(), content);
     let mut v = Value::Object(map);
@@ -322,7 +322,7 @@ pub(crate) fn layer_from(id: u64, get: &dyn Fn(&str) -> Value) -> KdmResult<Laye
         }
     }
     map.entry("name").or_insert(json!(""));
-    map.entry("color").or_insert(json!([0, 0, 0]));
+    map.entry("color").or_insert(json!("#000000"));
     from_map(map)
 }
 
@@ -798,6 +798,10 @@ pub(crate) fn story_from_options(id: u64, options: &Value, inn: &In) -> KdmResul
     from_map(map)
 }
 
+/// The member of a table's `options` and a cell's `props` naming a style no object of the document
+/// has (its `style` reference is then left out).
+const STYLE_NAME: &str = "styleName";
+
 /// A table's `style` and `options`.
 pub(crate) fn table_fields(table: &kition_layout_doc::Table, out: &Out<'_>) -> KdmResult<Fields> {
     let mut options = to_map(&table.options)?;
@@ -805,7 +809,7 @@ pub(crate) fn table_fields(table: &kition_layout_doc::Table, out: &Out<'_>) -> K
         Value::Null
     } else {
         out.style_ref(TABLE, &table.style).unwrap_or_else(|| {
-            options.insert("$style".into(), Value::String(table.style.clone()));
+            options.insert(STYLE_NAME.into(), Value::String(table.style.clone()));
             Value::Null
         })
     };
@@ -826,7 +830,7 @@ pub(crate) fn table_from(
         Value::Object(m) => m,
         _ => Map::new(),
     };
-    let mut style = match options.remove("$style") {
+    let mut style = match options.remove(STYLE_NAME) {
         Some(Value::String(s)) => s,
         _ => String::new(),
     };
@@ -858,7 +862,7 @@ pub(crate) fn cell_fields(cell: &Cell, out: &Out<'_>) -> KdmResult<Option<(Field
         Value::Null
     } else {
         out.style_ref(CELL, &cell.style).unwrap_or_else(|| {
-            map.insert("$style".into(), Value::String(cell.style.clone()));
+            map.insert(STYLE_NAME.into(), Value::String(cell.style.clone()));
             Value::Null
         })
     };
@@ -887,7 +891,7 @@ pub(crate) fn cell_from(get: &dyn Fn(&str) -> Value, runs: &[TextRun], inn: &In)
         _ => Map::new(),
     };
     let extras = map.remove("story").unwrap_or(Value::Null);
-    let mut style = match map.remove("$style") {
+    let mut style = match map.remove(STYLE_NAME) {
         Some(Value::String(s)) => s,
         _ => String::new(),
     };

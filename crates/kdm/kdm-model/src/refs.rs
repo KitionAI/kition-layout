@@ -35,8 +35,11 @@ fn out_rec(v: &mut Value, swatches: &HashMap<String, ObjectId>, depth: usize) {
     match v {
         Value::Object(map) => {
             for (key, item) in map.iter_mut() {
+                // A display colour (`#RRGGBB`: a layer's, a grid's) sits under a colour key too; it
+                // names no swatch, and a swatch so named stays a bare name.
                 if is_swatch_key(key)
                     && let Value::String(name) = item
+                    && kition_layout_doc::stored::rgb::parse(name).is_none()
                 {
                     if let Some(object) = swatches.get(name.as_str()) {
                         *item = json!({ "ref": object.as_str(), "name": name });

@@ -69,8 +69,8 @@ a rename by someone else and reads back as that name if the swatch is gone; a na
 "underlineColor": "[None]"
 ```
 
-A display colour that never prints (a layer's highlight, a condition's, a grid's) is
-`[red, green, blue]`, each 0 to 255 (`Rgb8`).
+A display colour that never prints (a layer's highlight, a condition's, an XML tag's, a grid's or a
+guide's) is `#RRGGBB` text (`DisplayColor`).
 
 **Geometry.** An item's outline (`PathData`) is in its own space, each anchor a point `[x, y]` with
 its handles where they leave the point; `xf` maps it to the spread (or to its group) as
@@ -78,7 +78,7 @@ its handles where they leave the point; `xf` maps it to the spread (or to its gr
 
 ```json
 "xf": [1, 0, 0, 1, 72, 72],
-"path": { "subpaths": [{ "anchors": [{ "p": [0, 0] }, { "p": [200, 0], "out": [220, 10], "kind": "Smooth" }, { "p": [200, 100] }], "closed": true }] }
+"path": { "subpaths": [{ "anchors": [{ "p": [0, 0] }, { "p": [200, 0], "out": [220, 10], "kind": "smooth" }, { "p": [200, 100] }], "closed": true }] }
 ```
 
 **Text.** A story's text is one `text` field. Each of the 61 character attributes (`CharAttrs`) is
@@ -112,21 +112,30 @@ style both keep their change.
 ## Units
 
 The `KitModel` M29 units: a length, a position, a size, an indent, an inset, a stroke weight and a
-type size are in points; a tint, an opacity, a scale (`hScale`, `vScale`) and the justification
-spacing are fractions with 1 for 100%; angles are in degrees. The layout's own other units:
+type size are in points; a tint, an opacity, a scale (`hScale`, `vScale`), the justification
+spacing, the effects' `spread`, `choke` and `depth`, a warichu's size (`warichuSize`) and the
+superscript and subscript size and position (`Setup.advancedType`) are fractions with 1 for 100%;
+angles are in degrees, clockwise from the right in the page's y-down space (the effects' light
+`angle` and `globalLight` as the direction the light comes from, a gradient's and a gradient
+feather's angle as the direction it runs, a cell's text `rotation`); a page transition's
+`durationMs` is whole milliseconds; `created` is an ISO 8601 UTC date and time
+(`2026-12-06T10:00:00Z`); a display colour is `#RRGGBB`. The layout's own other units:
 
 - `tracking`, manual `kerning` and the diacritic offsets are in thousandths of an em, the unit of
   type; `leadingAki`, `trailingAki` and a mojikumi table's spacing are in ems;
-- the effects' `spread`, `choke` and `depth`, a warichu's size, and the superscript and subscript
-  size and position (`Setup.advancedType`) are percentages, 100 for the whole;
-- the effects' light `angle` and a gradient's angle are measured counter-clockwise from the right,
-  as the direction the light comes from or the gradient runs; a skew is the slant's angle;
+- a print colour is `{"model": "rgb" | "cmyk" | "gray", …}` with each component a fraction
+  (`Color`), the colour a press or a screen is given, not a display colour;
+- a skew (`skew`) is the slant of the letters from the vertical, positive leaning them to the right;
 - an image's size in `Asset.pixels` is in pixels;
-- a page transition's `duration` is in seconds;
-- `created` (and the `modified` that earlier versions of the kit wrote) is seconds since 1970, UTC;
-  a data source's `fingerprint.mtime` likewise;
+- a data source's `fingerprint.mtime` is the linked file's modification time as the file system
+  gives it, in seconds since 1970 (UTC): a fingerprint the kit compares with the file, not a date
+  of the layout;
 - the engine's numbers (`number` fields, and the ids inside a story kept as data) are the ids the
   kit's tools name objects by (`item:<number>`); they are whole numbers, never measurements.
+
+The kit's commands and panels show some of these in other units: percentages for the fractions
+above, angles counter-clockwise, a transition's duration in seconds, display colours as
+`[red, green, blue]`. Only the stored value is in the units here.
 
 ## Kept members
 
@@ -134,7 +143,6 @@ Members the kit keeps and writes back unchanged, which an editor or an agent nev
 
 | Where | What |
 | --- | --- |
-| `Layout.settings` `modified` | a time earlier versions of the kit wrote; read, kept and never written now |
 | `ParaAttrs` `paragraphKashidaWidth`, `mojikumi`, `kinsokuType` | paragraph settings an imported file gave that the composer does not apply yet, kept as they came |
 
 ## What can be linked to
@@ -178,7 +186,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | `parents` | list | `Spread` |  |
 | `placeholders` | list | `Placeholder` |  |
 | `sections` | list | `Section` |  |
-| `settings` | map | entries `created`, `modified`, `styleDefaults`, `endnoteOptions`, `endnoteStory`, `footnoteOptions`, `colorGroups`, `xml` and 12 more | The document's other settings, one entry each. |
+| `settings` | map | entries `created`, `styleDefaults`, `endnoteOptions`, `endnoteStory`, `footnoteOptions`, `colorGroups`, `xml`, `articles` and 11 more | The document's other settings, one entry each. |
 | `setup` | json | [`Setup`](#setup) | optional, The document setup. |
 | `spreads` | list | `Spread` |  |
 | `stories` | list | `Story` |  |
@@ -192,8 +200,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `created` | integer |  |  | When the document was made, in seconds since 1970 (UTC). |
-| `modified` | integer |  |  | A time earlier versions of the kit wrote; read and kept, no longer written. |
+| `created` | string |  |  | When the document was made: an ISO 8601 UTC date and time (`2026-12-06T10:00:00Z`). |
 | `styleDefaults` | object: `defaultParagraph`, `defaultCharacter`, `defaultTextFrame`, `defaultGraphicFrame` |  |  | The styles new text and frames take, by name. |
 | `endnoteOptions` | object: `style`, `startAt`, `prefix`, `suffix`, `heading`, `headingStyle`, `paraStyle`, `separator` |  |  |  |
 | `endnoteStory` | string |  |  | The story the endnotes are set in, by its object id. |
@@ -321,7 +328,7 @@ tool id `` + `address`.
 | `warichuCharsBeforeBreak` | after | integer (≥ 0) |  |
 | `warichuLineSpacing` | after | number | points |
 | `warichuLines` | after | integer (≥ 0) |  |
-| `warichuSize` | after | number (≥ 0) |  |
+| `warichuSize` | after | number (≥ 0) | fraction |
 | `xmlTag` | after | string |  |
 
 ### `Comment`
@@ -474,7 +481,7 @@ tool id `` + `address`.
 | `warichuCharsBeforeBreak` | after | integer (≥ 0) |  |
 | `warichuLineSpacing` | after | number | points |
 | `warichuLines` | after | integer (≥ 0) |  |
-| `warichuSize` | after | number (≥ 0) |  |
+| `warichuSize` | after | number (≥ 0) | fraction |
 | `xmlTag` | after | string |  |
 
 ### `Item`
@@ -515,7 +522,7 @@ tool id `` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `color` | json | [`Rgb8`](#rgb8) | optional, The layer's highlight colour. |
+| `color` | json | [`DisplayColor`](#displaycolor) | optional, The layer's highlight colour. |
 | `locked` | boolean |  | optional |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
@@ -673,7 +680,7 @@ tool id `` + `number`.
 | `warichuCharsBeforeBreak` | after | integer (≥ 0) |  |
 | `warichuLineSpacing` | after | number | points |
 | `warichuLines` | after | integer (≥ 0) |  |
-| `warichuSize` | after | number (≥ 0) |  |
+| `warichuSize` | after | number (≥ 0) | fraction |
 | `xmlTag` | after | string |  |
 
 ### `Style`
@@ -730,7 +737,7 @@ tool id `` + `address`.
 | `hScale` | number | fraction |  |  |
 | `vScale` | number | fraction |  |  |
 | `baselineShift` | number | points |  |  |
-| `skew` | number | degrees |  | The false italic angle. |
+| `skew` | number | degrees |  | The false italic angle from the vertical; a positive angle leans the letters to the right. |
 | `fill` | [`StyleFill`](#stylefill) |  |  |  |
 | `fillTint` | number | fraction |  |  |
 | `stroke` | [`StyleStroke`](#stylestroke) |  |  |  |
@@ -758,7 +765,7 @@ tool id `` + `address`.
 | `kenten` | boolean |  |  |  |
 | `warichu` | boolean |  |  |  |
 | `warichuLines` | integer |  |  |  |
-| `warichuSize` | number |  |  | A percentage of the size. |
+| `warichuSize` | number | fraction |  | A fraction of the size. |
 | `warichuLineSpacing` | number | points |  | 0 is automatic. |
 | `warichuAlignment` | one of `auto`, `left`, `center`, `right`, `justify` |  |  |  |
 | `warichuCharsBeforeBreak` | integer |  |  |  |
@@ -952,8 +959,8 @@ Told apart by `kind`:
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
 | `size` | number | points | required |  |
-| `depth` | number |  | required | A percentage (100 is the whole). |
-| `angle` | number | degrees | required |  |
+| `depth` | number | fraction | required | Scales the highlight and shadow offset; 1 is the whole. |
+| `angle` | number | degrees | required | Clockwise from the right. |
 | `globalLight` | boolean |  |  |  |
 | `highlight` | string |  | required | The highlight swatch, by name. |
 | `highlightOpacity` | number | fraction | required |  |
@@ -998,7 +1005,7 @@ A cell kept as data, in the engine's form.
 | `fillTint` | number | fraction | required |  |
 | `insets` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
-| `rotation` | number | degrees | required |  |
+| `rotation` | number | degrees | required | The text's rotation, clockwise. |
 | `strokes` | [[`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke)] |  | required | In the order top, left, bottom, right. |
 | `borderOverrides` | [boolean, boolean, boolean, boolean] |  | required | In the order top, left, bottom, right. |
 | `strokeDefined` | [boolean, boolean, boolean, boolean] |  |  | In the order top, left, bottom, right. |
@@ -1016,13 +1023,13 @@ A cell's formatting.
 | `fillTint` | number | fraction | required |  |
 | `insets` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
-| `rotation` | number | degrees | required |  |
+| `rotation` | number | degrees | required | The text's rotation, clockwise. |
 | `strokes` | [[`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke)] |  | required | In the order top, left, bottom, right. |
 | `borderOverrides` | [boolean, boolean, boolean, boolean] |  | required | In the order top, left, bottom, right. |
 | `strokeDefined` | [boolean, boolean, boolean, boolean] |  |  | In the order top, left, bottom, right. |
 | `strokePriorities` | [integer, integer, integer, integer] |  |  | In the order top, left, bottom, right. |
 | `graphic` | [`Graphic`](#graphic) |  |  |  |
-| `$style` | string |  |  | A cell style no object of the document has, by name. |
+| `styleName` | string |  |  | A cell style no object of the document has, by name. |
 | `story` | [`StoryData`](#storydata) |  | required | The cell's story beyond its text. |
 
 ### `CellSpan`
@@ -1076,7 +1083,7 @@ Character attributes set on the text or in a style; an attribute not set is left
 | `hScale` | number | fraction |  |  |
 | `vScale` | number | fraction |  |  |
 | `baselineShift` | number | points |  |  |
-| `skew` | number | degrees |  | The false italic angle. |
+| `skew` | number | degrees |  | The false italic angle from the vertical; a positive angle leans the letters to the right. |
 | `fill` | [`SwatchName`](#swatchname) |  |  | The swatch the characters are filled with. |
 | `fillTint` | number | fraction |  |  |
 | `stroke` | [`SwatchName`](#swatchname) |  |  | The swatch the characters are outlined with. |
@@ -1104,7 +1111,7 @@ Character attributes set on the text or in a style; an attribute not set is left
 | `kenten` | boolean |  |  |  |
 | `warichu` | boolean |  |  |  |
 | `warichuLines` | integer (≥ 0) |  |  |  |
-| `warichuSize` | number |  |  | A percentage of the size. |
+| `warichuSize` | number | fraction |  | A fraction of the size. |
 | `warichuLineSpacing` | number | points |  | 0 is automatic. |
 | `warichuAlignment` | one of `auto`, `left`, `center`, `right`, `justify` |  |  |  |
 | `warichuCharsBeforeBreak` | integer (≥ 0) |  |  |  |
@@ -1161,16 +1168,16 @@ A condition for conditional text.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `color` | [`Rgb8`](#rgb8) |  | required | Its highlight colour. |
+| `color` | [`DisplayColor`](#displaycolor) |  | required | Its highlight colour. |
 | `visible` | boolean |  | required |  |
 
 ### `Content`
 
 What a frame holds.
 
-Value: object tagged by `type`: `unassigned`, `text`, `graphic`, `group`.
+Value: object tagged by `kind`: `unassigned`, `text`, `graphic`, `group`.
 
-Told apart by `type`:
+Told apart by `kind`:
 
 - `unassigned`: no further members
 - `text`: `story`: integer (≥ 0); `options`: [`TextFrameOptions`](#textframeoptions)
@@ -1215,6 +1222,12 @@ A data merge source with its records.
 | `on` | boolean |  | required |  |
 | `widths` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
 
+### `DisplayColor`
+
+A colour shown on screen and never printed, as `#RRGGBB`.
+
+Value: `#RRGGBB`.
+
 ### `DropShadow`
 
 | Member | Value | Unit | Default | Meaning |
@@ -1222,11 +1235,11 @@ A data merge source with its records.
 | `on` | boolean |  | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `opacity` | number | fraction | required |  |
-| `angle` | number | degrees | required |  |
+| `angle` | number | degrees | required | Clockwise from the right. |
 | `globalLight` | boolean |  |  | Uses the document's light angle instead of `angle`. |
 | `distance` | number | points | required |  |
 | `size` | number | points | required |  |
-| `spread` | number |  | required | A percentage (100 is the whole). |
+| `spread` | number | fraction | required | A fraction of `size`. |
 
 ### `Effects`
 
@@ -1266,7 +1279,7 @@ An item kept as data (an object anchored in a footnote or a cell), in the engine
 | `stroke` | [`Stroke`](#stroke) |  | required |  |
 | `corners` | [`Corners`](#corners) |  | required |  |
 | `opacity` | number | fraction | required |  |
-| `blend` | one of `Normal`, `Darken`, `Multiply`, `ColorBurn`, `Lighten`, `Screen`, `ColorDodge`, `Overlay`, `SoftLight`, `HardLight`, `Difference`, `Exclusion` and 4 more |  | required |  |
+| `blend` | one of `normal`, `darken`, `multiply`, `colorBurn`, `lighten`, `screen`, `colorDodge`, `overlay`, `softLight`, `hardLight`, `difference`, `exclusion` and 4 more |  | required |  |
 | `effects` | [`Effects`](#effects) |  | required |  |
 | `wrap` | [`TextWrap`](#textwrap) |  | required |  |
 | `locked` | boolean |  | required |  |
@@ -1307,7 +1320,7 @@ An item's fill.
 | --- | --- | --- | --- | --- |
 | `swatch` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
-| `gradientAngle` | number | degrees |  | The angle of a gradient swatch; left out to fit the item. |
+| `gradientAngle` | number | degrees |  | The angle of a gradient swatch, clockwise from the right; left out to fit the item. |
 | `gradientVector` | [number, number, number, number] |  |  | A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space. |
 | `overprint` | boolean |  | required |  |
 
@@ -1336,7 +1349,7 @@ A PDF form field.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `kind` | one of `Linear`, `Radial`, `Freeform` |  | required |  |
+| `kind` | one of `linear`, `radial`, `freeform` |  | required |  |
 | `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
 
 ### `GradientFeather`
@@ -1345,7 +1358,7 @@ A PDF form field.
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
 | `radial` | boolean |  | required |  |
-| `angle` | number | degrees | required |  |
+| `angle` | number | degrees | required | Clockwise from the right. |
 | `start` | number | fraction | required |  |
 | `end` | number | fraction | required |  |
 | `vector` | [number, number, number, number] |  |  | `[x0, y0, x1, y1]` in the item's space. |
@@ -1387,9 +1400,9 @@ A ruler guide.
 
 ### `IndexRange`
 
-Value: object tagged by `type`: `currentPage`, `toEndOfStory`, `suppressPageRange`, `nextParagraphs`, `see`, `seeAlso`.
+Value: object tagged by `kind`: `currentPage`, `toEndOfStory`, `suppressPageRange`, `nextParagraphs`, `see`, `seeAlso`.
 
-Told apart by `type`:
+Told apart by `kind`:
 
 - `currentPage`: no further members
 - `toEndOfStory`: no further members
@@ -1431,7 +1444,7 @@ Told apart by the one member it holds:
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `size` | number | points | required |  |
-| `choke` | number |  | required | A percentage (100 is the whole). |
+| `choke` | number | fraction | required | A fraction of `size`. |
 | `center` | boolean |  | required |  |
 
 ### `InnerShadow`
@@ -1441,11 +1454,11 @@ Told apart by the one member it holds:
 | `on` | boolean |  | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `opacity` | number | fraction | required |  |
-| `angle` | number | degrees | required |  |
+| `angle` | number | degrees | required | Clockwise from the right. |
 | `globalLight` | boolean |  |  |  |
 | `distance` | number | points | required |  |
 | `size` | number | points | required |  |
-| `choke` | number |  | required | A percentage (100 is the whole). |
+| `choke` | number | fraction | required | A fraction of `size`. |
 
 ### `ItemExtras`
 
@@ -1622,7 +1635,7 @@ How a liquid page rule moves and resizes the item.
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `size` | number | points | required |  |
-| `spread` | number |  | required | A percentage (100 is the whole). |
+| `spread` | number | fraction | required | A fraction of `size`. |
 
 ### `PageExtras`
 
@@ -1631,7 +1644,7 @@ The page's other members.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `liquid` | one of `scale`, `reCenter`, `guideBased`, `objectBased` |  |  | The liquid page rule; left out when off. |
-| `transition` | object: `kind`, `duration`, `horizontal` |  |  | A page transition for interactive export. |
+| `transition` | object: `kind`, `durationMs`, `horizontal` |  |  | A page transition for interactive export. |
 
 ### `ParaAlign`
 
@@ -1866,7 +1879,7 @@ Paragraph attributes set on the paragraph or in a style; an attribute not set is
 | `p` | [`Point`](#point) |  | required | The anchor point. |
 | `in` | [`Point`](#point) |  |  | The incoming handle; left out where it sits on the anchor. |
 | `out` | [`Point`](#point) |  |  | The outgoing handle; left out where it sits on the anchor. |
-| `kind` | one of `Corner`, `Smooth` |  |  | A smooth anchor; left out for a corner. |
+| `kind` | one of `corner`, `smooth` |  |  | A smooth anchor; left out for a corner. |
 
 ### `PathData`
 
@@ -1881,12 +1894,6 @@ An outline in the item's own space, in points.
 A point, `[x, y]`, in points.
 
 Value: [number, number].
-
-### `Rgb8`
-
-A display colour as red, green and blue, each 0 to 255.
-
-Value: [integer (≥ 0), integer (≥ 0), integer (≥ 0)].
 
 ### `Row`
 
@@ -1918,7 +1925,7 @@ A paragraph rule.
 | `on` | boolean |  | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `opacity` | number | fraction | required |  |
-| `angle` | number | degrees | required |  |
+| `angle` | number | degrees | required | Clockwise from the right. |
 | `distance` | number | points | required |  |
 | `size` | number | points | required |  |
 | `invert` | boolean |  | required |  |
@@ -1954,15 +1961,15 @@ The document setup.
 | `baselineGrid` | object: `start`, `increment`, `relativeTo`, `color`, `viewThreshold` |  | required |  |
 | `grid` | object: `horizontal`, `vertical`, `subdivisions`, `color`, `inBack` |  | required |  |
 | `pasteboard` | [number, number] |  | required | The pasteboard around the spreads. |
-| `marginColor` | [`Rgb8`](#rgb8) |  | required |  |
-| `columnColor` | [`Rgb8`](#rgb8) |  | required |  |
-| `bleedColor` | [`Rgb8`](#rgb8) |  | required |  |
-| `slugColor` | [`Rgb8`](#rgb8) |  | required |  |
+| `marginColor` | [`DisplayColor`](#displaycolor) |  | required |  |
+| `columnColor` | [`DisplayColor`](#displaycolor) |  | required |  |
+| `bleedColor` | [`DisplayColor`](#displaycolor) |  | required |  |
+| `slugColor` | [`DisplayColor`](#displaycolor) |  | required |  |
 | `keyboardIncrement` | number | points | required |  |
 | `lists` | array of object: `name`, `continueAcrossStories` |  |  | Named lists. |
 | `primaryStory` | string |  |  | The story of the primary text frames, by its object id. |
 | `chapterNumber` | integer (≥ 0) |  | required |  |
-| `globalLight` | number | degrees | required | The document's light angle for effects. |
+| `globalLight` | number | degrees | required | The document's light angle for effects, clockwise from the right. |
 | `advancedType` | object: `superscriptSize`, `superscriptPosition`, `subscriptSize`, `subscriptPosition` |  | required |  |
 | `blendSpace` | one of `cmyk`, `rgb` |  | required |  |
 | `overprintBlack` | boolean |  | required |  |
@@ -2099,7 +2106,7 @@ Told apart by `kind`:
 - `none`: no further members
 - `paper`: `color`: [`Color`](#color)
 - `registration`: no further members
-- `color`: `color`: [`Color`](#color); `color_type`: one of `process`, `spot`
+- `color`: `color`: [`Color`](#color); `colorType`: one of `process`, `spot`
 - `tint`: `base`: [`SwatchName`](#swatchname); `tint`: number
 - `gradient`: `gradient`: [`Gradient`](#gradient)
 
@@ -2142,7 +2149,7 @@ A table's options.
 | `altCols` | [`AltFills`](#altfills) |  |  |  |
 | `rowStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
 | `columnStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
-| `$style` | string |  |  | A table style no object of the document has, by name. |
+| `styleName` | string |  |  | A table style no object of the document has, by name. |
 
 ### `TableOptions`
 
@@ -2200,7 +2207,7 @@ What a text variable shows.
 | `before` | string |  |  | Text before. |
 | `after` | string |  |  | Text after. |
 
-Told apart by `type`:
+Told apart by `kind`:
 
 - `custom`: `text`: string
 - `lastPageNumber`: `section`: boolean
@@ -2258,19 +2265,19 @@ a layout read without them takes none (no swatch: the fill below names `[Black]`
         "intent": "print", "pageWidth": 612, "pageHeight": 792, "facingPages": false,
         "primaryTextFrame": false, "bleed": [0, 0, 0, 0], "slug": [0, 0, 0, 0], "horizontalUnits": "picas",
         "verticalUnits": "picas",
-        "baselineGrid": {"color": [140, 205, 230], "increment": 12, "relativeTo": "topOfPage", "start": 36, "viewThreshold": 0.75},
-        "grid": {"color": [200, 200, 200], "horizontal": 72, "inBack": true, "subdivisions": 8, "vertical": 72},
-        "pasteboard": [72, 72], "marginColor": [255, 56, 255], "columnColor": [166, 40, 255],
-        "bleedColor": [255, 72, 103], "slugColor": [100, 188, 221], "keyboardIncrement": 1,
-        "chapterNumber": 1, "globalLight": 120,
-        "advancedType": {"subscriptPosition": 33.3, "subscriptSize": 58.3, "superscriptPosition": 33.3, "superscriptSize": 58.3},
+        "baselineGrid": {"color": "#8CCDE6", "increment": 12, "relativeTo": "topOfPage", "start": 36, "viewThreshold": 0.75},
+        "grid": {"color": "#C8C8C8", "horizontal": 72, "inBack": true, "subdivisions": 8, "vertical": 72},
+        "pasteboard": [72, 72], "marginColor": "#FF38FF", "columnColor": "#A628FF",
+        "bleedColor": "#FF4867", "slugColor": "#64BCDD", "keyboardIncrement": 1,
+        "chapterNumber": 1, "globalLight": -120,
+        "advancedType": {"subscriptPosition": 0.333, "subscriptSize": 0.583, "superscriptPosition": 0.333, "superscriptSize": 0.583},
         "blendSpace": "cmyk", "overprintBlack": true, "trackChanges": false, "glyphFallback": true
       },
       "layers": ["01a248c2-8861-71b8-a242-cd4d20adeb9a"],
       "spreads": ["01a248c2-8862-7709-b187-6a131b3bc55b"],
       "items": [[0, "01a248c2-8878-73c4-972a-c5c9c3dbc54e"]]
     },
-    "01a248c2-8861-71b8-a242-cd4d20adeb9a": { "$type": "Layer", "number": 1, "name": "Layer 1", "color": [43, 155, 255] },
+    "01a248c2-8861-71b8-a242-cd4d20adeb9a": { "$type": "Layer", "number": 1, "name": "Layer 1", "color": "#2B9BFF" },
     "01a248c2-8862-7709-b187-6a131b3bc55b": { "$type": "Spread", "number": 2, "pages": ["01a248c2-8862-7709-b187-6a148ad53858"] },
     "01a248c2-8862-7709-b187-6a148ad53858": {
       "$type": "Page",

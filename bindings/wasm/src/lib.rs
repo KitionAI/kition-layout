@@ -2190,7 +2190,7 @@ mod tests {
         doc.execute("object.fill", json!({ "ids": [id], "swatch": "Spot Red" })).unwrap();
         assert_eq!(doc.inspect().unwrap()["colors"]["Spot Red"]["uses"], 1, "the rectangle's fill");
         let item = inspected["spreads"][0]["items"].as_array().unwrap().iter().find(|item| item["id"] == json!(id)).unwrap().clone();
-        assert_eq!(item["blend"], "Multiply");
+        assert_eq!(item["blend"], "multiply");
         assert_eq!(item["effects"]["dropShadow"]["on"], true);
         assert_eq!(item["effects"]["dropShadow"]["distance"], 4.0);
         assert_eq!(item["effects"]["innerShadow"]["on"], false, "every effect, the ones off too");

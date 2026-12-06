@@ -26,6 +26,7 @@ pub mod otf;
 pub mod page;
 pub mod selection;
 mod slice;
+pub mod stored;
 pub mod story;
 pub mod styles;
 pub mod table;
@@ -113,6 +114,7 @@ pub struct BaselineGrid {
     pub start: f64,
     pub increment: f64,
     pub relative_to: GridRelative,
+    #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
     /// Hidden below this zoom (1.0 = 100%).
     pub view_threshold: f64,
@@ -130,6 +132,7 @@ pub struct DocumentGrid {
     pub horizontal: f64,
     pub vertical: f64,
     pub subdivisions: u32,
+    #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
     pub in_back: bool,
 }
@@ -160,6 +163,7 @@ impl Default for NumberedList {
 #[serde(rename_all = "camelCase")]
 pub struct Condition {
     pub name: String,
+    #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
     pub visible: bool,
 }
@@ -263,6 +267,7 @@ impl XmlSettings {
 #[serde(rename_all = "camelCase")]
 pub struct XmlTag {
     pub name: String,
+    #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
 }
 
@@ -288,9 +293,13 @@ pub struct ColorGroup {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdvancedType {
+    #[serde(with = "crate::stored::ratio")]
     pub superscript_size: f64,
+    #[serde(with = "crate::stored::ratio")]
     pub superscript_position: f64,
+    #[serde(with = "crate::stored::ratio")]
     pub subscript_size: f64,
+    #[serde(with = "crate::stored::ratio")]
     pub subscript_position: f64,
 }
 
@@ -321,9 +330,13 @@ pub struct DocSettings {
     pub grid: DocumentGrid,
     /// Pasteboard extent around spreads (horizontal, vertical).
     pub pasteboard: (f64, f64),
+    #[serde(with = "crate::stored::rgb")]
     pub margin_color: [u8; 3],
+    #[serde(with = "crate::stored::rgb")]
     pub column_color: [u8; 3],
+    #[serde(with = "crate::stored::rgb")]
     pub bleed_color: [u8; 3],
+    #[serde(with = "crate::stored::rgb")]
     pub slug_color: [u8; 3],
     pub keyboard_increment: f64,
     /// Named lists (Type › Bulleted and Numbered Lists › Define Lists).
@@ -334,7 +347,9 @@ pub struct DocSettings {
     pub primary_story: Option<StoryId>,
     /// Chapter number (Numbering & Section Options › Document Chapter Numbering).
     pub chapter_number: u32,
-    /// Object › Effects › Global Light: the angle (degrees) shadows that use it share.
+    /// Object › Effects › Global Light: the angle (degrees, counter-clockwise; stored clockwise)
+    /// shadows that use it share.
+    #[serde(with = "crate::stored::clockwise")]
     pub global_light: f64,
     /// Preferences › Advanced Type: superscript and subscript size and position (percent of the
     /// font size).
@@ -393,6 +408,7 @@ pub struct Layer {
     pub id: LayerId,
     pub name: String,
     /// Selection / frame-edge colour.
+    #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
     #[serde(default = "yes")]
     pub visible: bool,
@@ -541,8 +557,8 @@ pub struct Document {
     /// The generated index (kept for Update Index).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<index::IndexSpec>,
-    /// Creation time (Unix seconds, UTC).
-    #[serde(default)]
+    /// Creation time (Unix seconds, UTC; stored as an ISO 8601 UTC date).
+    #[serde(default, with = "crate::stored::date")]
     pub created: i64,
     pub next_id: u64,
     /// While the document is open, the font scope of the fonts it brought (its `Document Fonts`

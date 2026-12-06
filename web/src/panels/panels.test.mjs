@@ -76,7 +76,7 @@ test('Swatch Options set only what changed; a deleted swatch\'s uses may take an
 })
 
 test('the Effects dialog runs what changed, every effect with all its settings', () => {
-  const item = { opacity: 0.5, blend: 'Multiply', effects: { dropShadow: { on: true, color: '[Black]', opacity: 0.75, angle: 135, distance: 7, size: 5, spread: 0 }, feather: 0, directionalFeather: { on: false, widths: [1, 2, 3, 4] } } }
+  const item = { opacity: 0.5, blend: 'multiply', effects: { dropShadow: { on: true, color: '[Black]', opacity: 0.75, angle: 135, distance: 7, size: 5, spread: 0 }, feather: 0, directionalFeather: { on: false, widths: [1, 2, 3, 4] } } }
   const opened = effectsDraft(item)
   assert.equal(opened.opacity, '50')
   assert.equal(opened.effects.dropShadow.opacity, '75')
@@ -88,7 +88,7 @@ test('the Effects dialog runs what changed, every effect with all its settings',
   changed.effects.feather = { on: 'true', width: '6' }
   changed.effects.directionalFeather.on = 'true'
   assert.deepEqual(effectsSteps([7], opened, changed), [
-    ['object.opacity', { ids: [7], opacity: 0.4, blend: 'Multiply' }],
+    ['object.opacity', { ids: [7], opacity: 0.4, blend: 'multiply' }],
     ['object.dropShadow', { ids: [7], color: '[Black]', opacity: 0.75, angle: 135, globalLight: false, distance: 12, size: 5, spread: 0, on: true }],
     ['object.feather', { ids: [7], width: 6 }],
     ['object.directionalFeather', { ids: [7], on: true, widths: [1, 2, 3, 4] }],

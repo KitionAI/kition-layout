@@ -162,8 +162,8 @@ pub struct Cell {
     pub insets: [f64; 4],
     #[serde(default)]
     pub vj: VerticalJustification,
-    /// Text rotation in degrees (only 0 is composed for now).
-    #[serde(default)]
+    /// Text rotation in degrees, counter-clockwise (stored clockwise; only 0 is composed for now).
+    #[serde(default, with = "crate::stored::clockwise")]
     pub rotation: f64,
     /// Edge strokes: top, left, bottom, right.
     #[serde(default)]

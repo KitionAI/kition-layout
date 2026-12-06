@@ -65,9 +65,12 @@ pub fn specs() -> Vec<CommandSpec> {
             "{horizontalUnits?, verticalUnits?: points|picas|inches|millimeters|…, keyboardIncrement? (pt), baselineGrid?: {start, increment, relativeTo, color, viewThreshold}, grid?: {horizontal, vertical, subdivisions, color, inBack}, pasteboard?: [h, v], marginColor?, columnColor?, bleedColor?, slugColor?: [r, g, b], advancedType?: {superscriptSize, superscriptPosition, subscriptSize, subscriptPosition} (%), overprintBlack?, glyphFallback? (draw characters the font lacks from fallback fonts; off: as the font's missing-glyph box)} → those settings",
             has_doc,
             |s, p| {
-                let cur = serde_json::to_value(&s.doc()?.doc.settings).map_err(|e| bad("file.preferences", e.to_string()))?;
+                let mut cur = serde_json::to_value(&s.doc()?.doc.settings).map_err(|e| bad("file.preferences", e.to_string()))?;
+                units(&mut cur, false);
                 let new = merge("file.preferences", cur, p, Some(DOC_KEYS))?;
-                let settings = serde_json::from_value(new.clone()).map_err(|e| bad("file.preferences", e.to_string()))?;
+                let mut stored = new.clone();
+                units(&mut stored, true);
+                let settings = serde_json::from_value(stored).map_err(|e| bad("file.preferences", e.to_string()))?;
                 if p.as_object().is_some_and(|o| !o.is_empty()) {
                     s.edit(|d, _| {
                         d.settings = settings;
@@ -85,6 +88,40 @@ pub fn specs() -> Vec<CommandSpec> {
             }
         ),
     ]
+}
+
+/// The display colours (`[r, g, b]`) and Advanced Type's percentages the command takes and
+/// answers, from the settings' stored form (`#RRGGBB`, fractions), or back to it (`stored`). A
+/// value of another form is left as it is (and refused when the settings are read).
+fn units(settings: &mut Value, stored: bool) {
+    use kition_layout_doc::stored::{ratio, rgb};
+    let colour = |v: &mut Value| {
+        let next = if stored {
+            v.as_array().and_then(|c| {
+                let byte = |i: usize| c.get(i).and_then(Value::as_u64).and_then(|b| u8::try_from(b).ok());
+                Some(Value::String(rgb::hex([byte(0)?, byte(1)?, byte(2)?])))
+            })
+        } else {
+            v.as_str().and_then(rgb::parse).map(|c| serde_json::json!(c))
+        };
+        if let Some(next) = next {
+            *v = next;
+        }
+    };
+    let Some(map) = settings.as_object_mut() else { return };
+    for key in ["marginColor", "columnColor", "bleedColor", "slugColor"] {
+        map.get_mut(key).into_iter().for_each(colour);
+    }
+    for key in ["baselineGrid", "grid"] {
+        map.get_mut(key).and_then(|grid| grid.get_mut("color")).into_iter().for_each(colour);
+    }
+    if let Some(Value::Object(advanced)) = map.get_mut("advancedType") {
+        for v in advanced.values_mut() {
+            if let Some(n) = v.as_f64() {
+                *v = serde_json::json!(if stored { ratio::fraction(n) } else { ratio::percent(n) });
+            }
+        }
+    }
 }
 
 /// `cur` with the keys of `p` replaced (objects merged one level deep); unknown keys are errors.

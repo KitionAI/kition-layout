@@ -49,7 +49,7 @@ fn every_char_attr() -> Value {
         "underlineWeight": 1, "underlineOffset": 2, "underlineColor": "Brand", "underlineTint": 1, "strikethroughWeight": 0.5,
         "strikethroughOffset": 3, "strikethroughColor": "Brand", "strikethroughTint": 0.5, "glyphForm": "jis04", "ligatures": false,
         "noBreak": true, "tateChuYoko": true, "tateChuYokoXOffset": 1, "tateChuYokoYOffset": -1, "ruby": "kana", "kenten": true,
-        "warichu": true, "warichuLines": 3, "warichuSize": 40, "warichuLineSpacing": 1, "warichuAlignment": "center",
+        "warichu": true, "warichuLines": 3, "warichuSize": 0.4, "warichuLineSpacing": 1, "warichuAlignment": "center",
         "warichuCharsBeforeBreak": 2, "warichuCharsAfterBreak": 2, "digits": "native", "characterDirection": "rightToLeft",
         "allowKashidas": false, "diacriticPosition": "loose", "diacriticXOffset": 10, "diacriticYOffset": -10,
         "positionalForm": "initial", "language": "German: 2006 Reform", "otfFeatures": ["ss01", "onum"], "conditions": ["Draft"],
@@ -104,7 +104,7 @@ fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value
     json!({
         "id": id, "name": "Everything", "layer": layer, "shape": "polygon",
         "path": { "subpaths": [{ "anchors": [
-            { "p": [0, 0] }, { "p": [100, 0], "in": [90, 0], "out": [110, 0], "kind": "Smooth" }, { "p": [100, 100] }, { "p": [0, 100] }
+            { "p": [0, 0] }, { "p": [100, 0], "in": [90, 0], "out": [110, 0], "kind": "smooth" }, { "p": [100, 100] }, { "p": [0, 100] }
         ], "closed": true }] },
         "xf": [1, 0, 0, 1, 50, 600],
         "fill": { "swatch": "Sunset", "tint": 0.8, "gradientAngle": 45, "gradientVector": [0, 0, 100, 100], "overprint": true },
@@ -116,21 +116,21 @@ fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value
         "corners": { "corners": [
             { "shape": "rounded", "size": 6 }, { "shape": "bevel", "size": 4 }, { "shape": "inset", "size": 2 }, { "shape": "fancy", "size": 8 }
         ] },
-        "opacity": 0.9, "blend": "Multiply",
+        "opacity": 0.9, "blend": "multiply",
         "effects": {
-            "dropShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 120, "globalLight": true, "distance": 3, "size": 4, "spread": 10 },
+            "dropShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 120, "globalLight": true, "distance": 3, "size": 4, "spread": 0.1 },
             "feather": 2,
-            "innerShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 2, "size": 3, "choke": 5 },
-            "outerGlow": { "on": true, "color": color("Brand 30"), "opacity": 0.6, "size": 5, "spread": 10 },
+            "innerShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 2, "size": 3, "choke": 0.05 },
+            "outerGlow": { "on": true, "color": color("Brand 30"), "opacity": 0.6, "size": 5, "spread": 0.1 },
             "gradientFeather": { "on": true, "radial": true, "angle": 30, "start": 0.1, "end": 0.9, "vector": [0, 0, 1, 1] },
             "innerGlow": { "on": true, "color": color("Brand"), "opacity": 0.4, "size": 2, "choke": 0, "center": true },
-            "bevel": { "on": true, "size": 3, "depth": 100, "angle": 120, "globalLight": true, "highlight": "Paper", "highlightOpacity": 0.75, "shadow": "Black", "shadowOpacity": 0.75 },
+            "bevel": { "on": true, "size": 3, "depth": 1, "angle": 120, "globalLight": true, "highlight": "Paper", "highlightOpacity": 0.75, "shadow": "Black", "shadowOpacity": 0.75 },
             "satin": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 3, "size": 5, "invert": true },
             "directionalFeather": { "on": true, "widths": [1, 2, 3, 4] }
         },
         "wrap": { "mode": "contour", "offsets": [1, 2, 3, 4], "invert": true, "side": "largestArea" },
         "locked": false, "hidden": false, "nonprinting": true, "objectStyle": "Every object",
-        "content": { "type": "unassigned" },
+        "content": { "kind": "unassigned" },
         "label": "everything", "altText": "A box",
         "liquid": { "resizeWidth": true, "resizeHeight": false, "pinTop": true, "pinBottom": false, "pinLeft": true, "pinRight": false },
         "exportOptions": { "artifact": true, "rasterize": false, "align": "center", "pageBreakBefore": true },
@@ -183,7 +183,7 @@ fn every_stored_value() -> Document {
     v["settings"]["lists"] = json!([{ "name": "Figures", "continueAcrossStories": true }]);
     v["settings"]["primaryStory"] = json!(sid.0);
     v["colorGroups"] = json!([{ "name": "Brand colours", "swatches": ["Brand", "Brand 30"] }]);
-    v["xml"] = json!({ "root": "Root", "tags": [{ "name": "Story", "color": [0, 128, 255] }], "styleMap": [["Story", "[Basic Paragraph]"]], "dtd": "<!ELEMENT Root ANY>" });
+    v["xml"] = json!({ "root": "Root", "tags": [{ "name": "Story", "color": "#0080FF" }], "styleMap": [["Story", "[Basic Paragraph]"]], "dtd": "<!ELEMENT Root ANY>" });
     v["articles"] = json!([{ "name": "Main", "items": [oval], "export": true }]);
     v["strokeStyles"] = json!([{ "name": "Dashes", "kind": { "kind": "dashed", "pattern": [4, 2] } }]);
     v["inks"] = json!({ "allToProcess": false, "toProcess": ["Spot Red"], "aliases": [["Spot Blue", "Process Cyan"]] });
@@ -204,7 +204,7 @@ fn every_stored_value() -> Document {
         "story": sid.0, "title": "Index", "sectionHeadings": true, "runIn": false, "followingTopic": " ", "betweenPages": ", ",
         "pageRange": "-", "betweenEntries": "; ", "beforeCrossRef": ". "
     });
-    v["created"] = json!(1_764_979_200);
+    v["created"] = json!("2025-12-06T00:00:00Z");
     v["footnoteOptions"]["rule"]["color"] = json!("Brand");
 
     // Styles: every family with every attribute.
@@ -244,22 +244,22 @@ fn every_stored_value() -> Document {
 
     // Swatches: a gradient, a spot colour and a grey.
     let swatches = v["swatches"].as_array_mut().unwrap();
-    swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "Linear", "stops": [
+    swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "linear", "stops": [
         { "offset": 0, "color": { "model": "rgb", "r": 1, "g": 0.5, "b": 0 }, "opacity": 1, "midpoint": 0.5 },
         { "offset": 1, "color": { "model": "cmyk", "c": 0, "m": 1, "y": 0, "k": 0 }, "opacity": 0.5, "midpoint": 0.4 }
     ] } }, "locked": false, "named": true }));
-    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "model": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "color_type": "spot" }, "locked": false, "named": true, "hidden": true }));
-    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "model": "gray", "k": 0.5 }, "color_type": "process" }, "locked": true, "named": true }));
+    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "model": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
+    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "model": "gray", "k": 0.5 }, "colorType": "process" }, "locked": true, "named": true }));
 
     // Text variables of every kind.
     let variables = v["textVariables"].as_array_mut().unwrap();
     for (name, kind) in [
-        ("Last page", json!({ "type": "lastPageNumber", "section": true })),
-        ("File", json!({ "type": "fileName", "extension": true })),
-        ("Made", json!({ "type": "creationDate", "format": "d MMMM yyyy" })),
-        ("Changed", json!({ "type": "modificationDate", "format": "yyyy-MM-dd" })),
-        ("Printed", json!({ "type": "outputDate", "format": "yyyy" })),
-        ("Header", json!({ "type": "runningHeader", "style": "Every", "use": "lastOnPage", "character": false })),
+        ("Last page", json!({ "kind": "lastPageNumber", "section": true })),
+        ("File", json!({ "kind": "fileName", "extension": true })),
+        ("Made", json!({ "kind": "creationDate", "format": "d MMMM yyyy" })),
+        ("Changed", json!({ "kind": "modificationDate", "format": "yyyy-MM-dd" })),
+        ("Printed", json!({ "kind": "outputDate", "format": "yyyy" })),
+        ("Header", json!({ "kind": "runningHeader", "style": "Every", "use": "lastOnPage", "character": false })),
     ] {
         let mut entry = kind;
         entry["name"] = json!(name);
@@ -271,7 +271,7 @@ fn every_stored_value() -> Document {
     // A page, a layer, a section.
     let page = &mut v["spreads"][0]["pages"][0];
     page["liquid"] = json!("scale");
-    page["transition"] = json!({ "kind": "wipe", "duration": 1.5, "horizontal": true });
+    page["transition"] = json!({ "kind": "wipe", "durationMs": 1500, "horizontal": true });
     page["guides"] = json!([{ "orientation": "vertical", "position": 100, "spread": false, "locked": true, "layer": layer.0, "liquid": true }]);
     page["columns"] = json!({ "count": 2, "gutter": 12, "positions": [0, 200, 212, 400] });
     v["layers"][0]["showGuides"] = json!(false);
@@ -291,10 +291,10 @@ fn every_stored_value() -> Document {
     plain["name"] = json!("Unstyled");
     items.push(plain);
     for item in items.iter_mut() {
-        if item["content"]["type"] == "text" {
+        if item["content"]["kind"] == "text" {
             item["content"]["options"] = every_frame_option();
         }
-        if item["content"]["type"] == "graphic" {
+        if item["content"]["kind"] == "graphic" {
             item["content"]["autoFit"] = json!("fillProportionally");
             item["content"]["fitAlign"] = json!(0);
             item["content"]["crop"] = json!([1, 2, 3, 4]);
@@ -315,7 +315,7 @@ fn every_stored_value() -> Document {
     story["editorial"][last]["author"] = json!("Editor");
     story["editorial"][last]["text"] = json!("Check the figure.");
     story["indexRefs"][0]["sort"] = json!(["typography", "kerning"]);
-    story["indexRefs"][0]["range"] = json!({ "type": "see", "value": "Kerning" });
+    story["indexRefs"][0]["range"] = json!({ "kind": "see", "value": "Kerning" });
     let table = &mut story["tables"]["77"];
     table["style"] = json!("Every table");
     table["options"] = json!({
@@ -385,6 +385,75 @@ fn sides_and_anchor_positions_are_stored_without_null_in_camel_case() {
     let custom = objects.iter().find(|o| o["$type"] == "Inline" && o["data"]["position"]["kind"] == "custom").unwrap();
     assert_eq!(custom["data"]["position"]["xRelative"], json!("pageMargin"), "{custom}");
     assert_eq!(custom["data"]["position"]["keepWithinColumn"], json!(true), "{custom}");
+}
+
+/// Every member name and every tag of what the kit stores, with the key path it sits at.
+fn members<'a>(v: &'a Value, path: &str, out: &mut Vec<(String, &'a str, &'a Value)>) {
+    match v {
+        Value::Object(map) => {
+            for (key, item) in map {
+                out.push((path.to_owned(), key.as_str(), item));
+                members(item, &format!("{path}.{key}"), out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| members(item, &format!("{path}[]"), out)),
+        _ => {}
+    }
+}
+
+/// What a layout stores follows the value rules (`KitModel` M28, M29): member names are lower camel
+/// case, a value of several shapes is told apart by `kind` (never `type`), a word is lower camel
+/// case, no `null` is written; a display colour is `#RRGGBB`, the document's date ISO 8601 UTC, a
+/// ratio a fraction, an angle clockwise and a duration whole milliseconds.
+#[test]
+fn stored_values_take_the_forms_of_the_value_rules() {
+    let doc = every_stored_value();
+    let (replica, _, _) = replica_of(&doc);
+    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    let objects = content["objects"].as_object().unwrap();
+    let camel = |word: &str| word.chars().next().is_some_and(|c| c.is_ascii_lowercase()) && word.chars().all(|c| c.is_ascii_alphanumeric());
+    let mut found = Vec::new();
+    for object in objects.values() {
+        members(object, object["$type"].as_str().unwrap(), &mut found);
+    }
+    for (path, key, value) in &found {
+        // Keys of maps of data: style names (export tags), cells by their address (object ids), the
+        // engine's numbers.
+        let data = path.ends_with(".exportTags") || key.contains('-') || key.parse::<u64>().is_ok();
+        assert!(data || *key == "$type" || camel(key), "{path}.{key}: a member name in lower camel case");
+        assert!(!value.is_null(), "{path}.{key}: null is never written");
+        if *key == "type" {
+            assert!(!value.is_string(), "{path}.type = {value}: a value of several shapes is told apart by `kind`");
+        }
+        if ["kind", "blend", "model"].contains(key)
+            && let Some(word) = value.as_str()
+        {
+            assert!(camel(word), "{path}.{key} = {word}: a word in lower camel case");
+        }
+    }
+    let of = |ty: &'static str| objects.values().filter(move |o| o["$type"] == ty);
+    let item = of("Item").find(|o| o["name"] == "Everything").unwrap();
+    assert_eq!(item["blend"], json!("multiply"));
+    assert_eq!(item["effects"]["dropShadow"]["spread"], json!(0.1), "10% as a fraction");
+    assert_eq!(item["effects"]["dropShadow"]["angle"], json!(120.0), "clockwise, as written");
+    assert_eq!(item["effects"]["bevel"]["depth"], json!(1.0));
+    assert_eq!(item["path"]["subpaths"][0]["anchors"][1]["kind"], json!("smooth"));
+    let layout = of("Layout").next().unwrap();
+    assert_eq!(layout["settings"]["created"], json!("2025-12-06T00:00:00Z"));
+    assert!(layout["settings"].get("modified").is_none());
+    assert_eq!(layout["settings"]["xml"]["tags"][0]["color"], json!("#0080FF"));
+    assert_eq!(layout["setup"]["marginColor"], json!("#FF38FF"));
+    assert_eq!(layout["setup"]["advancedType"]["superscriptSize"], json!(0.583));
+    assert_eq!(layout["setup"]["globalLight"], json!(-120.0), "the default light, 120° counter-clockwise, stored clockwise");
+    assert!(of("Layer").all(|layer| layer["color"].as_str().is_some_and(|c| c.len() == 7 && c.starts_with('#'))));
+    let page = of("Page").find(|p| p["props"]["transition"].is_object()).unwrap();
+    assert_eq!(page["props"]["transition"]["durationMs"], json!(1500));
+    let spot = of("Swatch").find(|w| w["name"] == "Spot Red").unwrap();
+    assert_eq!(spot["value"]["colorType"], json!("spot"));
+    let variable = of("TextVariable").find(|v| v["name"] == "Last page").unwrap();
+    assert_eq!(variable["value"]["kind"], json!("lastPageNumber"));
+    assert_eq!(doc.settings.global_light, 120.0, "the engine's own angle stays counter-clockwise");
+    assert_eq!(doc.created, 1_764_979_200);
 }
 
 fn repo() -> PathBuf {

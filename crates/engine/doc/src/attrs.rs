@@ -766,7 +766,8 @@ attr_set! {
         warichu: bool = false,
         /// How many warichu lines (the minimum is 2).
         warichu_lines: u32 = 2,
-        /// Warichu size as a percentage of the parent size.
+        /// Warichu size as a percentage of the parent size (stored as a fraction).
+        #[serde(with = "crate::stored::ratio")]
         warichu_size: f64 = 50.0,
         /// Extra points between warichu baselines. 0 is automatic (one small em).
         warichu_line_spacing: f64 = 0.0,

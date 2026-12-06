@@ -14,7 +14,8 @@ const COLORS: [[u8; 3]; 6] = [[79, 153, 255], [255, 79, 79], [79, 255, 79], [255
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(query "condition.list", "Conditions", [], None, "{} → [{name, color, visible}]", has_doc, |s, _| {
-            Ok(serde_json::to_value(&s.doc()?.doc.conditions).unwrap_or_default())
+            // Each colour as `[r, g, b]`, as `condition.add` takes it (the file stores `#RRGGBB`).
+            Ok(Value::Array(s.doc()?.doc.conditions.iter().map(|c| serde_json::json!({"name": c.name, "color": c.color, "visible": c.visible})).collect()))
         }),
         cmd!(
             "condition.new",

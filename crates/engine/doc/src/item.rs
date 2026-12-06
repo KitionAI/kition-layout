@@ -15,8 +15,9 @@ use crate::ids::{AssetId, ItemId, LayerId, StoryId};
 pub struct Fill {
     pub swatch: String,
     pub tint: f32,
-    /// Gradient angle (degrees) and length override for gradient swatches (`None` = fit to bounds).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Gradient angle (degrees, counter-clockwise; stored clockwise) and length override for
+    /// gradient swatches (`None` = fit to bounds).
+    #[serde(skip_serializing_if = "Option::is_none", with = "crate::stored::clockwise")]
     pub gradient_angle: Option<f64>,
     /// Gradient Swatch tool vector in the item's own space: start and end of a linear gradient,
     /// centre and radius point of a radial one (`None` = fit to bounds at `gradient_angle`).
@@ -657,7 +658,7 @@ pub struct TextFrame {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "type")]
+#[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Content {
     #[default]
     Unassigned,
@@ -687,12 +688,16 @@ pub struct DropShadow {
     pub on: bool,
     pub color: String,
     pub opacity: f32,
+    /// The light's angle (degrees, counter-clockwise; stored clockwise).
+    #[serde(with = "crate::stored::clockwise")]
     pub angle: f64,
     /// Use Global Light (the document angle instead of `angle`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub global_light: bool,
     pub distance: f64,
     pub size: f64,
+    /// Percentage (0–100) of `size` that grows the silhouette (stored as a fraction).
+    #[serde(with = "crate::stored::ratio")]
     pub spread: f64,
 }
 
@@ -718,13 +723,17 @@ pub struct InnerShadow {
     pub on: bool,
     pub color: String,
     pub opacity: f32,
+    /// The light's angle (degrees, counter-clockwise; stored clockwise).
+    #[serde(with = "crate::stored::clockwise")]
     pub angle: f64,
     /// Use Global Light (the document angle instead of `angle`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub global_light: bool,
     pub distance: f64,
     pub size: f64,
-    /// Percentage (0–100) of `size` that hardens the edge instead of blurring it.
+    /// Percentage (0–100) of `size` that hardens the edge instead of blurring it (stored as a
+    /// fraction).
+    #[serde(with = "crate::stored::ratio")]
     pub choke: f64,
 }
 
@@ -751,7 +760,9 @@ pub struct OuterGlow {
     pub color: String,
     pub opacity: f32,
     pub size: f64,
-    /// Percentage (0–100) of `size` that grows the silhouette instead of blurring it.
+    /// Percentage (0–100) of `size` that grows the silhouette instead of blurring it (stored as a
+    /// fraction).
+    #[serde(with = "crate::stored::ratio")]
     pub spread: f64,
 }
 
@@ -806,7 +817,8 @@ pub struct InnerGlow {
     pub color: String,
     pub opacity: f32,
     pub size: f64,
-    /// Percentage (0–100) of `size` that hardens the glow.
+    /// Percentage (0–100) of `size` that hardens the glow (stored as a fraction).
+    #[serde(with = "crate::stored::ratio")]
     pub choke: f64,
     /// Glow from the centre instead of the edges.
     pub center: bool,
@@ -824,8 +836,11 @@ impl Default for InnerGlow {
 pub struct Bevel {
     pub on: bool,
     pub size: f64,
-    /// Depth in percent (scales the highlight and shadow offset).
+    /// Depth in percent (scales the highlight and shadow offset; stored as a fraction).
+    #[serde(with = "crate::stored::ratio")]
     pub depth: f64,
+    /// The light's angle (degrees, counter-clockwise; stored clockwise).
+    #[serde(with = "crate::stored::clockwise")]
     pub angle: f64,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub global_light: bool,
@@ -858,6 +873,8 @@ pub struct Satin {
     pub on: bool,
     pub color: String,
     pub opacity: f32,
+    /// Degrees, counter-clockwise (stored clockwise).
+    #[serde(with = "crate::stored::clockwise")]
     pub angle: f64,
     pub distance: f64,
     pub size: f64,
@@ -876,7 +893,8 @@ impl Default for Satin {
 pub struct GradientFeather {
     pub on: bool,
     pub radial: bool,
-    /// Degrees (linear), when no vector was dragged.
+    /// Degrees, counter-clockwise (linear; stored clockwise), when no vector was dragged.
+    #[serde(with = "crate::stored::clockwise")]
     pub angle: f64,
     pub start: f32,
     pub end: f32,

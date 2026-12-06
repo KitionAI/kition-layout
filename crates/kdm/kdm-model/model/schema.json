@@ -25,12 +25,7 @@
           "kind": "map",
           "description": "The document's other settings, one entry each.",
           "entries": {
-            "created": { "kind": "integer", "description": "When the document was made, in seconds since 1970 (UTC).", "optional": true },
-            "modified": {
-              "kind": "integer",
-              "description": "A time earlier versions of the kit wrote; read and kept, no longer written.",
-              "optional": true
-            },
+            "created": { "kind": "string", "description": "When the document was made: an ISO 8601 UTC date and time (`2026-12-06T10:00:00Z`).", "optional": true },
             "styleDefaults": {
               "members": {
                 "defaultParagraph": { "kind": "string" },
@@ -108,7 +103,7 @@
             "xml": {
               "members": {
                 "root": { "kind": "string" },
-                "tags": { "items": { "members": { "name": { "kind": "string" }, "color": { "type": "Rgb8" } } } },
+                "tags": { "items": { "members": { "name": { "kind": "string" }, "color": { "type": "DisplayColor" } } } },
                 "styleMap": { "items": { "tuple": [ { "kind": "string", "description": "Tag." }, { "kind": "string", "description": "Style." } ] } },
                 "dtd": { "kind": "string", "optional": true }
               },
@@ -274,7 +269,7 @@
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "color": { "kind": "json", "optional": true, "type": "Rgb8", "description": "The layer's highlight colour." },
+        "color": { "kind": "json", "optional": true, "type": "DisplayColor", "description": "The layer's highlight colour." },
         "visible": { "kind": "boolean", "optional": true },
         "locked": { "kind": "boolean", "optional": true },
         "printable": { "kind": "boolean", "optional": true },
@@ -371,7 +366,7 @@
             "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
-            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle from the vertical; a positive angle leans the letters to the right." },
             "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
@@ -402,7 +397,7 @@
             "kenten": { "expand": "after", "kind": "boolean" },
             "warichu": { "expand": "after", "kind": "boolean" },
             "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
-            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "unit": "ratio", "description": "A fraction of the size.", "minimum": 0 },
             "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
             "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
             "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
@@ -484,7 +479,7 @@
             "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
-            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle from the vertical; a positive angle leans the letters to the right." },
             "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
@@ -515,7 +510,7 @@
             "kenten": { "expand": "after", "kind": "boolean" },
             "warichu": { "expand": "after", "kind": "boolean" },
             "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
-            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "unit": "ratio", "description": "A fraction of the size.", "minimum": 0 },
             "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
             "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
             "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
@@ -631,7 +626,7 @@
             "hScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "vScale": { "expand": "after", "kind": "number", "unit": "ratio" },
             "baselineShift": { "expand": "after", "kind": "number", "unit": "pt" },
-            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle." },
+            "skew": { "expand": "after", "kind": "number", "unit": "deg", "description": "The false italic angle from the vertical; a positive angle leans the letters to the right." },
             "fill": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are filled with." },
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
@@ -662,7 +657,7 @@
             "kenten": { "expand": "after", "kind": "boolean" },
             "warichu": { "expand": "after", "kind": "boolean" },
             "warichuLines": { "expand": "after", "kind": "integer", "minimum": 0 },
-            "warichuSize": { "expand": "after", "kind": "number", "description": "A percentage of the size.", "minimum": 0 },
+            "warichuSize": { "expand": "after", "kind": "number", "unit": "ratio", "description": "A fraction of the size.", "minimum": 0 },
             "warichuLineSpacing": { "expand": "after", "kind": "number", "unit": "pt", "description": "0 is automatic." },
             "warichuAlignment": { "expand": "after", "values": [ "auto", "left", "center", "right", "justify" ] },
             "warichuCharsBeforeBreak": { "expand": "after", "kind": "integer", "minimum": 0 },
@@ -762,7 +757,7 @@
             "hScale": { "kind": "number", "unit": "ratio", "optional": true },
             "vScale": { "kind": "number", "unit": "ratio", "optional": true },
             "baselineShift": { "kind": "number", "unit": "pt", "optional": true },
-            "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle.", "optional": true },
+            "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle from the vertical; a positive angle leans the letters to the right.", "optional": true },
             "fill": { "type": "StyleFill", "optional": true },
             "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
             "stroke": { "type": "StyleStroke", "optional": true },
@@ -793,7 +788,7 @@
             "kenten": { "kind": "boolean", "optional": true },
             "warichu": { "kind": "boolean", "optional": true },
             "warichuLines": { "kind": "integer", "optional": true },
-            "warichuSize": { "kind": "number", "description": "A percentage of the size.", "optional": true },
+            "warichuSize": { "kind": "number", "unit": "ratio", "description": "A fraction of the size.", "optional": true },
             "warichuLineSpacing": { "kind": "number", "unit": "pt", "description": "0 is automatic.", "optional": true },
             "warichuAlignment": { "values": [ "auto", "left", "center", "right", "justify" ], "optional": true },
             "warichuCharsBeforeBreak": { "kind": "integer", "optional": true },
@@ -1065,8 +1060,8 @@
       "members": {
         "on": { "kind": "boolean" },
         "size": { "kind": "number", "unit": "pt" },
-        "depth": { "kind": "number", "description": "A percentage (100 is the whole)." },
-        "angle": { "kind": "number", "unit": "deg" },
+        "depth": { "kind": "number", "unit": "ratio", "description": "Scales the highlight and shadow offset; 1 is the whole." },
+        "angle": { "kind": "number", "unit": "deg", "description": "Clockwise from the right." },
         "globalLight": { "kind": "boolean", "optional": true },
         "highlight": { "kind": "string", "description": "The highlight swatch, by name." },
         "highlightOpacity": { "kind": "number", "unit": "ratio" },
@@ -1111,7 +1106,7 @@
           "description": "In the order top, left, bottom, right."
         },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
-        "rotation": { "kind": "number", "unit": "deg" },
+        "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
         "strokes": {
           "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
           "description": "In the order top, left, bottom, right."
@@ -1164,7 +1159,7 @@
           "description": "In the order top, left, bottom, right."
         },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
-        "rotation": { "kind": "number", "unit": "deg" },
+        "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
         "strokes": {
           "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
           "description": "In the order top, left, bottom, right."
@@ -1199,7 +1194,7 @@
           "optional": true
         },
         "graphic": { "type": "Graphic", "optional": true },
-        "$style": { "kind": "string", "description": "A cell style no object of the document has, by name.", "optional": true },
+        "styleName": { "kind": "string", "description": "A cell style no object of the document has, by name.", "optional": true },
         "story": { "type": "StoryData", "description": "The cell's story beyond its text." }
       },
       "description": "A cell's formatting."
@@ -1243,7 +1238,7 @@
         "hScale": { "kind": "number", "unit": "ratio", "optional": true },
         "vScale": { "kind": "number", "unit": "ratio", "optional": true },
         "baselineShift": { "kind": "number", "unit": "pt", "optional": true },
-        "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle.", "optional": true },
+        "skew": { "kind": "number", "unit": "deg", "description": "The false italic angle from the vertical; a positive angle leans the letters to the right.", "optional": true },
         "fill": { "type": "SwatchName", "description": "The swatch the characters are filled with.", "optional": true },
         "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
         "stroke": { "type": "SwatchName", "description": "The swatch the characters are outlined with.", "optional": true },
@@ -1274,7 +1269,7 @@
         "kenten": { "kind": "boolean", "optional": true },
         "warichu": { "kind": "boolean", "optional": true },
         "warichuLines": { "kind": "integer", "minimum": 0, "optional": true },
-        "warichuSize": { "kind": "number", "description": "A percentage of the size.", "optional": true },
+        "warichuSize": { "kind": "number", "unit": "ratio", "description": "A fraction of the size.", "optional": true },
         "warichuLineSpacing": { "kind": "number", "unit": "pt", "description": "0 is automatic.", "optional": true },
         "warichuAlignment": { "values": [ "auto", "left", "center", "right", "justify" ], "optional": true },
         "warichuCharsBeforeBreak": { "kind": "integer", "minimum": 0, "optional": true },
@@ -1345,11 +1340,11 @@
       }
     },
     "ConditionValue": {
-      "members": { "color": { "type": "Rgb8", "description": "Its highlight colour." }, "visible": { "kind": "boolean" } },
+      "members": { "color": { "type": "DisplayColor", "description": "Its highlight colour." }, "visible": { "kind": "boolean" } },
       "description": "A condition for conditional text."
     },
     "Content": {
-      "tag": "type",
+      "tag": "kind",
       "variants": {
         "unassigned": {},
         "text": {
@@ -1433,16 +1428,17 @@
         }
       }
     },
+    "DisplayColor": { "format": "rgb", "description": "A colour shown on screen and never printed, as `#RRGGBB`." },
     "DropShadow": {
       "members": {
         "on": { "kind": "boolean" },
         "color": { "type": "SwatchName" },
         "opacity": { "kind": "number", "unit": "ratio" },
-        "angle": { "kind": "number", "unit": "deg" },
+        "angle": { "kind": "number", "unit": "deg", "description": "Clockwise from the right." },
         "globalLight": { "kind": "boolean", "description": "Uses the document's light angle instead of `angle`.", "optional": true },
         "distance": { "kind": "number", "unit": "pt" },
         "size": { "kind": "number", "unit": "pt" },
-        "spread": { "kind": "number", "description": "A percentage (100 is the whole)." }
+        "spread": { "kind": "number", "unit": "ratio", "description": "A fraction of `size`." }
       }
     },
     "Effects": {
@@ -1477,22 +1473,22 @@
         "opacity": { "kind": "number", "unit": "ratio" },
         "blend": {
           "values": [
-            "Normal",
-            "Darken",
-            "Multiply",
-            "ColorBurn",
-            "Lighten",
-            "Screen",
-            "ColorDodge",
-            "Overlay",
-            "SoftLight",
-            "HardLight",
-            "Difference",
-            "Exclusion",
-            "Hue",
-            "Saturation",
-            "Color",
-            "Luminosity"
+            "normal",
+            "darken",
+            "multiply",
+            "colorBurn",
+            "lighten",
+            "screen",
+            "colorDodge",
+            "overlay",
+            "softLight",
+            "hardLight",
+            "difference",
+            "exclusion",
+            "hue",
+            "saturation",
+            "color",
+            "luminosity"
           ]
         },
         "effects": { "type": "Effects" },
@@ -1535,7 +1531,7 @@
         "gradientAngle": {
           "kind": "number",
           "unit": "deg",
-          "description": "The angle of a gradient swatch; left out to fit the item.",
+          "description": "The angle of a gradient swatch, clockwise from the right; left out to fit the item.",
           "optional": true
         },
         "gradientVector": {
@@ -1565,12 +1561,12 @@
       },
       "description": "A PDF form field."
     },
-    "Gradient": { "members": { "kind": { "values": [ "Linear", "Radial", "Freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
+    "Gradient": { "members": { "kind": { "values": [ "linear", "radial", "freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
     "GradientFeather": {
       "members": {
         "on": { "kind": "boolean" },
         "radial": { "kind": "boolean" },
-        "angle": { "kind": "number", "unit": "deg" },
+        "angle": { "kind": "number", "unit": "deg", "description": "Clockwise from the right." },
         "start": { "kind": "number", "unit": "ratio" },
         "end": { "kind": "number", "unit": "ratio" },
         "vector": {
@@ -1627,7 +1623,7 @@
       "description": "A ruler guide."
     },
     "IndexRange": {
-      "tag": "type",
+      "tag": "kind",
       "variants": {
         "currentPage": {},
         "toEndOfStory": {},
@@ -1673,7 +1669,7 @@
         "color": { "type": "SwatchName" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "size": { "kind": "number", "unit": "pt" },
-        "choke": { "kind": "number", "description": "A percentage (100 is the whole)." },
+        "choke": { "kind": "number", "unit": "ratio", "description": "A fraction of `size`." },
         "center": { "kind": "boolean" }
       }
     },
@@ -1682,11 +1678,11 @@
         "on": { "kind": "boolean" },
         "color": { "type": "SwatchName" },
         "opacity": { "kind": "number", "unit": "ratio" },
-        "angle": { "kind": "number", "unit": "deg" },
+        "angle": { "kind": "number", "unit": "deg", "description": "Clockwise from the right." },
         "globalLight": { "kind": "boolean", "optional": true },
         "distance": { "kind": "number", "unit": "pt" },
         "size": { "kind": "number", "unit": "pt" },
-        "choke": { "kind": "number", "description": "A percentage (100 is the whole)." }
+        "choke": { "kind": "number", "unit": "ratio", "description": "A fraction of `size`." }
       }
     },
     "ItemExtras": {
@@ -1851,7 +1847,7 @@
         "color": { "type": "SwatchName" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "size": { "kind": "number", "unit": "pt" },
-        "spread": { "kind": "number", "description": "A percentage (100 is the whole)." }
+        "spread": { "kind": "number", "unit": "ratio", "description": "A fraction of `size`." }
       }
     },
     "PageExtras": {
@@ -1864,7 +1860,7 @@
         "transition": {
           "members": {
             "kind": { "values": [ "blinds", "box", "comb", "cover", "dissolve", "fade", "push", "split", "uncover", "wipe", "zoomIn", "zoomOut" ] },
-            "duration": { "kind": "number", "description": "In seconds." },
+            "durationMs": { "kind": "integer", "unit": "ms", "minimum": 0 },
             "horizontal": { "kind": "boolean" }
           },
           "description": "A page transition for interactive export.",
@@ -2254,7 +2250,7 @@
         "p": { "type": "Point", "description": "The anchor point." },
         "in": { "type": "Point", "description": "The incoming handle; left out where it sits on the anchor.", "optional": true },
         "out": { "type": "Point", "description": "The outgoing handle; left out where it sits on the anchor.", "optional": true },
-        "kind": { "values": [ "Corner", "Smooth" ], "description": "A smooth anchor; left out for a corner.", "optional": true }
+        "kind": { "values": [ "corner", "smooth" ], "description": "A smooth anchor; left out for a corner.", "optional": true }
       }
     },
     "PathData": {
@@ -2269,14 +2265,6 @@
     "Point": {
       "tuple": [ { "kind": "number", "unit": "pt", "description": "x" }, { "kind": "number", "unit": "pt", "description": "y" } ],
       "description": "A point, `[x, y]`, in points."
-    },
-    "Rgb8": {
-      "tuple": [
-        { "kind": "integer", "minimum": 0, "description": "Red, 0 to 255." },
-        { "kind": "integer", "minimum": 0, "description": "Green, 0 to 255." },
-        { "kind": "integer", "minimum": 0, "description": "Blue, 0 to 255." }
-      ],
-      "description": "A display colour as red, green and blue, each 0 to 255."
     },
     "Row": {
       "members": {
@@ -2303,7 +2291,7 @@
         "on": { "kind": "boolean" },
         "color": { "type": "SwatchName" },
         "opacity": { "kind": "number", "unit": "ratio" },
-        "angle": { "kind": "number", "unit": "deg" },
+        "angle": { "kind": "number", "unit": "deg", "description": "Clockwise from the right." },
         "distance": { "kind": "number", "unit": "pt" },
         "size": { "kind": "number", "unit": "pt" },
         "invert": { "kind": "boolean" }
@@ -2369,7 +2357,7 @@
             "start": { "kind": "number", "unit": "pt" },
             "increment": { "kind": "number", "unit": "pt" },
             "relativeTo": { "values": [ "topOfPage", "topMargin" ] },
-            "color": { "type": "Rgb8" },
+            "color": { "type": "DisplayColor" },
             "viewThreshold": { "kind": "number", "unit": "ratio", "description": "The zoom below which the grid is hidden." }
           }
         },
@@ -2378,7 +2366,7 @@
             "horizontal": { "kind": "number", "unit": "pt" },
             "vertical": { "kind": "number", "unit": "pt" },
             "subdivisions": { "kind": "integer", "minimum": 0 },
-            "color": { "type": "Rgb8" },
+            "color": { "type": "DisplayColor" },
             "inBack": { "kind": "boolean" }
           }
         },
@@ -2389,10 +2377,10 @@
           ],
           "description": "The pasteboard around the spreads."
         },
-        "marginColor": { "type": "Rgb8" },
-        "columnColor": { "type": "Rgb8" },
-        "bleedColor": { "type": "Rgb8" },
-        "slugColor": { "type": "Rgb8" },
+        "marginColor": { "type": "DisplayColor" },
+        "columnColor": { "type": "DisplayColor" },
+        "bleedColor": { "type": "DisplayColor" },
+        "slugColor": { "type": "DisplayColor" },
         "keyboardIncrement": { "kind": "number", "unit": "pt" },
         "lists": {
           "items": { "members": { "name": { "kind": "string" }, "continueAcrossStories": { "kind": "boolean" } } },
@@ -2401,13 +2389,13 @@
         },
         "primaryStory": { "kind": "string", "description": "The story of the primary text frames, by its object id.", "optional": true },
         "chapterNumber": { "kind": "integer", "minimum": 0 },
-        "globalLight": { "kind": "number", "unit": "deg", "description": "The document's light angle for effects." },
+        "globalLight": { "kind": "number", "unit": "deg", "description": "The document's light angle for effects, clockwise from the right." },
         "advancedType": {
           "members": {
-            "superscriptSize": { "kind": "number", "description": "A percentage (100 is the whole)." },
-            "superscriptPosition": { "kind": "number", "description": "A percentage (100 is the whole)." },
-            "subscriptSize": { "kind": "number", "description": "A percentage (100 is the whole)." },
-            "subscriptPosition": { "kind": "number", "description": "A percentage (100 is the whole)." }
+            "superscriptSize": { "kind": "number", "unit": "ratio", "description": "A fraction of the font size." },
+            "superscriptPosition": { "kind": "number", "unit": "ratio", "description": "A fraction of the font size." },
+            "subscriptSize": { "kind": "number", "unit": "ratio", "description": "A fraction of the font size." },
+            "subscriptPosition": { "kind": "number", "unit": "ratio", "description": "A fraction of the font size." }
           }
         },
         "blendSpace": { "values": [ "cmyk", "rgb" ] },
@@ -2607,7 +2595,7 @@
             "gradientAngle": {
               "kind": "number",
               "unit": "deg",
-              "description": "The angle of a gradient swatch; left out to fit the item.",
+              "description": "The angle of a gradient swatch, clockwise from the right; left out to fit the item.",
               "optional": true
             },
             "gradientVector": {
@@ -2719,10 +2707,7 @@
         "color": {
           "members": {
             "color": { "type": "Color" },
-            "color_type": {
-              "values": [ "process", "spot" ],
-              "description": "Process or spot (the one member named in snake case: case inputs hold it so)."
-            }
+            "colorType": { "values": [ "process", "spot" ], "description": "Process or spot." }
           }
         },
         "tint": {
@@ -2756,7 +2741,7 @@
         "altCols": { "type": "AltFills", "optional": true },
         "rowStrokes": { "type": "AltStrokes", "optional": true },
         "columnStrokes": { "type": "AltStrokes", "optional": true },
-        "$style": { "kind": "string", "description": "A table style no object of the document has, by name.", "optional": true }
+        "styleName": { "kind": "string", "description": "A table style no object of the document has, by name.", "optional": true }
       },
       "description": "A table's options."
     },
@@ -2836,7 +2821,7 @@
         "before": { "kind": "string", "description": "Text before.", "optional": true },
         "after": { "kind": "string", "description": "Text after.", "optional": true }
       },
-      "tag": "type",
+      "tag": "kind",
       "variants": {
         "custom": { "members": { "text": { "kind": "string" } } },
         "lastPageNumber": { "members": { "section": { "kind": "boolean", "description": "Of the section, not the document." } } },
