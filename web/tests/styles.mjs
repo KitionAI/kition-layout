@@ -197,7 +197,7 @@ try {
     await page.mouse.move(edit.x + edit.width * 0.65, middle.y + middle.height / 2, { steps: 4 })
     await page.mouse.move(edit.x + edit.width * 0.8, middle.y + middle.height / 2, { steps: 4 })
     await page.mouse.up()
-    const moved = async () => Math.abs(((await sky())?.stops?.[1]?.location ?? 0) - 80) < 4
+    const moved = async () => Math.abs(((await sky())?.stops?.[1]?.location ?? 0) - 0.8) < 0.04
     step('a stop dragged along the bar moves, live with no step', (await until(moved)) && (await history()) === start + 1, JSON.stringify((await sky())?.stops))
     const again = await kit.getByTestId('layout-gradient-marker-1').boundingBox()
     await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2)

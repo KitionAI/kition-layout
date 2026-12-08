@@ -188,7 +188,7 @@ test('the engine takes what the new dialogs send and reads it back', { skip }, (
   const made = run('swatch.add', { name: 'Sky', gradient: gradientParam(newGradientDraft('Sky')) })
   assert.equal(made.name, 'Sky')
   const sky = () => inspected().colors.Sky.gradient
-  assert.deepEqual(sky().stops.map((stop) => [stop.hex, stop.location]), [['#ffffff', 0], ['#000000', 100]])
+  assert.deepEqual(sky().stops.map((stop) => [stop.hex, stop.location]), [['#ffffff', 0], ['#000000', 1]])
   const stops = addStop(gradientDraft('Sky', sky()).stops, 40)
   run('swatch.set', gradientEdit('Sky', gradientDraft('Sky', sky()), { name: 'Sky', kind: 'radial', stops: stops.stops }))
   assert.deepEqual([sky().kind, sky().stops.length], ['radial', 3])

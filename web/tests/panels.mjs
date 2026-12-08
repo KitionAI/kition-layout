@@ -120,11 +120,11 @@ try {
   step('… its Based On and the Indents and Spacing section', (await kit.getByTestId('layout-style-based-on').count()) === 1 && (await kit.getByTestId('layout-style-section-indentsSpacing').count()) === 1)
   const before = await history()
   await fill('layout-style-size', '20')
-  step('a change shows on the style at once', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.size === 20))
+  step('a change shows on the style at once', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.fontSize === 20))
   step('… with no history step', (await history()) === before)
   await kit.getByTestId('layout-style-cancel').click()
   await until(async () => (await kit.getByTestId('layout-style-dialog').count()) === 0)
-  step('Cancel takes the change back', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.size === 11), String((await styleDef('Body Test'))?.resolvedChars?.size))
+  step('Cancel takes the change back', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.fontSize === 11), String((await styleDef('Body Test'))?.resolvedChars?.fontSize))
   step('… and leaves no step to undo or redo', (await history()) === before && !(await details()).canRedo)
   await kit.getByTestId('layout-paragraph-style-Body Test').dblclick()
   await until(async () => (await kit.getByTestId('layout-style-dialog').count()) === 1)
@@ -133,7 +133,7 @@ try {
   await until(async () => (await styleDef('Body Test'))?.resolvedPara?.leftIndent === 6)
   await kit.getByTestId('layout-style-ok').click()
   await until(async () => (await kit.getByTestId('layout-style-dialog').count()) === 0)
-  step('OK keeps the style as one step', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.size === 20 && (await history()) === before + 1), `${(await styleDef('Body Test'))?.resolvedChars?.size} ${await history()} vs ${before}`)
+  step('OK keeps the style as one step', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.fontSize === 20 && (await history()) === before + 1), `${(await styleDef('Body Test'))?.resolvedChars?.fontSize} ${await history()} vs ${before}`)
   step('… and its text follows', (await attrsOf(7))?.chars?.fontSize === 20 && (await attrsOf(7))?.para?.leftIndent === 6)
 
   // ---- Overrides and Redefine Style. ----
@@ -144,13 +144,13 @@ try {
   const overridden = kit.locator('[data-testid="layout-paragraph-style-Body Test"][data-overrides="true"]')
   step('a text override marks the style with "+"', await until(async () => (await overridden.count()) === 1))
   await kit.getByTestId('layout-paragraph-style-redefine').click()
-  step('Redefine Style takes the text\'s look into the style', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.size === 26), String((await styleDef('Body Test'))?.resolvedChars?.size))
+  step('Redefine Style takes the text\'s look into the style', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.fontSize === 26), String((await styleDef('Body Test'))?.resolvedChars?.fontSize))
   step('… and the "+" goes', await until(async () => (await overridden.count()) === 0))
 
   // ---- Duplicate and Delete with a replacement. ----
   await kit.getByTestId('layout-paragraph-style-Body Test').click()
   await kit.getByTestId('layout-paragraph-style-duplicate').click()
-  step('Duplicate makes a copy with the same values', await until(async () => (await styleDef('Body Test copy'))?.resolvedChars?.size === 26))
+  step('Duplicate makes a copy with the same values', await until(async () => (await styleDef('Body Test copy'))?.resolvedChars?.fontSize === 26))
   await kit.getByTestId('layout-paragraph-style-Body Test').click()
   await kit.getByTestId('layout-paragraph-style-delete').click()
   step('deleting a style text uses asks for a replacement', await until(async () => (await kit.getByTestId('layout-delete-style').count()) === 1))

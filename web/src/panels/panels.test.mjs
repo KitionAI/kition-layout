@@ -177,12 +177,12 @@ test('the engine takes every edit the dialogs make and reads it back', { skip },
   const start = effectsDraft(itemOf())
   const all = structuredClone(start)
   all.opacity = '60'
-  all.blend = 'Screen'
+  all.blend = 'screen'
   for (const page of EFFECT_PAGES) all.effects[page.id].on = 'true'
   for (const [command, params] of effectsSteps([frame.id], start, all)) run(command, params)
   const read = effectsDraft(itemOf())
   assert.equal(read.opacity, '60')
-  assert.equal(read.blend, 'Screen')
+  assert.equal(read.blend, 'screen')
   for (const page of EFFECT_PAGES) assert.equal(read.effects[page.id].on, 'true', page.id)
   // Layer Options.
   const layer = inspected().layers[0]

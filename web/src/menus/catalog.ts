@@ -124,7 +124,7 @@ const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
     'Type',
     [
       '>Size',
-      ...[6, 7, 8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72].map((size) => v('text.char', `size${size}`, `${size} pt`, { attrs: { size } })),
+      ...[6, 7, 8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72].map((size) => v('text.char', `size${size}`, `${size} pt`, { attrs: { fontSize: size } })),
       '<',
       '-',
       c('text.convertToOutlines'),
