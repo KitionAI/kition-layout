@@ -132,7 +132,10 @@ pub fn list(replica: &Replica) -> Result<Value> {
                 "resolved": thread.resolved,
                 "orphaned": orphaned,
                 "comments": thread.comments.iter().map(|c| {
-                    let mut comment = json!({ "id": c.id.as_str(), "author": c.author, "body": c.body, "created": c.created });
+                    let mut comment = json!({ "id": c.id.as_str(), "author": c.author, "body": c.body });
+                    if let Some(created) = &c.created {
+                        comment["created"] = json!(created);
+                    }
                     if let Some(name) = &c.name {
                         comment["name"] = json!(name);
                     }
@@ -192,7 +195,7 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
         _ => None,
     };
-    let created = opt_str(params, "created")?.unwrap_or(caller.now).to_owned();
+    let created = Some(opt_str(params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })
 }
 
