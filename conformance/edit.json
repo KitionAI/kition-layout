@@ -4,12 +4,12 @@
       "command": "frame.add",
       "params": {
         "content": "text",
-        "rect": [
-          72,
-          300,
-          540,
-          360
-        ],
+        "frame": {
+          "height": 60,
+          "width": 468,
+          "x": 72,
+          "y": 300
+        },
         "text": "Saturday 8 pm"
       }
     }

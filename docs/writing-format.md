@@ -154,7 +154,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-464 commands, by menu.
+471 commands, by menu.
 
 ### File > New
 
@@ -212,8 +212,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file, one of several alternative parameters
   - `queue` boolean, add it behind the graphics already loaded: each click places the next
 - `place.drop` (writes): Places the loaded graphic at a point, into a rectangle, or into a frame.
-  - `frame` integer, an id
-  - `rect` number[], [x0, y0, x1, y1]
+  - `frame` object, the area dragged, in spread coordinates: the graphic fits in it
+  - `id` json, frame id (place into); place into
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
   - `x` number
   - `y` number
@@ -254,13 +254,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `tagged` boolean, default `false`, Formats: pdf. A tagged (accessible) PDF: stories as paragraphs, figures with alt text.
   - `title` string, Formats: pdf, epub, html. The title the file carries; the document's by default.
   - `view` string, one of `fitPage` | `fitWidth` | `actual`, Formats: pdf. The first page's view.
-- `select.set` (writes): Selects objects by id, adding to the selection or selecting their content when asked.
+- `select.set` (reads): Selects objects by id, adding to the selection or selecting their content when asked.
   - `add` boolean
   - `anchors` array[], [[id, subpath, anchor]] (Direct Selection's selected anchor points, of the selected paths); Direct Selection's selected anchor points, of the selected paths
   - `content` boolean
   - `ids` integer[]
-  - `key` integer,null, the key object Align aligns to: one of the selected objects; null drops it
-- `select.toggle` (writes): Adds an object to the selection, or removes it if it is selected.
+  - `key` integer or null, the key object Align aligns to: one of the selected objects; null drops it
+- `select.toggle` (reads): Adds an object to the selection, or removes it if it is selected.
   - `id` integer or string, an id
 - `endnote.edit` (writes): Replaces an endnote's text, by its story and id.
   - `id` integer or string, an id
@@ -277,10 +277,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, a story id from file.inspect
   - `text` string
 - `note.list` (reads): Lists the notes in story order with their position, author and text. No parameters.
-- `frame.add` (writes): Creates a frame on a spread from a rectangle [x0, y0, x1, y1] in spread coordinates, with a shape and content type (graphic, text, unassigned); answers its id.
+- `frame.add` (writes): Creates a frame on a spread at a frame {x, y, width, height} in spread coordinates (points), with a shape and content type (graphic, text, unassigned); answers its id.
   - `caret` boolean
   - `content` string, one of `graphic` | `text` | `unassigned`
-  - `rect` number[], [x0, y0, x1, y1]; spread coords
+  - `frame` object, the new frame on the spread: its top-left corner and size, in spread coordinates
   - `shape` string, one of `rectangle` | `ellipse` | `polygon`
   - `sides` integer, default `6`
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
@@ -291,29 +291,29 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `a` number[]
   - `b` number[]
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
-- `transform.resize` (writes): Resizes objects from one rectangle to another, scaling content when asked.
+- `transform.resize` (writes): Resizes objects from one box to another (each {x, y, width, height} in spread coordinates), scaling content when asked.
   - `axis` string, read by the command beside its listed parameters
   - `by` string, read by the command beside its listed parameters
   - `content` boolean, scale content
   - `distribute` boolean, Live Distribute: objects keep their size, their centres spread with the bounds
-  - `from` number[], [x0, y0, x1, y1] in points
+  - `from` object, the box the objects are measured in now, in spread coordinates
   - `ids` array
   - `spacing` number, read by the command beside its listed parameters
-  - `to` number[], [x0, y0, x1, y1] in points
+  - `to` object, the box to fit them to, in spread coordinates
 - `object.matchAttributes` (writes): Copies fill, stroke, corners, opacity, effects and wrap from one object to others, like the eyedropper; with a point, a placed graphic's colour there or the text formatting there.
   - `from` integer, an id
   - `ids` array
   - `point` number[], [x, y] in points on the spread
   - `target` string, one of `fill` | `stroke`, with point on a placed graphic: the colour goes to the fill or the stroke
 - `transform.set` (writes): Sets objects' position, size, scale, rotation and shear exactly, as the Transform panel does.
-  - `bounds` number[], with content: the graphic's box [x0, y0, x1, y1] on the spread
   - `content` boolean, size and place each frame's placed graphic, not the frame
+  - `frame` object, with content: the graphic's frame on the spread
   - `height` number
   - `ids` array
   - `ref` integer, 0 to 8
-  - `rotation` number, °
-  - `scaleX` number, percent
-  - `scaleY` number, percent
+  - `rotation` number, the rotation, clockwise (x toward y)
+  - `scaleX` number, horizontal scale, 1 for 100%
+  - `scaleY` number, vertical scale, 1 for 100%
   - `shear` number, degrees
   - `width` number
   - `x` number
@@ -336,13 +336,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `end` string, one of `none` | `simple` | `simpleWide` | `triangle` | `triangleWide` | `barbed` | `curved` | `circle` | `circleSolid` | `square` | `squareSolid` | `bar`
   - `gapOverprint` boolean
   - `gapSwatch` string, a swatch name
-  - `gapTint` number, percent
+  - `gapTint` number, the gap colour's tint, 1 for 100%
   - `ids` array
   - `join` string, one of `miter` | `round` | `bevel`
   - `miterLimit` number
-  - `start` number
+  - `start` string, the arrowhead at the start
   - `swatch` string, a swatch name
-  - `tint` number, percent from 0 to 100
+  - `tint` number, the stroke colour's tint, 1 for 100%
   - `to` string, read by the command beside its listed parameters
   - `type` object, {kind:…}
   - `weight` number
@@ -370,18 +370,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` integer or string, an id
 - `tool.polygonSettings` (writes): Sets the number of sides and star inset new polygons use, and answers the settings.
   - `sides` number, 3–100
-  - `starInset` number, 0–100 (%)
+  - `starInset` number, how far a star's points go in, 1 for 100%
 - `gap.move` (writes): Moves the gap between objects at a point (Gap tool), resizing the objects beside it.
   - `at` number[], spread
   - `delta` number
   - `dx` number
   - `dy` number
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
-- `frame.grid` (writes): Creates a grid of frames filling a rectangle with columns, rows and a gutter.
-  - `cols` integer
+- `frame.grid` (writes): Creates a grid of frames filling a frame {x, y, width, height} with columns, rows and a gutter; answers their ids.
+  - `columns` integer
   - `content` string, graphic, text or unassigned
+  - `frame` object, the area the grid fills, in spread coordinates
   - `gutter` number, points
-  - `rect` number[], [x0, y0, x1, y1] in points
   - `rows` integer
   - `shape` string, a frame shape such as rectangle or ellipse
   - `spread` integer or object
@@ -397,21 +397,21 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `frame.thread` (writes): Threads a text frame's story into another frame (or a new frame drawn on a spread).
   - `at` integer, read by the command beside its listed parameters
   - `autoflow` boolean, Shift-click: then add pages with frames on their margins, threaded, until the story fits
+  - `frame` object, a new text frame there, in spread coordinates
   - `from` integer, an object id from file.inspect or object.list
   - `keepLoaded` boolean, load the text cursor again from the frame
   - `orientation` string, read by the command beside its listed parameters
   - `page` integer, 1-based: a new text frame on the page's margins
   - `position` string, read by the command beside its listed parameters
-  - `rect` number[], [x0, y0, x1, y1]; a new text frame there, spread coords
   - `side` string, one of `out` | `in`, default out: the frame follows `from`; in: it goes before `from`
   - `spread` integer or object or string, the spread (default spread 0, for frame.thread the source frame's spread); one that names no spread is refused
   - `spreadGuide` boolean, read by the command beside its listed parameters
   - `to` integer, an object id from file.inspect or object.list
 - `frame.unthread` (writes): Breaks a text frame's thread after it (or before it); the following frames lose the story.
-  - `frame` integer, an object id from file.inspect or object.list
+  - `id` integer, a text frame's object id, from file.inspect or object.list
   - `side` string, one of `out` | `in`, default out: break after the frame; in: before it
 - `frame.loadText` (writes): Loads the text cursor from a text frame's out port (or in port) to continue its story elsewhere.
-  - `frame` integer, an object id from file.inspect or object.list
+  - `id` integer, a text frame's object id, from file.inspect or object.list
   - `side` string, one of `out` | `in`, default out
 - `page.background` (writes): Sets the page background colour (hex or swatch), or none for transparent.
   - `color` string or null
@@ -489,11 +489,38 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `to` string, one of `rgb` | `cmyk` | `gray` | `lab`
 - `change.list` (reads): Lists tracked changes with their story, position, kind (inserted or deleted) and text. No parameters.
 - `change.accept` (writes): Accepts the tracked change at a story position.
-  - `start` number
+  - `start` number, a byte offset in the story
   - `story` integer, a story id from file.inspect
 - `change.reject` (writes): Rejects the tracked change at a story position.
-  - `start` number
+  - `start` number, a byte offset in the story
   - `story` integer, a story id from file.inspect
+- `comment.list` (reads): Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone) and its comments. Editorial notes (note.*) are not comments. No parameters.
+- `comment.add` (writes): Opens a comment thread on items or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. One undo step; the layout's content is unchanged.
+  - `anchor` object, Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}
+  - `author` string, The writer's principal (the caller's own)
+  - `body` string, The comment's text
+  - `created` string, ISO 8601 UTC; now by default
+  - `name` string, The writer's display name
+- `comment.reply` (writes): Adds a comment to the end of a thread, written as the caller.
+  - `author` string, The writer's principal (the caller's own)
+  - `body` string, The comment's text
+  - `created` string, ISO 8601 UTC; now by default
+  - `id` string, The comment thread's object id
+  - `name` string, The writer's display name
+- `comment.edit` (writes): Replaces the text of one of the caller's own comments.
+  - `author` string, The writer's principal (the caller's own)
+  - `body` string, The new text
+  - `comment` string, The comment's object id
+  - `id` string, The comment thread's object id
+- `comment.resolve` (writes): Resolves a thread, or opens it again with resolved false.
+  - `id` string, The comment thread's object id
+  - `resolved` boolean
+- `comment.move` (writes): Moves a thread to another anchor.
+  - `anchor` object, Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}
+  - `id` string, The comment thread's object id
+- `comment.delete` (writes): Deletes a thread, or one comment of it (its last comment deletes the thread).
+  - `comment` string, The comment's object id
+  - `id` string, The comment thread's object id
 - `condition.list` (reads): Lists the conditional-text conditions with their colours and visibility. No parameters.
 - `condition.options` (writes): Renames a condition or changes its colour or visibility.
   - `color` number[], [r, g, b]
@@ -632,19 +659,19 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file
   - `story` integer, read by the command beside its listed parameters
 - `text.placeCaret` (writes): Puts the text caret in a frame at a point, turning an empty frame into a text frame.
-  - `frame` integer
+  - `id` json, frame id
   - `point` number[], spread coords
 - `text.release` (writes): Ends a press in text at a point: a drag moves or copies the selected text there.
   - `copy` boolean
-  - `frame` integer
+  - `id` json, frame id
   - `moved` boolean
   - `point` number[], [x, y] in points
 - `text.extendTo` (writes): Extends the text selection to a point in a frame.
-  - `frame` integer
+  - `id` json, frame id
   - `point` number[], [x, y] in points
   - `unit` string, one of `word` | `line` | `paragraph` | `story`, after text.selectWord with a unit: grow the selection by whole units of it
 - `text.selectWord` (writes): Selects the word at a point in a frame, or its line, paragraph or whole story (several clicks).
-  - `frame` integer
+  - `id` json, frame id
   - `point` number[], [x, y] in points
   - `unit` string, one of `word` | `line` | `paragraph` | `story`, word, line, paragraph or story: what two, three, four or five clicks select
 - `text.select` (writes): Selects text in a story between two byte offsets, as edit.find reports them.
@@ -667,14 +694,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, a story id from file.inspect
   - `text` string
 - `story.replaceRange` (writes): Replaces a byte range of a story's text, keeping the surrounding formatting.
-  - `end` number
-  - `start` number
+  - `end` number, a byte offset in the story
+  - `start` number, a byte offset in the story
   - `story` integer, a story id from file.inspect
   - `text` string
 - `story.get` (reads): Answers a story's text, frames, paragraphs, direction and whether it is overset; the way to read text.
-  - `frame` integer, one of several alternative parameters
+  - `id` json, text frame id; one of several alternative parameters
   - `lines` integer, read by the command beside its listed parameters
-  - `story` json, one of several alternative parameters
+  - `story` json, text frame id; one of several alternative parameters
 - `text.char` (writes): Sets character attributes on the selected text: font family and style, size, leading, tracking, colour and more.
   - `attrs` object, {fontFamily?, fontStyle?, size?, leading?: {kind:auto}|{kind:points,value}, tracking?, kerning?, hScale?, vScale?, baselineShift?, fill?, capitalization?, underline?, …}
   - `fill` string
@@ -808,32 +835,32 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
   - `paragraphStyle` string
 - `style.object.edit` (writes): Changes an object style's name, base style, fill, stroke, paragraph style or text frame options, or redefines it from the selected object; the objects using it follow where they do not override it.
-  - `basedOn` string,null, an object style name; null for none
-  - `fill` string,null, a swatch name; null leaves the fill out of the style
+  - `basedOn` string or null, an object style name; null for none
+  - `fill` string or null, a swatch name; null leaves the fill out of the style
   - `fillTint` number, 0 to 1
   - `fromSelection` boolean, Redefine Style: the style takes the first selected object's fill, stroke and text frame options
   - `name` string
-  - `paragraphStyle` string,null, a paragraph style name; null for none
+  - `paragraphStyle` string or null, a paragraph style name; null for none
   - `rename` string, the new name (every use follows)
-  - `stroke` string,null, a swatch name; null leaves the stroke out of the style
+  - `stroke` string or null, a swatch name; null leaves the stroke out of the style
   - `strokeTint` number, 0 to 1
   - `strokeWeight` number, points
-  - `textFrame` object,null, {columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out
+  - `textFrame` object or null, {columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out
 - `style.object.delete` (writes): Deletes an object style; its objects, the styles based on it and the default frame styles take replaceWith ([None] by default), keeping their look.
   - `name` string
   - `replaceWith` string, an object style name
 - `swatch.add` (writes): Creates a colour swatch from hex, CMYK (0 to 100) or RGB, process or spot; or, with gradient, a named gradient swatch.
   - `color` string, #rrggbb or a swatch name
-  - `gradient` object, {kind: linear|radial, stops: [{location: 0 to 100, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 13 to 87, to the next stop}]}
+  - `gradient` object, {kind: linear|radial, stops: [{location: 0 to 1, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 0.13 to 0.87, to the next stop}]}
   - `name` string
   - `spot` boolean
 - `object.gradient` (writes): Applies a linear or radial gradient with colour stops to objects' fill or stroke.
-  - `angle` number, degrees
+  - `angle` number, degrees; clockwise
   - `from` number[]
   - `ids` array
   - `kind` string, one of `linear` | `radial`
   - `reverse` boolean
-  - `stops` object[], [{location: 0–100, color: "#rrggbb"|{c,m,y,k}|[r,g,b], opacity?: 0–100, midpoint?: 13–87}]
+  - `stops` object[], [{location: 0..1, color: "#rrggbb"|{c,m,y,k}|[r,g,b], opacity?: 0..1, midpoint?: 0.13..0.87}]
   - `to` number[], spread coords: the Gradient Swatch tool's drag
 - `style.group` (writes): Moves paragraph or character styles into a style group.
   - `group` string, one of `Heads` | `Heads/Display` | ``, out of any group
@@ -861,7 +888,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `replaceWith` string, a swatch name
 - `swatch.set` (writes): Changes a swatch's name, colour, process or spot, a tint swatch's tint, or a gradient swatch's kind and stops; everything using it follows.
   - `color` string, #rrggbb, or CMYK as {c,m,y,k} from 0 to 100
-  - `gradient` object, a gradient swatch's {kind: linear|radial, stops: [{location: 0 to 100, color, midpoint: 13 to 87}]}
+  - `gradient` object, a gradient swatch's {kind: linear|radial, stops: [{location: 0 to 1, color, midpoint: 0.13 to 0.87}]}
   - `name` string
   - `rename` string, the new name (every use follows)
   - `spot` boolean
@@ -898,7 +925,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, read by the command beside its listed parameters
   - `stroke` object, {weight, color, tint?}
   - `table` integer, read by the command beside its listed parameters
-  - `tint` number, percent from 0 to 100
+  - `tint` number, the fill's tint, 1 for 100%
   - `vj` string, one of `top` | `center` | `bottom` | `justify`
 - `style.cell.apply` (writes): Applies a cell style to the target cells, or the whole table.
   - `col` integer, read by the command beside its listed parameters
@@ -921,7 +948,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `altRows` object, {first, firstColor, next, nextColor}
   - `basedOn` string, read by the command beside its listed parameters
   - `body` string
-  - `border` object
+  - `border` object, {weight, color}
   - `footer` string, a cell style name
   - `header` string, a cell style name
   - `leftColumn` string, a cell style name
@@ -976,8 +1003,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `where` string, one of `left` | `right`
   - `width` number
 - `table.dropCells` (writes): Moves selected whole rows or columns by dragging them from one point to another.
-  - `frame` integer
   - `from` number[]
+  - `id` json, text frame id
   - `to` number[]
 - `table.moveRow` (writes): Moves a row (0-based; default the target row) to another position.
   - `col` integer, read by the command beside its listed parameters
@@ -1008,7 +1035,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `stroke` object, {weight?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}
   - `table` integer, read by the command beside its listed parameters
   - `text` string
-  - `tint` number, percent from 0 to 100
+  - `tint` number, the fill's tint, 1 for 100%
   - `vj` string, one of `top` | `center` | `bottom` | `justify`
 - `table.setRowHeight` (writes): Sets the target rows' height in points, at least or exactly.
   - `col` integer, read by the command beside its listed parameters
@@ -1032,7 +1059,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `col` integer, read by the command beside its listed parameters
   - `cols` integer[], inclusive zero-based index range
   - `delta` number, points the border moves
-  - `frame` integer
+  - `id` json, the text frame dragged in
   - `index` integer, the column or row the border ends, from 0
   - `keepTableSize` boolean
   - `row` integer, read by the command beside its listed parameters
@@ -1110,7 +1137,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `layer.move` (writes): Moves a layer to a position (0 is the top).
   - `id` integer or string, an id
   - `to` integer, a position counted from 0 (the first is 0); 0 = top/frontmost
-- `layer.selectItems` (writes): Selects every object on a layer.
+- `layer.selectItems` (reads): Selects every object on a layer.
   - `id` integer or string, an id
 - `layer.new` (writes): Creates a layer; answers its id.
   - `name` string
@@ -1155,7 +1182,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `showNoteAnchors` boolean, read by the command beside its listed parameters
   - `showTextThreads` boolean, read by the command beside its listed parameters
   - `smartTextReflow` boolean, read by the command beside its listed parameters
-  - `starInset` number
+  - `starInset` number, how far a star's points go in, 1 for 100%
   - `story` integer, read by the command beside its listed parameters
   - `transformationsAreTotals` boolean
   - `typographersQuotes` boolean
@@ -1259,8 +1286,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `words` json[], [word]
 - `spelling.words` (reads): Lists the words in the document's user dictionary. No parameters.
 - `spelling.change` (writes): Replaces a misspelled word at a story range.
-  - `end` number
-  - `start` number
+  - `end` number, a byte offset in the story
+  - `start` number, a byte offset in the story
   - `story` integer, a story id from file.inspect
   - `to` string, the replacement word
 - `data.source.select` (writes): Selects a data merge source (CSV or spreadsheet by path or bytes) and answers its fields and records.
@@ -1285,10 +1312,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `sheet` string, read by the command beside its listed parameters
 - `data.placeholder.add` (writes): Inserts a data field placeholder (text, image, QR or hyperlink) in a story or on an item.
   - `at` number[], [x, y] in points
-  - `end` number
+  - `end` number, a byte offset in the story
   - `field` string
   - `item` integer
   - `role` string, one of `text` | `image` | `qr` | `hyperlink`
+  - `start` number, a byte offset in the story
   - `story` integer, a story id from file.inspect
 - `data.placeholder.remove` (writes): Removes a data field placeholder.
   - `id` integer or string, an id
@@ -1371,15 +1399,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `file.place` (writes): Places a graphic or text file (by path or base64) on a spread or into a frame, at a position and size, with the page of a PDF.
   - `autoflow` boolean, read by the command beside its listed parameters
   - `base64` json, one of several alternative parameters
-  - `frame` integer, an id; place into
+  - `frame` object, a new text frame there for a text file, in spread coordinates
   - `height` number, read by the command beside its listed parameters
+  - `id` json, frame id (place into); place into
   - `layoutPage` integer, IDML / .klayout: that page's objects as a group
   - `name` string
   - `page` integer, read by the command beside its listed parameters
   - `path` file, one of several alternative parameters
   - `pdfCrop` string, one of `crop` | `trim` | `bleed` | `art` | `media`
   - `pdfPage` integer, 1-based, Image Import Options
-  - `rect` array, read by the command beside its listed parameters
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
   - `width` number
   - `x` number
@@ -1390,14 +1418,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `type` string, one of `saddleStitch` | `twoUpConsecutive`
 - `file.exportText` (writes): Exports a story's text as plain text, RTF or Tagged Text.
   - `format` string, one of `txt` | `rtf` | `tagged`, Tagged Text; default from the path, else txt
-  - `frame` integer
+  - `id` json, text frame id
   - `path` file
   - `story` integer, a story id from file.inspect
 - `file.exportXml` (writes): Exports the tagged content as XML, to a path or as text.
   - `path` file
 - `file.importXml` (writes): Imports XML, putting each element's content into the next frame with that tag.
   - `path` file, one of several alternative parameters
-  - `text` string, one of several alternative parameters
+  - `text` string
 - `file.package` (writes): Packages the document into a new folder with its fonts, links, and optionally IDML, PDF and instructions.
   - `dir` file, folder to create
   - `idml` boolean, default `true`
@@ -1435,7 +1463,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `edit.deselectAll` (writes): Clears the selection; no object stays selected. No parameters.
 - `edit.delete` (writes): Deletes the selected items (or the given ids), or the selected text.
   - `ids` array
-- `edit.copy` (writes): Copies the selection; for selected text it answers the text with its formatting. No parameters.
+- `edit.copy` (reads): Copies the selection; for selected text it answers the text with its formatting. No parameters.
 - `edit.cut` (writes): Cuts the selection to the clipboard. No parameters.
 - `edit.pasteWithoutFormatting` (writes): Pastes plain text at the insertion point in the formatting there.
   - `text` string
@@ -1454,7 +1482,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ids` array
   - `rows` integer
 - `story.placeAndLink` (writes): Places a linked copy of a story in a new frame; the copy follows the parent when updated.
-  - `rect` number[], [x0, y0, x1, y1] in points
+  - `frame` object, the new frame, in spread coordinates
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
   - `story` integer, a story id from file.inspect
 - `edit.find` (reads): Finds text (or a GREP pattern) in the document, a story or the selection and selects the next match after the selection (the same query again goes on, backward goes back); answers how many matches, the one shown (from 1), and every match with its story and byte offsets.
@@ -1503,7 +1531,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `x` number
   - `y` number
 - `text.fillWithPlaceholder` (writes): Fills a text frame with placeholder text.
-  - `frame` integer
+  - `id` json, frame id
   - `story` integer, read by the command beside its listed parameters
 - `text.changeCase` (writes): Changes the selected text (or selected frames' stories) to upper, lower, title or sentence case.
   - `case` string, one of `upper` | `lower` | `title` | `sentence`
@@ -1556,8 +1584,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `dy` number
   - `ids` array
   - `toSpread` integer or object
-- `transform.rotate` (writes): Rotates objects by an angle in degrees, counter-clockwise, about their centre.
-  - `angle` number, degrees, CCW
+- `transform.rotate` (writes): Rotates objects by an angle in degrees, clockwise on the page (x toward y), about their centre.
+  - `angle` number, clockwise (x toward y)
   - `ids` array
 - `transform.scale` (writes): Scales objects by sx and sy about the selection centre.
   - `ids` array
@@ -1651,15 +1679,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `what` string, read by the command beside its listed parameters
 - `object.qrCode` (writes): Generates a QR code object for a URL, text, SMS, email or vCard.
   - `body` string
-  - `color` string, swatch, [Black]
+  - `color` string, a swatch name
   - `content` string, the URL or text
   - `email` string
+  - `frame` object, a new object there, in spread coordinates
   - `message` string
   - `name` string
   - `number` string
   - `org` string
   - `phone` string
-  - `rect` number[], [x0, y0, x1, y1] in points
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
   - `subject` string
   - `to` string, the recipient
@@ -1669,59 +1697,59 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### Object > Effects
 
 - `object.dropShadow` (writes): Turns a drop shadow on or off and sets its distance, angle, opacity, size, spread and colour.
-  - `angle` number
-  - `color` string, swatch
+  - `angle` number, the light's angle, clockwise (x toward y)
+  - `color` string, a swatch name
   - `distance` number, points
   - `globalLight` boolean
   - `ids` array
   - `on` boolean
-  - `opacity` number
+  - `opacity` number, the effect's opacity
   - `size` number
-  - `spread` integer or object
+  - `spread` number, how much of the size grows the silhouette, 1 for 100%
 - `object.innerShadow` (writes): Turns an inner shadow on or off and sets its distance, angle, opacity, size, choke and colour.
-  - `angle` number
-  - `choke` number, percent
-  - `color` string
+  - `angle` number, the light's angle, clockwise (x toward y)
+  - `choke` number, how much of the size hardens the shadow, 1 for 100%
+  - `color` string, a swatch name
   - `distance` number, points
   - `globalLight` boolean
   - `ids` array
   - `on` boolean
-  - `opacity` number
+  - `opacity` number, the effect's opacity
   - `size` number
 - `object.outerGlow` (writes): Turns an outer glow on or off and sets its opacity, size, spread and colour.
-  - `color` string
+  - `color` string, a swatch name
   - `ids` array
   - `on` boolean
-  - `opacity` number
+  - `opacity` number, the effect's opacity
   - `size` number
-  - `spread` integer or object
+  - `spread` number, how much of the size grows the glow, 1 for 100%
 - `object.innerGlow` (writes): Turns an inner glow on or off and sets its opacity, size, choke, source and colour.
   - `center` boolean, glow from the centre
-  - `choke` number, percent
-  - `color` string
+  - `choke` number, how much of the size hardens the glow, 1 for 100%
+  - `color` string, a swatch name
   - `ids` array
   - `on` boolean
-  - `opacity` number
+  - `opacity` number, the effect's opacity
   - `size` number
 - `object.bevel` (writes): Turns bevel and emboss on or off with size, depth, angle, highlight and shadow.
-  - `angle` number
-  - `depth` number, percent
+  - `angle` number, the light's angle, clockwise (x toward y)
+  - `depth` number, how deep the bevel looks, 1 for 100%
   - `globalLight` boolean
   - `highlight` string, a colour or swatch name
-  - `highlightOpacity` number, percent
+  - `highlightOpacity` number, the highlight's opacity
   - `ids` array
   - `on` boolean
   - `shadow` string, a colour or swatch name
-  - `shadowOpacity` number, percent
+  - `shadowOpacity` number, the shadow's opacity
   - `size` number
 - `object.satin` (writes): Turns a satin effect on or off with opacity, angle, distance, size and colour.
-  - `angle` number
-  - `color` string
+  - `angle` number, the light's angle, clockwise (x toward y)
+  - `color` string, a swatch name
   - `distance` number, points
   - `ids` array
   - `invert` boolean
   - `on` boolean
-  - `opacity` number
+  - `opacity` number, the effect's opacity
   - `size` number
 - `object.directionalFeather` (writes): Turns a directional feather on or off with widths per side.
   - `ids` array
@@ -1732,15 +1760,15 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ids` array
   - `width` number, 0 = off
 - `object.globalLight` (writes): Sets the light angle shared by effects that use global light.
-  - `angle` number
+  - `angle` number, clockwise (x toward y)
 - `object.gradientFeather` (writes): Turns a gradient feather on or off, linear or radial, with angle and start and end opacity.
-  - `angle` number
-  - `end` number, 0
+  - `angle` number, clockwise (x toward y)
+  - `end` number, the opacity where the gradient ends (default 0)
   - `from` number[]
   - `ids` array
   - `on` boolean, default `true`
   - `radial` boolean
-  - `start` number, opacity from 0 to 100
+  - `start` number, the opacity where the gradient starts (default 1)
   - `to` number[], spread coords: the Gradient Feather tool's drag
 
 ### Object > Content
@@ -1926,9 +1954,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `style` string, one of `arabic` | `upperRoman` | `lowerRoman` | `upperLetters` | `lowerLetters`
 - `toc.generate` (writes): Generates a table of contents from paragraph styles with levels, a title and page numbers, in a new frame.
   - `entries` object[]
+  - `frame` object, a new frame there, in spread coordinates
   - `page` integer, a page counted from 1
   - `pageNumbers` boolean, default `true`
-  - `rect` number[], [x0, y0, x1, y1]; spread coords
   - `styles` json[], [names]; one of several alternative parameters
   - `title` string, like Contents
 - `toc.update` (writes): Regenerates the existing table of contents.
@@ -1951,7 +1979,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
 - `xml.loadDtd` (writes): Loads a DTD for validation and adds a tag for each element it declares.
   - `path` file, one of several alternative parameters
-  - `text` string, one of several alternative parameters
+  - `text` string
 
 ### Object > Stroke Styles
 
@@ -1982,21 +2010,21 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### Object > Select
 
-- `select.firstAbove` (writes): Selects the frontmost object on the spread.
+- `select.firstAbove` (reads): Selects the frontmost object on the spread.
   - `what` string, read by the command beside its listed parameters
-- `select.nextAbove` (writes): Selects the next object above the selection in the stacking order.
+- `select.nextAbove` (reads): Selects the next object above the selection in the stacking order.
   - `what` string, read by the command beside its listed parameters
-- `select.nextBelow` (writes): Selects the next object below the selection in the stacking order.
+- `select.nextBelow` (reads): Selects the next object below the selection in the stacking order.
   - `what` string, read by the command beside its listed parameters
-- `select.lastBelow` (writes): Selects the backmost object on the spread.
+- `select.lastBelow` (reads): Selects the backmost object on the spread.
   - `what` string, read by the command beside its listed parameters
-- `select.container` (writes): Selects the group or frame that holds the selection.
+- `select.container` (reads): Selects the group or frame that holds the selection.
   - `what` string, read by the command beside its listed parameters
-- `select.content` (writes): Selects the graphic inside a frame, or the first object in a group.
+- `select.content` (reads): Selects the graphic inside a frame, or the first object in a group.
   - `what` string, read by the command beside its listed parameters
-- `select.nextInGroup` (writes): Selects the next object in the selection's group.
+- `select.nextInGroup` (reads): Selects the next object in the selection's group.
   - `what` string, read by the command beside its listed parameters
-- `select.previousInGroup` (writes): Selects the previous object in the selection's group.
+- `select.previousInGroup` (reads): Selects the previous object in the selection's group.
   - `what` string, read by the command beside its listed parameters
 
 ### Object > Convert Shape
@@ -2014,7 +2042,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `story.setDirection` (writes): Sets a story's column progression to left to right or right to left.
   - `direction` string, one of `leftToRight` | `rightToLeft`
-  - `frame` integer or string, read by the command beside its listed parameters
+  - `id` integer or string, read by the command beside its listed parameters
   - `story` integer, a story id from file.inspect
 
 ### Table
@@ -2272,8 +2300,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `topic` string, like Level 1 > Level 2; default: the selected text; one of several alternative parameters
   - `topics` string[], topic levels 1 to 4
 - `index.generate` (writes): Generates an index with a title, section headings and run-in option in a new frame.
+  - `frame` object, a new frame there, in spread coordinates
   - `page` integer, a page counted from 1
-  - `rect` number[], [x0, y0, x1, y1]
   - `runIn` boolean, default `false`
   - `sectionHeadings` boolean, default `true`
   - `title` string, like Index
@@ -2372,8 +2400,8 @@ From [`agent/guide.md`](../agent/guide.md).
 ```json
 layout_run {"path": "Flyer.klayout", "steps": [
   {"command": "swatch.add", "params": {"name": "Brand", "color": {"c": 70, "m": 75, "y": 0, "k": 0}}},
-  {"command": "frame.add", "params": {"rect": [72, 300, 540, 420], "content": "unassigned"}},
-  {"command": "frame.add", "params": {"rect": [72, 450, 540, 520], "content": "text", "text": "Saturday 8 pm, Town Hall"}}
+  {"command": "frame.add", "params": {"frame": {"x": 72, "y": 300, "width": 468, "height": 120}, "content": "unassigned"}},
+  {"command": "frame.add", "params": {"frame": {"x": 72, "y": 450, "width": 468, "height": 70}, "content": "text", "text": "Saturday 8 pm, Town Hall"}}
 ]}
 ```
 
@@ -2405,7 +2433,7 @@ room instead, then check again:
 
 ```json
 layout_run {"path": "Programme.klayout", "steps": [
-  {"command": "transform.resize", "params": {"ids": [10], "from": [72, 300, 200, 320], "to": [72, 300, 540, 720]}}
+  {"command": "transform.resize", "params": {"ids": [10], "from": {"x": 72, "y": 300, "width": 128, "height": 20}, "to": {"x": 72, "y": 300, "width": 468, "height": 420}}}
 ]}
 layout_check {"path": "Programme.klayout"}
 ```
