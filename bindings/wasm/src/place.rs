@@ -356,8 +356,9 @@ impl LayoutDocument {
                     continue;
                 }
                 if let Some(layer) = layers.get_mut(&id) {
-                    if let Some(value) = ask.before.get("hidden").and_then(Value::as_bool) {
-                        layer.0 = !value;
+                    // A shown layer stores no `hidden` (null): the field changed, so null is "shown".
+                    if let Some(value) = ask.before.get("hidden") {
+                        layer.0 = !value.as_bool().unwrap_or(false);
                     }
                     if let Some(value) = ask.before.get("locked").and_then(Value::as_bool) {
                         layer.1 = value;
