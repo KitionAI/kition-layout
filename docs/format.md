@@ -384,6 +384,7 @@ tool id `` + `address`.
 | `fill` | after | [`SwatchName`](#swatchname) |  |
 | `fillTint` | after | number | fraction |
 | `fontFamily` | after | string |  |
+| `fontSize` | after | number | points |
 | `fontStyle` | after | string |  |
 | `glyphForm` | after | string |  |
 | `hScale` | after | number | fraction |
@@ -416,16 +417,15 @@ tool id `` + `address`.
 | `position` | after | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  |
 | `positionalForm` | after | string |  |
 | `ruby` | after | string |  |
-| `size` | after | number | points |
 | `skew` | after | number | degrees |
 | `strikethrough` | after | boolean |  |
 | `strikethroughColor` | after | [`SwatchName`](#swatchname) |  |
 | `strikethroughOffset` | after | number | points |
+| `strikethroughStrokeWidth` | after | number | points |
 | `strikethroughTint` | after | number | fraction |
-| `strikethroughWeight` | after | number | points |
 | `stroke` | after | [`SwatchName`](#swatchname) |  |
 | `strokeTint` | after | number | fraction |
-| `strokeWeight` | after | number | points |
+| `strokeWidth` | after | number | points |
 | `table` | none | integer (≥ 0) |  |
 | `tateChuYoko` | after | boolean |  |
 | `tateChuYokoXOffset` | after | number | points |
@@ -436,8 +436,8 @@ tool id `` + `address`.
 | `underline` | after | boolean |  |
 | `underlineColor` | after | [`SwatchName`](#swatchname) |  |
 | `underlineOffset` | after | number | points |
+| `underlineStrokeWidth` | after | number | points |
 | `underlineTint` | after | number | fraction |
-| `underlineWeight` | after | number | points |
 | `vScale` | after | number | fraction |
 | `variable` | none | string |  |
 | `warichu` | after | boolean |  |
@@ -537,6 +537,7 @@ tool id `` + `address`.
 | `fill` | after | [`SwatchName`](#swatchname) |  |
 | `fillTint` | after | number | fraction |
 | `fontFamily` | after | string |  |
+| `fontSize` | after | number | points |
 | `fontStyle` | after | string |  |
 | `glyphForm` | after | string |  |
 | `hScale` | after | number | fraction |
@@ -569,16 +570,15 @@ tool id `` + `address`.
 | `position` | after | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  |
 | `positionalForm` | after | string |  |
 | `ruby` | after | string |  |
-| `size` | after | number | points |
 | `skew` | after | number | degrees |
 | `strikethrough` | after | boolean |  |
 | `strikethroughColor` | after | [`SwatchName`](#swatchname) |  |
 | `strikethroughOffset` | after | number | points |
+| `strikethroughStrokeWidth` | after | number | points |
 | `strikethroughTint` | after | number | fraction |
-| `strikethroughWeight` | after | number | points |
 | `stroke` | after | [`SwatchName`](#swatchname) |  |
 | `strokeTint` | after | number | fraction |
-| `strokeWeight` | after | number | points |
+| `strokeWidth` | after | number | points |
 | `table` | none | integer (≥ 0) |  |
 | `tateChuYoko` | after | boolean |  |
 | `tateChuYokoXOffset` | after | number | points |
@@ -589,8 +589,8 @@ tool id `` + `address`.
 | `underline` | after | boolean |  |
 | `underlineColor` | after | [`SwatchName`](#swatchname) |  |
 | `underlineOffset` | after | number | points |
+| `underlineStrokeWidth` | after | number | points |
 | `underlineTint` | after | number | fraction |
-| `underlineWeight` | after | number | points |
 | `vScale` | after | number | fraction |
 | `variable` | none | string |  |
 | `warichu` | after | boolean |  |
@@ -641,12 +641,12 @@ tool id `` + `number`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `color` | json | [`DisplayColor`](#displaycolor) | optional, The layer's highlight colour. |
+| `hidden` | boolean |  | optional |
 | `locked` | boolean |  | optional |
 | `name` | string |  |  |
 | `number` | integer |  | optional, read-only |
 | `printable` | boolean |  | optional |
 | `props` | json | [`LayerExtras`](#layerextras) | optional |
-| `visible` | boolean |  | optional |
 
 ### `Page`
 
@@ -734,6 +734,7 @@ tool id `` + `number`.
 | `fill` | after | [`SwatchName`](#swatchname) |  |
 | `fillTint` | after | number | fraction |
 | `fontFamily` | after | string |  |
+| `fontSize` | after | number | points |
 | `fontStyle` | after | string |  |
 | `glyphForm` | after | string |  |
 | `hScale` | after | number | fraction |
@@ -768,16 +769,15 @@ tool id `` + `number`.
 | `position` | after | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  |
 | `positionalForm` | after | string |  |
 | `ruby` | after | string |  |
-| `size` | after | number | points |
 | `skew` | after | number | degrees |
 | `strikethrough` | after | boolean |  |
 | `strikethroughColor` | after | [`SwatchName`](#swatchname) |  |
 | `strikethroughOffset` | after | number | points |
+| `strikethroughStrokeWidth` | after | number | points |
 | `strikethroughTint` | after | number | fraction |
-| `strikethroughWeight` | after | number | points |
 | `stroke` | after | [`SwatchName`](#swatchname) |  |
 | `strokeTint` | after | number | fraction |
-| `strokeWeight` | after | number | points |
+| `strokeWidth` | after | number | points |
 | `table` | none | string |  |
 | `tateChuYoko` | after | boolean |  |
 | `tateChuYokoXOffset` | after | number | points |
@@ -788,8 +788,8 @@ tool id `` + `number`.
 | `underline` | after | boolean |  |
 | `underlineColor` | after | [`SwatchName`](#swatchname) |  |
 | `underlineOffset` | after | number | points |
+| `underlineStrokeWidth` | after | number | points |
 | `underlineTint` | after | number | fraction |
-| `underlineWeight` | after | number | points |
 | `vScale` | after | number | fraction |
 | `variable` | none | string |  |
 | `warichu` | after | boolean |  |
@@ -841,7 +841,7 @@ tool id `` + `address`.
 | `pDecor` | [`ParaDecor`](#paradecor) |  |  | Paragraph styles. |
 | `fontFamily` | string |  |  |  |
 | `fontStyle` | string |  |  |  |
-| `size` | number | points |  |  |
+| `fontSize` | number | points |  |  |
 | `leading` | [`Leading`](#leading) |  |  |  |
 | `kerning` | [`Kerning`](#kerning) |  |  |  |
 | `tracking` | number |  |  | In thousandths of an em. |
@@ -860,16 +860,16 @@ tool id `` + `address`.
 | `fillTint` | number | fraction |  |  |
 | `stroke` | [`StyleStroke`](#stylestroke) |  |  |  |
 | `strokeTint` | number | fraction |  |  |
-| `strokeWeight` | number | points |  |  |
+| `strokeWidth` | number | points |  |  |
 | `capitalization` | one of `normal`, `allCaps`, `smallCaps`, `openTypeAllSmallCaps` |  |  |  |
 | `position` | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  |  |  |
 | `underline` | boolean |  |  |  |
 | `strikethrough` | boolean |  |  |  |
-| `underlineWeight` | number | points |  |  |
+| `underlineStrokeWidth` | number | points |  |  |
 | `underlineOffset` | number | points |  |  |
 | `underlineColor` | [`SwatchName`](#swatchname) |  |  | Empty for the text's colour. |
 | `underlineTint` | number | fraction |  |  |
-| `strikethroughWeight` | number | points |  |  |
+| `strikethroughStrokeWidth` | number | points |  |  |
 | `strikethroughOffset` | number | points |  |  |
 | `strikethroughColor` | [`SwatchName`](#swatchname) |  |  | Empty for the text's colour. |
 | `strikethroughTint` | number | fraction |  |  |
@@ -1126,7 +1126,7 @@ A cell kept as data, in the engine's form.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `rowSpan` | integer (≥ 0) |  | required |  |
-| `colSpan` | integer (≥ 0) |  | required |  |
+| `columnSpan` | integer (≥ 0) |  | required |  |
 | `text` | [`StoryData`](#storydata) |  | required |  |
 | `fill` | [`SwatchName`](#swatchname) |  | required |  |
 | `fillTint` | number | fraction | required |  |
@@ -1166,13 +1166,13 @@ A merged cell's span; left out for one row and one column.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `rowSpan` | integer (≥ 0) |  | required |  |
-| `colSpan` | integer (≥ 0) |  | required |  |
+| `columnSpan` | integer (≥ 0) |  | required |  |
 
 ### `CellStroke`
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `weight` | number | points | required |  |
+| `width` | number | points | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
 | `kind` | [`StrokeType`](#stroketype) |  | required |  |
@@ -1183,7 +1183,7 @@ A cell edge's stroke attributes that are set.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `weight` | number | points |  |  |
+| `width` | number | points |  |  |
 | `color` | [`SwatchName`](#swatchname) |  |  |  |
 | `tint` | number | fraction |  |  |
 | `kind` | [`StrokeType`](#stroketype) |  |  |  |
@@ -1196,7 +1196,7 @@ Character attributes set on the text or in a style; an attribute not set is left
 | --- | --- | --- | --- | --- |
 | `fontFamily` | string |  |  |  |
 | `fontStyle` | string |  |  |  |
-| `size` | number | points |  |  |
+| `fontSize` | number | points |  |  |
 | `leading` | [`Leading`](#leading) |  |  |  |
 | `kerning` | [`Kerning`](#kerning) |  |  |  |
 | `tracking` | number |  |  | In thousandths of an em. |
@@ -1215,16 +1215,16 @@ Character attributes set on the text or in a style; an attribute not set is left
 | `fillTint` | number | fraction |  |  |
 | `stroke` | [`SwatchName`](#swatchname) |  |  | The swatch the characters are outlined with. |
 | `strokeTint` | number | fraction |  |  |
-| `strokeWeight` | number | points |  |  |
+| `strokeWidth` | number | points |  |  |
 | `capitalization` | one of `normal`, `allCaps`, `smallCaps`, `openTypeAllSmallCaps` |  |  |  |
 | `position` | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  |  |  |
 | `underline` | boolean |  |  |  |
 | `strikethrough` | boolean |  |  |  |
-| `underlineWeight` | number | points |  |  |
+| `underlineStrokeWidth` | number | points |  |  |
 | `underlineOffset` | number | points |  |  |
 | `underlineColor` | [`SwatchName`](#swatchname) |  |  | Empty for the text's colour. |
 | `underlineTint` | number | fraction |  |  |
-| `strikethroughWeight` | number | points |  |  |
+| `strikethroughStrokeWidth` | number | points |  |  |
 | `strikethroughOffset` | number | points |  |  |
 | `strikethroughColor` | [`SwatchName`](#swatchname) |  |  | Empty for the text's colour. |
 | `strikethroughTint` | number | fraction |  |  |
@@ -1287,7 +1287,7 @@ Told apart by `model`:
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
-| `entries` | array of object: `name`, `characters`, `family`, `style`, `relativeSize`, `horizontalScale`, `verticalScale`, `baselineShift` and 1 more |  | required |  |
+| `entries` | array of object: `name`, `characters`, `fontFamily`, `fontStyle`, `relativeSize`, `horizontalScale`, `verticalScale`, `baselineShift` and 1 more |  | required |  |
 
 `CompositeFont.entries[]` members:
 
@@ -1295,8 +1295,8 @@ Told apart by `model`:
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
 | `characters` | string |  | required |  |
-| `family` | string |  | required |  |
-| `style` | string |  | required |  |
+| `fontFamily` | string |  | required |  |
+| `fontStyle` | string |  | required |  |
 | `relativeSize` | number | fraction | required |  |
 | `horizontalScale` | number | fraction | required |  |
 | `verticalScale` | number | fraction | required |  |
@@ -1310,7 +1310,7 @@ A condition for conditional text.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `color` | [`DisplayColor`](#displaycolor) |  | required | Its highlight colour. |
-| `visible` | boolean |  | required |  |
+| `hidden` | boolean |  |  |  |
 
 ### `Content`
 
@@ -1775,7 +1775,7 @@ Told apart by `kind`:
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
-| `weight` | number | points | required |  |
+| `strokeWidth` | number | points | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
 | `width` | number | points | required |  |
@@ -1812,14 +1812,14 @@ The page's other members.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `liquid` | one of `scale`, `reCenter`, `guideBased`, `objectBased` |  |  | The liquid page rule; left out when off. |
-| `transition` | object: `kind`, `durationMs`, `horizontal` |  |  | A page transition for interactive export. |
+| `transition` | object: `kind`, `duration`, `horizontal` |  |  | A page transition for interactive export. |
 
 `PageExtras.transition` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `kind` | one of `blinds`, `box`, `comb`, `cover`, `dissolve`, `fade`, `push`, `split`, `uncover`, `wipe`, `zoomIn`, `zoomOut` |  | required |  |
-| `durationMs` | integer (≥ 0) | milliseconds | required |  |
+| `duration` | integer (≥ 0) | milliseconds | required |  |
 | `horizontal` | boolean |  | required |  |
 
 ### `ParaAlign`
@@ -2135,7 +2135,7 @@ A paragraph rule.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
-| `weight` | number | points | required |  |
+| `width` | number | points | required |  |
 | `color` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
 | `columnWidth` | boolean |  | required |  |
@@ -2349,7 +2349,7 @@ An item's stroke.
 | --- | --- | --- | --- | --- |
 | `swatch` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
-| `weight` | number | points | required |  |
+| `width` | number | points | required |  |
 | `type` | [`StrokeType`](#stroketype) |  | required |  |
 | `align` | one of `center`, `inside`, `outside` |  | required |  |
 | `cap` | one of `butt`, `round`, `projecting` |  | required |  |
@@ -2400,7 +2400,7 @@ Value: string, or object: `name`.
 
 Paragraph and character styles: a swatch; object styles: a stroke; cell styles: the stroke of all four edges.
 
-Value: string, or object: `ref`, `name`, `swatch`, `tint`, `weight`, `type`, `align`, `cap` and 10 more.
+Value: string, or object: `ref`, `name`, `swatch`, `tint`, `width`, `type`, `align`, `cap` and 10 more.
 
 ### `SwatchName`
 
@@ -2502,7 +2502,7 @@ A text frame's options.
 | `autoSize` | one of `off`, `heightOnly`, `widthOnly`, `heightAndWidth`, `heightAndWidthProportionally` |  | required |  |
 | `autoSizeRef` | integer (≥ 0) |  | required | The reference point that stays put, 0 to 8 row by row (4 the centre). |
 | `columnRule` | boolean |  | required |  |
-| `columnRuleWeight` | number | points | required |  |
+| `columnRuleStrokeWidth` | number | points | required |  |
 | `columnRuleColor` | [`SwatchName`](#swatchname) |  | required |  |
 | `columnRuleTint` | number | fraction | required |  |
 | `columnRuleOffset` | number | points | required |  |

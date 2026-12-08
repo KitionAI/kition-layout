@@ -64,9 +64,13 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `join` | `miter`, `round`, `bevel` | `object.stroke` |
 | `kind` | `text`, `graphic`, `shape`, `line`, `group` | `edit.findObjects` |
 | `kind` | `textField`, `checkBox`, `comboBox`, `listBox`, `signature` | `form.set` |
+| `kind` | `graphic`, `text`, `unassigned` | `object.content` |
 | `kind` | `linear`, `radial` | `object.gradient` |
+| `kind` | `url`, `text`, `sms`, `email`, `vcard` | `object.qrCode` |
 | `kind` | `blinds`, `box`, `comb`, `cover`, `dissolve`, `fade`, `push`, `split`, `uncover`, `wipe`, `zoomIn`, `zoomOut`, `none` | `page.transition` |
+| `kind` | `stripes`, `dash`, `dot` | `strokeStyle.new` |
 | `kind` | `paragraph`, `character` | `style.breakLink`, `style.group` |
+| `kind` | `custom`, `lastPageNumber`, `chapterNumber`, `fileName`, `creationDate`, `modificationDate`, `outputDate`, `runningHeader` | `variable.define` |
 | `mode` | `fillProportionally`, `fitProportionally`, `fitContentToFrame`, `centerContent`, `fitFrameToContent` | `object.fit` |
 | `mode` | `none`, `boundingBox`, `contour`, `jumpObject`, `jumpToNextColumn` | `object.textWrap` |
 | `mode` | `atLeast`, `exactly` | `table.setRowHeight` |
@@ -98,9 +102,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `to` | `rectangle`, `roundedRectangle`, `beveledRectangle`, `inverseRoundedRectangle`, `ellipse`, `triangle`, `polygon`, `line`, `orthogonalLine`, `openPath`, `closedPath` | `object.convertShape` |
 | `type` | `saddleStitch`, `twoUpConsecutive` | `file.printBooklet` |
 | `type` | `alpha`, `edges` | `object.clippingPath` |
-| `type` | `graphic`, `text`, `unassigned` | `object.content` |
-| `type` | `stripes`, `dash`, `dot` | `strokeStyle.new` |
-| `type` | `custom`, `lastPageNumber`, `chapterNumber`, `fileName`, `creationDate`, `modificationDate`, `outputDate`, `runningHeader` | `variable.define` |
 | `unit` | `word`, `line`, `paragraph`, `story` | `text.extendTo`, `text.selectWord` |
 | `use` | `firstOnPage`, `lastOnPage` | `variable.define` |
 | `verticalJustification` | `top`, `center`, `bottom`, `justify` | `object.textFrameOptions` |
@@ -307,7 +308,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `target` string, one of `fill` | `stroke`, with point on a placed graphic: the colour goes to the fill or the stroke
 - `transform.set` (writes): Sets objects' position, size, scale, rotation and shear exactly, as the Transform panel does.
   - `content` boolean, size and place each frame's placed graphic, not the frame
-  - `frame` object, with content: the graphic's frame on the spread
+  - `frame` object, the object's frame on the spread, as file.inspect reads it (with content: the graphic's frame)
   - `height` number
   - `ids` array
   - `ref` integer, 0 to 8
@@ -345,7 +346,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `tint` number, the stroke colour's tint, 1 for 100%
   - `to` string, read by the command beside its listed parameters
   - `type` object, {kind:…}
-  - `weight` number
+  - `width` number, pt
 - `object.opacity` (writes): Sets objects' opacity from 0 to 1 and blend mode.
   - `blend` string, normal|multiply|…
   - `ids` array
@@ -524,9 +525,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `condition.list` (reads): Lists the conditional-text conditions with their colours and visibility. No parameters.
 - `condition.options` (writes): Renames a condition or changes its colour or visibility.
   - `color` number[], [r, g, b]
+  - `hidden` boolean
   - `name` string
   - `to` string, a new name
-  - `visible` boolean
 - `condition.delete` (writes): Deletes a condition; the text it was applied to stays and shows.
   - `name` string
 - `condition.apply` (writes): Applies a condition to the selected text, or removes it.
@@ -637,7 +638,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` integer or string, an id
 - `page.transition` (writes): Sets a page transition (blinds, box, dissolve…) for pages, a spread, or all.
   - `all` boolean, one of several alternative parameters
-  - `duration` number, seconds; 1
+  - `duration` number, milliseconds; 1000
   - `horizontal` boolean
   - `kind` string, one of `blinds` | `box` | `comb` | `cover` | `dissolve` | `fade` | `push` | `split` | `uncover` | `wipe` | `zoomIn` | `zoomOut` | `none`
   - `pages` integer[], pages counted from 1
@@ -709,7 +710,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `stroke` string
   - `underlineColor` string
 - `text.para` (writes): Sets paragraph attributes on the selected paragraphs: alignment, indents, spacing, drop caps and more.
-  - `attrs` object, {align?, leftIndent?, firstLineIndent?, spaceBefore?, spaceAfter?, dropCapLines?, hyphenate?, composer?, tabs?, ruleAbove?/ruleBelow?: {on?, weight?, color?, tint?, columnWidth?, offset?, leftIndent?, rightIndent?} (only the named rule fields change), …}; only the named rule fields change
+  - `attrs` object, {align?, leftIndent?, firstLineIndent?, spaceBefore?, spaceAfter?, dropCapLines?, hyphenate?, composer?, tabs?, ruleAbove?/ruleBelow?: {on?, width?, color?, tint?, columnWidth?, offset?, leftIndent?, rightIndent?} (only the named rule fields change), …}; only the named rule fields change
   - `borderColor` string
   - `grepStyles` object[]
   - `nestedLineStyles` object[]
@@ -762,7 +763,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `lines` integer
   - `on` boolean
   - `raw` boolean, read by the command beside its listed parameters
-  - `size` number
+  - `relativeSize` number, 0.01 to 10; of the text size, 1 for 100%
   - `text` string, read by the command beside its listed parameters
   - `to` string, read by the command beside its listed parameters
 - `text.storyDirection` (writes): Makes the stories of the text selection or selected frames vertical or horizontal.
@@ -780,7 +781,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `style.compositeFont.list` (reads): Lists the composite font definitions. No parameters.
 - `style.compositeFont.set` (writes): Creates or replaces a composite font: per character set, a family, style, relative size and scale.
   - `autoflow` boolean, read by the command beside its listed parameters
-  - `entries` object[], [{name?, characters?, family, style?, relativeSize?, horizontalScale?, verticalScale?, baselineShift?, scaleOption?}]
+  - `entries` object[], [{name?, characters?, fontFamily, fontStyle?, relativeSize?, horizontalScale?, verticalScale?, baselineShift?, scaleOption?}]
   - `keepLoaded` boolean, read by the command beside its listed parameters
   - `name` string
   - `story` integer, read by the command beside its listed parameters
@@ -844,7 +845,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `rename` string, the new name (every use follows)
   - `stroke` string or null, a swatch name; null leaves the stroke out of the style
   - `strokeTint` number, 0 to 1
-  - `strokeWeight` number, points
+  - `strokeWidth` number
   - `textFrame` object or null, {columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out
 - `style.object.delete` (writes): Deletes an object style; its objects, the styles based on it and the default frame styles take replaceWith ([None] by default), keeping their look.
   - `name` string
@@ -913,8 +914,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `to` string, a new name
 - `style.cell.add` (writes): Creates a table cell style with fill, tint, insets and paragraph style, or from the target cell.
   - `basedOn` string, read by the command beside its listed parameters
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `fill` string
   - `fromSelection` boolean, the target cell's look
   - `insets` number or array
@@ -923,13 +924,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
-  - `stroke` object, {weight, color, tint?}
+  - `stroke` object, {width, color, tint?}
   - `table` integer, read by the command beside its listed parameters
   - `tint` number, the fill's tint, 1 for 100%
   - `vj` string, one of `top` | `center` | `bottom` | `justify`
 - `style.cell.apply` (writes): Applies a cell style to the target cells, or the whole table.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `name` string
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -948,7 +949,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `altRows` object, {first, firstColor, next, nextColor}
   - `basedOn` string, read by the command beside its listed parameters
   - `body` string
-  - `border` object, {weight, color}
+  - `border` object, {width, color}
   - `footer` string, a cell style name
   - `header` string, a cell style name
   - `leftColumn` string, a cell style name
@@ -957,8 +958,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `spaceAfter` number
   - `spaceBefore` number
 - `style.table.apply` (writes): Applies a table style to a table.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `name` string
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -977,15 +978,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `spaceAfter` number, read by the command beside its listed parameters
   - `spaceBefore` number, read by the command beside its listed parameters
 - `table.insert` (writes): Creates a table at the text insertion point with body rows, columns, header and footer rows and width.
-  - `cols` integer
-  - `columns` integer, read by the command beside its listed parameters
+  - `columns` integer
   - `footerRows` integer
   - `headerRows` integer
   - `rows` integer
   - `width` number
 - `table.insertRow` (writes): Inserts rows above or below the target cell's row.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer, 1
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -993,8 +993,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `table` integer, read by the command beside its listed parameters
   - `where` string, one of `above` | `below`
 - `table.insertColumn` (writes): Inserts columns left or right of the target cell's column, with a width.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer, 1
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -1007,8 +1007,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` json, text frame id
   - `to` number[]
 - `table.moveRow` (writes): Moves a row (0-based; default the target row) to another position.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `from` integer, a row counted from 0
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -1016,8 +1016,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `table` integer, read by the command beside its listed parameters
   - `to` integer, a row counted from 0
 - `table.moveColumn` (writes): Moves a column (0-based; default the target column) to another position.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `from` integer, a column counted from 0
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -1025,21 +1025,21 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `table` integer, read by the command beside its listed parameters
   - `to` integer, a column counted from 0
 - `table.setCell` (writes): Sets the target cells' fill, tint, insets, vertical justification and text.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `fill` string
   - `insets` number or array
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
-  - `stroke` object, {weight?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}
+  - `stroke` object, {width?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}
   - `table` integer, read by the command beside its listed parameters
   - `text` string
   - `tint` number, the fill's tint, 1 for 100%
   - `vj` string, one of `top` | `center` | `bottom` | `justify`
 - `table.setRowHeight` (writes): Sets the target rows' height in points, at least or exactly.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `height` number
   - `mode` string, one of `atLeast` | `exactly`
   - `row` integer, read by the command beside its listed parameters
@@ -1047,8 +1047,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.setColumnWidth` (writes): Sets the target columns' width in points.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
@@ -1056,8 +1056,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `width` number
 - `table.resizeBorder` (writes): Moves a table's row or column border by a distance in points, as dragging it does; keepTableSize keeps the table's size.
   - `axis` string, one of `column` | `row`
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `delta` number, points the border moves
   - `id` json, the text frame dragged in
   - `index` integer, the column or row the border ends, from 0
@@ -1070,9 +1070,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `table.options` (writes): Sets table options: direction, border, spacing before and after, header and footer rows and repeats, alternating fills.
   - `altCols` object
   - `altRows` object
-  - `border` object, {weight?, color?, tint?, type?}
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `border` object, {width?, color?, tint?, type?}
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `direction` string, one of `leftToRight` | `rightToLeft`
   - `footerRows` integer
   - `headerRows` integer
@@ -1085,30 +1085,30 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.select` (writes): Selects cells, rows, columns or a whole table by story, table and row and column ranges.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, a story id from file.inspect
   - `table` integer
   - `what` string, one of `cell` | `row` | `column` | `table`
 - `table.nextCell` (writes): Moves to the next table cell.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.prevCell` (writes): Moves to the previous table cell.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.get` (reads): Answers a table's rows, columns and cells (text, spans, fill) and options.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, a story id from file.inspect
@@ -1143,11 +1143,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
 - `layer.set` (writes): Sets a layer's name, visibility, lock, printing and colour.
   - `color` number[], [r, g, b]
+  - `hidden` boolean
   - `id` integer or string, an id
   - `locked` boolean
   - `name` string
   - `printable` boolean
-  - `visible` boolean
 - `layer.delete` (writes): Deletes a layer and its objects.
   - `id` integer or string, an id
 - `layer.merge` (writes): Merges layers into one, moving their objects.
@@ -1215,16 +1215,16 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `opacity` number, 0–1
   - `select` boolean, default true
   - `stroke` string
-  - `strokeWeight` number
+  - `strokeWidth` number
 - `edit.replaceObjects` (writes): Finds objects by criteria and changes their fill, stroke, weight or opacity; answers how many changed.
-  - `change` object, {fill?, stroke?, strokeWeight?, opacity?}
+  - `change` object, {fill?, stroke?, strokeWidth?, opacity?}
   - `fill` json
   - `kind` json
   - `label` string
   - `layer` integer
   - `opacity` number
   - `stroke` json, swatch
-  - `strokeWeight` json
+  - `strokeWidth` json
 - `variable.list` (reads): Lists the text variables with their types and values. No parameters.
 - `variable.delete` (writes): Deletes a text variable; its instances become plain text.
   - `name` string
@@ -1277,7 +1277,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `layer.duplicate` (writes): Duplicates a layer with a copy of each of its objects, just above it.
   - `id` integer, the layer to copy
 - `font.families` (reads): Lists the font families text can be set in, or one family's styles.
-  - `family` string
+  - `fontFamily` string
 - `font.list` (reads): Lists the fonts used in the document with the characters set in them and whether any are missing. No parameters.
 - `hyphenation.removeException` (writes): Removes a hyphenation exception.
   - `word` boolean
@@ -1546,7 +1546,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `refCharStyle` string, a character style name
   - `refPosition` string, one of `superscript` | `subscript` | `normal` | `otSuperscript`
   - `restart` string, one of `never` | `page` | `spread` | `section`
-  - `rule` object, {on, weight, color, tint, width, offset, leftIndent}
+  - `rule` object, {on, strokeWidth, color, tint, width (its length), offset, leftIndent}; its length
   - `separator` string
   - `spaceBefore` number
   - `spaceBetween` number, points
@@ -1557,11 +1557,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `text` string, read by the command beside its listed parameters
 - `footnote.goToReference` (writes): Moves the caret from footnote text to just after its reference. No parameters.
 - `font.replace` (writes): Replaces a font family and style in text (and styles, unless told not to) with another.
-  - `family` string
+  - `fontFamily` string
+  - `fontStyle` string, only this style of the family (default: every style)
   - `redefineStyles` boolean, default `true`
-  - `style` string
-  - `toFamily` string
-  - `toStyle` string
+  - `toFontFamily` string
+  - `toFontStyle` string
 
 ### Type > Notes
 
@@ -1650,9 +1650,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `columnRuleBottomInset` number, points
   - `columnRuleColor` string, #rrggbb or a swatch name
   - `columnRuleOffset` number, points
+  - `columnRuleStrokeWidth` number
   - `columnRuleTint` number, 0..1
   - `columnRuleTopInset` number, points
-  - `columnRuleWeight` number, points
   - `columns` integer
   - `firstBaseline` string
   - `gutter` number, points
@@ -1678,12 +1678,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, read by the command beside its listed parameters
   - `what` string, read by the command beside its listed parameters
 - `object.qrCode` (writes): Generates a QR code object for a URL, text, SMS, email or vCard.
-  - `body` string
   - `color` string, a swatch name
   - `content` string, the URL or text
   - `email` string
   - `frame` object, a new object there, in spread coordinates
-  - `message` string
+  - `kind` string, one of `url` | `text` | `sms` | `email` | `vcard`
+  - `message` string, the text of an sms or an email
   - `name` string
   - `number` string
   - `org` string
@@ -1691,7 +1691,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `spread` integer or object or string, the spread (default spread 0); one that names no spread is refused
   - `subject` string
   - `to` string, the recipient
-  - `type` string
   - `url` string
 
 ### Object > Effects
@@ -1775,7 +1774,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `object.content` (writes): Sets what a frame holds: graphic, text or unassigned.
   - `ids` array
-  - `type` string, one of `graphic` | `text` | `unassigned`
+  - `kind` string, one of `graphic` | `text` | `unassigned`
 
 ### Window
 
@@ -1912,8 +1911,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `condition.new` (writes): Creates a condition with a colour and visibility; answers its name.
   - `color` number[], [r, g, b]
+  - `hidden` boolean
   - `name` string
-  - `visible` boolean
 
 ### Type > Bulleted and Numbered Lists
 
@@ -1985,10 +1984,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `strokeStyle.new` (writes): Creates a stroke style of stripes, dashes or dots.
   - `bands` array[], fractions of the weight
+  - `kind` string, one of `stripes` | `dash` | `dot`
   - `name` string
   - `pattern` number[], [dash, gap]; pt
   - `story` integer, read by the command beside its listed parameters
-  - `type` string, one of `stripes` | `dash` | `dot`
 
 ### Window > Interactive > Object States
 
@@ -2051,59 +2050,58 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `columnSeparator` string, one of `tab` | `comma`
   - `width` number, read by the command beside its listed parameters
 - `table.convertToText` (writes): Converts the table at the caret into tab-separated paragraphs.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.merge` (writes): Merges the target cell range into one cell.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.sortRows` (writes): Sorts the body rows by a column (0-based; default the target cell's), ascending or descending.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
   - `column` integer
+  - `columns` integer[], inclusive zero-based index range
   - `descending` boolean
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.unmerge` (writes): Unmerges the target merged cell.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.splitHorizontally` (writes): Splits the target cell into two, one above the other.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.splitVertically` (writes): Splits the target cell into two, side by side.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.distributeColumns` (writes): Gives the selected columns equal widths.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.distributeRows` (writes): Gives rows equal fixed heights.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, a story id from file.inspect
@@ -2112,32 +2110,32 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### Table > Insert
 
 - `table.insertRowAbove` (writes): Inserts rows above the target cell's row.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.insertRowBelow` (writes): Inserts rows below the target cell's row.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.insertColumnLeft` (writes): Inserts columns to the left of the target cell's column.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.insertColumnRight` (writes): Inserts columns to the right of the target cell's column.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `count` integer
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
@@ -2147,22 +2145,22 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### Table > Delete
 
 - `table.deleteRow` (writes): Deletes the rows of the target cells.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.deleteColumn` (writes): Deletes the columns of the target cells.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.delete` (writes): Deletes the table at the caret.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
@@ -2172,8 +2170,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `table.placeGraphic` (writes): Turns the target cell into a graphic cell holding an image, fitted proportionally or to fill.
   - `base64` string, one of several alternative parameters
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `fit` string, one of `proportional` | `fill`, default proportional
   - `name` string
   - `path` file, one of several alternative parameters
@@ -2182,8 +2180,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.textCell` (writes): Turns graphic cells back into text cells.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
@@ -2192,22 +2190,22 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### Table > Select
 
 - `table.selectTable` (writes): Selects the whole table at the caret.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.selectRow` (writes): Selects the row at the caret.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
   - `table` integer, read by the command beside its listed parameters
 - `table.selectColumn` (writes): Selects the column at the caret.
-  - `col` integer, read by the command beside its listed parameters
-  - `cols` integer[], inclusive zero-based index range
+  - `column` integer, read by the command beside its listed parameters
+  - `columns` integer[], inclusive zero-based index range
   - `row` integer, read by the command beside its listed parameters
   - `rows` integer[], inclusive zero-based index range
   - `story` integer, read by the command beside its listed parameters
@@ -2261,11 +2259,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `character` boolean
   - `extension` boolean
   - `format` string
+  - `kind` string, one of `custom` | `lastPageNumber` | `chapterNumber` | `fileName` | `creationDate` | `modificationDate` | `outputDate` | `runningHeader`
   - `name` string
   - `section` boolean
   - `style` string
   - `text` string
-  - `type` string, one of `custom` | `lastPageNumber` | `chapterNumber` | `fileName` | `creationDate` | `modificationDate` | `outputDate` | `runningHeader`
   - `use` string, one of `firstOnPage` | `lastOnPage`
 - `variable.insert` (writes): Inserts a text variable at the text insertion point.
   - `name` string
@@ -2295,8 +2293,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `index.addReference` (writes): Adds an index page reference for topics (default: the selected text) or a see/see also reference.
   - `paragraphs` integer
   - `range` string, one of `currentPage` | `toEndOfStory` | `suppressPageRange` | `nextParagraphs` | `see` | `seeAlso`
+  - `seeTopic` string, the topic a see or seeAlso reference points to
   - `sort` json[], [keys]
-  - `target` string
   - `topic` string, like Level 1 > Level 2; default: the selected text; one of several alternative parameters
   - `topics` string[], topic levels 1 to 4
 - `index.generate` (writes): Generates an index with a title, section headings and run-in option in a new frame.
@@ -2412,7 +2410,7 @@ Use those ids:
 layout_run {"path": "Flyer.klayout", "steps": [
   {"command": "object.fill", "params": {"swatch": "Brand", "ids": [9]}},
   {"command": "text.select", "params": {"story": 11, "anchor": 0, "focus": 24}},
-  {"command": "text.char", "params": {"attrs": {"size": 28, "fill": "Brand"}}},
+  {"command": "text.char", "params": {"attrs": {"fontSize": 28, "fill": "Brand"}}},
   {"command": "object.align", "params": {"edge": "hcenter", "to": "page", "ids": [10]}}
 ]}
 layout_check {"path": "Flyer.klayout"}
@@ -2428,7 +2426,7 @@ layout_check {"path": "Programme.klayout"}
 ```
 
 Over a thousand characters do not fit, so the fix would shrink the type to a couple of points
-([`frame.fitText`](/kits/layout/commands/frame.fitText/) answers `{stories: [{size: 2.0}]}`). Make
+([`frame.fitText`](/kits/layout/commands/frame.fitText/) answers `{stories: [{fontSize: 2.0}]}`). Make
 room instead, then check again:
 
 ```json
@@ -2443,9 +2441,9 @@ A missing font is replaced as the fix says:
 ```json
 layout_check {"path": "Poster.klayout"}
 → {"diagnostics": [{"code": "layout.missing-font", "severity": "error", "message": "Missing font: Kition Missing Sans.",
-    "fix": {"command": "font.replace", "params": {"family": "Kition Missing Sans", "toFamily": "Source Serif 4"}}}]}
+    "fix": {"command": "font.replace", "params": {"fontFamily": "Kition Missing Sans", "toFontFamily": "Source Serif 4"}}}]}
 layout_run {"path": "Poster.klayout", "steps": [
-  {"command": "font.replace", "params": {"family": "Kition Missing Sans", "toFamily": "Source Serif 4"}}
+  {"command": "font.replace", "params": {"fontFamily": "Kition Missing Sans", "toFontFamily": "Source Serif 4"}}
 ]}
 layout_check {"path": "Poster.klayout"}
 → {"diagnostics": []}
