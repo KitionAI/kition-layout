@@ -15,7 +15,7 @@ fn plan(doc: &LayoutDocument, command: &str, params: Value) -> Vec<Value> {
 
 fn doc() -> (LayoutDocument, Value) {
     let mut doc = LayoutDocument::create("Plans.klayout", 612, 792).unwrap();
-    let frame = doc.execute("frame.add", json!({"rect":[72,72,400,300],"content":"text","text":"Hello"})).unwrap();
+    let frame = doc.execute("frame.add", json!({"frame":{"x": 72, "y": 72, "width": 328, "height": 228},"content":"text","text":"Hello"})).unwrap();
     // The replica exists once the first command is written.
     doc.version().unwrap();
     (doc, frame)
@@ -77,9 +77,10 @@ fn typing_needs_no_lease_and_a_new_frame_or_shape_takes_its_spread_order() {
     let (mut doc, frame) = doc();
     doc.execute("text.select", json!({"story": frame["story"], "anchor": 5, "focus": 5})).unwrap();
     assert_eq!(plan(&doc, "text.insert", json!({"text":" world"})), Vec::<Value>::new());
-    for (command, params) in
-        [("frame.add", json!({"rect":[72,320,300,400],"content":"unassigned"})), ("line.add", json!({"a":[72,420],"b":[300,500]}))]
-    {
+    for (command, params) in [
+        ("frame.add", json!({"frame":{"x": 72, "y": 320, "width": 228, "height": 80},"content":"unassigned"})),
+        ("line.add", json!({"a":[72,420],"b":[300,500]})),
+    ] {
         let scopes = plan(&doc, command, params);
         assert_eq!(scopes.len(), 1, "{command}: {scopes:?}");
         assert!(scopes[0]["type"] == "page" && scopes[0]["page"].as_str().unwrap().starts_with("order:"), "{command}: {scopes:?}");

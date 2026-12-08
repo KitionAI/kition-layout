@@ -6,7 +6,7 @@ use kition_layout_geom::Rect;
 use kition_layout_tools::thread::{LoadedTextTool, Side};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, cmd, has_doc, id_param, rect_param, spread_param, str_param};
+use super::{CommandSpec, bad, cmd, frame_param, has_doc, id_param, spread_param, str_param};
 use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -16,7 +16,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Thread Text Frames",
             [],
             None,
-            "{from: text frame id, to?: frame id (an empty or text frame), spread?, rect?: [x0,y0,x1,y1] (a new text frame there, spread coords), page?: n (1-based: a new text frame on the page's margins), side?: out|in (default out: the frame follows `from`; in: it goes before `from`), keepLoaded?: bool (load the text cursor again from the frame), autoflow?: bool (Shift-click: then add pages with frames on their margins, threaded, until the story fits)} — continue a story in another frame; a text frame's own text joins the story",
+            "{from: text frame id, to?: frame id (an empty or text frame), spread?, frame?: {x, y, width, height} (pt, spread coords: a new text frame there), page?: n (1-based: a new text frame on the page's margins), side?: out|in (default out: the frame follows `from`; in: it goes before `from`), keepLoaded?: bool (load the text cursor again from the frame), autoflow?: bool (Shift-click: then add pages with frames on their margins, threaded, until the story fits)} — continue a story in another frame; a text frame's own text joins the story",
             has_doc,
             thread
         ),
@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Break Thread",
             [],
             None,
-            "{frame: text frame id, side?: out|in (default out: break after the frame; in: before it)} — the frames after the break become an empty story; the text stays and may overset",
+            "{id: text frame id, side?: out|in (default out: break after the frame; in: before it)} — the frames after the break become an empty story; the text stays and may overset",
             has_doc,
             unthread
         ),
@@ -43,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Load Text Cursor",
             [],
             None,
-            "{frame: text frame id, side?: out|in (default out)} — load the text cursor from a frame's out or in port (the editor's port click); a click with the loadedText tool then threads",
+            "{id: text frame id, side?: out|in (default out)} — load the text cursor from a frame's out or in port (the editor's port click); a click with the loadedText tool then threads",
             has_doc,
             load_text
         ),
@@ -108,7 +108,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
     let from = id_param(p, "from").ok_or_else(|| bad(CMD, "missing `from` (a text frame id)"))?;
     let side = side_param(CMD, p)?;
     let to = id_param(p, "to");
-    let rect = rect_param(p, "rect");
+    let rect = frame_param(p, CMD, "frame")?;
     let page = p.get("page").and_then(Value::as_u64);
     // A new frame goes on the given spread, else on the source frame's.
     let spread = match p.get("spread") {
@@ -187,7 +187,7 @@ fn thread(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
     let story = st.doc.item(target).and_then(|i| i.text_frame()).map(|t| t.story.0);
     let frames: Vec<u64> = story.and_then(|sid| st.doc.story(StoryId(sid))).map(|st| st.frames.iter().map(|f| f.0).collect()).unwrap_or_default();
-    Ok(json!({ "frame": target.0, "story": story, "frames": frames, "overset": overset(s, target), "pagesAdded": added }))
+    Ok(json!({ "id": target.0, "story": story, "frames": frames, "overset": overset(s, target), "pagesAdded": added }))
 }
 
 /// The most pages one autoflow adds.
@@ -202,10 +202,10 @@ fn new_frame(d: &mut Document, sr: SpreadRef, r: Rect, layer: kition_layout_doc:
 
 fn unthread(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "frame.unthread";
-    let frame = id_param(p, "frame").ok_or_else(|| bad(CMD, "missing `frame` (a text frame id)"))?;
+    let frame = id_param(p, "id").ok_or_else(|| bad(CMD, "missing `id` (a text frame id)"))?;
     let side = side_param(CMD, p)?;
     let d = &s.doc()?.doc;
-    story_of(d, CMD, "frame", frame)?;
+    story_of(d, CMD, "id", frame)?;
     let after = match side {
         Side::Out => d.next_frame(frame).map(|_| frame),
         Side::In => d.prev_frame(frame),
@@ -231,12 +231,12 @@ fn show_threads(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn load_text(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "frame.loadText";
-    let frame = id_param(p, "frame").ok_or_else(|| bad(CMD, "missing `frame` (a text frame id)"))?;
+    let frame = id_param(p, "id").ok_or_else(|| bad(CMD, "missing `id` (a text frame id)"))?;
     let side = side_param(CMD, p)?;
-    story_of(&s.doc()?.doc, CMD, "frame", frame)?;
+    story_of(&s.doc()?.doc, CMD, "id", frame)?;
     s.doc_mut()?.selection = Selection { items: vec![frame], ..Default::default() };
     s.tool = Box::new(LoadedTextTool::new(frame, side));
-    Ok(json!({ "frame": frame.0, "side": side.as_str(), "overset": overset(s, frame) }))
+    Ok(json!({ "id": frame.0, "side": side.as_str(), "overset": overset(s, frame) }))
 }
 
 #[cfg(test)]
@@ -256,7 +256,7 @@ mod tests {
     }
 
     fn text_frame(s: &mut Session, rect: [f64; 4], text: &str) -> u64 {
-        s.execute("frame.add", &json!({"rect": rect, "content": "text", "text": text, "caret": false})).unwrap()["id"].as_u64().unwrap()
+        s.execute("frame.add", &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": text, "caret": false})).unwrap()["id"].as_u64().unwrap()
     }
 
     fn story(s: &Session, frame: u64) -> (StoryId, Vec<u64>, String) {
@@ -268,10 +268,17 @@ mod tests {
 
     /// A frame holding a placed image (it cannot take text).
     fn image_frame(s: &mut Session, rect: [f64; 4]) -> u64 {
-        let f = s.execute("frame.add", &json!({"rect": rect, "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+        let f = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "graphic"}),
+            )
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         let png = kition_layout_render::Rendered { width: 4, height: 4, pixels: vec![200; 4 * 4 * 4] }.to_png();
         s.execute("place.load", &json!({"base64": crate::cmd::base64_encode(&png), "name": "a.png"})).unwrap();
-        s.execute("place.drop", &json!({"frame": f})).unwrap();
+        s.execute("place.drop", &json!({"id": f})).unwrap();
         assert!(matches!(s.doc().unwrap().doc.item(ItemId(f)).unwrap().content, Content::Graphic(_)));
         f
     }
@@ -284,7 +291,9 @@ mod tests {
     fn threads_an_empty_frame_and_undoes_it_in_one_step() {
         let mut s = session();
         let a = text_frame(&mut s, [36.0, 36.0, 200.0, 120.0], &LONG.repeat(12));
-        let b = s.execute("frame.add", &json!({"rect": [36, 200, 200, 600], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 164, "height": 400}, "content": "unassigned"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         assert!(overset(&s, a));
         let r = s.execute("frame.thread", &json!({"from": a, "to": b})).unwrap();
         assert_eq!(r["frames"], json!([a, b]));
@@ -315,10 +324,10 @@ mod tests {
     fn threads_into_a_new_frame_drawn_or_on_a_page() {
         let mut s = session();
         let a = text_frame(&mut s, [36.0, 36.0, 200.0, 120.0], &LONG.repeat(40));
-        let r = s.execute("frame.thread", &json!({"from": a, "rect": [36, 200, 300, 500]})).unwrap();
-        let b = r["frame"].as_u64().unwrap();
+        let r = s.execute("frame.thread", &json!({"from": a, "frame": {"x": 36, "y": 200, "width": 264, "height": 300}})).unwrap();
+        let b = r["id"].as_u64().unwrap();
         let r = s.execute("frame.thread", &json!({"from": b, "page": 2})).unwrap();
-        let c = r["frame"].as_u64().unwrap();
+        let c = r["id"].as_u64().unwrap();
         assert_eq!(story(&s, a).1, vec![a, b, c]);
         let d = &s.doc().unwrap().doc;
         assert_eq!(d.page_of_item(ItemId(c)), Some(1), "on page 2");
@@ -327,7 +336,7 @@ mod tests {
         d.check().unwrap();
         assert!(s.execute("frame.thread", &json!({"from": a, "page": 9})).is_err());
         assert!(s.execute("frame.thread", &json!({"from": a, "page": 0})).is_err());
-        assert!(s.execute("frame.thread", &json!({"from": a, "rect": [10, 10, 10, 10]})).is_err());
+        assert!(s.execute("frame.thread", &json!({"from": a, "frame": {"x": 10, "y": 10, "width": 0, "height": 0}})).is_err());
         assert!(s.execute("frame.thread", &json!({"from": a})).is_err());
     }
 
@@ -335,13 +344,17 @@ mod tests {
     fn threads_before_a_frame_from_its_in_port() {
         let mut s = session();
         let a = text_frame(&mut s, [36.0, 300.0, 200.0, 400.0], "story");
-        let b = s.execute("frame.add", &json!({"rect": [36, 36, 200, 120], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 164, "height": 84}, "content": "unassigned"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         // A new first frame.
         s.execute("frame.thread", &json!({"from": a, "to": b, "side": "in"})).unwrap();
         let (_, frames, text) = story(&s, a);
         assert_eq!((frames, text.as_str()), (vec![b, a], "story"));
         // Between the first frame and this one.
-        let c = s.execute("frame.add", &json!({"rect": [300, 36, 500, 120], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+        let c = s.execute("frame.add", &json!({"frame": {"x": 300, "y": 36, "width": 200, "height": 84}, "content": "unassigned"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("frame.thread", &json!({"from": a, "to": c, "side": "in"})).unwrap();
         assert_eq!(story(&s, a).1, vec![b, c, a]);
         s.doc().unwrap().doc.check().unwrap();
@@ -352,8 +365,8 @@ mod tests {
         assert_eq!(story(&s, solo).2, "lead\ntail");
         assert_eq!(story(&s, solo).1, vec![t, solo]);
         // A frame drawn in front of the first one starts the story, with no stray break.
-        let r = s.execute("frame.thread", &json!({"from": t, "rect": [36, 500, 200, 600], "side": "in"})).unwrap();
-        let first = r["frame"].as_u64().unwrap();
+        let r = s.execute("frame.thread", &json!({"from": t, "frame": {"x": 36, "y": 500, "width": 164, "height": 100}, "side": "in"})).unwrap();
+        let first = r["id"].as_u64().unwrap();
         assert_eq!(story(&s, solo).1, vec![first, t, solo]);
         assert_eq!(story(&s, solo).2, "lead\ntail");
         s.doc().unwrap().doc.check().unwrap();
@@ -363,20 +376,24 @@ mod tests {
     fn unthreads_after_or_before_a_frame() {
         let mut s = session();
         let a = text_frame(&mut s, [36.0, 36.0, 200.0, 120.0], &LONG.repeat(20));
-        let b = s.execute("frame.thread", &json!({"from": a, "rect": [36, 200, 200, 300]})).unwrap()["frame"].as_u64().unwrap();
-        let c = s.execute("frame.thread", &json!({"from": b, "rect": [36, 400, 200, 500]})).unwrap()["frame"].as_u64().unwrap();
-        let r = s.execute("frame.unthread", &json!({"frame": c, "side": "in"})).unwrap();
+        let b = s.execute("frame.thread", &json!({"from": a, "frame": {"x": 36, "y": 200, "width": 164, "height": 100}})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let c = s.execute("frame.thread", &json!({"from": b, "frame": {"x": 36, "y": 400, "width": 164, "height": 100}})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        let r = s.execute("frame.unthread", &json!({"id": c, "side": "in"})).unwrap();
         assert_eq!(r["unthreaded"], true);
         assert_eq!(story(&s, a).1, vec![a, b]);
         assert_eq!(story(&s, c).2, "", "the frames after the break are an empty story");
-        s.execute("frame.unthread", &json!({"frame": a})).unwrap();
+        s.execute("frame.unthread", &json!({"id": a})).unwrap();
         assert_eq!(story(&s, a).1, vec![a]);
         assert!(overset(&s, a), "the text stays and oversets");
         s.doc().unwrap().doc.check().unwrap();
         // Nothing to break: no change, no undo step.
         let undo = s.doc().unwrap().undo_steps();
-        assert_eq!(s.execute("frame.unthread", &json!({"frame": a})).unwrap()["unthreaded"], false);
-        assert_eq!(s.execute("frame.unthread", &json!({"frame": a, "side": "in"})).unwrap()["unthreaded"], false);
+        assert_eq!(s.execute("frame.unthread", &json!({"id": a})).unwrap()["unthreaded"], false);
+        assert_eq!(s.execute("frame.unthread", &json!({"id": a, "side": "in"})).unwrap()["unthreaded"], false);
         assert_eq!(s.doc().unwrap().undo_steps(), undo);
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(story(&s, a).1, vec![a, b]);
@@ -393,15 +410,15 @@ mod tests {
                 json!(null),
                 json!([1, 2]),
                 json!("x"),
-                json!({"from": 999, "frame": 999, "to": 998}),
-                json!({"from": a, "frame": a, "side": "up", "to": g}),
+                json!({"from": 999, "id": 999, "to": 998}),
+                json!({"from": a, "id": a, "side": "up", "to": g}),
             ] {
                 assert!(s.execute(id, &p).is_err(), "{id} {p}");
             }
         }
         assert!(s.execute("frame.thread", &json!({"from": g, "to": a})).is_err(), "from a graphic frame");
         assert!(s.execute("frame.thread", &json!({"from": a, "to": g})).is_err(), "into a graphic frame");
-        assert!(s.execute("frame.unthread", &json!({"frame": g})).is_err());
+        assert!(s.execute("frame.unthread", &json!({"id": g})).is_err());
         s.doc().unwrap().doc.check().unwrap();
     }
 
@@ -410,7 +427,9 @@ mod tests {
     fn port_click_loads_the_cursor_and_a_click_threads() {
         let mut s = session();
         let a = text_frame(&mut s, [100.0, 100.0, 300.0, 200.0], &LONG.repeat(12));
-        let b = s.execute("frame.add", &json!({"rect": [100, 300, 300, 500], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 300, "width": 200, "height": 200}, "content": "unassigned"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("select.set", &json!({"ids": [a]})).unwrap();
         let view = ViewInfo::at_zoom(1.0);
         let off = s.layout().xf(kition_layout_doc::SpreadRef::Doc(0)).translation();
@@ -425,7 +444,7 @@ mod tests {
         assert_eq!(story(&s, a).1, vec![a, b]);
         assert_eq!(s.tool_id(), "selection");
         // Load again from b and draw a frame on page 2.
-        s.execute("frame.loadText", &json!({"frame": b})).unwrap();
+        s.execute("frame.loadText", &json!({"id": b})).unwrap();
         let off2 = s.layout().xf(kition_layout_doc::SpreadRef::Doc(1)).translation();
         let at2 = |x: f64, y: f64, kind| PointerEvent::new(kind, x + off2.x, y + off2.y);
         s.pointer(&at2(100.0, 100.0, PointerKind::Down), view).unwrap();
@@ -436,7 +455,7 @@ mod tests {
         let c = frames[2];
         assert_eq!(s.doc().unwrap().doc.page_of_item(ItemId(c)), Some(1));
         // A click on an empty page: a frame the column's width down to the bottom margin.
-        s.execute("frame.loadText", &json!({"frame": c})).unwrap();
+        s.execute("frame.loadText", &json!({"id": c})).unwrap();
         s.pointer(&at2(200.0, 400.0, PointerKind::Down), view).unwrap();
         s.pointer(&at2(200.0, 400.0, PointerKind::Up), view).unwrap();
         let (_, frames, _) = story(&s, a);
@@ -446,7 +465,7 @@ mod tests {
         let r = d.item(ItemId(frames[3])).unwrap().bounds();
         assert_eq!((r.x0, r.y0, r.x1, r.y1), (margins.x0, 400.0, margins.x1, margins.y1));
         // Escape unloads.
-        s.execute("frame.loadText", &json!({"frame": c})).unwrap();
+        s.execute("frame.loadText", &json!({"id": c})).unwrap();
         s.tool_key(ToolKey::Escape, Default::default(), view).unwrap();
         assert_eq!(s.tool_id(), "selection");
         s.doc().unwrap().doc.check().unwrap();
@@ -458,7 +477,7 @@ mod tests {
     fn double_clicking_the_out_port_breaks_the_thread() {
         let mut s = session();
         let a = text_frame(&mut s, [100.0, 100.0, 300.0, 200.0], &LONG.repeat(12));
-        s.execute("frame.thread", &json!({"from": a, "rect": [100, 300, 300, 500]})).unwrap();
+        s.execute("frame.thread", &json!({"from": a, "frame": {"x": 100, "y": 300, "width": 200, "height": 200}})).unwrap();
         s.execute("select.set", &json!({"ids": [a]})).unwrap();
         let view = ViewInfo::at_zoom(1.0);
         let off = s.layout().xf(kition_layout_doc::SpreadRef::Doc(0)).translation();
@@ -469,7 +488,9 @@ mod tests {
         assert_eq!(story(&s, a).1, vec![a]);
         assert_eq!(s.tool_id(), "selection");
         // The Selection tool takes a double-click on a port too.
-        let b = s.execute("frame.thread", &json!({"from": a, "rect": [100, 300, 300, 500]})).unwrap()["frame"].as_u64().unwrap();
+        let b = s.execute("frame.thread", &json!({"from": a, "frame": {"x": 100, "y": 300, "width": 200, "height": 200}})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("select.set", &json!({"ids": [a]})).unwrap();
         s.pointer(&at(PointerKind::DoubleClick), view).unwrap();
         assert_eq!(story(&s, a).1, vec![a]);
@@ -481,7 +502,7 @@ mod tests {
     fn alt_click_keeps_the_cursor_loaded() {
         let mut s = session();
         let a = text_frame(&mut s, [100.0, 100.0, 300.0, 200.0], &LONG.repeat(30));
-        s.execute("frame.loadText", &json!({"frame": a})).unwrap();
+        s.execute("frame.loadText", &json!({"id": a})).unwrap();
         let view = ViewInfo::at_zoom(1.0);
         let alt = kition_layout_tools::Mods { alt: true, ..Default::default() };
         // A frame down to page 1's bottom margin, then one on page 2.
@@ -505,7 +526,7 @@ mod tests {
         let a = text_frame(&mut s, [100.0, 100.0, 300.0, 200.0], &LONG.repeat(160));
         assert!(overset(&s, a));
         let pages = s.doc().unwrap().doc.page_count();
-        s.execute("frame.loadText", &json!({"frame": a})).unwrap();
+        s.execute("frame.loadText", &json!({"id": a})).unwrap();
         let view = ViewInfo::at_zoom(1.0);
         let shift = kition_layout_tools::Mods { shift: true, ..Default::default() };
         let off = s.layout().xf(kition_layout_doc::SpreadRef::Doc(0)).translation();
@@ -534,7 +555,7 @@ mod tests {
     fn show_text_threads_draws_the_selected_story_threads() {
         let mut s = session();
         let a = text_frame(&mut s, [36.0, 36.0, 200.0, 120.0], &LONG.repeat(12));
-        s.execute("frame.thread", &json!({"from": a, "rect": [36, 200, 200, 400]})).unwrap();
+        s.execute("frame.thread", &json!({"from": a, "frame": {"x": 36, "y": 200, "width": 164, "height": 200}})).unwrap();
         let other = text_frame(&mut s, [300.0, 36.0, 500.0, 120.0], "alone");
         let view = ViewInfo::at_zoom(1.0);
         let lines = |s: &mut Session| s.overlays(view).into_iter().filter(|o| matches!(o, kition_layout_tools::Overlay::Line { .. })).count();
@@ -553,7 +574,7 @@ mod tests {
         let mut s = session();
         let a = text_frame(&mut s, [100.0, 100.0, 300.0, 200.0], "x");
         image_frame(&mut s, [100.0, 300.0, 300.0, 500.0]);
-        s.execute("frame.loadText", &json!({"frame": a, "side": "out"})).unwrap();
+        s.execute("frame.loadText", &json!({"id": a, "side": "out"})).unwrap();
         let view = ViewInfo::at_zoom(1.0);
         let off = s.layout().xf(kition_layout_doc::SpreadRef::Doc(0)).translation();
         let at = |kind| PointerEvent::new(kind, 200.0 + off.x, 400.0 + off.y);
@@ -578,7 +599,7 @@ mod tests {
         s.execute("layout.pages.delete", &json!({"pages": [pages - 1]})).unwrap();
         assert_eq!(s.doc().unwrap().doc.page_count(), pages - 1, "the deleted page stays deleted");
         let frames: Vec<u64> = s.doc().unwrap().doc.story(StoryId(sid)).unwrap().frames.iter().map(|f| f.0).collect();
-        s.execute("frame.unthread", &json!({"frame": frames[0]})).unwrap();
+        s.execute("frame.unthread", &json!({"id": frames[0]})).unwrap();
         assert_eq!(s.doc().unwrap().doc.page_count(), pages - 1, "unthreading adds no pages");
         assert_eq!(s.doc().unwrap().doc.story(StoryId(sid)).unwrap().frames.len(), 1);
         // Typing into the primary story reflows again.

@@ -177,11 +177,11 @@ pub(super) fn place_text(s: &mut Session, p: &Value, name: &str, bytes: &[u8]) -
     let autoflow_on = p.get("autoflow").and_then(Value::as_bool).unwrap_or(false);
     let st = s.doc()?;
     let caret = st.selection.text.filter(|t| t.cell.is_none());
-    let frame = super::id_param(p, "frame").or_else(|| {
+    let frame = super::id_param(p, "id").or_else(|| {
         st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Text(_))))
     });
     let page = p.get("page").and_then(Value::as_u64).map(|v| (v as usize).saturating_sub(1));
-    let rect = super::rect_param(p, "rect");
+    let rect = super::frame_param(p, "file.place", "frame")?;
     let warnings = imp.warnings.clone();
     s.edit(|d, sel| {
         add_styles(d, &imp, conflict);
@@ -257,7 +257,9 @@ mod tests {
         assert_eq!(d.story(sid).unwrap().frames.len(), d.page_count());
         assert_eq!(d.story(sid).unwrap().paras.len(), 60);
         // Into the insertion point of another frame.
-        let fr = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Start  end"})).unwrap();
+        let fr = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Start  end"}))
+            .unwrap();
         let sid2 = fr["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid2, "anchor": 6, "focus": 6})).unwrap();
         let small = dir.join("small.rtf");
@@ -307,7 +309,7 @@ mod place_pdf_tests {
         // A PDF made by our own exporter: a black square on a page.
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [0, 0, 100, 100]})).unwrap()["id"].as_u64().unwrap();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
         s.execute("file.export", &json!({"format": "pdf", "path": src})).unwrap();
         // Place it in a new document.
@@ -418,7 +420,12 @@ mod reflow_page_tests {
         // As the editor's New Document makes them: a frame on each page's margins, threaded.
         let mut frames = Vec::new();
         for page in 0..3 {
-            let r = s.execute("frame.add", &json!({"spread": page, "rect": [36, 36, 576, 756], "content": "text", "caret": false})).unwrap();
+            let r = s
+                .execute(
+                    "frame.add",
+                    &json!({"spread": page, "frame": {"x": 36, "y": 36, "width": 540, "height": 720}, "content": "text", "caret": false}),
+                )
+                .unwrap();
             frames.push(r["id"].as_u64().unwrap());
         }
         for w in frames.windows(2) {
@@ -461,7 +468,8 @@ mod pdf_page_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2, "facingPages": false, "width": 200, "height": 100})).unwrap();
         s.execute("layout.pageSize", &json!({"pages": [2], "width": 300, "height": 150})).unwrap();
-        let id = s.execute("frame.add", &json!({"spread": 1, "rect": [0, 0, 300, 150]})).unwrap()["id"].as_u64().unwrap();
+        let id =
+            s.execute("frame.add", &json!({"spread": 1, "frame": {"x": 0, "y": 0, "width": 300, "height": 150}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
         s.execute("file.export", &json!({"format": "pdf", "path": src})).unwrap();
         s.execute("file.new", &json!({})).unwrap();
@@ -521,7 +529,11 @@ mod pdf_page_tests {
         assert!(d.styles.para("Title").is_none(), "mapped styles aren't imported");
         assert_eq!(d.styles.para("Body").unwrap().chars.size, Some(9.0), "the document's Body is untouched");
         // Redefine: the imported definition replaces the document's.
-        s.execute("file.place", &json!({"base64": b64, "name": "a.docx", "styleConflicts": "redefine", "rect": [72, 400, 300, 500]})).unwrap();
+        s.execute(
+            "file.place",
+            &json!({"base64": b64, "name": "a.docx", "styleConflicts": "redefine", "frame": {"x": 72, "y": 400, "width": 228, "height": 100}}),
+        )
+        .unwrap();
         assert_eq!(s.doc().unwrap().doc.styles.para("Body").unwrap().chars.size, Some(10.0));
     }
 }

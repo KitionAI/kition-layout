@@ -31,7 +31,7 @@ function isImage(file: File) {
 
 /** A frame a placed image can fill: empty (or holding an image already). */
 function takesImage(item: Item) {
-  return item.story == null && (item.asset != null || ['<rectangle>', '<ellipse>', '<polygon>', '<image>'].includes(item.kind))
+  return item.story == null && (item.asset != null || ['rectangle', 'ellipse', 'polygon', 'image'].includes(item.kind))
 }
 
 /** Writes `text` (when the engine answers with it) to the system clipboard, within the key's user gesture. */
@@ -213,7 +213,7 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
       if (!now || !middle || !spread) return
       const x = middle.x - spread.area.x0 + spread.left - TEXT_FRAME.width / 2
       const y = middle.y - spread.area.y0 - TEXT_FRAME.height / 2
-      await run('frame.add', { spread: spread.index, rect: [x, y, x + TEXT_FRAME.width, y + TEXT_FRAME.height], content: 'text', text, caret: false })
+      await run('frame.add', { spread: spread.index, frame: { x, y, width: TEXT_FRAME.width, height: TEXT_FRAME.height }, content: 'text', text, caret: false })
     }
 
     const onCut = (event: ClipboardEvent) => {
@@ -300,7 +300,7 @@ export function useFileDrop(region: RefObject<HTMLElement | null>, info: Documen
             return null
           })
         if (isImage(file)) {
-          if (under && takesImage(under)) await run('file.place', { ...source, frame: under.id })
+          if (under && takesImage(under)) await run('file.place', { ...source, id: under.id })
           else {
             // Not into a frame that happens to be selected: where it was dropped.
             await run('select.set', { ids: [] })
@@ -309,12 +309,12 @@ export function useFileDrop(region: RefObject<HTMLElement | null>, info: Documen
           return
         }
         if (under && (under.story != null || takesImage(under))) {
-          await run('file.place', { ...source, frame: under.id })
+          await run('file.place', { ...source, id: under.id })
           return
         }
         const page = spread.pages.find((item) => x >= item.bounds[0] && x <= item.bounds[2]) ?? spread.pages[0]
         await run('select.set', { ids: [] })
-        await run('file.place', { ...source, page: (page?.index ?? 0) + 1, rect: [x, y, x + TEXT_FRAME.width, y + TEXT_FRAME.height] })
+        await run('file.place', { ...source, page: (page?.index ?? 0) + 1, frame: { x, y, width: TEXT_FRAME.width, height: TEXT_FRAME.height } })
       })()
     }
     element.addEventListener('dragover', over)

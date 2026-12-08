@@ -93,7 +93,7 @@ try {
   step('PDF/X-4 with crop marks is written', (await head('Sample.pdf', 8)) === '%PDF-1.6', await head('Sample.pdf', 8))
 
   // ---- Preflight: an overset frame, in Chinese; a click selects it. ----
-  const overset = await one('frame.add', { rect: [100, 100, 160, 112], content: 'text', text: 'A frame much too small for all of these words. '.repeat(4), caret: false })
+  const overset = await one('frame.add', { frame: { x: 100, y: 100, width: 60, height: 12 }, content: 'text', text: 'A frame much too small for all of these words. '.repeat(4), caret: false })
   await menu('File', 'layout-cmd-preflight.run')
   await until(async () => (await kit.getByTestId('layout-preflight').count()) === 1)
   const row = kit.locator(`[data-testid^="layout-preflight-row-"][data-item="${overset.id}"]`)
@@ -107,7 +107,7 @@ try {
   await kit.getByTestId('layout-preflight-done').click()
 
   // ---- Check Spelling: walk, change, add. ----
-  const typo = await one('frame.add', { rect: [100, 600, 400, 640], content: 'text', text: 'One wrod and kitionish here', caret: false })
+  const typo = await one('frame.add', { frame: { x: 100, y: 600, width: 300, height: 40 }, content: 'text', text: 'One wrod and kitionish here', caret: false })
   await menu('Edit', 'sub:拼写检查', 'layout-cmd-spelling.check')
   await until(async () => (await kit.getByTestId('layout-spelling-word').count()) === 1)
   for (let i = 0; i < 6 && (await kit.getByTestId('layout-spelling-word').textContent()) !== 'wrod'; i += 1) {

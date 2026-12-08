@@ -23,7 +23,7 @@ use kition_layout_doc::{ItemId, Kerning, TextSel};
 use kition_layout_geom::{Affine, Point, Vec2};
 use serde_json::json;
 
-use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, frame::drag_rect, rect_json, spread_json};
+use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, frame::drag_rect, frame_json, spread_json};
 
 /// Kerning and tracking change by this much per Alt+arrow, in 1/1000 em (the default
 /// keyboard increment for kerning).
@@ -170,7 +170,7 @@ impl BorderDrag {
         out.push(Action::Preview(
             "table.resizeBorder".into(),
             json!({
-                "frame": self.frame,
+                "id": self.frame,
                 "story": self.story,
                 "table": self.hit.table,
                 "axis": if self.hit.column { "column" } else { "row" },
@@ -319,7 +319,7 @@ fn toggle_cell_selection(cx: &ToolContext) -> Vec<Action> {
     let Some(frame) = cs.frames.get(fi).map(|f| f.frame) else { return vec![] };
     let Some(m) = text_spread_xf(cx, frame) else { return vec![] };
     let at = m * cell.rect.center();
-    vec![Action::Exec("text.selectWord".into(), json!({"frame": frame.0, "point": [at.x, at.y], "unit": "story"}))]
+    vec![Action::Exec("text.selectWord".into(), json!({"id": frame.0, "point": [at.x, at.y], "unit": "story"}))]
 }
 
 impl TypeTool {
@@ -367,10 +367,10 @@ impl TypeTool {
                     _ => "story",
                 };
                 self.unit = Some(unit);
-                return vec![Action::Exec("text.selectWord".into(), json!({"frame": id.0, "point": [sp.x, sp.y], "unit": unit}))];
+                return vec![Action::Exec("text.selectWord".into(), json!({"id": id.0, "point": [sp.x, sp.y], "unit": unit}))];
             }
             let cmd = if ev.mods.shift { "text.extendTo" } else { "text.placeCaret" };
-            return vec![Action::Exec(cmd.into(), json!({"frame": id.0, "point": [sp.x, sp.y]}))];
+            return vec![Action::Exec(cmd.into(), json!({"id": id.0, "point": [sp.x, sp.y]}))];
         }
         vec![]
     }
@@ -389,7 +389,7 @@ impl TypeTool {
         }
         if let Some(fid) = self.selecting {
             let sp = cx.layout.spread_at(ev.pos).map(|(_, p)| p).unwrap_or(ev.pos);
-            let mut p = json!({"frame": fid, "point": [sp.x, sp.y]});
+            let mut p = json!({"id": fid, "point": [sp.x, sp.y]});
             // After several clicks the drag grows the selection by whole units.
             if let Some(unit) = self.unit {
                 p["unit"] = json!(unit);
@@ -409,7 +409,7 @@ impl TypeTool {
         }
         out.push(Action::Preview(
             "frame.add".into(),
-            json!({"spread": spread_json(sr), "shape": "rectangle", "content": "text", "rect": rect_json(r), "caret": true, "vertical": self.vertical}),
+            json!({"spread": spread_json(sr), "shape": "rectangle", "content": "text", "frame": frame_json(r), "caret": true, "vertical": self.vertical}),
         ));
         out
     }
@@ -423,9 +423,9 @@ impl TypeTool {
             let sp = cx.layout.spread_at(ev.pos).map(|(_, p)| p).unwrap_or(ev.pos);
             let moved = start.is_some_and(|a| (ev.pos - a).hypot() >= cx.tol(3.0));
             return if moved {
-                vec![Action::Exec("table.dropCells".into(), json!({"frame": fid, "from": [from.x, from.y], "to": [sp.x, sp.y]}))]
+                vec![Action::Exec("table.dropCells".into(), json!({"id": fid, "from": [from.x, from.y], "to": [sp.x, sp.y]}))]
             } else {
-                vec![Action::Exec("text.placeCaret".into(), json!({"frame": fid, "point": [from.x, from.y]}))]
+                vec![Action::Exec("text.placeCaret".into(), json!({"id": fid, "point": [from.x, from.y]}))]
             };
         }
         if std::mem::take(&mut self.drawing) {
@@ -438,13 +438,13 @@ impl TypeTool {
             if start.is_some_and(|a| (ev.pos - a).hypot() >= cx.tol(3.0)) {
                 return vec![];
             }
-            return vec![Action::Exec("text.placeCaret".into(), json!({"frame": fid, "point": [at.x, at.y]}))];
+            return vec![Action::Exec("text.placeCaret".into(), json!({"id": fid, "point": [at.x, at.y]}))];
         }
         // Ends a press in text: drops dragged text, or is ignored by the engine.
         if let Some(fid) = self.selecting.take() {
             let sp = cx.layout.spread_at(ev.pos).map(|(_, p)| p).unwrap_or(ev.pos);
             let moved = start.is_some_and(|a| (ev.pos - a).hypot() >= cx.tol(3.0));
-            return vec![Action::Exec("text.release".into(), json!({"frame": fid, "point": [sp.x, sp.y], "moved": moved, "copy": ev.mods.alt}))];
+            return vec![Action::Exec("text.release".into(), json!({"id": fid, "point": [sp.x, sp.y], "moved": moved, "copy": ev.mods.alt}))];
         }
         vec![]
     }

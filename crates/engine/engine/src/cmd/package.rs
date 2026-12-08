@@ -497,7 +497,7 @@ mod tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         s.execute("file.place", &json!({"path": svg.to_string_lossy(), "x": 100, "y": 100})).unwrap();
-        s.execute("frame.add", &json!({"rect": [72, 300, 400, 400], "content": "text", "text": "Hello"})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 72, "y": 300, "width": 328, "height": 100}, "content": "text", "text": "Hello"})).unwrap();
         let out = dir.join("Pkg");
         let r = s.execute("file.package", &json!({"dir": out.to_string_lossy(), "pdf": true, "instructions": "Print on matte."})).unwrap();
         let files: Vec<String> = r["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect();
@@ -541,7 +541,12 @@ mod tests {
         // Text in both fonts, and in the bundled default font.
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Free Restricted Default"})).unwrap();
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Free Restricted Default"}),
+            )
+            .unwrap();
         for (a, b, family) in [(0, 4, FREE), (5, 15, RESTRICTED)] {
             s.execute("text.select", &json!({"story": r["story"], "anchor": a, "focus": b})).unwrap();
             s.execute("text.char", &json!({"fontFamily": family, "fontStyle": "Regular"})).unwrap();
@@ -601,7 +606,7 @@ mod tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("file.preferences", &json!({"glyphFallback": true})).unwrap();
         let text = format!("N{helped}{restricted}");
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": text})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": text})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": text.len()})).unwrap();
         s.execute("text.char", &json!({"fontFamily": NAMED, "fontStyle": "Regular"})).unwrap();
         let src = dir.join("src").join("Fallback.klayout");

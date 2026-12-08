@@ -559,28 +559,28 @@ fn text_checks() -> Vec<Check> {
     vec![
         check(
             "text.placeCaret",
-            r#"{"frame":"$FRAME","point":[90,90]}"#,
+            r#"{"id":"$FRAME","point":[90,90]}"#,
             &[],
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
         ),
         check(
             "text.release",
-            r#"{"frame":"$FRAME","point":[100,90],"moved":true}"#,
-            &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":1}"#), ("text.placeCaret", r#"{"frame":"$FRAME","point":[90,90]}"#)],
+            r#"{"id":"$FRAME","point":[100,90],"moved":true}"#,
+            &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":1}"#), ("text.placeCaret", r#"{"id":"$FRAME","point":[90,90]}"#)],
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
         ),
         check(
             "text.extendTo",
-            r#"{"frame":"$FRAME","point":[100,90]}"#,
+            r#"{"id":"$FRAME","point":[100,90]}"#,
             SELECT_CARET,
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
         ),
         check(
             "text.selectWord",
-            r#"{"frame":"$FRAME","point":[90,90]}"#,
+            r#"{"id":"$FRAME","point":[90,90]}"#,
             &[],
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
@@ -632,7 +632,7 @@ fn text_checks() -> Vec<Check> {
         check("story.replaceRange", r#"{"story":"$STORY","start":0,"end":1,"text":"R"}"#, &[], &[("$STORY", &["text"])], &["selection", "mode"]),
         check(
             "text.fillWithPlaceholder",
-            r#"{"frame":"$FRAME"}"#,
+            r#"{"id":"$FRAME"}"#,
             &[],
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
@@ -958,7 +958,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.dropCells",
-            r#"{"frame":"$TABLEFRAME","from":[90,90],"to":[100,100]}"#,
+            r#"{"id":"$TABLEFRAME","from":[90,90],"to":[100,100]}"#,
             &[],
             &[("$TABLESTORY", &["text"]), ("$TABLEFRAME", &["path", "xf", "textOptions"])],
             &["selection", "mode"],

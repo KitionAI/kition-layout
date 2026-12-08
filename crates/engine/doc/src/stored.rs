@@ -91,7 +91,8 @@ pub mod ratio {
 pub mod clockwise {
     use super::*;
 
-    fn flip(v: f64) -> f64 {
+    /// The angle in the other sense (the engine's from the stored or a command's, and back).
+    pub fn flip(v: f64) -> f64 {
         if v == 0.0 { 0.0 } else { -v }
     }
     pub fn serialize<T: Stored, S: Serializer>(value: &T, s: S) -> Result<S::Ok, S::Error> {

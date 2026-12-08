@@ -33,8 +33,8 @@ fn command_reads_cover_implicit_engine_state() {
 #[test]
 fn full_context_is_reversible_without_an_edit() {
     let mut doc = LayoutDocument::create("Context.klayout", 612, 792).unwrap();
-    let a = doc.execute("frame.add", json!({"rect":[20,20,60,60],"content":"text"})).unwrap()["id"].clone();
-    let b = doc.execute("frame.add", json!({"rect":[100,20,140,60],"content":"unassigned"})).unwrap()["id"].clone();
+    let a = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"text"})).unwrap()["id"].clone();
+    let b = doc.execute("frame.add", json!({"frame":{"x": 100, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"].clone();
     doc.execute("select.set", json!({"ids":[a]})).unwrap();
     let saved = doc.editor_state();
     assert!(saved.is_object(), "the complete editor state must be available");

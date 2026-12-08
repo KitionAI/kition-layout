@@ -26,12 +26,12 @@ fn inspect_names_paths_type_on_a_path_and_wrap() {
     let curved =
         run(&mut doc, "path.add", json!({ "anchors": [{ "p": [70, 330], "out": [200, 262] }, { "p": [530, 330], "in": [400, 262] }] }))["id"].clone();
     let on_path = run(&mut doc, "text.onPath", json!({ "id": curved, "text": "EVERY FRIDAY" }))["id"].clone();
-    let photo = run(&mut doc, "frame.add", json!({ "rect": [100, 400, 300, 600], "content": "graphic" }))["id"].clone();
+    let photo = run(&mut doc, "frame.add", json!({ "frame": {"x": 100, "y": 400, "width": 200, "height": 200}, "content": "graphic" }))["id"].clone();
     run(&mut doc, "object.textWrap", json!({ "ids": [photo], "mode": "contour", "offset": 10 }));
     let inspected = doc.inspect().unwrap();
-    assert_eq!(item(&inspected, &straight)["kind"], json!("<line>"));
+    assert_eq!(item(&inspected, &straight)["kind"], json!("line"));
     let on_path = if on_path.is_null() { curved.clone() } else { on_path };
-    assert_eq!(item(&inspected, &on_path)["kind"], json!("<text path>"), "{}", item(&inspected, &on_path));
+    assert_eq!(item(&inspected, &on_path)["kind"], json!("textPath"), "{}", item(&inspected, &on_path));
     let wrap = item(&inspected, &photo)["wrap"].clone();
     assert_eq!(wrap["mode"], json!("contour"), "{wrap}");
     assert_eq!(wrap["offsets"], json!([10.0, 10.0, 10.0, 10.0]), "{wrap}");
@@ -39,5 +39,5 @@ fn inspect_names_paths_type_on_a_path_and_wrap() {
     // A curved two-anchor path that holds no text is a path.
     let bare =
         run(&mut doc, "path.add", json!({ "anchors": [{ "p": [70, 700], "out": [200, 650] }, { "p": [530, 700], "in": [400, 650] }] }))["id"].clone();
-    assert_eq!(item(&doc.inspect().unwrap(), &bare)["kind"], json!("<path>"));
+    assert_eq!(item(&doc.inspect().unwrap(), &bare)["kind"], json!("path"));
 }

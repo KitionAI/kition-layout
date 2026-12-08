@@ -97,11 +97,20 @@ mod tests {
     fn articles_set_the_export_reading_order() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [72, 72, 300, 100], "content": "text", "text": "Top story", "caret": false})).unwrap()["id"]
+        let a = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 28}, "content": "text", "text": "Top story", "caret": false}),
+            )
+            .unwrap()["id"]
             .clone();
-        let b =
-            s.execute("frame.add", &json!({"rect": [72, 400, 300, 430], "content": "text", "text": "Lower story", "caret": false})).unwrap()["id"]
-                .clone();
+        let b = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 400, "width": 228, "height": 30}, "content": "text", "text": "Lower story", "caret": false}),
+            )
+            .unwrap()["id"]
+            .clone();
         let html = |s: &mut Session| {
             String::from_utf8(crate::cmd::base64_decode(s.execute("file.export", &json!({"format": "html"})).unwrap()["data"].as_str().unwrap()))
                 .unwrap()

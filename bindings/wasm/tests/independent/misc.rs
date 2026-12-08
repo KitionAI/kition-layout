@@ -722,7 +722,7 @@ pub fn checks() -> Vec<Check> {
         h(
             "media.options",
             r#"{"ids":["$A"],"loop":true}"#,
-            &[("file.place", r#"{"frame":"$A","base64":"AAAAGGZ0eXBtcDQy","name":"clip.mp4"}"#)],
+            &[("file.place", r#"{"id":"$A","base64":"AAAAGGZ0eXBtcDQy","name":"clip.mp4"}"#)],
             &[("$A", &["props.media"])],
             &[("$B", &["name", "opacity"]), ("$A", &["opacity"])],
             &["selection"],

@@ -172,7 +172,7 @@ test('the engine takes every edit the dialogs make and reads it back', { skip },
   assert.deepEqual(inspected().colors.Ocean.cmyk, [10, 20, 30, 40])
   assert.equal(inspected().colors.Ocean.spot, true)
   // Every effect the dialog turns on, read back on.
-  const frame = run('frame.add', { spread: 0, rect: [40, 40, 240, 140], content: 'graphic' })
+  const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 100 }, content: 'graphic' })
   const itemOf = () => inspected().spreads.flatMap((spread) => spread.items).find((item) => item.id === frame.id)
   const start = effectsDraft(itemOf())
   const all = structuredClone(start)

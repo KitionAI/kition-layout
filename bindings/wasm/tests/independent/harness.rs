@@ -210,10 +210,16 @@ impl Fixture {
         let mut tokens = BTreeMap::from([("$ROOT".to_owned(), json!("layout"))]);
         // A has siblings on both sides in stacking order; the horizontal gaps are unequal.
         for (role, rect) in [("$B", [140, 10, 230, 100]), ("$A", [10, 10, 100, 100]), ("$C", [300, 10, 390, 100])] {
-            let answer = doc.execute("frame.add", json!({"rect":rect,"content":"unassigned","caret":false}))?;
+            let answer = doc.execute(
+                "frame.add",
+                json!({"frame":{"x":rect[0],"y":rect[1],"width":rect[2]-rect[0],"height":rect[3]-rect[1]},"content":"unassigned","caret":false}),
+            )?;
             tokens.insert(role.to_owned(), member(&answer, "id")?);
         }
-        let frame = doc.execute("frame.add", json!({"rect":[10,150,300,300],"content":"text","text":"Layout audit text.","caret":false}))?;
+        let frame = doc.execute(
+            "frame.add",
+            json!({"frame":{"x": 10, "y": 150, "width": 290, "height": 150},"content":"text","text":"Layout audit text.","caret":false}),
+        )?;
         tokens.insert("$FRAME".to_owned(), member(&frame, "id")?);
         tokens.insert("$STORY".to_owned(), member(&frame, "story")?);
         let other = doc.execute("layer.new", json!({"name":"Other"}))?;
@@ -221,7 +227,10 @@ impl Fixture {
         doc.execute("swatch.add", json!({"name":"Ink","color":"#108080"}))?;
         doc.execute("style.paragraph.add", json!({"name":"Body"}))?;
         doc.execute("style.character.add", json!({"name":"Em","chars":{"size":14}}))?;
-        let table_frame = doc.execute("frame.add", json!({"rect":[10,350,400,650],"content":"text","text":"Table source","caret":false}))?;
+        let table_frame = doc.execute(
+            "frame.add",
+            json!({"frame":{"x": 10, "y": 350, "width": 390, "height": 300},"content":"text","text":"Table source","caret":false}),
+        )?;
         let table_story = member(&table_frame, "story")?;
         tokens.insert("$TABLEFRAME".to_owned(), member(&table_frame, "id")?);
         tokens.insert("$TABLESTORY".to_owned(), table_story.clone());
@@ -330,7 +339,7 @@ impl Fixture {
             let png = kition_layout_render::Rendered { width: 16, height: 16, pixels }.to_png();
             let encoded = kition_layout_engine::cmd::base64_encode(&png);
             let frame = fixture.tokens.get("$A").cloned().ok_or("fixture has no A")?;
-            fixture.doc.execute("file.place", json!({"frame":frame,"name":"audit.png","base64":encoded}))?;
+            fixture.doc.execute("file.place", json!({"id":frame,"name":"audit.png","base64":encoded}))?;
             if command == "object.fit" {
                 fixture.execute("object.fittingOptions", r#"{"ids":["$A"],"crop":[3,2,4,1]}"#)?;
             } else if command == "object.fittingOptions" {
@@ -363,7 +372,7 @@ impl Fixture {
             notes.push(format!("fixture repair after review: {command} uses an open path"));
         }
         if command == "object.releaseCompoundPath" {
-            let extra = fixture.doc.execute("frame.add", json!({"rect":[30,30,50,50],"caret":false}))?;
+            let extra = fixture.doc.execute("frame.add", json!({"frame":{"x": 30, "y": 30, "width": 20, "height": 20},"caret":false}))?;
             let a = fixture.tokens.get("$A").cloned().ok_or("fixture has no A")?;
             fixture.doc.execute("object.makeCompoundPath", json!({"ids":[a,member(&extra,"id")?]}))?;
             notes.push("fixture repair after review: releaseCompoundPath has two subpaths; B remains unrelated".to_owned());
@@ -454,7 +463,10 @@ impl Fixture {
 
     fn finish_setup(&mut self, command: &str, notes: &mut Vec<String>) -> Result<(), String> {
         if matches!(command, "layout.overrideParentItems" | "layout.removeOverrides" | "layout.detachAll") {
-            self.execute("frame.add", r#"{"spread":"A","rect":[20,20,70,70],"content":"unassigned","caret":false}"#)?;
+            self.execute(
+                "frame.add",
+                r#"{"spread":"A","frame":{"x": 20, "y": 20, "width": 50, "height": 50},"content":"unassigned","caret":false}"#,
+            )?;
             if command != "layout.overrideParentItems" {
                 let answer = self.execute("layout.overrideParentItems", r#"{"page":0}"#)?;
                 let copy = answer.get("ids").and_then(Value::as_array).and_then(|ids| ids.first()).cloned().ok_or("fixture made no override copy")?;
@@ -471,7 +483,7 @@ impl Fixture {
             notes.push("fixture repair after review: parent text changes after link creation so updateLink replaces child content".to_owned());
         }
         if command == "story.unlink" {
-            let linked = self.execute("story.placeAndLink", r#"{"story":"$STORY","rect":[320,150,500,300]}"#)?;
+            let linked = self.execute("story.placeAndLink", r#"{"story":"$STORY","frame":{"x": 320, "y": 150, "width": 180, "height": 150}}"#)?;
             self.tokens.insert("$STORY".to_owned(), member(&linked, "story")?);
             notes.push("fixture repair after review: story.unlink targets a linked child".to_owned());
         }
@@ -522,11 +534,11 @@ fn misc_files(fixture: &mut Fixture, command: &str, notes: &mut Vec<String>) -> 
         if command == "object.layerOptions" {
             let pdf = fixture.doc.execute("file.export", json!({"format": "pdf"}))?;
             let pdf = member(&pdf, "data")?;
-            fixture.doc.execute("file.place", json!({"frame":a,"base64":pdf,"name":"art.pdf"}))?;
+            fixture.doc.execute("file.place", json!({"id":a,"base64":pdf,"name":"art.pdf"}))?;
             notes.push("misc fixture: A shows a placed PDF exported from this document".to_owned());
         } else {
             write("link.png", &png(90, 2))?;
-            fixture.doc.execute("file.place", json!({"frame":a,"path":path("link.png")}))?;
+            fixture.doc.execute("file.place", json!({"id":a,"path":path("link.png")}))?;
             write("other.png", &png(200, 4))?;
             fixture.tokens.insert("$RELINK_PATH".to_owned(), json!(path("other.png")));
             fixture.tokens.insert("$LINK_DIR".to_owned(), json!(dir.to_string_lossy()));

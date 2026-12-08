@@ -12,6 +12,11 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+/** A box [x0, y0, x1, y1] as the frame `{x, y, width, height}` commands take. */
+const frameOf = ([x0, y0, x1, y1]) => ({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 })
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -62,7 +67,7 @@ const view = async () => {
 const toScreen = async (x, y) => {
   const now = await details()
   const placed = now.canvas.spreads[0]
-  const left = Math.min(...now.spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...now.spreads[0].pages.map((p) => boxOf(p.area)[0]))
   const v = await view()
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
   return { x: box.x + (placed.x + x - left - v.x) * v.zoom, y: box.y + (placed.y + y - v.y) * v.zoom }
@@ -92,14 +97,14 @@ try {
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('ControlOrMeta+1')
   await page.waitForTimeout(400)
-  const box = (await details()).spreads[0].pages[0].bounds
+  const box = boxOf((await details()).spreads[0].pages[0].area)
   const x0 = box[0] + 60
   const y0 = box[1] + 80
 
   // An image 200 × 100 pt in a frame half as wide: its right half (blue) is cropped.
   const placed = await one('file.place', { base64: await halves(200, 100), name: 'halves.png', x: x0, y: y0, width: 200 })
   const img = placed.id
-  await one('transform.resize', { ids: [img], from: [x0, y0, x0 + 200, y0 + 100], to: [x0, y0, x0 + 100, y0 + 100] })
+  await one('transform.resize', { ids: [img], from: { x: x0, y: y0, width: 200, height: 100 }, to: { x: x0, y: y0, width: 100, height: 100 } })
   await tool('selection')
   const inFrame = await toScreen(x0 + 20, y0 + 20)
   await page.mouse.click(inFrame.x, inFrame.y)
@@ -119,7 +124,7 @@ try {
   step('a drag on the grabber selects the image, not the frame', await until(async () => (await selected()).content), JSON.stringify(await selected()))
   step('and moves it inside the frame', await until(async () => near((await graphic(img)).x, startX + 20)), `${startX} → ${(await graphic(img)).x}`)
   const frame = await itemOf(img)
-  step('the frame stays', near(frame.bounds[0], x0) && near(frame.bounds[2], x0 + 100), JSON.stringify(frame.bounds))
+  step('the frame stays', near(boxOf(frame.area)[0], x0) && near(boxOf(frame.area)[2], x0 + 100), JSON.stringify(boxOf(frame.area)))
   step('the move is one undo step', (await history()) === steps + 1, `${steps} → ${await history()}`)
 
   // Properties measures the image: its X, and its scale, which it sets.
@@ -128,8 +133,8 @@ try {
   const scaleField = kit.getByTestId('layout-scale-x').locator('input')
   await scaleField.fill('50')
   await scaleField.press('Enter')
-  step('Properties sets the image\'s scale', await until(async () => near((await graphic(img)).scaleX, 50)), JSON.stringify(await graphic(img)))
-  step('the frame keeps its size', same((await itemOf(img)).bounds, frame.bounds), JSON.stringify((await itemOf(img)).bounds))
+  step('Properties sets the image\'s scale', await until(async () => near((await graphic(img)).scaleX * 100, 50)), JSON.stringify(await graphic(img)))
+  step('the frame keeps its size', same(boxOf((await itemOf(img)).area), boxOf(frame.area)), JSON.stringify(boxOf((await itemOf(img)).area)))
 
   // Escape goes back to the frame; a double click to the image and back.
   await kit.locator('.kui-app').focus()
@@ -147,22 +152,22 @@ try {
   const g = await graphic(img)
   const right = await toScreen(x0 + 100, y0 + 50)
   await page.mouse.dblclick(right.x, right.y)
-  const fitted = async () => (await itemOf(img)).bounds
+  const fitted = async () => boxOf((await itemOf(img)).area)
   step('a double click on a side handle fits the frame across', await until(async () => near((await fitted())[2] - (await fitted())[0], g.width) && near((await fitted())[3] - (await fitted())[1], 100)), JSON.stringify(await fitted()))
   await page.waitForTimeout(600)
 
   // The fitting keys change the image's scale (they once did nothing).
-  await one('transform.resize', { ids: [img], from: await fitted(), to: [x0, y0, x0 + 100, y0 + 100] })
+  await one('transform.resize', { ids: [img], from: frameOf(await fitted()), to: { x: x0, y: y0, width: 100, height: 100 } })
   await page.mouse.click(inFrame.x, inFrame.y)
   await until(async () => same(await selected(), { items: [img], content: false }))
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('ControlOrMeta+Alt+Shift+KeyC')
-  step('Fill Frame Proportionally (Cmd+Alt+Shift+C) scales the image to fill the frame', await until(async () => near((await graphic(img)).scaleX, 100)), JSON.stringify(await graphic(img)))
+  step('Fill Frame Proportionally (Cmd+Alt+Shift+C) scales the image to fill the frame', await until(async () => near((await graphic(img)).scaleX * 100, 100)), JSON.stringify(await graphic(img)))
   await page.keyboard.press('ControlOrMeta+Alt+Shift+KeyE')
-  step('Fit Content Proportionally (Cmd+Alt+Shift+E) fits it inside', await until(async () => near((await graphic(img)).scaleX, 50)), JSON.stringify(await graphic(img)))
+  step('Fit Content Proportionally (Cmd+Alt+Shift+E) fits it inside', await until(async () => near((await graphic(img)).scaleX * 100, 50)), JSON.stringify(await graphic(img)))
 
   // The Eyedropper: the image's colour on a selected object.
-  const shape = (await one('frame.add', { rect: [x0 + 300, y0, x0 + 350, y0 + 50], content: 'unassigned' })).id
+  const shape = (await one('frame.add', { frame: { x: x0 + 300, y: y0, width: 50, height: 50 }, content: 'unassigned' })).id
   const onShape = await toScreen(x0 + 325, y0 + 25)
   await page.mouse.click(onShape.x, onShape.y)
   await until(async () => same((await selected()).items, [shape]))
@@ -177,12 +182,12 @@ try {
   step('the Eyedropper puts the image\'s colour on the selected object', await until(async () => (await fillHex())?.toLowerCase() === '#ff0000'), String(await fillHex()))
 
   // The Eyedropper: a text's formatting on the selected text.
-  const source = await one('frame.add', { rect: [x0, y0 + 150, x0 + 260, y0 + 200], content: 'text', text: 'Source', caret: false })
+  const source = await one('frame.add', { frame: { x: x0, y: y0 + 150, width: 260, height: 50 }, content: 'text', text: 'Source', caret: false })
   await agent([
     { command: 'text.select', params: { story: source.story, anchor: 0, focus: 6 } },
     { command: 'text.char', params: { attrs: { size: 30, underline: true } } },
   ])
-  const target = await one('frame.add', { rect: [x0, y0 + 220, x0 + 260, y0 + 260], content: 'text', text: 'Target', caret: false })
+  const target = await one('frame.add', { frame: { x: x0, y: y0 + 220, width: 260, height: 40 }, content: 'text', text: 'Target', caret: false })
   await tool('type')
   const inTarget = await toScreen(x0 + 20, y0 + 230)
   await page.mouse.click(inTarget.x, inTarget.y, { clickCount: 5 })

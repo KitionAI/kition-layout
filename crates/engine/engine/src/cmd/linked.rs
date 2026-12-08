@@ -4,7 +4,7 @@
 use kition_layout_doc::{Document, ParaFormat, Selection, Story, StoryId};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, cmd, has_doc, rect_param, spread_param};
+use super::{CommandSpec, bad, cmd, frame_param, has_doc, spread_param};
 use crate::Result;
 
 /// `child` re-made from `parent`'s content (keeping the child's id and frames).
@@ -23,11 +23,12 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place and Link",
             ["Edit"],
             None,
-            "{story (parent), rect, spread?} — a new frame whose story copies the parent and stays linked → {id, story}",
+            "{story (parent), frame: {x, y, width, height} (pt, spread coords), spread?} — a new frame whose story copies the parent and stays linked → {id, story}",
             has_doc,
             |s, p| {
                 let parent = StoryId(p.get("story").and_then(Value::as_u64).ok_or_else(|| bad("story.placeAndLink", "missing story"))?);
-                let rect = rect_param(p, "rect").ok_or_else(|| bad("story.placeAndLink", "missing rect"))?;
+                let rect = frame_param(p, "story.placeAndLink", "frame")?
+                    .ok_or_else(|| bad("story.placeAndLink", "missing `frame` {x, y, width, height}"))?;
                 let sr = spread_param(s, p, "spread")?;
                 let layer = s.doc()?.active_layer;
                 s.edit(|d, sel| {
@@ -98,8 +99,12 @@ mod tests {
     fn linked_story_goes_out_of_date_and_updates() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2})).unwrap();
-        let p = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Original"})).unwrap();
-        let c = s.execute("story.placeAndLink", &json!({"story": p["story"], "rect": [72, 72, 300, 200], "spread": 1})).unwrap();
+        let p = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Original"}))
+            .unwrap();
+        let c = s
+            .execute("story.placeAndLink", &json!({"story": p["story"], "frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "spread": 1}))
+            .unwrap();
         let child = kition_layout_doc::StoryId(c["story"].as_u64().unwrap());
         assert_eq!(s.doc().unwrap().doc.stories[&child].text, "Original");
         assert_eq!(s.execute("story.links", &json!({})).unwrap()[0]["outOfDate"], false);

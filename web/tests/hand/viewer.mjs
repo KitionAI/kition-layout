@@ -65,7 +65,7 @@ const cases = {
       await assert.rejects(page.evaluate(async (path) => {
         const connection = window.devHost.connection()
         if (path === 'batch') return connection.model.batch({ ops: [{ op: 'set', target: 'layout', field: 'title', value: 'changed' }] })
-        const steps = [{ command: 'frame.add', params: { rect: [10, 10, 30, 30] } }]
+        const steps = [{ command: 'frame.add', params: { frame: { x: 10, y: 10, width: 20, height: 20 } } }]
         return connection.ai.run(steps, false, { draft: path === 'draft' })
       }, path), /read.only/i)
     }

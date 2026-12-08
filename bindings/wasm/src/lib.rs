@@ -1509,7 +1509,7 @@ mod tests {
     fn fixture() -> Vec<u8> {
         let mut doc = LayoutDocument::create("Flyer.klayout", 612, 792).unwrap();
         doc.execute("swatch.add", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
-        let frame = doc.execute("frame.add", json!({ "rect": [72, 72, 216, 144], "content": "unassigned" })).unwrap();
+        let frame = doc.execute("frame.add", json!({ "frame": {"x": 72, "y": 72, "width": 144, "height": 72}, "content": "unassigned" })).unwrap();
         doc.execute("object.fill", json!({ "swatch": "Red", "ids": [frame["id"]] })).unwrap();
         doc.save(None).unwrap()
     }
@@ -1518,7 +1518,8 @@ mod tests {
     /// with the Type tool's caret at its start: a 22-page story.
     fn long_threaded_story() -> (LayoutDocument, u64) {
         let mut doc = LayoutDocument::create("Long.klayout", 612, 792).unwrap();
-        let frame = doc.execute("frame.add", json!({ "rect": [36, 36, 576, 756], "content": "text", "caret": false })).unwrap();
+        let frame =
+            doc.execute("frame.add", json!({ "frame": {"x": 36, "y": 36, "width": 540, "height": 720}, "content": "text", "caret": false })).unwrap();
         let (id, story) = (frame["id"].as_u64().unwrap(), frame["story"].as_u64().unwrap());
         doc.execute("select.set", json!({ "ids": [id] })).unwrap();
         doc.execute("object.primaryTextFrame", json!({ "ids": [id], "on": true })).unwrap();
@@ -1661,7 +1662,7 @@ mod tests {
     #[test]
     fn keeps_the_kit_contract() {
         check_contract::<LayoutDocument>(&fixture(), "Flyer.klayout", |doc| {
-            let frame = doc.execute("frame.add", json!({ "rect": [300, 300, 400, 400], "content": "unassigned" }))?;
+            let frame = doc.execute("frame.add", json!({ "frame": {"x": 300, "y": 300, "width": 100, "height": 100}, "content": "unassigned" }))?;
             doc.execute("object.fill", json!({ "swatch": "Black", "ids": [frame["id"]] }))?;
             Ok(())
         })
@@ -1688,7 +1689,12 @@ mod tests {
         // too), and a story's words and overset characters.
         let mut doc = LayoutDocument::create("Panel.klayout", 612, 792).unwrap();
         let text = "Words keep coming and the frame fills up quickly with them. ".repeat(12);
-        let frame = doc.execute("frame.add", json!({ "rect": [100, 100, 300, 160], "content": "text", "text": text, "caret": false })).unwrap()["id"]
+        let frame = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 100, "y": 100, "width": 200, "height": 60}, "content": "text", "text": text, "caret": false }),
+            )
+            .unwrap()["id"]
             .as_u64()
             .unwrap();
         doc.execute(
@@ -1729,7 +1735,10 @@ mod tests {
         for id in layers.iter().copied().chain([first]) {
             doc.execute("layer.activate", json!({ "id": id })).unwrap();
             assert_eq!(doc.inspect().unwrap()["activeLayer"], json!(id));
-            let made = doc.execute("frame.add", json!({ "rect": [10, 10, 50, 50], "content": "graphic" })).unwrap()["id"].as_u64().unwrap();
+            let made =
+                doc.execute("frame.add", json!({ "frame": {"x": 10, "y": 10, "width": 40, "height": 40}, "content": "graphic" })).unwrap()["id"]
+                    .as_u64()
+                    .unwrap();
             let spread = &doc.inspect().unwrap()["spreads"][0]["items"];
             let item = spread.as_array().unwrap().iter().find(|item| item["id"] == json!(made)).unwrap().clone();
             assert_eq!(item["layer"], json!(id));
@@ -1782,10 +1791,18 @@ mod tests {
     fn the_out_port_click_threads_through_the_tools() {
         let mut doc = LayoutDocument::create("Story.klayout", 612, 792).unwrap();
         let text = "Words keep coming and the frame fills up quickly with them. ".repeat(12);
-        let a = doc.execute("frame.add", json!({ "rect": [100, 100, 300, 200], "content": "text", "text": text, "caret": false })).unwrap()["id"]
+        let a = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 100, "y": 100, "width": 200, "height": 100}, "content": "text", "text": text, "caret": false }),
+            )
+            .unwrap()["id"]
             .as_u64()
             .unwrap();
-        let b = doc.execute("frame.add", json!({ "rect": [100, 300, 300, 500], "content": "unassigned" })).unwrap()["id"].as_u64().unwrap();
+        let b =
+            doc.execute("frame.add", json!({ "frame": {"x": 100, "y": 300, "width": 200, "height": 200}, "content": "unassigned" })).unwrap()["id"]
+                .as_u64()
+                .unwrap();
         doc.execute("select.set", json!({ "ids": [a] })).unwrap();
         doc.select_tool("selection", 1.0).unwrap();
         let event = |action, x: f64, y: f64| ToolPointer {
@@ -1810,7 +1827,7 @@ mod tests {
         doc.pointer(&event(PointerAction::Down, 200.0, 400.0)).unwrap();
         let done = doc.pointer(&event(PointerAction::Up, 200.0, 400.0)).unwrap();
         assert!(done.requests.iter().any(|r| matches!(r, ToolRequest::SwitchTool { id } if id == "selection")));
-        let story = doc.execute("story.get", json!({ "frame": a })).unwrap();
+        let story = doc.execute("story.get", json!({ "id": a })).unwrap();
         assert_eq!(story["frames"], json!([a, b]), "{story}");
         assert!(doc.select_tool("loadedText", 1.0).is_err(), "not on the rail once unloaded");
     }
@@ -1838,7 +1855,12 @@ mod tests {
     #[test]
     fn viewer_selection_shows_an_outline_without_handles_or_text_ports() {
         let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
-        let frame = doc.execute("frame.add", json!({ "rect": [40, 40, 240, 140], "content": "text", "text": "Headline", "caret": false })).unwrap();
+        let frame = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 40, "y": 40, "width": 200, "height": 100}, "content": "text", "text": "Headline", "caret": false }),
+            )
+            .unwrap();
         doc.execute("select.set", json!({ "ids": [frame["id"]] })).unwrap();
         doc.set_view(r#"{"viewer": true, "screenMode": "preview"}"#).unwrap();
         let overlays = doc.state(0.0, 0.0, ToolMods::default(), 1.0).overlays;
@@ -1852,7 +1874,11 @@ mod tests {
     fn the_view_options_show_and_hide_the_aids_and_never_reach_the_file() {
         let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
         doc.execute("guide.add", json!({ "orientation": "horizontal", "position": 300 })).unwrap();
-        doc.execute("frame.add", json!({ "rect": [300, 400, 400, 500], "content": "text", "text": "Hi", "caret": false })).unwrap();
+        doc.execute(
+            "frame.add",
+            json!({ "frame": {"x": 300, "y": 400, "width": 100, "height": 100}, "content": "text", "text": "Hi", "caret": false }),
+        )
+        .unwrap();
         doc.execute("select.set", json!({ "ids": [] })).unwrap();
         let saved = doc.save(None).unwrap();
         doc.mark_saved();
@@ -1881,7 +1907,11 @@ mod tests {
     fn an_overset_frame_shows_its_plus_unselected() {
         let mut doc = LayoutDocument::create("Story.klayout", 612, 792).unwrap();
         let text = "Words keep coming and the frame fills up quickly with them. ".repeat(12);
-        doc.execute("frame.add", json!({ "rect": [100, 100, 300, 200], "content": "text", "text": text, "caret": false })).unwrap();
+        doc.execute(
+            "frame.add",
+            json!({ "frame": {"x": 100, "y": 100, "width": 200, "height": 100}, "content": "text", "text": text, "caret": false }),
+        )
+        .unwrap();
         doc.execute("select.set", json!({ "ids": [] })).unwrap();
         let shown = doc.state(0.0, 0.0, ToolMods::default(), 1.0).overlays;
         assert!(shown.iter().any(|o| matches!(o, ToolOverlay::Line { color, .. } if *color == [230, 20, 20, 255])), "{shown:?}");
@@ -1891,7 +1921,11 @@ mod tests {
     #[test]
     fn hidden_characters_mark_spaces_and_the_story_end() {
         let mut doc = LayoutDocument::create("Story.klayout", 612, 792).unwrap();
-        doc.execute("frame.add", json!({ "rect": [100, 100, 300, 200], "content": "text", "text": "One two", "caret": false })).unwrap();
+        doc.execute(
+            "frame.add",
+            json!({ "frame": {"x": 100, "y": 100, "width": 200, "height": 100}, "content": "text", "text": "One two", "caret": false }),
+        )
+        .unwrap();
         let marks = |doc: &mut LayoutDocument| {
             doc.state(0.0, 0.0, ToolMods::default(), 1.0)
                 .overlays
@@ -1912,8 +1946,13 @@ mod tests {
     #[test]
     fn a_dialog_preview_through_the_editor_methods() {
         let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
-        let frame =
-            doc.execute("frame.add", json!({ "rect": [300, 300, 400, 400], "content": "text", "text": "Hi", "caret": false })).unwrap()["id"].clone();
+        let frame = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 300, "y": 300, "width": 100, "height": 100}, "content": "text", "text": "Hi", "caret": false }),
+            )
+            .unwrap()["id"]
+            .clone();
         doc.execute("select.set", json!({ "ids": [frame] })).unwrap();
         let history = |doc: &mut LayoutDocument| doc.execute("file.history", json!({})).unwrap();
         let before = history(&mut doc);
@@ -1944,7 +1983,7 @@ mod tests {
     fn the_editors_click_count_reaches_the_type_tool() {
         let mut doc = LayoutDocument::create("Clicks.klayout", 612, 792).unwrap();
         let frame = doc
-            .execute("frame.add", json!({ "rect": [100, 100, 400, 300], "content": "text", "text": "One two three\nFour", "caret": false }))
+            .execute("frame.add", json!({ "frame": {"x": 100, "y": 100, "width": 300, "height": 200}, "content": "text", "text": "One two three\nFour", "caret": false }))
             .unwrap();
         let story = frame["story"].as_u64().unwrap();
         doc.select_tool("type", 1.0).unwrap();
@@ -1977,7 +2016,12 @@ mod tests {
     #[test]
     fn marked_text_through_the_editor_methods() {
         let mut doc = LayoutDocument::create("Marked.klayout", 612, 792).unwrap();
-        let frame = doc.execute("frame.add", json!({ "rect": [100, 100, 400, 300], "content": "text", "text": "ab", "caret": true })).unwrap();
+        let frame = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 100, "y": 100, "width": 300, "height": 200}, "content": "text", "text": "ab", "caret": true }),
+            )
+            .unwrap();
         let story = frame["story"].as_u64().unwrap();
         doc.select_tool("type", 1.0).unwrap();
         let text = |doc: &mut LayoutDocument| doc.execute("story.get", json!({ "story": story })).unwrap()["text"].as_str().unwrap().to_owned();
@@ -2016,7 +2060,7 @@ mod tests {
         let frame =
             doc.execute("file.place", json!({ "base64": png, "name": "red.png", "x": 100, "y": 100, "width": 100 })).unwrap()["id"].as_u64().unwrap();
         // The graphic twice the frame's width: its right half is cropped.
-        doc.execute("transform.set", json!({ "ids": [frame], "content": true, "bounds": [100, 100, 300, 200] })).unwrap();
+        doc.execute("transform.set", json!({ "ids": [frame], "content": true, "frame": {"x": 100, "y": 100, "width": 200, "height": 100} })).unwrap();
         doc.select_tool("selection", 1.0).unwrap();
         let px = |doc: &LayoutDocument, x: f64, y: f64| doc.render(72.0 + x, 72.0 + y, 1.0, 1, 1).unwrap();
         assert_eq!(px(&doc, 250.0, 150.0), vec![255, 255, 255, 255], "cropped: paper");
@@ -2052,7 +2096,9 @@ mod tests {
     #[test]
     fn steps_and_the_place_queue_through_the_editor_methods() {
         let mut doc = LayoutDocument::create("Steps.klayout", 612, 792).unwrap();
-        let id = doc.execute("frame.add", json!({ "rect": [10, 10, 50, 50], "content": "unassigned" })).unwrap()["id"].as_u64().unwrap();
+        let id = doc.execute("frame.add", json!({ "frame": {"x": 10, "y": 10, "width": 40, "height": 40}, "content": "unassigned" })).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         let undo = |doc: &mut LayoutDocument| doc.execute("file.history", json!({})).unwrap()["undo"].as_array().map_or(0, Vec::len);
         let before = undo(&mut doc);
         let steps =
@@ -2081,13 +2127,22 @@ mod tests {
     #[test]
     fn the_loaded_text_cursor_names_link_and_unlink() {
         let mut doc = LayoutDocument::create("Threads.klayout", 612, 792).unwrap();
-        let a = doc.execute("frame.add", json!({ "rect": [100, 100, 300, 200], "content": "text", "text": "x", "caret": false })).unwrap()["id"]
+        let a = doc
+            .execute(
+                "frame.add",
+                json!({ "frame": {"x": 100, "y": 100, "width": 200, "height": 100}, "content": "text", "text": "x", "caret": false }),
+            )
+            .unwrap()["id"]
             .as_u64()
             .unwrap();
-        let b = doc.execute("frame.add", json!({ "rect": [100, 300, 300, 400], "content": "text", "caret": false })).unwrap()["id"].as_u64().unwrap();
-        doc.execute("frame.add", json!({ "rect": [350, 300, 500, 400], "content": "unassigned" })).unwrap();
+        let b = doc
+            .execute("frame.add", json!({ "frame": {"x": 100, "y": 300, "width": 200, "height": 100}, "content": "text", "caret": false }))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
+        doc.execute("frame.add", json!({ "frame": {"x": 350, "y": 300, "width": 150, "height": 100}, "content": "unassigned" })).unwrap();
         doc.execute("frame.thread", json!({ "from": a, "to": b })).unwrap();
-        doc.execute("frame.loadText", json!({ "frame": a, "side": "out" })).unwrap();
+        doc.execute("frame.loadText", json!({ "id": a, "side": "out" })).unwrap();
         doc.select_tool("loadedText", 1.0).unwrap();
         let cursor = |doc: &mut LayoutDocument, x: f64, y: f64| doc.state(72.0 + x, 72.0 + y, ToolMods::default(), 1.0).cursor;
         assert_eq!(cursor(&mut doc, 200.0, 350.0), "no-drop", "the linked frame: a click unthreads");
@@ -2171,7 +2226,10 @@ mod tests {
         doc.execute("style.paragraph.add", json!({ "name": "Sub", "basedOn": "Head", "chars": { "tracking": 20 } })).unwrap();
         doc.execute("style.character.add", json!({ "name": "Em", "chars": { "fontStyle": "Italic" } })).unwrap();
         doc.execute("swatch.add", json!({ "name": "Spot Red", "color": { "c": 0, "m": 100, "y": 100, "k": 0 }, "spot": true })).unwrap();
-        let id = doc.execute("frame.add", json!({ "rect": [10, 10, 110, 110], "content": "unassigned" })).unwrap()["id"].as_u64().unwrap();
+        let id =
+            doc.execute("frame.add", json!({ "frame": {"x": 10, "y": 10, "width": 100, "height": 100}, "content": "unassigned" })).unwrap()["id"]
+                .as_u64()
+                .unwrap();
         doc.execute("object.opacity", json!({ "ids": [id], "opacity": 0.5, "blend": "multiply" })).unwrap();
         doc.execute("object.dropShadow", json!({ "ids": [id], "on": true, "distance": 4 })).unwrap();
         let inspected = doc.inspect().unwrap();

@@ -36,10 +36,10 @@ expected:
     compare: values
     collateral: true
     value:
-      details.spreads.0.items: { any: { kind: "<rectangle>", bounds: [72, 200, 540, 260] } }
+      details.spreads.0.items: { any: { kind: rectangle, area: { x: 72, y: 200, width: 468, height: 60 } } }
 solution:
   - tool: layout_run
-    args: { path: poster.klayout, steps: [{ command: frame.add, params: { content: text, rect: [72, 300, 540, 360], text: Saturday 8 pm } }] }
+    args: { path: poster.klayout, steps: [{ command: frame.add, params: { content: text, frame: { x: 72, y: 300, width: 468, height: 60 }, text: Saturday 8 pm } }] }
   - tool: layout_run
     args: { path: poster.klayout, steps: [{ command: story.setText, params: { story: 11, text: Saturday 7 pm } }] }
 since: "2026-11-17"

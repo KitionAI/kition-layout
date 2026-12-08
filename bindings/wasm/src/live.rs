@@ -375,7 +375,7 @@ impl Plan {
             }
             return;
         }
-        for key in ["ids", "id", "frame"] {
+        for key in ["ids", "id"] {
             let values = match &params[key] {
                 Value::Array(values) => values.clone(),
                 Value::Null => Vec::new(),

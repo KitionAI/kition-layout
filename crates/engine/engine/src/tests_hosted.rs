@@ -62,7 +62,9 @@ fn a_hosted_session_writes_reads_and_lists_nothing_by_path() {
     let at = |name: &str| dir.join(name).to_string_lossy().into_owned();
     let mut s = hosted();
     assert!(s.host_files_only());
-    let id = s.execute("frame.add", &json!({"rect": [72, 72, 200, 200], "content": "text", "text": "Hello"})).unwrap()["id"].clone();
+    let id = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 128}, "content": "text", "text": "Hello"})).unwrap()
+        ["id"]
+        .clone();
     s.execute("select.set", &json!({"ids": [id]})).unwrap();
     let refused: Vec<(&str, Value)> = vec![
         ("file.saveCopy", json!({"path": at("a.klayout")})),
@@ -220,7 +222,10 @@ fn every_step_an_agent_runs_passes_the_gate() {
         assert!(s.execute_as("file.saveCopy", &json!({"path": copy}), &origin).is_err());
         assert!(s.execute_as("script.run", &json!({"text": step}), &origin).is_err(), "a script's step");
         assert!(s.execute_as("script.run", &nested, &origin).is_err(), "a nested script's step");
-        assert!(s.execute_as("frame.add", &json!({"rect": [72, 72, 100, 100]}), &origin).is_ok(), "what the gate allows runs");
+        assert!(
+            s.execute_as("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 28, "height": 28}}), &origin).is_ok(),
+            "what the gate allows runs"
+        );
     }
     assert_eq!(files(&dir), ["secret.png", "secret.txt"]);
     // A person runs what the gate keeps from agents (here, with no host, on the file system).

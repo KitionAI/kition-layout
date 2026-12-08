@@ -12,7 +12,7 @@ async fn same_server_derived_composition_frames() {
             &f,
             &[(
                 "frame.add",
-                json!({"rect":[20,20,250,200],"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
+                json!({"frame":{"x": 20, "y": 20, "width": 230, "height": 180},"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
             )],
         )
         .remove(0);
@@ -42,9 +42,9 @@ async fn same_server_derived_page_items() {
         same_server(
             &f,
             &[if change == "created-on-page" {
-                ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"}))
+                ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"}))
             } else {
-                ("frame.add", json!({"rect":[100,100,140,140],"content":"unassigned","spread":4}))
+                ("frame.add", json!({"frame":{"x": 100, "y": 100, "width": 40, "height": 40},"content":"unassigned","spread":4}))
             }],
         )
         .await;
@@ -67,7 +67,10 @@ async fn same_server_derived_layer_items() {
             &match change {
                 "moved-onto-layer" => vec![("object.setLayer", json!({"ids":[f.c],"layer":layer}))],
                 "created-on-layer" => {
-                    vec![("layer.activate", json!({"id":layer})), ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"}))]
+                    vec![
+                        ("layer.activate", json!({"id":layer})),
+                        ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
+                    ]
                 }
                 _ => vec![("object.opacity", json!({"ids":[f.c],"opacity":0.25}))],
             },
@@ -96,7 +99,7 @@ async fn derived_composition_departures_and_other_stories() {
                 &f,
                 &[(
                     "frame.add",
-                    json!({"rect":[20,20,250,200],"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
+                    json!({"frame":{"x": 20, "y": 20, "width": 230, "height": 180},"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
                 )],
             )
             .remove(0);

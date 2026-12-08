@@ -87,7 +87,7 @@ impl LayoutDocument {
             items.extend(["from", "to"].into_iter().filter_map(|key| params.get(key).and_then(Value::as_u64).map(ItemId)));
         }
         if matches!(command, "frame.unthread" | "frame.loadText") {
-            items.extend(params.get("frame").and_then(Value::as_u64).map(ItemId));
+            items.extend(params.get("id").and_then(Value::as_u64).map(ItemId));
         }
         if command == "text.pathOptions" && params.get("delete").and_then(Value::as_bool).unwrap_or(false) {
             items.extend(params.get("id").and_then(Value::as_u64).map(ItemId).or_else(|| {

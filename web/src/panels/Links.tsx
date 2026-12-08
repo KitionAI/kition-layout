@@ -36,7 +36,7 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
   const relink = async (link: Link) => {
     const file = await pick(t('relinkPurpose', { name: link.name }), PLACE_TYPES)
     if (!file) return
-    for (const use of link.uses) await run('file.place', { base64: base64(file.bytes), name: file.name, frame: use.id })
+    for (const use of link.uses) await run('file.place', { base64: base64(file.bytes), name: file.name, id: use.id })
   }
   const unembed = async (link: Link) => {
     const doc = session.doc

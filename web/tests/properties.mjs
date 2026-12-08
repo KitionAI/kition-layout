@@ -14,6 +14,9 @@ import './platform.mjs'
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -77,7 +80,7 @@ try {
   await page.goto(`${origin}/dev.html?modes=menus&locale=zh-CN`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1000)
-  const pageBox = (await details()).spreads[0].pages[0].bounds
+  const pageBox = boxOf((await details()).spreads[0].pages[0].area)
 
   // The sample opens on its content layer: the empty "Notes" layer on top is not the active one.
   const layers = (await details()).layers
@@ -101,7 +104,7 @@ try {
 
   // Text: a frame with too much text for it.
   const long = 'Aurora light words fill the frame quickly. '.repeat(30)
-  const text = await one('frame.add', { rect: [pageBox[0] + 60, 60, pageBox[0] + 300, 160], content: 'text', text: long, caret: false })
+  const text = await one('frame.add', { frame: { x: pageBox[0] + 60, y: 60, width: 240, height: 100 }, content: 'text', text: long, caret: false })
   await select(text.id)
   step('a text frame shows Transform, Appearance, Text Frame, Character and Paragraph', await until(async () => {
     for (const id of ['layout-transform', 'layout-appearance', 'layout-text-frame', 'layout-character', 'layout-paragraph']) if (!(await kit.getByTestId(id).count())) return false
@@ -148,7 +151,7 @@ try {
   step('Load Font File… gives the engine the font and sets its family', await until(async () => (await attrsOf(text.id))?.chars?.fontFamily === 'Source Sans 3'), String((await attrsOf(text.id))?.chars?.fontFamily))
 
   // A frame: the stroke's options, the colour picker in CMYK, Add to Swatches.
-  const box = await one('frame.add', { rect: [pageBox[0] + 60, 400, pageBox[0] + 160, 500], content: 'graphic' })
+  const box = await one('frame.add', { frame: { x: pageBox[0] + 60, y: 400, width: 100, height: 100 }, content: 'graphic' })
   await one('object.stroke', { ids: [box.id], weight: 2, swatch: '[Black]' })
   await select(box.id)
   await kit.getByTestId('layout-stroke-type').selectOption('dashed')
@@ -195,11 +198,11 @@ try {
 
   // Align: three objects to their left edges.
   const three = []
-  for (const [index, x] of [100, 180, 240].entries()) three.push((await one('frame.add', { rect: [pageBox[0] + x, 560 + index * 50, pageBox[0] + x + 40, 590 + index * 50], content: 'graphic' })).id)
+  for (const [index, x] of [100, 180, 240].entries()) three.push((await one('frame.add', { frame: { x: pageBox[0] + x, y: 560 + index * 50, width: 40, height: 30 }, content: 'graphic' })).id)
   await select(...three)
   await kit.getByTestId('layout-align-edge-left').scrollIntoViewIfNeeded()
   await kit.getByTestId('layout-align-edge-left').click()
-  step('Align left edges lines up three objects', await until(async () => new Set(await Promise.all(three.map(async (id) => Math.round((await itemOf(id)).bounds[0] * 100)))).size === 1))
+  step('Align left edges lines up three objects', await until(async () => new Set(await Promise.all(three.map(async (id) => Math.round(boxOf((await itemOf(id)).area)[0] * 100)))).size === 1))
 
   // Nothing selected: the document's margins.
   await kit.locator('.kui-app').focus()

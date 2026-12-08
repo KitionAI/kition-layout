@@ -46,7 +46,7 @@ try {
   await page.evaluate(async () =>
     window.devHost.connection().ai.run(
       [
-        { command: 'frame.add', params: { rect: [100, 100, 300, 200], content: 'text', text: 'From a package', caret: false } },
+        { command: 'frame.add', params: { frame: { x: 100, y: 100, width: 200, height: 100 }, content: 'text', text: 'From a package', caret: false } },
         { command: 'edit.selectAll', params: {} },
         { command: 'text.char', params: { attrs: { fontFamily: 'Nonexistent Sans' } } },
       ],

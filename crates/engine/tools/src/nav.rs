@@ -140,12 +140,12 @@ impl Tool for PlaceGun {
                         .item(id)
                         .is_some_and(|i| matches!(i.content, kition_layout_doc::Content::Unassigned | kition_layout_doc::Content::Graphic(_)))
                 {
-                    return vec![Action::Exec("place.drop".into(), json!({"frame": id.0}))];
+                    return vec![Action::Exec("place.drop".into(), json!({"id": id.0}))];
                 }
                 let r = kition_layout_geom::Rect::from_points(sa, b);
                 vec![Action::Exec(
                     "place.drop".into(),
-                    json!({"spread": crate::spread_json(sr), "x": sa.x, "y": sa.y, "rect": [r.x0, r.y0, r.x1, r.y1]}),
+                    json!({"spread": crate::spread_json(sr), "x": sa.x, "y": sa.y, "frame": crate::frame_json(r)}),
                 )]
             }
             _ => vec![],

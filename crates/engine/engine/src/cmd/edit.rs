@@ -357,7 +357,7 @@ mod text_clipboard_tests {
     use super::*;
 
     fn frame(s: &mut Session, text: &str) -> kition_layout_doc::StoryId {
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": text})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": text})).unwrap();
         s.doc().unwrap().doc.item(ItemId(r["id"].as_u64().unwrap())).unwrap().text_frame().unwrap().story
     }
 
@@ -479,9 +479,9 @@ mod paste_into_tests {
     fn paste_into_nests_and_clips() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [a], "swatch": "[Black]"})).unwrap();
-        let frame = s.execute("frame.add", &json!({"rect": [150, 150, 250, 250]})).unwrap()["id"].as_u64().unwrap();
+        let frame = s.execute("frame.add", &json!({"frame": {"x": 150, "y": 150, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         s.execute("select.set", &json!({"ids": [a]})).unwrap();
         s.execute("edit.cut", &json!({})).unwrap();
         s.execute("select.set", &json!({"ids": [frame]})).unwrap();

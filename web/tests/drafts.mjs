@@ -57,7 +57,7 @@ try {
   const framesBefore = await frameCount()
 
   // The agent's draft: a frame the layout does not show yet.
-  await run('frame.add', { rect: [40, 40, 200, 120], content: 'unassigned' }, { draft: true })
+  await run('frame.add', { frame: { x: 40, y: 40, width: 160, height: 80 }, content: 'unassigned' }, { draft: true })
   const inDraft = await run('file.inspect', {}, { draft: true })
   step('the draft holds the agent\'s frame', frames(inDraft) === framesBefore + 1, `${frames(inDraft)} frames in the draft`)
   step('the layout does not, yet', (await frameCount()) === framesBefore)

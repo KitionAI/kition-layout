@@ -7,6 +7,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -69,7 +72,7 @@ try {
   await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1200)
-  const frame = await one('frame.add', { rect: [100, 400, 400, 600], content: 'text', text: 'Words '.repeat(60), caret: false })
+  const frame = await one('frame.add', { frame: { x: 100, y: 400, width: 300, height: 200 }, content: 'text', text: 'Words '.repeat(60), caret: false })
   await until(async () => (await shown(frame.id)) !== null)
   await select(frame.id)
   const before = await history()
@@ -102,17 +105,17 @@ try {
   step('Redo brings it again', await until(async () => (await shown(frame.id))?.columns === 2))
 
   // Move…: the object moves while the values change; Cancel puts it back.
-  const start = (await shown(frame.id)).bounds
+  const start = boxOf((await shown(frame.id)).area)
   const moves = await history()
   await select(frame.id)
   await menu('Object', 'sub:Transform', 'layout-cmd-transform.move')
   step('Move… opens with its Preview on', await until(() => dialog.isVisible()))
   await kit.getByTestId('layout-dialog-param-dx').fill('36')
   await kit.getByTestId('layout-dialog-param-dy').fill('0')
-  step('the frame moves while the dialog is open', await until(async () => Math.abs((await shown(frame.id)).bounds[0] - (start[0] + 36)) < 0.01), JSON.stringify((await shown(frame.id))?.bounds))
+  step('the frame moves while the dialog is open', await until(async () => Math.abs(boxOf((await shown(frame.id)).area)[0] - (start[0] + 36)) < 0.01), JSON.stringify(((await shown(frame.id))?.area ? boxOf((await shown(frame.id)).area) : undefined)))
   await kit.getByTestId('layout-dialog-cancel').click()
   await until(async () => !(await dialog.count()))
-  step('Cancel puts it back, with no history step', await until(async () => Math.abs((await shown(frame.id)).bounds[0] - start[0]) < 0.01) && JSON.stringify(await history()) === JSON.stringify(moves))
+  step('Cancel puts it back, with no history step', await until(async () => Math.abs(boxOf((await shown(frame.id)).area)[0] - start[0]) < 0.01) && JSON.stringify(await history()) === JSON.stringify(moves))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {
   failures += 1

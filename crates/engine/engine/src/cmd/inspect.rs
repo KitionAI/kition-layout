@@ -8,7 +8,7 @@ use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "file.inspect", "Inspect Document", [], None, "{} → pages, spreads, items, stories (with overset), styles, swatches, selection", has_doc, inspect),
+        cmd!(query "file.inspect", "Inspect Document", [], None, "{} → pages, spreads, items (each with its area), stories (with overset), styles, swatches, selection", has_doc, inspect),
         cmd!(query "file.list", "List Documents", [], None, "{}", always, |s, _| {
             Ok(json!(s.documents().iter().enumerate().map(|(i, d)| json!({"index": i, "title": d.title(), "dirty": d.is_dirty(), "active": Some(i) == s.active_index()})).collect::<Vec<_>>()))
         }),
@@ -32,13 +32,17 @@ pub fn specs() -> Vec<CommandSpec> {
 fn item_json(it: &Item) -> Value {
     let b = it.bounds();
     let mut v = json!({
-        "id": it.id.0, "name": it.name, "kind": it.default_label(), "layer": it.layer.0,
-        "bounds": [b.x0, b.y0, b.x1, b.y1], "fill": it.fill.swatch, "stroke": {"swatch": it.stroke.swatch, "weight": it.stroke.weight},
+        "id": it.id.0, "kind": it.kind(), "layer": it.layer.0,
+        "area": super::frame_json(b), "fill": it.fill.swatch, "stroke": {"swatch": it.stroke.swatch, "weight": it.stroke.weight},
         "locked": it.locked, "hidden": it.hidden,
         // For the Properties panel: fill tint, opacity, and the top-left corner's shape and size.
-        "fillTint": it.fill.tint, "opacity": it.opacity,
+        "fillTint": super::short(it.fill.tint), "opacity": super::short(it.opacity),
         "corner": {"shape": it.corners.corners[0].shape, "size": it.corners.corners[0].size},
     });
+    // The name a person gave it; an unnamed object has none (the editor words its kind).
+    if !it.name.is_empty() {
+        v["name"] = json!(it.name);
+    }
     // Text wrap (Window → Text Wrap), when the item has one.
     if it.wrap.mode != kition_layout_doc::WrapMode::None {
         v["wrap"] = json!({ "mode": it.wrap.mode, "offsets": it.wrap.offsets, "invert": it.wrap.invert, "side": it.wrap.side });
@@ -101,7 +105,7 @@ fn inspect(s: &mut Session, _p: &Value) -> Result<Value> {
                 "index": si,
                 "pages": sp.pages.iter().enumerate().map(|(pi, p)| {
                     let abs = d.first_page_of_spread(si) + pi;
-                    json!({"index": abs, "name": d.page_name(abs), "bounds": [p.x, 0.0, p.x + p.width, p.height], "side": p.side,
+                    json!({"index": abs, "name": d.page_name(abs), "area": {"x": p.x, "y": 0.0, "width": p.width, "height": p.height}, "side": p.side,
                         "parent": p.parent.and_then(|pid| d.parents.iter().find(|x| x.id == pid)).and_then(|x| x.parent.as_ref()).map(|i| i.label()),
                         "margins": p.margins, "columns": p.columns.count,
                         // The page's background colour (a locked rectangle on its parent; `page.background`).

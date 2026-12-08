@@ -11,7 +11,9 @@ use kition_layout_doc::{
 use kition_layout_geom::{Affine, Point, Rect, Vec2, shapes};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, bool_or, cmd, f64_or, has_doc, has_selection, ok, point_param, rect_param, refused, spread_param, str_param, targets};
+use super::{
+    CommandSpec, bad, bool_or, cmd, f64_or, frame_param, has_doc, has_selection, ok, point_param, refused, spread_param, str_param, targets,
+};
 use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -21,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Create Frame",
             [],
             None,
-            "{spread?, rect: [x0,y0,x1,y1] (spread coords), shape?: rectangle|ellipse|polygon, content?: graphic|text|unassigned (default: text when text is given, else graphic), sides?: 6, text?: string, caret?: bool, vertical?: bool (text: a new vertical story)}",
+            "{spread?, frame: {x, y, width, height} (pt, spread coords), shape?: rectangle|ellipse|polygon, content?: graphic|text|unassigned (default: text when text is given, else graphic), sides?: 6, text?: string, caret?: bool, vertical?: bool (text: a new vertical story)}",
             has_doc,
             frame_create
         ),
@@ -40,11 +42,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Resize",
             [],
             None,
-            "{from: rect, to: rect, content?: bool (scale content), distribute?: bool (Live Distribute: objects keep their size, their centres spread with the bounds), ids?}",
+            "{from: {x, y, width, height}, to: {x, y, width, height} (pt, spread coords), content?: bool (scale content), distribute?: bool (Live Distribute: objects keep their size, their centres spread with the bounds), ids?}",
             has_selection,
             transform_resize
         ),
-        cmd!("transform.rotate", "Rotate", ["Object", "Transform"], None, "{angle (degrees, CCW), ids?}", has_selection, transform_rotate),
+        cmd!("transform.rotate", "Rotate", ["Object", "Transform"], None, "{angle (degrees, clockwise), ids?}", has_selection, transform_rotate),
         cmd!("transform.scale", "Scale", ["Object", "Transform"], None, "{sx, sy, ids?} (about the selection centre)", has_selection, |s, p| {
             let sx = f64_or(p, "sx", 1.0);
             let sy = f64_or(p, "sy", sx);
@@ -130,11 +132,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform Panel",
             [],
             None,
-            "{x?, y?, width?, height?, scaleX? (%), scaleY? (%), rotation? (°), shear? (°), ref?: 0..8, ids?, content?: bool (size and place each frame's placed graphic instead of the frame), bounds?: [x0,y0,x1,y1] (with content: the graphic's box on the spread)} — reference-point based geometry; rotation and shear are absolute (Transformations are Totals decides whether nested objects measure them on the pasteboard)",
+            "{x?, y?, width?, height?, scaleX? (1 = 100%), scaleY? (1 = 100%), rotation? (degrees, clockwise), shear? (degrees), ref?: 0..8, ids?, content?: bool (size and place each frame's placed graphic instead of the frame), frame?: {x, y, width, height} (pt, spread coords; with content: the graphic's frame on the spread)} — reference-point based geometry; rotation and shear are absolute (Transformations are Totals decides whether nested objects measure them on the pasteboard)",
             has_selection,
             transform_set
         ),
-        cmd!(query "transform.info", "Transform Values", [], None, "{ids?, content?: bool} → {scaleX, scaleY (%), rotation, shear (°), content?: the same for a placed graphic} of the first target; {x, y, width, height}: the box transform.set measures (top-left, page-relative). With `content: true`, the first target's placed graphic itself: its box, scale, rotation and shear", has_selection, transform_info),
+        cmd!(query "transform.info", "Transform Values", [], None, "{ids?, content?: bool} → {scaleX, scaleY (1 = 100%), rotation (degrees, clockwise), shear (degrees), content?: the same for a placed graphic} of the first target; {x, y, width, height}: the box transform.set measures (top-left, page-relative). With `content: true`, the first target's placed graphic itself: its box, scale, rotation and shear", has_selection, transform_info),
         cmd!("object.arrange", "Arrange", ["Object", "Arrange"], None, "{to: front|forward|backward|back, ids?}", has_selection, arrange),
         cmd!("arrange.bringToFront", "Bring to Front", ["Object", "Arrange"], Some("Cmd+Shift+]"), "{}", has_selection, |s, _| s
             .execute("object.arrange", &json!({"to": "front"}))),
@@ -262,7 +264,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Drop Shadow",
             ["Object", "Effects"],
             Some("Cmd+Alt+M"),
-            "{on?: bool, distance?, angle?, globalLight?: bool, opacity?, size?, spread? (%), color? (swatch), ids?}",
+            "{on?: bool, distance? (pt), angle? (degrees, clockwise), globalLight?: bool, opacity? (0..1), size? (pt), spread? (0..1 of size), color? (swatch), ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -273,11 +275,15 @@ pub fn specs() -> Vec<CommandSpec> {
                         let ds = &mut i.effects.drop_shadow;
                         ds.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!ds.on);
                         ds.distance = f64_or(&p2, "distance", ds.distance);
-                        ds.angle = f64_or(&p2, "angle", ds.angle);
+                        if let Some(a) = super::angle_param(&p2, "angle") {
+                            ds.angle = a;
+                        }
                         ds.global_light = p2.get("globalLight").and_then(Value::as_bool).unwrap_or(ds.global_light);
                         ds.opacity = f64_or(&p2, "opacity", ds.opacity as f64) as f32;
                         ds.size = f64_or(&p2, "size", ds.size);
-                        ds.spread = f64_or(&p2, "spread", ds.spread);
+                        if let Some(v) = super::ratio_param(&p2, "spread") {
+                            ds.spread = v;
+                        }
                         if let Some(c) = str_param(&p2, "color") {
                             ds.color = c.into();
                         }
@@ -291,7 +297,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Inner Shadow",
             ["Object", "Effects"],
             None,
-            "{on?: bool, distance?, angle?, globalLight?: bool, opacity?, size?, choke? (%), color?, ids?}",
+            "{on?: bool, distance? (pt), angle? (degrees, clockwise), globalLight?: bool, opacity? (0..1), size? (pt), choke? (0..1 of size), color?, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -302,11 +308,15 @@ pub fn specs() -> Vec<CommandSpec> {
                         let e = &mut i.effects.inner_shadow;
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
                         e.distance = f64_or(&p2, "distance", e.distance);
-                        e.angle = f64_or(&p2, "angle", e.angle);
+                        if let Some(a) = super::angle_param(&p2, "angle") {
+                            e.angle = a;
+                        }
                         e.global_light = p2.get("globalLight").and_then(Value::as_bool).unwrap_or(e.global_light);
                         e.opacity = f64_or(&p2, "opacity", e.opacity as f64) as f32;
                         e.size = f64_or(&p2, "size", e.size);
-                        e.choke = f64_or(&p2, "choke", e.choke);
+                        if let Some(v) = super::ratio_param(&p2, "choke") {
+                            e.choke = v;
+                        }
                         if let Some(c) = str_param(&p2, "color") {
                             e.color = c.into();
                         }
@@ -320,7 +330,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Outer Glow",
             ["Object", "Effects"],
             None,
-            "{on?: bool, opacity?, size?, spread? (%), color?, ids?}",
+            "{on?: bool, opacity? (0..1), size? (pt), spread? (0..1 of size), color?, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -332,7 +342,9 @@ pub fn specs() -> Vec<CommandSpec> {
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
                         e.opacity = f64_or(&p2, "opacity", e.opacity as f64) as f32;
                         e.size = f64_or(&p2, "size", e.size);
-                        e.spread = f64_or(&p2, "spread", e.spread);
+                        if let Some(v) = super::ratio_param(&p2, "spread") {
+                            e.spread = v;
+                        }
                         if let Some(c) = str_param(&p2, "color") {
                             e.color = c.into();
                         }
@@ -380,7 +392,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Inner Glow",
             ["Object", "Effects"],
             None,
-            "{on?: bool, opacity?, size?, choke? (%), center?: bool (glow from the centre), color?, ids?}",
+            "{on?: bool, opacity? (0..1), size? (pt), choke? (0..1 of size), center?: bool (glow from the centre), color?, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -392,7 +404,9 @@ pub fn specs() -> Vec<CommandSpec> {
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
                         e.opacity = f64_or(&p2, "opacity", e.opacity as f64) as f32;
                         e.size = f64_or(&p2, "size", e.size);
-                        e.choke = f64_or(&p2, "choke", e.choke);
+                        if let Some(v) = super::ratio_param(&p2, "choke") {
+                            e.choke = v;
+                        }
                         e.center = p2.get("center").and_then(Value::as_bool).unwrap_or(e.center);
                         if let Some(c) = str_param(&p2, "color") {
                             e.color = c.into();
@@ -407,7 +421,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Bevel and Emboss",
             ["Object", "Effects"],
             None,
-            "{on?: bool, size?, depth? (%), angle?, globalLight?: bool, highlight?, highlightOpacity?, shadow?, shadowOpacity?, ids?}",
+            "{on?: bool, size? (pt), depth? (0..1), angle? (degrees, clockwise), globalLight?: bool, highlight?, highlightOpacity? (0..1), shadow?, shadowOpacity? (0..1), ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -418,8 +432,12 @@ pub fn specs() -> Vec<CommandSpec> {
                         let e = &mut i.effects.bevel;
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
                         e.size = f64_or(&p2, "size", e.size);
-                        e.depth = f64_or(&p2, "depth", e.depth);
-                        e.angle = f64_or(&p2, "angle", e.angle);
+                        if let Some(v) = super::ratio_param(&p2, "depth") {
+                            e.depth = v;
+                        }
+                        if let Some(a) = super::angle_param(&p2, "angle") {
+                            e.angle = a;
+                        }
                         e.global_light = p2.get("globalLight").and_then(Value::as_bool).unwrap_or(e.global_light);
                         e.highlight_opacity = f64_or(&p2, "highlightOpacity", e.highlight_opacity as f64) as f32;
                         e.shadow_opacity = f64_or(&p2, "shadowOpacity", e.shadow_opacity as f64) as f32;
@@ -439,7 +457,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Satin",
             ["Object", "Effects"],
             None,
-            "{on?: bool, opacity?, angle?, distance?, size?, invert?: bool, color?, ids?}",
+            "{on?: bool, opacity? (0..1), angle? (degrees, clockwise), distance? (pt), size? (pt), invert?: bool, color?, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -450,7 +468,9 @@ pub fn specs() -> Vec<CommandSpec> {
                         let e = &mut i.effects.satin;
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
                         e.opacity = f64_or(&p2, "opacity", e.opacity as f64) as f32;
-                        e.angle = f64_or(&p2, "angle", e.angle);
+                        if let Some(a) = super::angle_param(&p2, "angle") {
+                            e.angle = a;
+                        }
                         e.distance = f64_or(&p2, "distance", e.distance);
                         e.size = f64_or(&p2, "size", e.size);
                         e.invert = p2.get("invert").and_then(Value::as_bool).unwrap_or(e.invert);
@@ -619,16 +639,16 @@ pub fn specs() -> Vec<CommandSpec> {
             "Polygon Settings…",
             [],
             None,
-            "{sides?: 3–100, starInset?: 0–100 (%)} → the settings new polygons use",
+            "{sides?: 3–100, starInset?: 0..1 (1 for 100%)} → the settings new polygons use",
             super::always,
             |s, p| {
                 if let Some(n) = p.get("sides").and_then(Value::as_u64) {
                     s.prefs.polygon_sides = (n as u32).clamp(3, 100);
                 }
                 if let Some(v) = p.get("starInset").and_then(Value::as_f64) {
-                    s.prefs.star_inset = (v / 100.0).clamp(0.0, 1.0);
+                    s.prefs.star_inset = v.clamp(0.0, 1.0);
                 }
-                Ok(json!({"sides": s.prefs.polygon_sides, "starInset": (s.prefs.star_inset * 100.0).round()}))
+                Ok(json!({"sides": s.prefs.polygon_sides, "starInset": s.prefs.star_inset}))
             }
         ),
         cmd!(
@@ -645,11 +665,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gridify",
             [],
             None,
-            "{rect, cols, rows, gutter? (pt, 12), shape?, content?, spread?} — a grid of frames filling `rect` (frame tools: arrow keys while dragging)",
+            "{frame: {x, y, width, height} (pt, spread coords), columns, rows, gutter? (pt, 12), shape?, content?, spread?} — a grid of frames filling `frame` (frame tools: arrow keys while dragging)",
             has_doc,
             |s, p| {
-                let rect = rect_param(p, "rect").ok_or_else(|| bad("frame.grid", "missing rect"))?;
-                let cols = p.get("cols").and_then(Value::as_u64).unwrap_or(1).clamp(1, 100) as usize;
+                let rect = frame_param(p, "frame.grid", "frame")?.ok_or_else(|| bad("frame.grid", "missing `frame` {x, y, width, height}"))?;
+                let cols = p.get("columns").and_then(Value::as_u64).unwrap_or(1).clamp(1, 100) as usize;
                 let rows = p.get("rows").and_then(Value::as_u64).unwrap_or(1).clamp(1, 100) as usize;
                 let gutter = p.get("gutter").and_then(Value::as_f64).unwrap_or(12.0).max(0.0);
                 let cw = ((rect.width() - gutter * (cols - 1) as f64) / cols as f64).max(0.5);
@@ -659,7 +679,11 @@ pub fn specs() -> Vec<CommandSpec> {
                     for c in 0..cols {
                         let x0 = rect.x0 + c as f64 * (cw + gutter);
                         let y0 = rect.y0 + r as f64 * (ch + gutter);
-                        let q = super::with_param(&super::with_param(p, "rect", json!([x0, y0, x0 + cw, y0 + ch])), "caret", json!(false));
+                        let q = super::with_param(
+                            &super::with_param(p, "frame", json!({"x": x0, "y": y0, "width": cw, "height": ch})),
+                            "caret",
+                            json!(false),
+                        );
                         ids.push(frame_create(s, &q)?["id"].clone());
                     }
                 }
@@ -740,13 +764,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "Global Light…",
             ["Object", "Effects"],
             None,
-            "{angle} — the light angle shared by shadows that use Global Light",
+            "{angle (degrees, clockwise)} — the light angle shared by shadows that use Global Light",
             has_doc,
             |s, p| {
-                let a = p.get("angle").and_then(Value::as_f64).ok_or_else(|| bad("object.globalLight", "angle required"))?;
+                let a = p.get("angle").and_then(Value::as_f64).ok_or_else(|| bad("object.globalLight", "`angle` (degrees, clockwise) required"))?;
                 let a = (a + 180.0).rem_euclid(360.0) - 180.0;
                 s.edit(|d, _| {
-                    d.settings.global_light = a;
+                    d.settings.global_light = kition_layout_doc::stored::clockwise::flip(a);
                     Ok(json!({"angle": a}))
                 })
             }
@@ -823,7 +847,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 fn frame_create(s: &mut Session, p: &Value) -> Result<Value> {
-    let rect = rect_param(p, "rect").ok_or_else(|| bad("frame.add", "missing rect"))?;
+    let rect = frame_param(p, "frame.add", "frame")?.ok_or_else(|| bad("frame.add", "missing `frame` {x, y, width, height}"))?;
     let shape = str_param(p, "shape").unwrap_or("rectangle");
     // Text given without a content type makes a text frame holding it.
     let content = str_param(p, "content").unwrap_or(if p.get("text").is_some() { "text" } else { "graphic" });
@@ -833,7 +857,7 @@ fn frame_create(s: &mut Session, p: &Value) -> Result<Value> {
     let caret = bool_or(p, "caret", content == "text");
     let vertical = bool_or(p, "vertical", false);
     let sides = p.get("sides").and_then(Value::as_u64).map_or(s.prefs.polygon_sides, |v| v as u32).clamp(3, 100);
-    let inset = p.get("starInset").and_then(Value::as_f64).map_or(s.prefs.star_inset, |v| v / 100.0).clamp(0.0, 1.0);
+    let inset = p.get("starInset").and_then(Value::as_f64).unwrap_or(s.prefs.star_inset).clamp(0.0, 1.0);
     let rect = Rect::new(rect.x0, rect.y0, rect.x1.max(rect.x0 + 0.5), rect.y1.max(rect.y0 + 0.5));
     s.edit(|d, sel| {
         if d.spread(sr).is_none() {
@@ -1023,8 +1047,8 @@ fn transform_move(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn transform_resize(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = targets(s, p)?;
-    let from = rect_param(p, "from").ok_or_else(|| bad("transform.resize", "missing from"))?;
-    let to = rect_param(p, "to").ok_or_else(|| bad("transform.resize", "missing to"))?;
+    let from = frame_param(p, "transform.resize", "from")?.ok_or_else(|| bad("transform.resize", "missing `from` {x, y, width, height}"))?;
+    let to = frame_param(p, "transform.resize", "to")?.ok_or_else(|| bad("transform.resize", "missing `to` {x, y, width, height}"))?;
     let scale_content = bool_or(p, "content", false);
     let distribute = bool_or(p, "distribute", false);
     if from.width().abs() < 1e-9 || from.height().abs() < 1e-9 {
@@ -1182,7 +1206,8 @@ fn apply_about_center(s: &mut Session, p: &Value, a: Affine) -> Result<Value> {
 
 fn transform_rotate(s: &mut Session, p: &Value) -> Result<Value> {
     let a = f64_or(p, "angle", 0.0);
-    apply_about_center(s, p, Affine::rotate(-a.to_radians()))
+    // Clockwise on the page (x right, y down): x+ turns toward y+.
+    apply_about_center(s, p, Affine::rotate(a.to_radians()))
 }
 
 /// The transform an item's panel values are measured from: its own (relative to its container)
@@ -1194,10 +1219,25 @@ fn measured_xf(d: &kition_layout_doc::Document, id: ItemId, totals: bool) -> Opt
     Some((parent, parent * it.xf))
 }
 
+/// A rotation turned between the decomposed transform's sense (counter-clockwise on the page) and
+/// the commands' (clockwise: x+ toward y+), in (-180, 180]. Its own inverse.
+pub(crate) fn clockwise(degrees: f64) -> f64 {
+    let r = -degrees;
+    if r <= -180.0 + 1e-9 {
+        r + 360.0
+    } else if r == 0.0 {
+        0.0
+    } else {
+        r
+    }
+}
+
 fn values_json(m: Affine) -> Value {
     let v = kition_layout_geom::decompose::decompose(m);
     let r = |x: f64| (x * 1e4).round() / 1e4;
-    json!({"scaleX": r(v.scale_x * 100.0), "scaleY": r(v.scale_y * 100.0), "rotation": r(v.rotation), "shear": r(v.shear)})
+    // A scale to a millionth, as the document stores ratios.
+    let ratio = |x: f64| (x * 1e6).round() / 1e6;
+    json!({"scaleX": ratio(v.scale_x), "scaleY": ratio(v.scale_y), "rotation": r(clockwise(v.rotation)), "shear": r(v.shear)})
 }
 
 fn transform_info(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1254,7 +1294,7 @@ fn transform_values(s: &mut Session, p: &Value, ids: &[ItemId], rf: usize) -> Re
             let v = kition_layout_geom::decompose::decompose(cur);
             let mut t = v;
             if let Some(r) = rot {
-                t.rotation = r;
+                t.rotation = clockwise(r);
             }
             if let Some(k) = shear {
                 t.shear = k;
@@ -1270,7 +1310,7 @@ fn transform_values(s: &mut Session, p: &Value, ids: &[ItemId], rf: usize) -> Re
             it.xf = m * it.xf;
             // Scale: relative to what is shown (frames show 100% — their scale lives in the geometry).
             if sx.is_some() || sy.is_some() {
-                let (fx, fy) = (sx.map_or(1.0, |x| x / 100.0 / v.scale_x), sy.map_or(1.0, |y| y / 100.0 / v.scale_y));
+                let (fx, fy) = (sx.map_or(1.0, |x| x / v.scale_x), sy.map_or(1.0, |y| y / v.scale_y));
                 let m = Affine::translate(a.to_vec2()) * Affine::scale_non_uniform(fx, fy) * Affine::translate(-a.to_vec2());
                 let m = parent.inverse() * m * parent;
                 scale_item(it, m, (fx * fy).abs().sqrt(), strokes);
@@ -1284,6 +1324,12 @@ fn transform_set(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = targets(s, p)?;
     if bool_or(p, "content", false) {
         return super::content::set(s, p, &ids);
+    }
+    if p.get("frame").is_some() {
+        return Err(bad(
+            "transform.set",
+            "`frame` places a frame's graphic (with `content: true`); place the object itself with `x`, `y`, `width`, `height`",
+        ));
     }
     if ["rotation", "shear", "scaleX", "scaleY"].iter().any(|k| p.get(*k).is_some()) {
         let rf = p.get("ref").and_then(Value::as_u64).unwrap_or(4) as usize;
@@ -2270,9 +2316,9 @@ mod step_repeat_tests {
     fn step_repeat_counts_unique_items_and_group_contents() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = ItemId(s.execute("frame.add", &json!({"rect": [0, 0, 10, 10]})).unwrap()["id"].as_u64().unwrap());
-        let b = ItemId(s.execute("frame.add", &json!({"rect": [20, 0, 30, 10]})).unwrap()["id"].as_u64().unwrap());
-        let c = ItemId(s.execute("frame.add", &json!({"rect": [40, 0, 50, 10]})).unwrap()["id"].as_u64().unwrap());
+        let a = ItemId(s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].as_u64().unwrap());
+        let b = ItemId(s.execute("frame.add", &json!({"frame": {"x": 20, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].as_u64().unwrap());
+        let c = ItemId(s.execute("frame.add", &json!({"frame": {"x": 40, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].as_u64().unwrap());
         let d = &s.doc().unwrap().doc;
         assert_eq!(checked_step_repeat_targets(d, &[a, a], 2, 2).unwrap(), vec![a]);
         assert!(checked_step_repeat_targets(d, &[a, b, c], 1, 2).is_err());
@@ -2295,7 +2341,9 @@ mod polygon_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         s.execute("tool.polygonSettings", &json!({"sides": 5, "starInset": 50})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200], "shape": "polygon"})).unwrap()["id"].as_u64().unwrap();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}, "shape": "polygon"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         let d = &s.doc().unwrap().doc;
         let it = d.item(ItemId(id)).unwrap();
         // A 5-point star has 10 vertices, fitted to the rect.
@@ -2303,8 +2351,11 @@ mod polygon_tests {
         let b = it.bounds();
         assert!((b.x0 - 100.0).abs() < 1e-6 && (b.y1 - 200.0).abs() < 1e-6, "{b:?}");
         // Explicit parameters win over the settings.
-        let id =
-            s.execute("frame.add", &json!({"rect": [0, 0, 50, 50], "shape": "polygon", "sides": 3, "starInset": 0})).unwrap()["id"].as_u64().unwrap();
+        let id = s
+            .execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 50, "height": 50}, "shape": "polygon", "sides": 3, "starInset": 0}))
+            .unwrap()["id"]
+            .as_u64()
+            .unwrap();
         assert_eq!(s.doc().unwrap().doc.item(ItemId(id)).unwrap().path.subpaths[0].anchors.len(), 3);
     }
 }
@@ -2317,7 +2368,7 @@ mod scale_tests {
     fn scale_strokes_and_dimensions_with_stroke() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [100, 100, 200, 150]})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         s.execute("object.stroke", &json!({"weight": 4, "swatch": "Black"})).unwrap();
         let weight = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().stroke.weight;
@@ -2346,7 +2397,7 @@ mod gradient_tests {
     fn gradient_tool_vector_and_unnamed_gradients() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [100, 100, 300, 200]})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 100}})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         let swatches = |s: &Session| s.doc().unwrap().doc.swatches.len();
         let n = swatches(&s);
@@ -2366,17 +2417,17 @@ mod gradient_tests {
         let r = s
             .execute(
                 "object.gradient",
-                &json!({"stops": [{"location": 0, "color": "#ff0000"}, {"location": 60, "color": "#0000ff", "midpoint": 30}]}),
+                &json!({"stops": [{"location": 0, "color": "#ff0000"}, {"location": 0.6, "color": "#0000ff", "midpoint": 0.3}]}),
             )
             .unwrap();
-        assert_eq!(r["stops"][1]["location"], 60.0);
-        assert_eq!(r["stops"][1]["midpoint"], 30.0);
+        assert_eq!(r["stops"][1]["location"], 0.6);
+        assert_eq!(r["stops"][1]["midpoint"], 0.3);
         assert!(s.execute("object.gradient", &json!({"stops": [{"location": 0, "color": "#ff0000"}]})).is_err());
         // Scaling moves the vector with the shape.
         s.execute("transform.scale", &json!({"sx": 2.0})).unwrap();
         assert_eq!(fill(&s).gradient_vector, Some([0.0, 150.0, 200.0, 150.0]));
         // An angle replaces the vector.
-        s.execute("object.gradient", &json!({"angle": 90})).unwrap();
+        s.execute("object.gradient", &json!({"angle": -90})).unwrap();
         assert_eq!(fill(&s).gradient_vector, None);
         assert_eq!(fill(&s).gradient_angle, Some(90.0));
     }
@@ -2390,7 +2441,7 @@ mod again_tests {
     fn transform_again_sequence_and_clear() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let id = ItemId(s.execute("frame.add", &json!({"rect": [100, 100, 200, 150]})).unwrap()["id"].as_u64().unwrap());
+        let id = ItemId(s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}})).unwrap()["id"].as_u64().unwrap());
         let b = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().bounds();
         assert!(s.execute("transform.again", &json!({})).is_err());
         s.execute("transform.move", &json!({"dx": 10, "dy": 0})).unwrap();
@@ -2427,8 +2478,8 @@ mod label_tests {
     fn script_label_alt_text_and_group_transparency() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [60, 10, 90, 50]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 60, "y": 10, "width": 30, "height": 40}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.label", &json!({"label": "price", "ids": [a, b]})).unwrap();
         s.execute("object.altText", &json!({"text": "A red square", "ids": [a]})).unwrap();
         assert_eq!(s.execute("object.findByLabel", &json!({"label": "price"})).unwrap()["ids"], json!([a, b]));
@@ -2450,14 +2501,14 @@ mod light_tests {
     fn global_light_moves_shadows_that_use_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50]})).unwrap()["id"].as_u64().unwrap();
-        s.execute("object.dropShadow", &json!({"on": true, "angle": 45, "ids": [a]})).unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("object.dropShadow", &json!({"on": true, "angle": -45, "ids": [a]})).unwrap();
         let angle = |s: &Session| {
             let d = &s.doc().unwrap().doc;
             let ds = &d.item(ItemId(a)).unwrap().effects.drop_shadow;
             d.light_angle(ds.angle, ds.global_light)
         };
-        s.execute("object.globalLight", &json!({"angle": 200})).unwrap();
+        s.execute("object.globalLight", &json!({"angle": -200})).unwrap();
         assert_eq!(angle(&s), 45.0, "own angle");
         s.execute("object.dropShadow", &json!({"globalLight": true, "on": true, "ids": [a]})).unwrap();
         assert_eq!(angle(&s), -160.0, "normalised to -180..180");
@@ -2474,7 +2525,7 @@ mod transform_values_tests {
     fn absolute_rotation_shear_and_totals() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 200, 150]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}})).unwrap()["id"].as_u64().unwrap();
         let info = |s: &mut Session, id: u64| s.execute("transform.info", &json!({"ids": [id]})).unwrap();
         let centre = |s: &Session| s.doc().unwrap().doc.item(ItemId(a)).unwrap().bounds().center();
         let c0 = centre(&s);
@@ -2485,9 +2536,9 @@ mod transform_values_tests {
         s.execute("transform.set", &json!({"shear": 20, "ids": [a]})).unwrap();
         let i = info(&mut s, a);
         assert_eq!((i["rotation"].as_f64(), i["shear"].as_f64()), (Some(30.0), Some(20.0)));
-        assert_eq!(i["scaleX"], 100.0);
+        assert_eq!(i["scaleX"], 1.0);
         // Nested: a group rotated 10° around the rotated frame.
-        let b = s.execute("frame.add", &json!({"rect": [300, 100, 350, 150]})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 300, "y": 100, "width": 50, "height": 50}})).unwrap()["id"].as_u64().unwrap();
         let g = s.execute("arrange.group", &json!({"ids": [a, b]})).unwrap()["id"].as_u64().unwrap();
         s.execute("transform.rotate", &json!({"angle": 10, "ids": [g]})).unwrap();
         assert_eq!(info(&mut s, a)["rotation"], 40.0, "totals");
@@ -2497,8 +2548,8 @@ mod transform_values_tests {
         s.execute("prefs.set", &json!({"transformationsAreTotals": true})).unwrap();
         assert_eq!(info(&mut s, a)["rotation"], 10.0);
         // Scale is relative to what's shown: a frame always shows 100%.
-        s.execute("transform.set", &json!({"scaleX": 200, "ids": [b]})).unwrap();
-        assert_eq!(info(&mut s, b)["scaleX"], 100.0);
+        s.execute("transform.set", &json!({"scaleX": 2, "ids": [b]})).unwrap();
+        assert_eq!(info(&mut s, b)["scaleX"], 1.0);
     }
 }
 
@@ -2510,7 +2561,7 @@ mod attributes_tests {
     fn attributes_panel_flags() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.attributes", &json!({"overprintFill": true, "overprintGap": true, "nonprinting": true})).unwrap();
         let it = s.doc().unwrap().doc.item(ItemId(a)).unwrap().clone();
         assert!(it.fill.overprint && it.stroke.gap_overprint && it.nonprinting && !it.stroke.overprint);
@@ -2530,9 +2581,9 @@ mod fitting_tests {
     fn separations_come_from_source_colours() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let c = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].clone();
+        let c = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "C=100 M=0 Y=0 K=0", "ids": [c]})).unwrap();
-        let k = s.execute("frame.add", &json!({"rect": [300, 100, 400, 200]})).unwrap()["id"].clone();
+        let k = s.execute("frame.add", &json!({"frame": {"x": 300, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [k]})).unwrap();
         let d = s.doc().unwrap().doc.clone();
         let plate = |p: u8| {
@@ -2551,7 +2602,7 @@ mod fitting_tests {
     fn inner_glow_bevel_and_satin_change_the_inside() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].clone();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "C=100 M=0 Y=0 K=0", "ids": [id]})).unwrap();
         let shot = |s: &Session| {
             let d = s.doc().unwrap().doc.clone();
@@ -2567,7 +2618,7 @@ mod fitting_tests {
         assert_eq!(g.pixel(200, 200), plain.pixel(200, 200));
         s.execute("object.innerGlow", &json!({"ids": [id], "on": false})).unwrap();
         // Bevel: lit and shaded sides differ.
-        s.execute("object.bevel", &json!({"ids": [id], "on": true, "size": 20, "angle": 120, "globalLight": false})).unwrap();
+        s.execute("object.bevel", &json!({"ids": [id], "on": true, "size": 20, "angle": -120, "globalLight": false})).unwrap();
         let b = shot(&s);
         let (top_left, bottom_right) = (b.pixel(104, 104), b.pixel(296, 296));
         assert!(top_left[1] as i32 > bottom_right[1] as i32 + 30, "{top_left:?} {bottom_right:?}");
@@ -2587,8 +2638,8 @@ mod fitting_tests {
         assert!(df.pixel(102, 200)[0] > 200, "left edge faded to paper: {:?}", df.pixel(102, 200));
         assert_eq!(df.pixel(298, 200), plain.pixel(298, 200), "right edge untouched");
         // A knockout group exports as an image too.
-        let other = s.execute("frame.add", &json!({"rect": [400, 100, 450, 150]})).unwrap()["id"].clone();
-        let other2 = s.execute("frame.add", &json!({"rect": [420, 120, 470, 170]})).unwrap()["id"].clone();
+        let other = s.execute("frame.add", &json!({"frame": {"x": 400, "y": 100, "width": 50, "height": 50}})).unwrap()["id"].clone();
+        let other2 = s.execute("frame.add", &json!({"frame": {"x": 420, "y": 120, "width": 50, "height": 50}})).unwrap()["id"].clone();
         let g = s.execute("arrange.group", &json!({"ids": [other, other2]})).unwrap()["id"].clone();
         s.execute("object.transparencyGroup", &json!({"ids": [g], "knockout": true})).unwrap();
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
@@ -2604,9 +2655,9 @@ mod fitting_tests {
     fn live_distribute_spreads_objects_without_resizing() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 120, 120]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [180, 100, 200, 120]})).unwrap()["id"].as_u64().unwrap();
-        s.execute("transform.resize", &json!({"ids": [a, b], "from": [100, 100, 200, 120], "to": [100, 100, 300, 120], "distribute": true})).unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 20, "height": 20}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 180, "y": 100, "width": 20, "height": 20}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("transform.resize", &json!({"ids": [a, b], "from": {"x": 100, "y": 100, "width": 100, "height": 20}, "to": {"x": 100, "y": 100, "width": 200, "height": 20}, "distribute": true})).unwrap();
         let d = &s.doc().unwrap().doc;
         let (ra, rb) = (d.item(ItemId(a)).unwrap().bounds(), d.item(ItemId(b)).unwrap().bounds());
         assert!((ra.width() - 20.0).abs() < 1e-9 && (rb.width() - 20.0).abs() < 1e-9, "sizes kept");
@@ -2620,8 +2671,8 @@ mod fitting_tests {
         s.execute("file.new", &json!({})).unwrap();
         // A 40×20 pt image placed into a 200×200 frame.
         let png = kition_layout_render::Rendered { width: 40, height: 20, pixels: vec![200; 40 * 20 * 4] }.to_png();
-        let f = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].as_u64().unwrap();
-        s.execute("file.place", &json!({"base64": super::super::file::base64_encode(&png), "name": "a.png", "frame": f})).unwrap();
+        let f = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("file.place", &json!({"base64": super::super::file::base64_encode(&png), "name": "a.png", "id": f})).unwrap();
         let content = |s: &Session| {
             let it = s.doc().unwrap().doc.item(ItemId(f)).unwrap().clone();
             let Content::Graphic(g) = &it.content else { panic!("graphic") };
@@ -2637,7 +2688,11 @@ mod fitting_tests {
         assert!((c.width() - 220.0).abs() < 1e-6, "{c:?}");
         // Auto-fit: resizing the frame refits the content.
         s.execute("object.fittingOptions", &json!({"ids": [f], "autoFit": true, "fitting": "fillProportionally", "crop": 0})).unwrap();
-        s.execute("transform.resize", &json!({"from": [100, 100, 300, 300], "to": [100, 100, 500, 300], "ids": [f]})).unwrap();
+        s.execute(
+            "transform.resize",
+            &json!({"from": {"x": 100, "y": 100, "width": 200, "height": 200}, "to": {"x": 100, "y": 100, "width": 400, "height": 200}, "ids": [f]}),
+        )
+        .unwrap();
         let c = content(&s);
         assert!((c.width() - 400.0).abs() < 1e-6, "fills the wider frame: {c:?}");
         // IDML keeps the options.
@@ -2655,13 +2710,15 @@ mod primary_frame_tests {
     fn toggle_primary_text_frame() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 300], "content": "text", "text": "x", "caret": false})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 228}, "content": "text", "text": "x", "caret": false}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("object.primaryTextFrame", &json!({})).unwrap();
         assert_eq!(s.doc().unwrap().doc.settings.primary_story.map(|x| x.0), Some(sid));
         s.execute("object.primaryTextFrame", &json!({})).unwrap();
         assert_eq!(s.doc().unwrap().doc.settings.primary_story, None, "toggles off");
-        let g = s.execute("frame.add", &json!({"rect": [0, 0, 10, 10]})).unwrap()["id"].clone();
+        let g = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].clone();
         assert!(s.execute("object.primaryTextFrame", &json!({"ids": [g]})).is_err());
     }
 }
@@ -2685,8 +2742,8 @@ mod clipping_tests {
             }
         }
         let png = kition_layout_render::Rendered { width: 40, height: 40, pixels: px }.to_png();
-        let f = s.execute("frame.add", &json!({"rect": [100, 100, 140, 140]})).unwrap()["id"].as_u64().unwrap();
-        s.execute("file.place", &json!({"base64": super::super::file::base64_encode(&png), "name": "disc.png", "frame": f})).unwrap();
+        let f = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 40, "height": 40}})).unwrap()["id"].as_u64().unwrap();
+        s.execute("file.place", &json!({"base64": super::super::file::base64_encode(&png), "name": "disc.png", "id": f})).unwrap();
         s.execute("object.clippingPath", &json!({"ids": [f], "tolerance": 0.5})).unwrap();
         let it = s.doc().unwrap().doc.item(ItemId(f)).unwrap().clone();
         let b = it.bounds();
@@ -2705,8 +2762,8 @@ mod gap_tests {
     fn moving_a_gap_resizes_both_sides() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 200, 300]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [220, 100, 320, 300]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 200}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 220, "y": 100, "width": 100, "height": 200}})).unwrap()["id"].as_u64().unwrap();
         let r = s.execute("gap.move", &json!({"at": [210, 200], "delta": 30})).unwrap();
         assert_eq!((r["axis"].as_str(), r["changed"].as_u64()), (Some("x"), Some(2)));
         let bb = |s: &Session, id: u64| s.doc().unwrap().doc.item(ItemId(id)).unwrap().bounds();
@@ -2725,7 +2782,9 @@ mod line_end_tests {
     fn carriage_returns_separate_paragraphs() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "One\rTwo\r\nThree"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "One\rTwo\r\nThree"}))
+            .unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let story = |s: &Session| s.doc().unwrap().doc.story(sid).unwrap().clone();
         assert_eq!(story(&s).text, "One\nTwo\nThree");
@@ -2747,7 +2806,8 @@ mod named_target_tests {
     fn ids_act_without_a_selection() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Hello"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "Hello"})).unwrap();
         assert!(s.doc().unwrap().selection.items.is_empty(), "frame.add leaves a text caret");
         let e = s.execute("object.textFrameOptions", &json!({"columns": 2})).unwrap_err().to_string();
         assert!(e.contains("nothing selected"), "{e}");
@@ -2776,7 +2836,8 @@ mod column_rule_tests {
     fn column_rules_set_validate_undo_and_inspect() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Hello"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "Hello"})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         let opts = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().text_frame().unwrap().options.clone();
         s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columns": 3, "inset": [1, 2, 3, 4]})).unwrap();
@@ -2833,7 +2894,7 @@ mod blend_mode_tests {
     fn lowercase_documented_blend_modes_apply() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "unassigned"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "unassigned"})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         let blend = |s: &Session| s.doc().unwrap().doc.item(id).map(|i| i.blend);
 
@@ -2858,7 +2919,7 @@ mod blend_mode_tests {
     fn pascal_case_blend_modes_still_apply() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "unassigned"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "unassigned"})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         s.execute("object.opacity", &json!({"opacity": 0.5, "blend": "Multiply"})).unwrap();
         let it = s.doc().unwrap().doc.item(id).cloned().unwrap();
@@ -2872,7 +2933,7 @@ mod blend_mode_tests {
     fn an_unknown_blend_mode_is_an_error() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "unassigned"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "unassigned"})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         s.execute("object.opacity", &json!({"opacity": 1, "blend": "Multiply"})).unwrap();
         let e = s.execute("object.opacity", &json!({"opacity": 1, "blend": "sparkle"})).unwrap_err().to_string();
@@ -2894,11 +2955,11 @@ mod frame_text_tests {
     fn frame_create_with_text_makes_a_text_frame_holding_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let made = s.execute("frame.add", &json!({"rect": [20, 20, 120, 80], "text": "ann"})).unwrap();
+        let made = s.execute("frame.add", &json!({"frame": {"x": 20, "y": 20, "width": 100, "height": 60}, "text": "ann"})).unwrap();
         let story = made["story"].as_u64().expect("a text frame, with its story");
         assert_eq!(s.execute("story.get", &json!({"story": story})).unwrap()["text"], "ann");
         // Without text, the frame is a graphic frame as before.
-        let plain = s.execute("frame.add", &json!({"rect": [20, 100, 120, 160]})).unwrap();
+        let plain = s.execute("frame.add", &json!({"frame": {"x": 20, "y": 100, "width": 100, "height": 60}})).unwrap();
         assert!(plain.get("story").is_none());
     }
 }

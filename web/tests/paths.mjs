@@ -7,6 +7,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -50,7 +53,7 @@ const view = async () => {
 const toScreen = async (x, y) => {
   const now = await details()
   const placed = now.canvas.spreads[0]
-  const left = Math.min(...now.spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...now.spreads[0].pages.map((p) => boxOf(p.area)[0]))
   const v = await view()
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
   return { x: box.x + (placed.x + x - left - v.x) * v.zoom, y: box.y + (placed.y + y - v.y) * v.zoom }
@@ -105,7 +108,7 @@ try {
   await page.waitForTimeout(400)
   // The sample's own objects are locked, so clicks and marquees reach only the paths drawn here.
   await agent([{ command: 'edit.selectAll', params: {} }, { command: 'object.lock', params: {} }])
-  const box = (await details()).spreads[0].pages[0].bounds
+  const box = boxOf((await details()).spreads[0].pages[0].area)
   const x0 = box[0] + 300
   const y0 = box[1] + 420
 

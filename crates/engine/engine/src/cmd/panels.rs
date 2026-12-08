@@ -192,7 +192,9 @@ mod tests {
         let mut s = session();
         let ids: Vec<u64> = (0..3)
             .map(|i| {
-                s.execute("frame.add", &json!({"rect": [10.0 + 20.0 * i as f64, 10, 30.0 + 20.0 * i as f64, 30]})).unwrap()["id"].as_u64().unwrap()
+                s.execute("frame.add", &json!({"frame": {"x": 10.0 + 20.0 * i as f64, "y": 10, "width": 20.0, "height": 20.0}})).unwrap()["id"]
+                    .as_u64()
+                    .unwrap()
             })
             .collect();
         let (a, b, c) = (ids[0], ids[1], ids[2]);
@@ -221,8 +223,8 @@ mod tests {
     fn a_layer_duplicates_with_its_objects() {
         let mut s = session();
         let layer = s.doc().unwrap().doc.layers[0].id.0;
-        s.execute("frame.add", &json!({"rect": [10, 10, 100, 100], "content": "text", "text": "Hello"})).unwrap();
-        s.execute("frame.add", &json!({"rect": [110, 10, 200, 100]})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 90, "height": 90}, "content": "text", "text": "Hello"})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 110, "y": 10, "width": 90, "height": 90}})).unwrap();
         let r = s.execute("layer.duplicate", &json!({"id": layer})).unwrap();
         let copy = r["id"].as_u64().unwrap();
         let d = &s.doc().unwrap().doc;

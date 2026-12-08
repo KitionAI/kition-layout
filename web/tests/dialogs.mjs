@@ -9,6 +9,9 @@ import './platform.mjs'
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -76,10 +79,10 @@ try {
   await page.goto(`${origin}/dev.html?modes=menus&locale=zh-CN`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1000)
-  const pageBox = (await details()).spreads[0].pages[0].bounds
+  const pageBox = boxOf((await details()).spreads[0].pages[0].area)
 
   // The Object menu: in Chinese, the rows that ask end in "…", and the Window rows came home.
-  const frame = await one('frame.add', { rect: [pageBox[0] + 60, 60, pageBox[0] + 300, 200], content: 'text', text: 'Kition 排版 Kition', caret: false })
+  const frame = await one('frame.add', { frame: { x: pageBox[0] + 60, y: 60, width: 240, height: 140 }, content: 'text', text: 'Kition 排版 Kition', caret: false })
   await select(frame.id)
   await kit.getByTestId('layout-menu-Object').click()
   const tfo = kit.getByTestId('layout-cmd-object.textFrameOptions')
@@ -130,7 +133,7 @@ try {
   await kit.getByTestId('layout-find-bar-input').fill('Kit(i[o]n)')
   await kit.getByTestId('layout-find-bar-replace-input').fill('Layout')
   await kit.getByTestId('layout-find-bar-replace-all').click()
-  const storyText = async () => (await one('story.get', { frame: frame.id }))?.text ?? ''
+  const storyText = async () => (await one('story.get', { id: frame.id }))?.text ?? ''
   await until(async () => (await storyText()).includes('Layout 排版 Layout'))
   step('Edit › Replace… › Replace All changes every match', (await storyText()).includes('Layout 排版 Layout'), await storyText())
   step('and says how many', (await kit.getByTestId('layout-find-status').textContent())?.includes('2'), await kit.getByTestId('layout-find-status').textContent())
@@ -154,14 +157,14 @@ try {
   const insertTable = kit.getByTestId('layout-cmd-table.insert')
   step('Table › Insert Table… is the first row, greyed out without a text cursor', (await insertTable.isDisabled()) && (await kit.locator('.kui-menu-item').first().getAttribute('data-testid')) === 'layout-cmd-table.insert')
   await page.keyboard.press('Escape')
-  const typing = await one('frame.add', { rect: [pageBox[0] + 60, 260, pageBox[0] + 400, 420], content: 'text', text: 'Table here', caret: false })
+  const typing = await one('frame.add', { frame: { x: pageBox[0] + 60, y: 260, width: 340, height: 160 }, content: 'text', text: 'Table here', caret: false })
   await kit.getByTestId('layout-tool-type').click()
   await kit.getByTestId('layout-spread-0').click()
   await page.waitForTimeout(400)
   const region = await kit.getByTestId('layout-canvas-region').boundingBox()
   const placed = (await details()).canvas.spreads[0]
   const [zoom, vx, vy] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
-  const left = Math.min(...(await details()).spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...(await details()).spreads[0].pages.map((p) => boxOf(p.area)[0]))
   await page.mouse.click(region.x + (placed.x + pageBox[0] + 200 - left - vx) * zoom, region.y + (placed.y + 280 - vy) * zoom)
   await until(async () => (await details()).selection.text != null)
   await menu('Table', 'layout-cmd-table.insert')
@@ -186,7 +189,7 @@ try {
   await kit.getByTestId('layout-dialog-ok').click()
   await until(async () => (await count()) === items + 1)
   const made = (await details()).spreads[0].items.at(-1)
-  step('OK makes a frame of that size', (await count()) === items + 1 && Math.abs(made.bounds[2] - made.bounds[0] - 100) < 0.01, JSON.stringify(made?.bounds))
+  step('OK makes a frame of that size', (await count()) === items + 1 && Math.abs(boxOf(made.area)[2] - boxOf(made.area)[0] - 100) < 0.01, JSON.stringify((made?.area ? boxOf(made.area) : undefined)))
   // A click with the Page tool asks the page's size.
   await kit.getByTestId('layout-tool-page').click()
   await page.mouse.click(region.x + (placed.x + pageBox[0] + 300 - left - vx) * zoom, region.y + (placed.y + 500 - vy) * zoom)

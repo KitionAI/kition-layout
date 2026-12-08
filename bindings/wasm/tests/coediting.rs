@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 /// The edit Kition One's cases make in a layout: writer `writer`'s text frame.
 fn ones_edit(doc: &mut LayoutDocument, text: &str, writer: u32) {
     let x = 20 + 120 * writer;
-    exec(doc, "frame.add", json!({ "rect": [x, 20, x + 100, 80], "text": text })).unwrap();
+    exec(doc, "frame.add", json!({ "frame": {"x": x, "y": 20, "width": 100.0, "height": 60.0}, "text": text })).unwrap();
 }
 
 /// What the editor's page pushed since `sent`, with its blobs, taken by `to`.

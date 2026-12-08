@@ -45,7 +45,8 @@ export function TransformGroup({ info, item }: { info: DocumentInfo; item: Item 
   }
   const scale = (key: 'scaleX' | 'scaleY') => (value: number, final: boolean) => {
     if (!final || !Number.isFinite(value) || value === 0) return
-    set(linked ? { scaleX: value, scaleY: value } : { [key]: value })
+    const ratio = value / 100
+    set(linked ? { scaleX: ratio, scaleY: ratio } : { [key]: ratio })
   }
   return (
     <PropertyGroup title={t(content ? 'props.content' : 'props.transform')} testId="layout-transform">
@@ -61,8 +62,8 @@ export function TransformGroup({ info, item }: { info: DocumentInfo; item: Item 
         </div>
       </div>
       <div className="layout-grid layout-grid-tight">
-        <NumberField scrubSnap={false} label={t('props.scaleX')} value={round(measured.scaleX ?? 100)} min={-100000} max={100000} step={1} unit="%" onChange={scale('scaleX')} testId="layout-scale-x" />
-        <NumberField scrubSnap={false} label={t('props.scaleY')} value={round(measured.scaleY ?? 100)} min={-100000} max={100000} step={1} unit="%" onChange={scale('scaleY')} testId="layout-scale-y" />
+        <NumberField scrubSnap={false} label={t('props.scaleX')} value={round((measured.scaleX ?? 1) * 100)} min={-100000} max={100000} step={1} unit="%" onChange={scale('scaleX')} testId="layout-scale-x" />
+        <NumberField scrubSnap={false} label={t('props.scaleY')} value={round((measured.scaleY ?? 1) * 100)} min={-100000} max={100000} step={1} unit="%" onChange={scale('scaleY')} testId="layout-scale-y" />
         {/* A graphic turns and slants with its frame. */}
         {content ? null : (
           <>

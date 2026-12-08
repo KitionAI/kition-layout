@@ -13,6 +13,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -69,12 +72,12 @@ try {
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('ControlOrMeta+1')
   await page.waitForTimeout(400)
-  const box = (await details()).spreads[0].pages[0].bounds
+  const box = boxOf((await details()).spreads[0].pages[0].area)
   const surfaceBox = await kit.getByTestId('kit-canvas-surface').boundingBox()
   const place = async () => {
     const d = await details()
     const placed = d.canvas?.spreads?.[0]
-    const left = Math.min(...d.spreads[0].pages.map((p) => p.bounds[0]))
+    const left = Math.min(...d.spreads[0].pages.map((p) => boxOf(p.area)[0]))
     const v = await view()
     return (x, y) => ({ x: surfaceBox.x + ((placed?.x ?? 0) + x - left - v.x) * v.zoom, y: surfaceBox.y + ((placed?.y ?? 0) + y - v.y) * v.zoom })
   }
@@ -84,7 +87,7 @@ try {
   const y0 = box[1] + 80
 
   // Several clicks with the Type tool.
-  const frame = await one('frame.add', { rect: [x0, y0, x0 + 300, y0 + 150], content: 'text', text: 'Alpha beta gamma\nSecond paragraph here', caret: false })
+  const frame = await one('frame.add', { frame: { x: x0, y: y0, width: 300, height: 150 }, content: 'text', text: 'Alpha beta gamma\nSecond paragraph here', caret: false })
   const story = (await details()).stories.find((item) => item.frames.includes(frame.id)).id
   toScreen = await place()
   await tool('type')
@@ -164,7 +167,7 @@ try {
   step('Alt+Right kerns the pair at the caret', kern?.chars?.kerning?.kind === 'manual' && kern.chars.kerning.value === 20, JSON.stringify(kern?.chars?.kerning))
 
   // A click in an empty frame makes it a text frame.
-  const empty = await one('frame.add', { rect: [x0, y0 + 200, x0 + 150, y0 + 260], content: 'unassigned' })
+  const empty = await one('frame.add', { frame: { x: x0, y: y0 + 200, width: 150, height: 60 }, content: 'unassigned' })
   await tool('selection')
   await tool('type')
   const inEmpty = toScreen(x0 + 40, y0 + 230)
@@ -174,7 +177,7 @@ try {
   await page.waitForTimeout(1300)
 
   // Tables: a 3 × 3 table in a new frame.
-  const made = (await agent([{ command: 'frame.add', params: { rect: [x0, y0 + 300, x0 + 300, y0 + 450], content: 'text', text: '', caret: true } }, { command: 'table.insert', params: { rows: 3, cols: 3, width: 240 } }])).completed
+  const made = (await agent([{ command: 'frame.add', params: { frame: { x: x0, y: y0 + 300, width: 300, height: 150 }, content: 'text', text: '', caret: true } }, { command: 'table.insert', params: { rows: 3, cols: 3, width: 240 } }])).completed
   const tableFrame = made[0]?.result
   const tableStory = (await details()).stories.find((item) => item.frames.includes(tableFrame.id)).id
   const tableId = made[1]?.result?.table
@@ -257,8 +260,8 @@ try {
   await page.keyboard.press('Escape')
 
   // Threads: with the loaded text cursor the linked frame shows unthread, and a click breaks it.
-  const a = await one('frame.add', { rect: [x0 + 320, y0, x0 + 420, y0 + 60], content: 'text', text: 'Words keep coming. '.repeat(20), caret: false })
-  const b = await one('frame.add', { rect: [x0 + 320, y0 + 100, x0 + 420, y0 + 160], content: 'text', text: '', caret: false })
+  const a = await one('frame.add', { frame: { x: x0 + 320, y: y0, width: 100, height: 60 }, content: 'text', text: 'Words keep coming. '.repeat(20), caret: false })
+  const b = await one('frame.add', { frame: { x: x0 + 320, y: y0 + 100, width: 100, height: 60 }, content: 'text', text: '', caret: false })
   await one('frame.thread', { from: a.id, to: b.id })
   await tool('selection')
   toScreen = await place()

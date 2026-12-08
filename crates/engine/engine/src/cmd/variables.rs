@@ -141,7 +141,12 @@ mod tests {
         // Headings on pages 1 and 3 (page 2 carries page 1's).
         for (page, text) in [(0, "Alpha"), (2, "Epsilon")] {
             let sp = s.doc().unwrap().doc.page_loc(page).unwrap().0;
-            let r = s.execute("frame.add", &json!({"spread": sp, "rect": [72, 200, 400, 260], "content": "text", "text": text})).unwrap();
+            let r = s
+                .execute(
+                    "frame.add",
+                    &json!({"spread": sp, "frame": {"x": 72, "y": 200, "width": 328, "height": 60}, "content": "text", "text": text}),
+                )
+                .unwrap();
             let sid = s.doc().unwrap().doc.item(kition_layout_doc::ItemId(r["id"].as_u64().unwrap())).unwrap().text_frame().unwrap().story;
             s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 1})).unwrap();
             s.execute("style.paragraph.apply", &json!({"name": "Heading"})).unwrap();
@@ -150,7 +155,7 @@ mod tests {
         s.execute("variable.define", &json!({"name": "Total", "type": "custom", "text": "of "})).unwrap();
         // A header frame on the parent with "<running header> · <page> / <last page>".
         let r = s
-            .execute("frame.add", &json!({"spread": {"kind": "parent", "index": 0}, "rect": [72, 30, 500, 60], "content": "text", "text": ""}))
+            .execute("frame.add", &json!({"spread": {"kind": "parent", "index": 0}, "frame": {"x": 72, "y": 30, "width": 428, "height": 30}, "content": "text", "text": ""}))
             .unwrap();
         let fid = kition_layout_doc::ItemId(r["id"].as_u64().unwrap());
         let sid = s.doc().unwrap().doc.item(fid).unwrap().text_frame().unwrap().story;

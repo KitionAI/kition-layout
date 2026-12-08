@@ -162,7 +162,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Color Swatch…",
             [],
             None,
-            "{name?, color: \"#rrggbb\"|{c,m,y,k}(0..100)|[r,g,b], spot?: bool, gradient?: {kind?: linear|radial, stops: [{location: 0–100, color: \"#rrggbb\"|{c,m,y,k}|colour swatch name, midpoint?: 13–87}]} (a gradient swatch instead of a colour)}",
+            "{name?, color: \"#rrggbb\"|{c,m,y,k}(0..100)|[r,g,b], spot?: bool, gradient?: {kind?: linear|radial, stops: [{location: 0..1, color: \"#rrggbb\"|{c,m,y,k}|colour swatch name, midpoint?: 0.13..0.87}]} (a gradient swatch instead of a colour)}",
             has_doc,
             create_swatch
         ),
@@ -171,7 +171,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gradient",
             [],
             None,
-            "{kind?: linear|radial, stops?: [{location: 0–100, color: \"#rrggbb\"|{c,m,y,k}|[r,g,b], opacity?: 0–100, midpoint?: 13–87}], reverse?: bool, angle?: degrees, from?: [x,y], to?: [x,y] (spread coords: the Gradient Swatch tool's drag), ids?} → {swatch, kind, stops} — edits the fill's gradient (an unnamed gradient unless it equals a gradient swatch)",
+            "{kind?: linear|radial, stops?: [{location: 0..1, color: \"#rrggbb\"|{c,m,y,k}|[r,g,b], opacity?: 0..1, midpoint?: 0.13..0.87}], reverse?: bool, angle?: degrees (clockwise), from?: [x,y], to?: [x,y] (spread coords: the Gradient Swatch tool's drag), ids?} → {swatch, kind, stops} — edits the fill's gradient (an unnamed gradient unless it equals a gradient swatch)",
             super::has_selection,
             apply_gradient
         ),
@@ -855,8 +855,8 @@ fn edit_char(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-/// A gradient swatch's gradient from `{kind?: linear|radial, stops: [{location: 0–100, color:
-/// "#rrggbb" | {c,m,y,k} | a colour swatch's name (its colour is copied), midpoint?: 13–87 (to the
+/// A gradient swatch's gradient from `{kind?: linear|radial, stops: [{location: 0..1, color:
+/// "#rrggbb" | {c,m,y,k} | a colour swatch's name (its colour is copied), midpoint?: 0.13..0.87 (to the
 /// next stop)}]}`: two to 64 stops, sorted by location.
 fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Result<kition_layout_color::Gradient> {
     use kition_layout_color::{GradientKind, GradientStop};
@@ -882,20 +882,14 @@ fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Resul
         };
         let number = |k: &str, default: f64, min: f64, max: f64| -> Result<f32> {
             match stop.get(k) {
-                None | Some(Value::Null) => Ok(default as f32 / 100.0),
+                None | Some(Value::Null) => Ok(default as f32),
                 Some(x) => Ok(x
                     .as_f64()
                     .filter(|n| n.is_finite() && (min..=max).contains(n))
-                    .ok_or_else(|| bad(id, format!("{k} is from {min} to {max}")))? as f32
-                    / 100.0),
+                    .ok_or_else(|| bad(id, format!("`{k}` is from {min} to {max}, not {x}")))? as f32),
             }
         };
-        stops.push(GradientStop {
-            offset: number("location", 0.0, 0.0, 100.0)?,
-            color,
-            opacity: 1.0,
-            midpoint: number("midpoint", 50.0, 13.0, 87.0)?,
-        });
+        stops.push(GradientStop { offset: number("location", 0.0, 0.0, 1.0)?, color, opacity: 1.0, midpoint: number("midpoint", 0.5, 0.13, 0.87)? });
     }
     let mut g = kition_layout_color::Gradient { kind, stops };
     g.sort();
@@ -1564,7 +1558,7 @@ fn gradient_json(name: &str, g: &kition_layout_color::Gradient) -> Value {
     let stops: Vec<Value> = g
         .stops
         .iter()
-        .map(|s| json!({"location": (s.offset as f64 * 1000.0).round() / 10.0, "color": s.color.to_hex(), "opacity": (s.opacity * 100.0).round(), "midpoint": (s.midpoint * 100.0).round()}))
+        .map(|s| json!({"location": super::short(s.offset), "color": s.color.to_hex(), "opacity": super::short(s.opacity), "midpoint": super::short(s.midpoint)}))
         .collect();
     json!({"swatch": name, "kind": if g.kind == kition_layout_color::GradientKind::Radial { "radial" } else { "linear" }, "stops": stops})
 }
@@ -1582,12 +1576,12 @@ fn apply_gradient(s: &mut Session, p: &Value) -> Result<Value> {
             let mut v = Vec::new();
             for st in a {
                 let color = st.get("color").and_then(parse_color).ok_or_else(|| bad("object.gradient", "a stop needs a color"))?;
-                let pct = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(0.0, 100.0) as f32 / 100.0;
+                let ratio = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(0.0, 1.0) as f32;
                 v.push(GradientStop {
-                    offset: pct("location", 0.0),
+                    offset: ratio("location", 0.0),
                     color,
-                    opacity: pct("opacity", 100.0),
-                    midpoint: pct("midpoint", 50.0).clamp(0.13, 0.87),
+                    opacity: ratio("opacity", 1.0),
+                    midpoint: ratio("midpoint", 0.5).clamp(0.13, 0.87),
                 });
             }
             if v.len() < 2 {
@@ -1598,7 +1592,7 @@ fn apply_gradient(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
     };
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
-    let angle = p.get("angle").and_then(Value::as_f64);
+    let angle = super::angle_param(p, "angle");
     let (from, to) = (super::point_param(p, "from"), super::point_param(p, "to"));
     let ids = super::targets(s, p)?;
     s.edit(|d, _| {
@@ -1767,7 +1761,7 @@ mod color_tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Head"})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Sub", "basedOn": "Head"})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Hi"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Hi"})).unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 2})).unwrap();
         s.execute("style.paragraph.apply", &json!({"name": "Head"})).unwrap();
@@ -1790,7 +1784,9 @@ mod color_tests {
         s.execute("style.character.add", &json!({"name": "Emphasis", "basedOn": "Base", "chars": {"fontStyle": "Italic"}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Loud", "basedOn": "Emphasis", "chars": {"size": 20}})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Lead", "para": {"grepStyles": [{"style": "Emphasis", "pattern": "\\d+"}]}})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Hi there"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Hi there"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 2})).unwrap();
         s.execute("style.character.apply", &json!({"name": "Emphasis"})).unwrap();
@@ -1832,7 +1828,9 @@ mod color_tests {
         )
         .unwrap();
         s.execute("footnote.options", &json!({"refCharStyle": "Emphasis"})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Hi there"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Hi there"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 2})).unwrap();
         s.execute("style.character.apply", &json!({"name": "Emphasis"})).unwrap();
@@ -1903,7 +1901,7 @@ mod color_tests {
     fn unnamed_colors_then_add_to_swatches() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [0, 0, 50, 50]})).unwrap()["id"].as_u64().unwrap();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 50, "height": 50}})).unwrap()["id"].as_u64().unwrap();
         s.execute("select.set", &json!({"ids": [id]})).unwrap();
         let listed = |s: &Session| s.doc().unwrap().doc.swatches.iter().filter(|w| !w.hidden).count();
         let before = listed(&s);
@@ -1995,7 +1993,7 @@ mod ink_tests {
         for (n, c) in [("Pantone A", [0, 50, 100, 0]), ("Pantone B", [100, 0, 0, 0])] {
             s.execute("swatch.add", &json!({"name": n, "spot": true, "color": {"c": c[0], "m": c[1], "y": c[2], "k": c[3]}})).unwrap();
         }
-        let id = s.execute("frame.add", &json!({"rect": [72, 72, 200, 200]})).unwrap()["id"].clone();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 128}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "Pantone A", "ids": [id]})).unwrap();
         let pdf = |s: &mut Session| {
             let b = s.execute("file.export", &json!({"format": "pdf"})).unwrap()["data"].as_str().unwrap().to_string();
@@ -2032,7 +2030,9 @@ mod export_tag_tests {
         s.execute("style.exportTag", &json!({"style": "Chapter Title", "tag": "h1", "class": "chapter"})).unwrap();
         s.execute("style.exportTag", &json!({"style": "Key Term", "character": true, "tag": "strong"})).unwrap();
         assert!(s.execute("style.exportTag", &json!({"style": "Nope"})).is_err());
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Origins\nA word"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Origins\nA word"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 0})).unwrap();
         s.execute("style.paragraph.apply", &json!({"name": "Chapter Title"})).unwrap();
@@ -2059,7 +2059,7 @@ mod cjk_tests {
     fn cjk_composite_font_command_invalidates_layout_and_undo_restores_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [0, 0, 300, 150], "content": "text", "text": "AB"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 300, "height": 150}, "content": "text", "text": "AB"})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let definition = |scale| json!({"name": "Mixed", "entries": [{"family": "Source Serif 4", "relativeSize": scale}]});
         s.execute("style.compositeFont.set", &definition(1.0)).unwrap();

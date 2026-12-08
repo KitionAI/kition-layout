@@ -213,7 +213,7 @@ mod tests {
     use crate::Session;
 
     fn frame(s: &mut Session, rect: [f64; 4], text: &str) -> (u64, StoryId) {
-        let r = s.execute("frame.add", &json!({"rect": rect, "content": "text", "text": text, "caret": false})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": text, "caret": false})).unwrap();
         (r["id"].as_u64().unwrap(), StoryId(r["story"].as_u64().unwrap()))
     }
 
@@ -295,7 +295,9 @@ mod tests {
     fn bad_input_is_an_error_and_empty_text_is_left_alone() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let g = s.execute("frame.add", &json!({"rect": [10, 10, 100, 100], "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+        let g = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 90, "height": 90}, "content": "graphic"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         assert!(s.execute("frame.fitText", &json!({"ids": [g]})).is_err());
         assert!(s.execute("frame.fitText", &json!({"ids": [999_999]})).is_err());
         let (e, _) = frame(&mut s, [10.0, 200.0, 100.0, 300.0], "");

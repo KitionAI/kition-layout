@@ -42,7 +42,7 @@ fn submit(docs: &mut [LayoutDocument], who: usize, seq: &mut u64) {
 }
 
 fn frame(doc: &mut LayoutDocument, x: u32) -> Value {
-    doc.execute("frame.add", json!({"rect":[x,50,x+80,180],"content":"text","text":"ab"})).unwrap()
+    doc.execute("frame.add", json!({"frame":{"x": x, "y": 50, "width": 80.0, "height": 130.0},"content":"text","text":"ab"})).unwrap()
 }
 
 fn type_at(doc: &mut LayoutDocument, story: &Value, at: usize, text: &str) {
@@ -72,11 +72,11 @@ fn live_editing_two_writers_thread_and_personal_multi_object_undo() {
     fn opacities(doc: &LayoutDocument) -> Vec<f64> {
         doc.inspect().unwrap()["spreads"][0]["items"].as_array().unwrap().iter().map(|i| i["opacity"].as_f64().unwrap_or(1.0)).collect()
     }
-    // Inspect promotes the stored f32 opacity to a JSON number. Compare the exact value.
-    assert_eq!(opacities(&docs[0]), [0.25, 0.25, f64::from(0.6_f32)]);
+    // Inspect reads the stored f32 opacity as its shortest decimal: 0.6 as written.
+    assert_eq!(opacities(&docs[0]), [0.25, 0.25, 0.6]);
     assert!(docs[0].undo().unwrap().0);
     submit(&mut docs, 0, &mut seq);
-    assert_eq!(opacities(&docs[1]), [1.0, 1.0, f64::from(0.6_f32)]);
+    assert_eq!(opacities(&docs[1]), [1.0, 1.0, 0.6]);
     for (doc, text) in docs.iter_mut().zip(["雪", "🌙"]) {
         type_at(doc, &first["story"], 1, text);
     }
@@ -134,7 +134,7 @@ fn live_editing_three_writers_soak_checkpoint_and_late_join() {
 fn live_editing_remote_typing_moves_the_threaded_story_selection() {
     let mut a = LayoutDocument::create(FILE, 612, 792).unwrap();
     let first = frame(&mut a, 10);
-    a.execute("frame.thread", json!({"from":first["id"],"rect":[200,70,320,250]})).unwrap();
+    a.execute("frame.thread", json!({"from":first["id"],"frame":{"x": 200, "y": 70, "width": 120, "height": 180}})).unwrap();
     let b = checkpoint(&mut a);
     let mut docs = [a, b];
     for d in &mut docs {
@@ -174,7 +174,7 @@ fn live_editing_concurrent_new_frames_keep_distinct_numbers_on_reopen() {
         let selected = &inspected["selection"]["items"][0];
         let items = inspected["spreads"][0]["items"].as_array().unwrap();
         assert_eq!(
-            items.iter().find(|it| &it["id"] == selected).unwrap()["bounds"][0].as_f64(),
+            items.iter().find(|it| &it["id"] == selected).unwrap()["area"]["x"].as_f64(),
             Some(x),
             "the selection follows the same frame through renumbering"
         );

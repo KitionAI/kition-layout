@@ -1199,6 +1199,22 @@ impl Item {
         }
     }
 
+    /// What kind of object it is, as reads name it: `group`, `textPath`, `textFrame`, `image`,
+    /// `rectangle`, `ellipse`, `polygon`, `line` or `path` (the editor words each for people).
+    pub fn kind(&self) -> &'static str {
+        match (&self.content, self.shape) {
+            (Content::Group { .. }, _) => "group",
+            (Content::Text(t), _) if t.options.path.is_some() => "textPath",
+            (Content::Text(_), _) => "textFrame",
+            (Content::Graphic(_), _) => "image",
+            (_, Shape::Rectangle) => "rectangle",
+            (_, Shape::Oval) => "ellipse",
+            (_, Shape::Polygon) => "polygon",
+            (_, Shape::GraphicLine) if self.path.subpaths.iter().all(|sp| (0..sp.segment_count()).all(|i| sp.segment_is_line(i))) => "line",
+            (_, Shape::GraphicLine) | (_, Shape::Path) | (_, Shape::Group) => "path",
+        }
+    }
+
     /// Visit this item and descendants (pre-order).
     pub fn walk<'a>(&'a self, f: &mut impl FnMut(&'a Item)) {
         f(self);

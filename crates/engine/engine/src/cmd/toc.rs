@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Table of Contents…",
             ["Layout"],
             None,
-            "{entries: [{style, level?: 1}] | styles: [names], title?: \"Contents\", pageNumbers?: true, page?: 1-based page for a new frame (its margins), rect?: [x0,y0,x1,y1] (spread coords)} → {story, entries}",
+            "{entries: [{style, level?: 1}] | styles: [names], title?: \"Contents\", pageNumbers?: true, page?: 1-based page for a new frame (its margins), frame?: {x, y, width, height} (pt, spread coords)} → {story, entries}",
             has_doc,
             generate
         ),
@@ -181,7 +181,7 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let title = str_param(p, "title").unwrap_or("Contents").to_string();
     let page_numbers = p.get("pageNumbers").and_then(Value::as_bool).unwrap_or(true);
-    let rect = super::rect_param(p, "rect");
+    let rect = super::frame_param(p, "toc.generate", "frame")?;
     let page = p.get("page").and_then(Value::as_u64).unwrap_or(1).max(1) as usize - 1;
     s.edit(|d, sel| {
         // Reuse the existing TOC story when there is one; otherwise make a frame.

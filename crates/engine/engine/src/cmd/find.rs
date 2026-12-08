@@ -357,7 +357,7 @@ mod tests {
     fn find_and_change_text_and_grep() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Call 555-1234 or 555-9876.\nColour and colour."}))
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "Call 555-1234 or 555-9876.\nColour and colour."}))
             .unwrap();
         let m = s.execute("edit.find", &json!({"text": "colour"})).unwrap();
         assert_eq!(m["count"], 2);
@@ -385,7 +385,11 @@ mod tests {
     fn selection_scope_keeps_its_range_as_the_shown_match_moves() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [10, 10, 250, 200], "content": "text", "text": "字 11 22 33", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 10, "y": 10, "width": 240, "height": 190}, "content": "text", "text": "字 11 22 33", "caret": false}),
+        )
+        .unwrap();
         let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
         let mut params = json!({"text": r"(\d)\d", "grep": true, "scope": "selection", "story": story, "range": [4, 9]});
         assert_eq!(s.execute("edit.find", &params).unwrap()["count"], 2);
@@ -409,7 +413,11 @@ mod tests {
     fn find_goes_on_and_replace_changes_the_match_shown() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "one two one two one", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "one two one two one", "caret": false}),
+        )
+        .unwrap();
         let at = |s: &Session| s.doc().unwrap().selection.text.map(|t| (t.range().start, t.range().end));
         let first = s.execute("edit.find", &json!({"text": "one"})).unwrap();
         assert_eq!((first["count"].clone(), first["current"].clone()), (json!(3), json!(1)));
@@ -439,7 +447,11 @@ mod tests {
     fn replace_and_stay_keeps_the_changed_text_selected() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "one two one two one", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "one two one two one", "caret": false}),
+        )
+        .unwrap();
         let at = |s: &Session| s.doc().unwrap().selection.text.map(|t| (t.range().start, t.range().end));
         let sid = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["id"].as_u64().unwrap();
         s.execute("edit.find", &json!({"text": "one"})).unwrap();
@@ -482,7 +494,11 @@ mod tests {
     fn replace_and_stay_in_a_fixed_selection_keeps_its_range() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [10, 10, 250, 200], "content": "text", "text": "ab ab ab ab", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 10, "y": 10, "width": 240, "height": 190}, "content": "text", "text": "ab ab ab ab", "caret": false}),
+        )
+        .unwrap();
         let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
         let mut params = json!({"text": "ab", "scope": "selection", "story": story, "range": [3, 8]});
         assert_eq!(s.execute("edit.find", &params).unwrap()["current"], 1);
@@ -502,7 +518,11 @@ mod tests {
         let start = || {
             let mut s = Session::new();
             s.execute("file.new", &json!({})).unwrap();
-            s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "cat dog cat", "caret": false})).unwrap();
+            s.execute(
+                "frame.add",
+                &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "cat dog cat", "caret": false}),
+            )
+            .unwrap();
             let sid = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["id"].as_u64().unwrap();
             assert_eq!(s.execute("edit.find", &json!({"text": "cat"})).unwrap()["current"], 1);
             let r = s.execute("edit.replace", &json!({"text": "cat", "replacement": "cats", "stay": true})).unwrap();
@@ -539,7 +559,11 @@ mod tests {
     fn find_from_a_selected_word_still_starts_inside_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "cats dog cat", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "cats dog cat", "caret": false}),
+        )
+        .unwrap();
         let story = s.doc().unwrap().doc.stories.keys().next().unwrap().0;
         s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 4})).unwrap();
         assert_eq!(s.execute("edit.find", &json!({"text": "cat"})).unwrap()["current"], 1);
@@ -608,10 +632,12 @@ mod object_find_tests {
     fn find_and_change_objects_by_attributes() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50], "content": "unassigned"})).unwrap()["id"].clone();
-        let _b = s.execute("frame.add", &json!({"rect": [60, 10, 90, 50], "content": "unassigned"})).unwrap()["id"].clone();
+        let a =
+            s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}, "content": "unassigned"})).unwrap()["id"].clone();
+        let _b =
+            s.execute("frame.add", &json!({"frame": {"x": 60, "y": 10, "width": 30, "height": 40}, "content": "unassigned"})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [a]})).unwrap();
-        s.execute("frame.add", &json!({"rect": [10, 60, 90, 90], "content": "text", "text": "t"})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 10, "y": 60, "width": 80, "height": 30}, "content": "text", "text": "t"})).unwrap();
         let r = s.execute("edit.findObjects", &json!({"fill": "[Black]"})).unwrap();
         assert_eq!(r["ids"], json!([a]));
         assert_eq!(s.doc().unwrap().selection.items.len(), 1, "found objects are selected");

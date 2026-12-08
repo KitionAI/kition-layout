@@ -427,7 +427,7 @@ mod tests {
     fn liquid_rules_follow_a_page_resize() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 1, "width": 600, "height": 800})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         // Re-center: same size, shifted by half the growth.
         s.execute("liquid.pageRule", &json!({"rule": "reCenter"})).unwrap();
         s.execute("layout.pageSize", &json!({"pages": [1], "width": 800})).unwrap();
@@ -450,8 +450,8 @@ mod tests {
     fn guide_based_and_alternate_layout() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 1, "width": 600, "height": 800})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 300, 200]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [400, 100, 500, 200]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 100}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 400, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         s.execute("guide.add", &json!({"orientation": "vertical", "position": 200, "page": 0})).unwrap();
         s.execute("guide.liquid", &json!({"page": 0, "index": 0})).unwrap();
         s.execute("liquid.pageRule", &json!({"rule": "guideBased"})).unwrap();
@@ -474,7 +474,12 @@ mod tests {
         assert_eq!(s.doc().unwrap().doc.page_count(), 1);
         // Text in an alternate layout stays linked to the original story.
         s.execute("edit.redo", &json!({})).unwrap();
-        let t = s.execute("frame.add", &json!({"rect": [100, 300, 300, 400], "content": "text", "text": "Original", "caret": false})).unwrap();
+        let t = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 100, "y": 300, "width": 200, "height": 100}, "content": "text", "text": "Original", "caret": false}),
+            )
+            .unwrap();
         s.execute("layout.addAlternate", &json!({"name": "Tall", "width": 600, "height": 1200})).unwrap();
         let links = s.execute("story.links", &json!({})).unwrap();
         assert!(links.as_array().unwrap().iter().any(|l| l["parent"] == t["story"]), "{links}");
@@ -488,7 +493,11 @@ mod tests {
         s.execute("file.new", &json!({"pages": 1, "width": 1080, "height": 1440, "facingPages": false})).unwrap();
         s.execute("page.background", &json!({"color": "#e6e0f5"})).unwrap();
         s.execute("liquid.pageRule", &json!({"rule": "scale"})).unwrap();
-        s.execute("frame.add", &json!({"rect": [80, 80, 1000, 400], "content": "text", "text": "Headline", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 80, "y": 80, "width": 920, "height": 320}, "content": "text", "text": "Headline", "caret": false}),
+        )
+        .unwrap();
         let r = s.execute("layout.addAlternate", &json!({"name": "Square", "width": 1080, "height": 1080})).unwrap();
         assert_eq!(r, json!({"name": "Square", "firstPage": 2, "pages": 1}));
         let r = s.execute("layout.addAlternate", &json!({"name": "Story", "width": 1080, "height": 1920})).unwrap();

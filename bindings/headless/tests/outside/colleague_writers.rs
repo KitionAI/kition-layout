@@ -144,7 +144,7 @@ async fn scanner_places_hold_counted_pages_and_spreads() {
     // are counted positions. A page inserted before them must refuse; an unrelated edit applies.
     for (command, params) in [
         ("button.set", json!({"action":"page","page":3})),
-        ("frame.add", json!({"rect":[20,20,60,60],"content":"unassigned","spread":3})),
+        ("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":3})),
         ("liquid.pageRule", json!({"rule":"scale","pages":[4]})),
         ("page.background", json!({"color":"#102030","pages":[4]})),
     ] {

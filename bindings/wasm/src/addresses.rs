@@ -263,7 +263,7 @@ fn declaration(command: &KitCommand) -> Declaration {
         parameters.push(("story", &["Story"], false));
     }
     if FRAMES.contains(&id) {
-        parameters.push(("frame", &["Item"], false));
+        parameters.push(("id", &["Item"], false));
     }
     match id {
         "frame.thread" => parameters.extend([("from", &["Item"][..], false), ("to", &["Item"][..], false)]),

@@ -166,7 +166,7 @@ fn zone_tol(cx: &ToolContext) -> Option<f64> {
     if tol.is_finite() && tol > 0.0 { Some(tol) } else { None }
 }
 
-/// Matched rotation, in the same degrees `transform.rotate` receives.
+/// Matched rotation, in counter-clockwise degrees (`transform.rotate` takes the negation).
 ///
 /// Runs only for [`Gesture::Rotate`], and only when Smart Guides and Smart Dimensions are on.
 /// `angle` is compared with `decompose` of the absolute transform in the same sign. That
@@ -342,9 +342,9 @@ pub(crate) fn folded_rotation(deg: f64) -> Option<f64> {
     d.is_finite().then_some(d)
 }
 
-/// Delta `transform.rotate` should apply so the reference lands on `snapped`.
+/// Delta, counter-clockwise, that lands the reference on `snapped` (`transform.rotate` takes its negation).
 ///
-/// `transform.rotate` composes, so the command is `snapped - start`, not `snapped`.
+/// A rotation composes, so the delta is `snapped - start`, not `snapped`.
 /// Whole turns are added so the result stays nearest the raw command delta.
 pub(crate) fn rotation_command_delta(start: f64, snapped: f64, raw: f64) -> Option<f64> {
     if !start.is_finite() || !snapped.is_finite() || !raw.is_finite() {

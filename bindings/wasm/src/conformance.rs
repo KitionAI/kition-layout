@@ -47,7 +47,11 @@ fn picture(side: u32) -> String {
 }
 
 fn frame(document: &mut LayoutDocument, rect: [f64; 4], text: &str) -> u64 {
-    let made = run(document, "frame.add", json!({ "rect": rect, "content": "text", "text": text }));
+    let made = run(
+        document,
+        "frame.add",
+        json!({ "frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": text }),
+    );
     made["id"].as_u64().or_else(|| made["ids"][0].as_u64()).unwrap_or_else(|| panic!("frame id in {made}"))
 }
 
@@ -55,7 +59,7 @@ fn frame(document: &mut LayoutDocument, rect: [f64; 4], text: &str) -> u64 {
 fn basic() -> LayoutDocument {
     let mut document = LayoutDocument::create("Flyer.klayout", 612, 792).expect("document");
     frame(&mut document, [72.0, 72.0, 540.0, 160.0], "Spring concert");
-    run(&mut document, "frame.add", json!({ "rect": [72.0, 200.0, 540.0, 260.0], "content": "unassigned" }));
+    run(&mut document, "frame.add", json!({ "frame": {"x": 72.0, "y": 200.0, "width": 468.0, "height": 60.0}, "content": "unassigned" }));
     document
 }
 
@@ -114,7 +118,7 @@ fn fixture(code: &str) -> LayoutDocument {
 
 fn edit() -> Value {
     json!({ "steps": [
-        { "command": "frame.add", "params": { "rect": [72, 300, 540, 360], "content": "text", "text": "Saturday 8 pm" } },
+        { "command": "frame.add", "params": { "frame": {"x": 72, "y": 300, "width": 468, "height": 60}, "content": "text", "text": "Saturday 8 pm" } },
     ] })
 }
 

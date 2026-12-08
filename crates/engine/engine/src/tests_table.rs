@@ -5,7 +5,7 @@ use super::*;
 fn session_with_frame() -> (Session, u64, u64) {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    let r = s.execute("frame.add", &json!({"rect": [36, 36, 336, 500], "content": "text"})).unwrap();
+    let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 300, "height": 464}, "content": "text"})).unwrap();
     let sid = r["story"].as_u64().unwrap();
     let fid = r["id"].as_u64().unwrap();
     s.execute("text.insert", &json!({"text": "Intro"})).unwrap();
@@ -155,7 +155,7 @@ fn caret_placement_in_cells_and_cell_formatting() {
         let c = cs.frames[0].tables[0].cell(1, 1).unwrap().clone();
         (c.rect, c)
     };
-    let r = s.execute("text.placeCaret", &json!({"frame": fid, "point": [rect.x1 - 1.0, rect.center().y]})).unwrap();
+    let r = s.execute("text.placeCaret", &json!({"id": fid, "point": [rect.x1 - 1.0, rect.center().y]})).unwrap();
     assert_eq!(r["cell"]["row"], 1);
     assert_eq!(r["cell"]["col"], 1);
     assert_eq!(r["pos"], 5);

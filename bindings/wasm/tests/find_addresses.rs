@@ -7,9 +7,9 @@ use serde_json::json;
 #[test]
 fn object_find_resolves_layer_addresses_and_names() {
     let mut doc = LayoutDocument::create("Find.klayout", 612, 792).unwrap();
-    let a = doc.execute("frame.add", json!({"rect":[20,20,60,60]})).unwrap()["id"].clone();
+    let a = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40}})).unwrap()["id"].clone();
     let layer = doc.execute("layer.new", json!({"name":"Find layer"})).unwrap()["id"].clone();
-    doc.execute("frame.add", json!({"rect":[80,20,120,60]})).unwrap();
+    doc.execute("frame.add", json!({"frame":{"x": 80, "y": 20, "width": 40, "height": 40}})).unwrap();
     for address in [json!("Layer 1"), json!(1), json!("1")] {
         assert_eq!(doc.execute("edit.findObjects", json!({"layer":address,"select":false})).unwrap()["ids"], json!([a]), "{address}");
     }

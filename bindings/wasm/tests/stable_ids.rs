@@ -60,11 +60,11 @@ fn made() -> LayoutDocument {
     let mut doc = LayoutDocument::open("basic.klayout", BASIC).unwrap();
     run(&mut doc, "layer.new", json!({ "name": "Notes" }));
     run(&mut doc, "layout.pages.insert", json!({}));
-    let a = run(&mut doc, "frame.add", json!({ "rect": [40, 400, 200, 460], "content": "unassigned" }))["id"].clone();
-    let b = run(&mut doc, "frame.add", json!({ "rect": [240, 400, 400, 460], "content": "unassigned" }))["id"].clone();
+    let a = run(&mut doc, "frame.add", json!({ "frame": {"x": 40, "y": 400, "width": 160, "height": 60}, "content": "unassigned" }))["id"].clone();
+    let b = run(&mut doc, "frame.add", json!({ "frame": {"x": 240, "y": 400, "width": 160, "height": 60}, "content": "unassigned" }))["id"].clone();
     run(&mut doc, "arrange.group", json!({ "ids": [a, b] }));
     run(&mut doc, "file.place", json!({ "base64": picture(), "name": "dot.png", "x": 72, "y": 500, "width": 40 }));
-    run(&mut doc, "frame.add", json!({ "rect": [36, 36, 500, 300], "content": "text", "text": "A story of its own" }));
+    run(&mut doc, "frame.add", json!({ "frame": {"x": 36, "y": 36, "width": 464, "height": 264}, "content": "text", "text": "A story of its own" }));
     run(&mut doc, "table.insert", json!({ "rows": 2, "cols": 2 }));
     doc
 }
@@ -98,13 +98,13 @@ fn a_replica_opened_from_its_changes_answers_the_same_ids() {
 fn a_failed_run_rolled_back_by_reopening_answers_the_same_ids() {
     let mut doc = LayoutDocument::open("basic.klayout", BASIC).unwrap();
     // A run that succeeds and is saved.
-    run(&mut doc, "frame.add", json!({ "rect": [36, 36, 300, 200], "content": "text", "text": "Headline" }));
-    run(&mut doc, "frame.add", json!({ "rect": [36, 400, 300, 500], "content": "graphic" }));
+    run(&mut doc, "frame.add", json!({ "frame": {"x": 36, "y": 36, "width": 264, "height": 164}, "content": "text", "text": "Headline" }));
+    run(&mut doc, "frame.add", json!({ "frame": {"x": 36, "y": 400, "width": 264, "height": 100}, "content": "graphic" }));
     let saved = doc.save(None).unwrap();
     doc.mark_saved();
     let before = inspected(&doc);
     // A run whose last step fails.
-    run(&mut doc, "frame.add", json!({ "rect": [300, 300, 400, 400], "content": "text", "text": "More" }));
+    run(&mut doc, "frame.add", json!({ "frame": {"x": 300, "y": 300, "width": 100, "height": 100}, "content": "text", "text": "More" }));
     assert!(doc.execute("frame.fitText", json!({ "ids": [999_999] })).is_err(), "the last step fails");
     let rolled_back = LayoutDocument::open("basic.klayout", &saved).unwrap();
     assert_eq!(inspected(&rolled_back), before);
@@ -165,9 +165,13 @@ fn frames_made_in_a_draft_and_meanwhile_end_with_distinct_ids() {
     let base = a.version().unwrap();
     let mut draft = LayoutDocument::open_with_replica("basic.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
     let agent = Origin::agent("agent:b");
-    let mine = run(&mut a, "frame.add", json!({ "rect": [40, 600, 120, 680], "content": "unassigned" }))["id"].as_u64().unwrap();
-    let theirs =
-        draft.execute_as("frame.add", json!({ "rect": [300, 600, 380, 680], "content": "unassigned" }), &agent).unwrap()["id"].as_u64().unwrap();
+    let mine =
+        run(&mut a, "frame.add", json!({ "frame": {"x": 40, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }))["id"].as_u64().unwrap();
+    let theirs = draft
+        .execute_as("frame.add", json!({ "frame": {"x": 300, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }), &agent)
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
     assert_eq!(mine, theirs, "both engines mint the same id");
     let answer = a.merge_changes(&draft.export_changes(&base).unwrap(), &agent).unwrap();
     assert_eq!(answer["scope"], "person", "{answer}");

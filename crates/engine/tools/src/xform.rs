@@ -116,7 +116,7 @@ impl Tool for XformTool {
                                 self.guides = hit.guides;
                             }
                         }
-                        vec![Action::Preview("transform.rotate".into(), json!({"angle": -a}))]
+                        vec![Action::Preview("transform.rotate".into(), json!({"angle": a}))]
                     }
                     "scale" => {
                         let (sx0, sy0) = (v1.x / v0.x.abs().max(1e-6) * v0.x.signum(), v1.y / v0.y.abs().max(1e-6) * v0.y.signum());

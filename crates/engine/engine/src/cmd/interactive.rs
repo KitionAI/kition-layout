@@ -150,7 +150,9 @@ mod panel_tests {
     fn hyperlinks_edit_and_go_to_source_bookmarks_rename() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Visit us"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Visit us"}))
+            .unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 6, "focus": 8})).unwrap();
         let h = s.execute("link.add", &json!({"url": "https://a.example"})).unwrap()["ids"][0].clone();
         s.execute("link.edit", &json!({"id": h, "url": "https://b.example", "name": "Site"})).unwrap();

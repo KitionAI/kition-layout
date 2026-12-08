@@ -401,7 +401,7 @@ impl LayoutDocument {
                 }
                 On::StoryFrames => {
                     let story = params.get("story").and_then(Value::as_u64).map(StoryId).or_else(|| {
-                        let frame = params.get("frame").and_then(Value::as_u64).map(ItemId)?;
+                        let frame = params.get("id").and_then(Value::as_u64).map(ItemId)?;
                         doc.item(frame)?.text_frame().map(|frame| frame.story)
                     });
                     if let Some(story) = story.and_then(|story| doc.story(story)) {

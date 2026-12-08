@@ -843,7 +843,13 @@ mod tests {
     }
 
     fn frame(s: &mut Session, rect: [f64; 4]) -> u64 {
-        s.execute("frame.add", &json!({"rect": rect, "content": "unassigned"})).unwrap()["id"].as_u64().unwrap()
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "unassigned"}),
+        )
+        .unwrap()["id"]
+            .as_u64()
+            .unwrap()
     }
 
     fn items(s: &Session) -> usize {
@@ -857,7 +863,8 @@ mod tests {
         let mut s = session();
         let agent = Origin::agent("agent:helper");
         frame(&mut s, [10.0, 10.0, 60.0, 60.0]);
-        s.execute_as("frame.add", &json!({"rect": [100.0, 10.0, 160.0, 60.0], "content": "unassigned"}), &agent).unwrap();
+        s.execute_as("frame.add", &json!({"frame": {"x": 100.0, "y": 10.0, "width": 60.0, "height": 50.0}, "content": "unassigned"}), &agent)
+            .unwrap();
         assert_eq!(items(&s), 2);
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(items(&s), 1, "the person's undo takes the person's frame");
@@ -873,7 +880,8 @@ mod tests {
     fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
         let mut s = session();
         let agent = Origin::agent("agent:helper");
-        s.execute_as("frame.add", &json!({"rect": [100.0, 10.0, 160.0, 60.0], "content": "unassigned"}), &agent).unwrap();
+        s.execute_as("frame.add", &json!({"frame": {"x": 100.0, "y": 10.0, "width": 60.0, "height": 50.0}, "content": "unassigned"}), &agent)
+            .unwrap();
         let mine = frame(&mut s, [10.0, 10.0, 60.0, 60.0]);
         s.execute("edit.undo", &json!({"scope": "agent"})).unwrap();
         assert_eq!(items(&s), 1, "the agent's frame is undone");
@@ -927,7 +935,9 @@ mod tests {
         let agent = Origin::agent("agent:helper");
         let base = s.version().unwrap();
         let mut draft = peer(&mut s);
-        draft.execute_as("frame.add", &json!({"rect": [300.0, 300.0, 360.0, 360.0], "content": "unassigned"}), &agent).unwrap();
+        draft
+            .execute_as("frame.add", &json!({"frame": {"x": 300.0, "y": 300.0, "width": 60.0, "height": 60.0}, "content": "unassigned"}), &agent)
+            .unwrap();
         let changes = draft.export_changes(&base).unwrap();
         frame(&mut s, [100.0, 10.0, 160.0, 60.0]);
         let (before, view_before) = (s.state_hash().unwrap(), view(&s));
@@ -1050,7 +1060,7 @@ mod tests {
         assert!(!s.doc().unwrap().can_undo(), "nothing written while the drag lasts");
         s.pointer(&PointerEvent::new(PointerKind::Up, 60.0, 50.0), v).unwrap();
         assert_eq!(s.doc().unwrap().undo_steps(), 1);
-        let script = "frame.add {\"rect\": [300, 300, 350, 350]}\nframe.add {\"rect\": [400, 400, 450, 450]}";
+        let script = "frame.add {\"frame\": {\"x\": 300, \"y\": 300, \"width\": 50, \"height\": 50}}\nframe.add {\"frame\": {\"x\": 400, \"y\": 400, \"width\": 50, \"height\": 50}}";
         s.execute("script.run", &json!({"text": script})).unwrap();
         assert_eq!(s.doc().unwrap().undo_steps(), 2);
         s.execute("edit.undo", &json!({})).unwrap();

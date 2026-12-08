@@ -14,7 +14,9 @@ use serde_json::{Value, json};
 const FILE: &str = "Reread.klayout";
 
 fn frame(doc: &mut LayoutDocument, rect: [u32; 4]) -> Value {
-    doc.execute("frame.add", json!({"rect":rect,"content":"unassigned"})).unwrap()["id"].clone()
+    doc.execute("frame.add", json!({"frame":{"x":rect[0],"y":rect[1],"width":rect[2]-rect[0],"height":rect[3]-rect[1]},"content":"unassigned"}))
+        .unwrap()["id"]
+        .clone()
 }
 
 fn field(doc: &mut LayoutDocument, id: &Value, name: &str) -> Value {
@@ -53,7 +55,8 @@ fn an_outside_save_keeps_agent_undo_and_the_colleagues_edit() {
 fn a_new_object_in_the_file_is_imported_and_saved_again() {
     let mut live = LayoutDocument::create(FILE, 612, 792).unwrap();
     frame(&mut live, [20, 20, 60, 60]);
-    let fresh = saved_and_rewritten(&mut live, &[("frame.add", json!({"rect":[300,300,340,340],"content":"unassigned"}))]);
+    let fresh =
+        saved_and_rewritten(&mut live, &[("frame.add", json!({"frame":{"x": 300, "y": 300, "width": 40, "height": 40},"content":"unassigned"}))]);
     let wanted = fresh.inspect().unwrap()["items"].clone();
     assert!(live.reconcile_reread(&fresh).unwrap());
     assert_eq!(live.inspect().unwrap()["items"], wanted, "the session shows the file's items with their ids");

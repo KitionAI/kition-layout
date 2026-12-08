@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 fn fixture() -> (LayoutDocument, Value, Value) {
     let mut doc = LayoutDocument::create("Premises.klayout", 612, 792).unwrap();
-    let a = doc.execute("frame.add", json!({"rect":[20,20,60,60],"content":"unassigned"})).unwrap()["id"].clone();
-    let b = doc.execute("frame.add", json!({"rect":[100,20,140,60],"content":"unassigned"})).unwrap()["id"].clone();
+    let a = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"].clone();
+    let b = doc.execute("frame.add", json!({"frame":{"x": 100, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"].clone();
     (doc, a, b)
 }
 
@@ -138,7 +138,7 @@ fn grouping_nested_children_returns_a_parameter_error_without_panicking() {
 #[test]
 fn table_numbers_resolve_with_their_holder_and_hold_owned_cells() {
     let mut doc = LayoutDocument::create("Table.klayout", 612, 792).unwrap();
-    let frame = doc.execute("frame.add", json!({"rect":[20,20,300,300],"content":"text"})).unwrap();
+    let frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 280, "height": 280},"content":"text"})).unwrap();
     let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap();
     let under = doc.under("table.setRowHeight", &json!({"story":frame["story"],"table":table["table"],"row":0,"height":30})).unwrap().unwrap();
     assert!(under.objects.iter().any(Value::is_string), "a table's local number resolves to its stable model address: {under:?}");

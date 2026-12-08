@@ -36,7 +36,9 @@ fn a_draft_and_meanwhile_share_one_id_space_across_types() {
     let base = a.version().unwrap();
     let mut draft = LayoutDocument::open_with_replica("Ids.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
     let agent = kition_layout_kdm::kition_kit::kdm::Origin::agent("agent:colleague");
-    let item = a.execute("frame.add", serde_json::json!({"rect":[20,20,60,60],"content":"unassigned"})).unwrap()["id"].clone();
+    let item =
+        a.execute("frame.add", serde_json::json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"]
+            .clone();
     let layer = draft.execute_as("layer.new", serde_json::json!({"name":"Colleague"}), &agent).unwrap()["id"].clone();
     assert_eq!(item, layer, "the two writers allocate the same next number");
     let layers = a.inspect().unwrap()["layers"].as_array().unwrap().len();
@@ -53,7 +55,9 @@ fn a_draft_and_meanwhile_share_one_id_space_across_types() {
 #[test]
 fn model_addresses_are_command_addresses() {
     let mut doc = LayoutDocument::create("Addresses.klayout", 612, 792).unwrap();
-    let item = doc.execute("frame.add", serde_json::json!({"rect":[20,20,60,60],"content":"unassigned"})).unwrap()["id"].clone();
+    let item =
+        doc.execute("frame.add", serde_json::json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"]
+            .clone();
     let mut exchange = Exchange::new();
     let root = exchange.batch(&mut doc, &serde_json::json!({"ops":[],"load":[{"target":"layout","fields":["swatches"]}]}), true).unwrap();
     let loads: Vec<Value> =

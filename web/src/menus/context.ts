@@ -28,9 +28,9 @@ export function contextReason(command: string, context: MenuContext): Reason | n
     case 'object.clippingPath':
       return context.items.some((item) => item.image) ? null : 'needImage'
     case 'text.pathOptions':
-      return context.items.some((item) => item.kind === '<text path>') ? null : 'needTypeOnPath'
+      return context.items.some((item) => item.kind === 'textPath') ? null : 'needTypeOnPath'
     case 'object.primaryTextFrame':
-      return context.items.some((item) => item.kind === '<text frame>') ? null : 'needTextFrame'
+      return context.items.some((item) => item.kind === 'textFrame') ? null : 'needTextFrame'
     case 'story.setDirection':
       return context.editingText || context.items.some((item) => item.story) ? null : 'needTextFrame'
     case 'object.qrCode':

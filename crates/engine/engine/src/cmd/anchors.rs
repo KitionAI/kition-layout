@@ -289,7 +289,8 @@ mod tests {
     fn add_convert_delete_anchor_points() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let id = ItemId(s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].as_u64().unwrap());
+        let id =
+            ItemId(s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap());
         let count = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().path.anchor_count();
         assert_eq!(count(&s), 4);
         assert!(s.execute("path.addAnchor", &json!({"id": id.0, "at": [150, 150]})).is_err(), "not on the path");

@@ -101,8 +101,8 @@ mod tests {
     fn multi_state_object_shows_one_state() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].clone();
-        let b = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].clone();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].clone();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [a]})).unwrap();
         s.execute("object.fill", &json!({"swatch": "C=100 M=0 Y=0 K=0", "ids": [b]})).unwrap();
         let r = s.execute("state.add", &json!({"ids": [a, b]})).unwrap();

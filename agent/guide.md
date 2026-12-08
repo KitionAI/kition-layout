@@ -12,7 +12,7 @@ The kit's prefix is `layout`. Its tools are:
 
 | Tool | Does |
 |---|---|
-| `layout_inspect` | The document as JSON (pages, items with ids and bounds, stories, swatches and styles), with a preview on request: the whole layout, or with `target` one page (`{page}`, from 1), spread (`{spread}`, from 0) or object (`{path: "item:<id>"}`, as a diagnostic names it) |
+| `layout_inspect` | The document as JSON (pages, items with ids, kinds and areas, stories, swatches and styles), with a preview on request: the whole layout, or with `target` one page (`{page}`, from 1), spread (`{spread}`, from 0) or object (`{path: "item:<id>"}`, as a diagnostic names it) |
 | `layout_query` | Reads objects of the document's object model by id, or by following fields from the root |
 | `layout_commands` | Finds commands by keywords, each with its parameter schema |
 | `layout_run` | Runs a list of command steps |
@@ -33,11 +33,15 @@ your draft of the document and leave the file as it is; only the person merges o
 - Page items are text frames, graphic frames, rectangles, ellipses, polygons, lines and groups. A
   text frame shows part of a **story**; a story can thread through several frames.
 - Coordinates are **points** in spread coordinates: `(0, 0)` is the top-left corner of the spread's
-  first page, `x` grows right and `y` grows **down**. A rectangle is `[x0, y0, x1, y1]`.
+  first page, `x` grows right and `y` grows **down**. A frame (a place and a size) is
+  `{"x", "y", "width", "height"}`, `x` and `y` its top-left corner. Angles are degrees, clockwise
+  on the page (from `x` toward `y`); ratios (opacity, tint, scale, a shadow's spread) are 0 to 1.
 - A `spread` parameter counts spreads from **0**. Diagnostics' `target.page` counts pages from
   **1**.
 - Items and stories are named by numeric **ids**: `layout_inspect` lists `spreads[].items[]` (each
-  with `id`, `kind`, `bounds`, and `story` for text frames) and `stories[]` (each with `id`,
+  with `id`, `kind` (`textFrame`, `rectangle`, `image`, ...), `area` (the box it covers on the
+  spread, read only: a rotated object's box is not its frame), `name` when it has one, and `story` for
+  text frames) and `stories[]` (each with `id`,
   `frames` and `overset`). [`frame.add`](/kits/layout/commands/frame.add/) answers `{id}` and,
   for a text frame, `{id, story}`.
 - Ids are stored in the document: an object keeps its id when the document is saved and opened
@@ -69,7 +73,7 @@ your draft of the document and leave the file as it is; only the person merges o
 
 ## Workflow
 
-1. `layout_inspect {path}`: pages, items with ids and bounds, stories (with `overset`), swatches
+1. `layout_inspect {path}`: pages, items with ids and areas, stories (with `overset`), swatches
    and styles; `preview: true` for a picture of the layout, `target` for one page, spread or object.
 2. `layout_commands {path, query}`: find commands by keywords (`"text frame add"`,
    `"fill swatch"`, `"align page"`). Use the exact id it returns and follow its parameter schema;
@@ -216,8 +220,8 @@ not a blanket guarantee for all Layout commands.
 ```json
 layout_run {"path": "Flyer.klayout", "steps": [
   {"command": "swatch.add", "params": {"name": "Brand", "color": {"c": 70, "m": 75, "y": 0, "k": 0}}},
-  {"command": "frame.add", "params": {"rect": [72, 300, 540, 420], "content": "unassigned"}},
-  {"command": "frame.add", "params": {"rect": [72, 450, 540, 520], "content": "text", "text": "Saturday 8 pm, Town Hall"}}
+  {"command": "frame.add", "params": {"frame": {"x": 72, "y": 300, "width": 468, "height": 120}, "content": "unassigned"}},
+  {"command": "frame.add", "params": {"frame": {"x": 72, "y": 450, "width": 468, "height": 70}, "content": "text", "text": "Saturday 8 pm, Town Hall"}}
 ]}
 ```
 
@@ -249,7 +253,7 @@ room instead, then check again:
 
 ```json
 layout_run {"path": "Programme.klayout", "steps": [
-  {"command": "transform.resize", "params": {"ids": [10], "from": [72, 300, 200, 320], "to": [72, 300, 540, 720]}}
+  {"command": "transform.resize", "params": {"ids": [10], "from": {"x": 72, "y": 300, "width": 128, "height": 20}, "to": {"x": 72, "y": 300, "width": 468, "height": 420}}}
 ]}
 layout_check {"path": "Programme.klayout"}
 ```

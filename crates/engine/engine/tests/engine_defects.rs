@@ -23,8 +23,11 @@ fn placing_a_snippet_keeps_its_own_image_when_asset_ids_collide() {
     let make = |shade: u8| {
         let mut session = Session::new();
         session.execute("file.new", &json!({"pages":1})).unwrap();
-        let frame = session.execute("frame.add", &json!({"rect":[10,10,60,60],"content":"unassigned"})).unwrap()["id"].as_u64().unwrap();
-        session.execute("file.place", &json!({"frame":frame,"name":"image.png","base64":png(shade)})).unwrap();
+        let frame =
+            session.execute("frame.add", &json!({"frame":{"x": 10, "y": 10, "width": 50, "height": 50},"content":"unassigned"})).unwrap()["id"]
+                .as_u64()
+                .unwrap();
+        session.execute("file.place", &json!({"id":frame,"name":"image.png","base64":png(shade)})).unwrap();
         (session, frame)
     };
     let (mut source, source_frame) = make(30);
@@ -49,7 +52,9 @@ fn deleting_path_text_keeps_the_story_of_threaded_frames() {
     session.execute("file.new", &json!({"pages":1})).unwrap();
     let path = session.execute("path.add", &json!({"anchors":[{"p":[20,100]},{"p":[300,100]}]})).unwrap()["id"].as_u64().unwrap();
     session.execute("text.onPath", &json!({"id":path,"text":"Along the path and on into the next frame"})).unwrap();
-    let next = session.execute("frame.add", &json!({"rect":[20,200,300,400],"content":"unassigned"})).unwrap()["id"].as_u64().unwrap();
+    let next = session.execute("frame.add", &json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"unassigned"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     session.execute("frame.thread", &json!({"from":path,"to":next})).unwrap();
     session.execute("text.pathOptions", &json!({"id":path,"delete":true})).unwrap();
     let doc = &session.doc().unwrap().doc;
@@ -65,7 +70,9 @@ fn deleting_path_text_keeps_the_story_of_threaded_frames() {
 fn transform_set_on_a_spread_without_pages_does_not_panic() {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let id = session.execute("frame.add", &json!({"rect":[10,10,60,60],"content":"unassigned"})).unwrap()["id"].as_u64().unwrap();
+    let id = session.execute("frame.add", &json!({"frame":{"x": 10, "y": 10, "width": 50, "height": 50},"content":"unassigned"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     {
         let state = session.doc_mut().unwrap();
         let mut doc = (*state.doc).clone();
@@ -82,7 +89,11 @@ fn transform_set_on_a_spread_without_pages_does_not_panic() {
 fn table_cell_session() -> (Session, u64, u64) {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let story = session.execute("frame.add", &json!({"rect":[20,20,400,400],"content":"text","text":"Body"})).unwrap()["story"].as_u64().unwrap();
+    let story = session
+        .execute("frame.add", &json!({"frame":{"x": 20, "y": 20, "width": 380, "height": 380},"content":"text","text":"Body"}))
+        .unwrap()["story"]
+        .as_u64()
+        .unwrap();
     session.execute("text.select", &json!({"story":story,"anchor":0,"focus":0})).unwrap();
     let table = session.execute("table.insert", &json!({"rows":1,"cols":1})).unwrap()["table"].as_u64().unwrap();
     (session, story, table)
@@ -137,7 +148,11 @@ fn editing_a_paragraph_style_sets_its_next_style() {
 fn replacing_a_font_reaches_endnote_text() {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let story = session.execute("frame.add", &json!({"rect":[20,20,400,400],"content":"text","text":"Body"})).unwrap()["story"].as_u64().unwrap();
+    let story = session
+        .execute("frame.add", &json!({"frame":{"x": 20, "y": 20, "width": 380, "height": 380},"content":"text","text":"Body"}))
+        .unwrap()["story"]
+        .as_u64()
+        .unwrap();
     session.execute("text.select", &json!({"story":story,"anchor":2,"focus":2})).unwrap();
     session.execute("endnote.insert", &json!({"text":"Endnote text"})).unwrap();
     let sid = kition_layout_engine::doc::StoryId(story);
@@ -162,9 +177,10 @@ fn replacing_a_font_reaches_endnote_text() {
 fn placing_an_image_into_a_text_frame_releases_its_story() {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let answer = session.execute("frame.add", &json!({"rect":[20,20,200,200],"content":"text","text":"Was text"})).unwrap();
+    let answer =
+        session.execute("frame.add", &json!({"frame":{"x": 20, "y": 20, "width": 180, "height": 180},"content":"text","text":"Was text"})).unwrap();
     let (frame, story) = (answer["id"].as_u64().unwrap(), answer["story"].as_u64().unwrap());
-    session.execute("file.place", &json!({"frame":frame,"name":"image.png","base64":png(90)})).unwrap();
+    session.execute("file.place", &json!({"id":frame,"name":"image.png","base64":png(90)})).unwrap();
     let doc = &session.doc().unwrap().doc;
     assert!(matches!(doc.item(ItemId(frame)).unwrap().content, Content::Graphic(_)));
     let sid = kition_layout_engine::doc::StoryId(story);
@@ -177,7 +193,11 @@ fn placing_an_image_into_a_text_frame_releases_its_story() {
 fn replacing_a_story_text_drops_its_endnotes() {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let story = session.execute("frame.add", &json!({"rect":[20,20,400,400],"content":"text","text":"Body"})).unwrap()["story"].as_u64().unwrap();
+    let story = session
+        .execute("frame.add", &json!({"frame":{"x": 20, "y": 20, "width": 380, "height": 380},"content":"text","text":"Body"}))
+        .unwrap()["story"]
+        .as_u64()
+        .unwrap();
     session.execute("text.select", &json!({"story":story,"anchor":2,"focus":2})).unwrap();
     session.execute("endnote.insert", &json!({"text":"Endnote text"})).unwrap();
     session.execute("story.setText", &json!({"story":story,"text":"Replaced"})).unwrap();
@@ -211,8 +231,11 @@ fn deleting_a_variable_reaches_instances_in_cells() {
 fn pasting_text_with_an_endnote_keeps_the_endnote_text() {
     let mut session = Session::new();
     session.execute("file.new", &json!({"pages":1})).unwrap();
-    let story =
-        session.execute("frame.add", &json!({"rect":[20,20,400,400],"content":"text","text":"Body text"})).unwrap()["story"].as_u64().unwrap();
+    let story = session
+        .execute("frame.add", &json!({"frame":{"x": 20, "y": 20, "width": 380, "height": 380},"content":"text","text":"Body text"}))
+        .unwrap()["story"]
+        .as_u64()
+        .unwrap();
     session.execute("text.select", &json!({"story":story,"anchor":4,"focus":4})).unwrap();
     session.execute("endnote.insert", &json!({"text":"Endnote text"})).unwrap();
     let sid = kition_layout_engine::doc::StoryId(story);

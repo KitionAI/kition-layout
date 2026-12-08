@@ -117,7 +117,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Drag Rows or Columns",
             [],
             None,
-            "{frame, from: [x, y], to: [x, y]} — selected whole rows (or columns) dragged from `from` move to the row (column) at `to`; otherwise a text drag",
+            "{id: text frame id, from: [x, y], to: [x, y]} — selected whole rows (or columns) dragged from `from` move to the row (column) at `to`; otherwise a text drag",
             has_doc,
             drop_cells
         ),
@@ -207,7 +207,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Resize Row or Column",
             [],
             None,
-            "{story?, table?, frame?, axis: column|row, index, delta? | size?, keepTableSize?: bool} — moves the border after column/row `index` by `delta` points (or makes that column/row `size` wide/high), as dragging a table's border does; later columns/rows move along. The last index is the table's right/bottom edge. keepTableSize (Shift): on an inner border the next column/row gives or takes the change; on the edge every column/row scales. A dragged row becomes At Least. Refuses a locked `frame`",
+            "{story?, table?, id?: the text frame dragged in, axis: column|row, index, delta? | size?, keepTableSize?: bool} — moves the border after column/row `index` by `delta` points (or makes that column/row `size` wide/high), as dragging a table's border does; later columns/rows move along. The last index is the table's right/bottom edge. keepTableSize (Shift): on an inner border the next column/row gives or takes the change; on the edge every column/row scales. A dragged row becomes At Least. Refuses a locked frame `id`",
             in_table_or_ids,
             resize_border
         ),
@@ -906,7 +906,7 @@ fn resize_border(s: &mut Session, p: &Value) -> Result<Value> {
     let g = target(s, p, ID)?;
     let st = s.doc()?;
     // The frame a border drag names must hold the table's story and be editable.
-    if let Some(fid) = super::id_param(p, "frame") {
+    if let Some(fid) = super::id_param(p, "id") {
         let it = st.doc.item(fid).ok_or_else(|| bad(ID, format!("no frame {}", fid.0)))?;
         if it.text_frame().map(|f| f.story) != Some(g.story) {
             return Err(bad(ID, "the table is not in that frame's story"));
@@ -1428,7 +1428,7 @@ mod style_tests {
     fn cell_and_table_styles_apply_and_follow_edits() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 400], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
@@ -1473,7 +1473,7 @@ fn cell_at(s: &Session, frame: kition_layout_doc::ItemId, pt: kition_layout_geom
 
 fn drop_cells(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "table.dropCells";
-    let frame = super::id_param(p, "frame").ok_or_else(|| bad(ID, "`frame` required"))?;
+    let frame = super::id_param(p, "id").ok_or_else(|| bad(ID, "`id` (a text frame id) required"))?;
     let pt = |k: &str| -> Result<kition_layout_geom::Point> {
         let a = p.get(k).and_then(Value::as_array).ok_or_else(|| bad(ID, format!("`{k}` required")))?;
         Ok(kition_layout_geom::Point::new(a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)))
@@ -1524,8 +1524,8 @@ fn drop_cells(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     // Not a row/column drag: select text from the press to the release.
-    s.execute("text.placeCaret", &json!({"frame": frame.0, "point": [from.x, from.y]}))?;
-    s.execute("text.extendTo", &json!({"frame": frame.0, "point": [to.x, to.y]}))
+    s.execute("text.placeCaret", &json!({"id": frame.0, "point": [from.x, from.y]}))?;
+    s.execute("text.extendTo", &json!({"id": frame.0, "point": [to.x, to.y]}))
 }
 
 fn place_graphic(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1633,7 +1633,7 @@ mod sort_tests {
     fn distribution_session() -> Session {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 700], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 628}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
         for (row, height) in [(0, 25), (1, 40), (2, 80), (3, 30)] {
@@ -1733,7 +1733,7 @@ mod sort_tests {
     fn sort_body_rows_by_a_column() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 400], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
         let cells = [("Name", "Qty"), ("pear", "10"), ("Apple", "9"), ("fig", "100")];
@@ -1759,7 +1759,7 @@ mod sort_tests {
     fn graphic_cells_draw_their_image() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 400], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 2, "cols": 2})).unwrap();
         s.execute("table.rowHeight", &json!({"height": 100})).ok();
@@ -1791,7 +1791,7 @@ mod sort_tests {
     fn move_rows_and_columns() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 400], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 3, "cols": 2})).unwrap();
         for (r, c, t) in [(0, 0, "a"), (1, 0, "b"), (2, 0, "c"), (0, 1, "x")] {
@@ -1814,7 +1814,7 @@ mod sort_tests {
         };
         let (from, to) = (centre(0), centre(2));
         s.execute("table.select", &json!({"story": sid.0, "table": tid, "rows": [0, 0], "what": "row"})).unwrap();
-        let r2 = s.execute("table.dropCells", &json!({"frame": fid.0, "from": [from.x, from.y], "to": [to.x, to.y]})).unwrap();
+        let r2 = s.execute("table.dropCells", &json!({"id": fid.0, "from": [from.x, from.y], "to": [to.x, to.y]})).unwrap();
         assert_eq!(r2["moved"], 1);
         assert_eq!([cell(&s, 0, 0), cell(&s, 1, 0), cell(&s, 2, 0)], ["b", "c", "a"]);
         s.execute("edit.undo", &json!({})).unwrap();
@@ -1833,7 +1833,7 @@ mod arabic_tests {
     fn arabic_table_direction_and_physical_left_insertion_support_undo() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [0, 0, 400, 300], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 400, "height": 300}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
         s.execute("table.setCell", &json!({"rows": [0, 0], "cols": [0, 0], "text": "Right"})).unwrap();
@@ -1856,7 +1856,9 @@ mod arabic_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({"preset": "A4", "pages": 1})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Dir", "para": {"direction": direction}})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [40, 330, 555, 420], "content": "text", "text": text, "caret": true})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 40, "y": 330, "width": 515, "height": 90}, "content": "text", "text": text, "caret": true}))
+            .unwrap();
         s.execute("edit.selectAll", &json!({})).unwrap();
         s.execute("style.paragraph.apply", &json!({"name": "Dir"})).unwrap();
         s.execute("edit.selectAll", &json!({})).unwrap();

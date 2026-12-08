@@ -44,7 +44,10 @@ async fn xml_delete_tag_holds_the_tagged_items() {
                     colleague_by(
                         &f,
                         outside,
-                        &[("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"})), ("xml.tag", json!({"tag":"story"}))],
+                        &[
+                            ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
+                            ("xml.tag", json!({"tag":"story"})),
+                        ],
                     )
                     .await
                 }
@@ -175,7 +178,7 @@ async fn alternate_layouts_hold_their_pages_and_sources() {
             outside,
             &[if needed {
                 if command == "layout.deleteAlternate" {
-                    ("frame.add", json!({"rect":[20,20,60,60],"content":"unassigned","spread":spread}))
+                    ("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":spread}))
                 } else {
                     ("edit.delete", json!({"ids":[f.a]}))
                 }
@@ -331,7 +334,10 @@ async fn layer_deletion_is_held_per_layer() {
                 &if change.starts_with("moved") {
                     vec![("object.setLayer", json!({"ids":[f.c],"layer":target}))]
                 } else {
-                    vec![("layer.activate", json!({"id":target})), ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"}))]
+                    vec![
+                        ("layer.activate", json!({"id":target})),
+                        ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
+                    ]
                 },
             )
             .await;
@@ -353,7 +359,9 @@ async fn waiting_for_sdk_root_composition_frames_are_compared_whole() {
     // a premise's sub-path or lets a kit name the objects whose derived values a change affects.
     for outside in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let frame = prepare(&f, &[("frame.add", json!({"rect":[20,20,250,200],"content":"text","text":"Words to fit."}))]).remove(0);
+        let frame =
+            prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 230, "height": 180},"content":"text","text":"Words to fit."}))])
+                .remove(0);
         let basis = f.basis().await;
         let other =
             f.disk().inspect().unwrap()["stories"].as_array().unwrap().iter().find(|story| story["id"] == f.story).unwrap()["frames"][0].clone();

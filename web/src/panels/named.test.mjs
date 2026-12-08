@@ -79,8 +79,8 @@ test('a gradient swatch: stops added where clicked, dragged along, dragged off; 
   assert.equal(removeStop(added.stops, 1).length, 2)
   assert.equal(removeStop(start.stops, 0).length, 2, 'two stay')
   const param = gradientParam({ ...start, kind: 'radial', stops: [{ ...start.stops[0], midpoint: 5 }, start.stops[1]] })
-  assert.deepEqual(param, { kind: 'radial', stops: [{ location: 0, color: '#ffffff', midpoint: 13 }, { location: 100, color: '#000000', midpoint: 50 }] })
-  const entry = { kind: 'linear', stops: [{ hex: '#00a0e9', cmyk: [100, 0, 0, 0], location: 0, midpoint: 30 }, { hex: '#ff0000', location: 100, midpoint: 50 }] }
+  assert.deepEqual(param, { kind: 'radial', stops: [{ location: 0, color: '#ffffff', midpoint: 0.13 }, { location: 1, color: '#000000', midpoint: 0.5 }] })
+  const entry = { kind: 'linear', stops: [{ hex: '#00a0e9', cmyk: [100, 0, 0, 0], location: 0, midpoint: 0.3 }, { hex: '#ff0000', location: 1, midpoint: 0.5 }] }
   const opened = gradientDraft('Sea', entry)
   assert.deepEqual(opened.stops[0].color, { model: 'cmyk', cmyk: [100, 0, 0, 0] })
   assert.equal(gradientEdit('Sea', opened, opened), null)
@@ -169,7 +169,7 @@ test('the engine takes what the new dialogs send and reads it back', { skip }, (
   assert.deepEqual(sectionValues(inspected().sections, 1), { page: 2, startNumber: 5, style: 'upperRoman', prefix: '', includePrefix: false, marker: 'Two' })
   // Object styles: an edit reaches the object; an override shows; Clear Overrides takes it away.
   run('swatch.add', { name: 'Ink', color: '#108080' })
-  const frame = run('frame.add', { spread: 0, rect: [40, 40, 140, 140], content: 'graphic' })
+  const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 100, height: 100 }, content: 'graphic' })
   run('style.object.add', { name: 'Box', fromSelection: false, fill: 'Ink' })
   run('style.object.apply', { name: 'Box', ids: [frame.id] })
   const def = () => inspected().styleDefs.object.find((style) => style.name === 'Box')

@@ -6,7 +6,7 @@
 //! { "create": { "name": "x.klayout", "width": 1200, "height": 800 },
 //!   "fonts": ["/abs/DroidSansFallbackFull.ttf"],
 //!   "steps": [{ "command": "swatch.add", "params": { "name": "Ink", "color": { "c": 0, "m": 0, "y": 0, "k": 100 } } },
-//!             { "command": "frame.add", "params": { "rect": [72, 72, 540, 140], "content": "text", "text": "Title" } }],
+//!             { "command": "frame.add", "params": { "frame": {"x": 72, "y": 72, "width": 468, "height": 68}, "content": "text", "text": "Title" } }],
 //!   "save": "/abs/out/x.klayout",
 //!   "renders": [{ "file": "/abs/out/thumb.png", "max": 640, "area": null,
 //!                 "steps": [] }],

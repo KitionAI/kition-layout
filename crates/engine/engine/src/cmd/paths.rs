@@ -53,7 +53,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gradient Feather",
             ["Object", "Effects"],
             None,
-            "{on?: true, radial?, angle?, start?: opacity 0–100 (100), end?: (0), from?: [x,y], to?: [x,y] (spread coords: the Gradient Feather tool's drag), ids?}",
+            "{on?: true, radial?, angle? (degrees, clockwise), start?: opacity 0..1 (1), end?: opacity 0..1 (0), from?: [x,y], to?: [x,y] (spread coords: the Gradient Feather tool's drag), ids?}",
             has_selection,
             gradient_feather
         ),
@@ -181,15 +181,15 @@ fn gradient_feather(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = p.get("radial").and_then(Value::as_bool) {
                 gf.radial = v;
             }
-            if let Some(v) = p.get("angle").and_then(Value::as_f64) {
+            if let Some(v) = super::angle_param(&p, "angle") {
                 gf.angle = v;
                 gf.vector = None;
             }
             if let Some(v) = p.get("start").and_then(Value::as_f64) {
-                gf.start = (v / 100.0).clamp(0.0, 1.0) as f32;
+                gf.start = v.clamp(0.0, 1.0) as f32;
             }
             if let Some(v) = p.get("end").and_then(Value::as_f64) {
-                gf.end = (v / 100.0).clamp(0.0, 1.0) as f32;
+                gf.end = v.clamp(0.0, 1.0) as f32;
             }
             if let (Some(a), Some(b)) = (point_param(&p, "from"), point_param(&p, "to")) {
                 let inv = xf.inverse();
@@ -385,8 +385,8 @@ mod tests {
     fn compound_paths_make_holes_and_release() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [150, 150, 250, 250]})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 150, "y": 150, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [a], "swatch": "[Black]"})).unwrap();
         let r = s.execute("object.makeCompoundPath", &json!({"ids": [a, b]})).unwrap();
         assert_eq!(r["id"], a);
@@ -409,8 +409,10 @@ mod tests {
     fn pathfinder_subtracts_front_from_back() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].as_u64().unwrap();
-        let b = s.execute("frame.add", &json!({"rect": [200, 100, 400, 300], "shape": "ellipse"})).unwrap()["id"].as_u64().unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].as_u64().unwrap();
+        let b = s.execute("frame.add", &json!({"frame": {"x": 200, "y": 100, "width": 200, "height": 200}, "shape": "ellipse"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("select.set", &json!({"ids": [a, b]})).unwrap();
         let r = s.execute("object.pathfinder", &json!({"op": "subtract"})).unwrap();
         assert_eq!(r["id"], a);
@@ -425,7 +427,7 @@ mod tests {
     fn gradient_feather_fades_on_screen_and_in_pdf() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 300, 200]})).unwrap()["id"].as_u64().unwrap();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
         s.execute("object.gradientFeather", &json!({"ids": [id], "from": [100, 150], "to": [300, 150]})).unwrap();
         let d = s.doc().unwrap().doc.clone();
@@ -443,7 +445,8 @@ mod tests {
     fn create_outlines_turns_text_into_paths() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "Outline"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "Outline"})).unwrap();
         let id = r["id"].as_u64().unwrap();
         s.execute("select.set", &json!({"ids": [id]})).unwrap();
         let r = s.execute("text.convertToOutlines", &json!({})).unwrap();
@@ -469,7 +472,7 @@ mod tests {
         let w: Vec<f64> =
             r["ids"].as_array().unwrap().iter().map(|i| d.item(ItemId(i.as_u64().unwrap())).unwrap().bounds().width().round()).collect();
         assert_eq!(w, [100.0, 100.0]);
-        let rect = s.execute("frame.add", &json!({"rect": [100, 200, 200, 300]})).unwrap()["id"].as_u64().unwrap();
+        let rect = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 200, "width": 100, "height": 100}})).unwrap()["id"].as_u64().unwrap();
         let r = s.execute("path.split", &json!({"id": rect, "at": [150, 200]})).unwrap();
         assert_eq!(r["ids"].as_array().unwrap().len(), 1);
         let d = s.doc().unwrap().doc.clone();

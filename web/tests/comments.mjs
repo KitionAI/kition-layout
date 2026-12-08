@@ -5,6 +5,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -33,8 +36,8 @@ try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const details = await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
-  const left = details.spreads[0].pages[0].bounds[0]
-  const made = await run('frame.add', { rect: [left + 100, 150, left + 300, 260], content: 'text', text: 'Headline', caret: false })
+  const left = boxOf(details.spreads[0].pages[0].area)[0]
+  const made = await run('frame.add', { frame: { x: left + 100, y: 150, width: 200, height: 110 }, content: 'text', text: 'Headline', caret: false })
   // The person selects the frame on the canvas.
   await kit.locator('[data-kit-ui-id="tool:selection"]').first().click()
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()

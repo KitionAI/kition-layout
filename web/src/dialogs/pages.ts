@@ -54,16 +54,18 @@ export function movePlan({ pages, where, page, count }: { pages: readonly number
   return steps
 }
 
-/** A page as `inspect()` reports it: its box on its spread, its side and margins. */
-export type InspectedPage = { bounds: number[]; side?: string; margins?: { top?: number; bottom?: number; inside?: number; outside?: number } }
+/** A page as `inspect()` reports it: its area on its spread, its side and margins. */
+export type InspectedPage = { area: Frame; side?: string; margins?: { top?: number; bottom?: number; inside?: number; outside?: number } }
+/** A frame `{x, y, width, height}` in spread points, as `frame.add` takes it. */
+export type Frame = { x: number; y: number; width: number; height: number }
 
-/** The margin box of `page` on its spread: the inside margin is on the left of a right-hand page and of a single one. */
-export function marginBox(page: InspectedPage): [number, number, number, number] {
-  const [x0, y0, x1, y1] = page.bounds
+/** The margin box of `page` on its spread, as a frame: the inside margin is on the left of a right-hand page and of a single one. */
+export function marginBox(page: InspectedPage): Frame {
+  const { x, y, width, height } = page.area
   const m = page.margins ?? {}
   const left = page.side === 'left' ? (m.outside ?? 0) : (m.inside ?? 0)
   const right = page.side === 'left' ? (m.inside ?? 0) : (m.outside ?? 0)
-  return [x0 + left, y0 + (m.top ?? 0), x1 - right, y1 - (m.bottom ?? 0)]
+  return { x: x + left, y: y + (m.top ?? 0), width: width - left - right, height: height - (m.top ?? 0) - (m.bottom ?? 0) }
 }
 
 /**
@@ -77,7 +79,7 @@ export async function addPrimaryTextFrames(execute: (command: string, params: Re
   let first: number | null = null
   for (const [index, spread] of (info.spreads ?? []).entries()) {
     for (const page of spread.pages ?? []) {
-      const frame = JSON.parse(await execute('frame.add', { spread: spread.index ?? index, rect: marginBox(page), content: 'text', caret: false })) as { id: number }
+      const frame = JSON.parse(await execute('frame.add', { spread: spread.index ?? index, frame: marginBox(page), content: 'text', caret: false })) as { id: number }
       await execute('object.textFrameOptions', { ids: [frame.id], columns, gutter })
       if (previous != null) await execute('frame.thread', { from: previous, to: frame.id })
       else first = frame.id

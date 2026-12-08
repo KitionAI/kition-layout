@@ -99,9 +99,7 @@ impl LayoutDocument {
             return Ok(());
         }
         let mut items: Vec<ItemId> = Vec::new();
-        for key in ["id", "frame"] {
-            items.extend(params.get(key).and_then(Value::as_u64).map(ItemId));
-        }
+        items.extend(params.get("id").and_then(Value::as_u64).map(ItemId));
         match params.get("ids").and_then(Value::as_array) {
             Some(ids) => items.extend(ids.iter().filter_map(Value::as_u64).map(ItemId)),
             None if items.is_empty() => items.extend(state.selection.items.iter().copied()),

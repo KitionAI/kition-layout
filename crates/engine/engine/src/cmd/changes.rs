@@ -162,7 +162,9 @@ mod tests {
     fn tracked_edits_accept_and_reject() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "The cat sat"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "The cat sat"}))
+            .unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         s.execute("change.track", &json!({"on": true})).unwrap();
         // Replace "cat" with "dog", then type and erase a typo (gone without a trace).

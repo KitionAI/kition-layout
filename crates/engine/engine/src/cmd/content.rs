@@ -7,7 +7,7 @@ use kition_layout_doc::{Content, Document, Graphic, ItemId};
 use kition_layout_geom::{Affine, Point, Rect, Vec2};
 use serde_json::{Value, json};
 
-use super::{bad, f64_or, rect_param};
+use super::{bad, f64_or, frame_param};
 use crate::{Result, Session};
 
 /// Spread space to the frame's graphic space parent: the frame's placement on its spread.
@@ -80,10 +80,10 @@ fn page_x(d: &Document, id: ItemId, r: Rect) -> f64 {
     d.find(id).and_then(|l| d.spread(l.spread)).and_then(|sp| sp.pages.get(sp.page_at_x(r.center().x).unwrap_or(0)).map(|pg| pg.x)).unwrap_or(0.0)
 }
 
-/// The graphic's scale (%) as the Transform panel shows it: the frame's and the graphic's together.
+/// The graphic's scale (1 for 100%) as the Transform panel shows it: the frame's and the graphic's together.
 fn scale_of(m: Affine, g: &Graphic) -> (f64, f64) {
     let v = kition_layout_geom::decompose::decompose(m * g.xf);
-    (v.scale_x * 100.0, v.scale_y * 100.0)
+    (v.scale_x, v.scale_y)
 }
 
 /// `transform.info` with `content: true`: the first target's graphic, measured as the panel
@@ -102,14 +102,14 @@ pub(crate) fn info(s: &Session, ids: &[ItemId]) -> Result<Value> {
         "y": r(b.y0),
         "width": r(b.width()),
         "height": r(b.height()),
-        "scaleX": r(sx),
-        "scaleY": r(sy),
-        "rotation": r(v.rotation),
+        "scaleX": (sx * 1e6).round() / 1e6,
+        "scaleY": (sy * 1e6).round() / 1e6,
+        "rotation": r(super::object::clockwise(v.rotation)),
         "shear": r(v.shear),
     }))
 }
 
-/// `transform.set` with `content: true`: `bounds` (spread coordinates) places each target's
+/// `transform.set` with `content: true`: `frame` (spread coordinates) places each target's
 /// graphic there; otherwise `x`, `y`, `width`, `height`, `scaleX`, `scaleY` about the reference
 /// point `ref` (top left by default) size and place the first target's graphic as the panel shows
 /// it. Rotation and shear stay the frame's.
@@ -118,9 +118,9 @@ pub(crate) fn set(s: &mut Session, p: &Value, ids: &[ItemId]) -> Result<Value> {
     if p.get("rotation").is_some() || p.get("shear").is_some() {
         return Err(bad(ID, "a frame's content turns and slants with its frame: give rotation and shear without `content`"));
     }
-    if let Some(to) = rect_param(p, "bounds") {
+    if let Some(to) = frame_param(p, ID, "frame")? {
         if !(to.width().abs() > 1e-6 && to.height().abs() > 1e-6) {
-            return Err(bad(ID, "`bounds` is an empty rectangle"));
+            return Err(bad(ID, "`frame` has no area: give it a width and a height"));
         }
         return s.edit(|d, _| {
             let n = ids.iter().filter(|id| place_graphic(d, **id, to)).count();
@@ -135,10 +135,10 @@ pub(crate) fn set(s: &mut Session, p: &Value, ids: &[ItemId]) -> Result<Value> {
             let (sx, sy) = scale_of(m, g);
             let mut w = f64_or(p, "width", from.width());
             let mut h = f64_or(p, "height", from.height());
-            if let Some(v) = p.get("scaleX").and_then(Value::as_f64).filter(|v| v.abs() >= 0.01 && sx.abs() > 1e-9) {
+            if let Some(v) = p.get("scaleX").and_then(Value::as_f64).filter(|v| v.abs() >= 0.0001 && sx.abs() > 1e-9) {
                 w = from.width() * v / sx;
             }
-            if let Some(v) = p.get("scaleY").and_then(Value::as_f64).filter(|v| v.abs() >= 0.01 && sy.abs() > 1e-9) {
+            if let Some(v) = p.get("scaleY").and_then(Value::as_f64).filter(|v| v.abs() >= 0.0001 && sy.abs() > 1e-9) {
                 h = from.height() * v / sy;
             }
             let (w, h) = (w.max(0.01), h.max(0.01));

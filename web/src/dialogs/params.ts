@@ -22,7 +22,7 @@ type SchemaNode = {
 export type ParamsCommand = { id: string; params?: string | null; schema?: unknown }
 
 /** Keys every command (or every object command) shares: not the dialog's to ask. */
-export const SHARED_KEYS: ReadonlySet<string> = new Set(['ids', 'id', 'story', 'frame', 'spread', 'toSpread', 'path', 'dir', 'base64', 'rect', 'attrs', 'entries', 'table'])
+export const SHARED_KEYS: ReadonlySet<string> = new Set(['ids', 'id', 'story', 'frame', 'spread', 'toSpread', 'path', 'dir', 'base64', 'attrs', 'entries', 'table'])
 
 /** The description the engine gives keys it reads beside the listed ones: never asked. */
 const BESIDE = /^read by the command beside/

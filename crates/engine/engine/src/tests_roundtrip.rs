@@ -73,10 +73,10 @@ fn survives_save_and_reopen(s: &mut Session, name: &str) {
 #[test]
 fn threaded_text_frames_survive_save_and_reopen() {
     let mut s = session();
-    let a = s.execute("frame.add", &json!({"rect": [36, 36, 300, 200], "content": "text"})).unwrap();
+    let a = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 164}, "content": "text"})).unwrap();
     let story = a["story"].as_u64().unwrap();
     s.execute("text.insert", &json!({"text": "A story that runs from the first frame into the second one."})).unwrap();
-    let b = s.execute("frame.add", &json!({"rect": [36, 260, 300, 420], "content": "text", "caret": false})).unwrap();
+    let b = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 260, "width": 264, "height": 160}, "content": "text", "caret": false})).unwrap();
     s.execute("frame.thread", &json!({"from": id(&a), "to": id(&b)})).unwrap();
     s.execute("object.textFrameOptions", &json!({"ids": [id(&a)], "columns": 2, "gutter": 12})).unwrap();
     assert_eq!(s.execute("story.get", &json!({"story": story})).unwrap()["text"], "A story that runs from the first frame into the second one.");
@@ -90,7 +90,7 @@ fn threaded_text_frames_survive_save_and_reopen() {
 #[test]
 fn paragraph_and_character_styles_survive_save_and_reopen() {
     let mut s = session();
-    let f = s.execute("frame.add", &json!({"rect": [36, 36, 400, 300], "content": "text"})).unwrap();
+    let f = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 364, "height": 264}, "content": "text"})).unwrap();
     let story = f["story"].as_u64().unwrap();
     s.execute("text.insert", &json!({"text": "Heading\nBody text with emphasis"})).unwrap();
     s.execute("style.paragraph.add", &json!({"name": "Head", "chars": {"size": 24}})).unwrap();
@@ -119,7 +119,7 @@ fn paths_fills_strokes_and_effects_survive_save_and_reopen() {
             &json!({"anchors": [{"p": [100, 100]}, {"p": [300, 100], "in": [260, 60], "out": [340, 140]}, {"p": [200, 300]}], "closed": true}),
         )
         .unwrap();
-    let frame = s.execute("frame.add", &json!({"rect": [320, 320, 480, 480], "content": "graphic"})).unwrap();
+    let frame = s.execute("frame.add", &json!({"frame": {"x": 320, "y": 320, "width": 160, "height": 160}, "content": "graphic"})).unwrap();
     s.execute("object.fill", &json!({"ids": [id(&shape)], "swatch": "Brand Teal"})).unwrap();
     s.execute("object.stroke", &json!({"ids": [id(&shape)], "weight": 4, "swatch": "[Black]"})).unwrap();
     s.execute("object.opacity", &json!({"ids": [id(&frame)], "opacity": 0.5})).unwrap();
@@ -139,8 +139,8 @@ fn paths_fills_strokes_and_effects_survive_save_and_reopen() {
 fn layers_groups_and_transforms_survive_save_and_reopen() {
     let mut s = session();
     s.execute("layer.new", &json!({"name": "Art"})).unwrap();
-    let a = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap();
-    let b = s.execute("frame.add", &json!({"rect": [220, 100, 320, 200]})).unwrap();
+    let a = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap();
+    let b = s.execute("frame.add", &json!({"frame": {"x": 220, "y": 100, "width": 100, "height": 100}})).unwrap();
     let g = s.execute("arrange.group", &json!({"ids": [id(&a), id(&b)]})).unwrap();
     let g = g["id"].as_u64().or_else(|| g["group"].as_u64()).unwrap_or_else(|| panic!("arrange.group answered {g}"));
     s.execute("transform.rotate", &json!({"angle": 10, "ids": [g]})).unwrap();
@@ -176,7 +176,7 @@ fn pages_guides_and_backgrounds_survive_save_and_reopen() {
 #[test]
 fn tables_survive_save_and_reopen() {
     let mut s = session();
-    s.execute("frame.add", &json!({"rect": [36, 36, 500, 400], "content": "text"})).unwrap();
+    s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 464, "height": 364}, "content": "text"})).unwrap();
     s.execute("table.insert", &json!({"rows": 3, "cols": 3, "headerRows": 1})).unwrap();
     for (row, text) in ["Name", "Alpha", "Beta"].iter().enumerate() {
         s.execute("table.setCell", &json!({"row": row, "col": 0, "text": text})).unwrap();

@@ -347,7 +347,7 @@ pub fn rows() -> Vec<Row> {
         ),
         r(
             "frame.grid",
-            "spread index/object/prefix/label default doc spread 0; active layer; cols/rows are counts; delegates frame.add per cell",
+            "spread index/object/prefix/label default doc spread 0; active layer; columns/rows are counts; delegates frame.add per cell",
             "frame.add defaults and spread facts for every created cell",
             "new frames/stories; selection",
             &["active", "preferences"],
@@ -756,7 +756,7 @@ pub fn checks() -> Vec<Check> {
     vec![
         h(
             "frame.add",
-            r#"{"rect":[30,30,80,80],"content":"text","text":"New"}"#,
+            r#"{"frame":{"x": 30, "y": 30, "width": 50, "height": 50},"content":"text","text":"New"}"#,
             &[],
             &[
                 ("$ROOT", &["settings.styleDefaults.defaultParagraph", "settings.styleDefaults.defaultTextFrame", "setup.rightToLeftBinding"]),
@@ -776,7 +776,7 @@ pub fn checks() -> Vec<Check> {
         ),
         h(
             "transform.resize",
-            r#"{"ids":["$A"],"from":[10,10,100,100],"to":[10,10,150,150]}"#,
+            r#"{"ids":["$A"],"from":{"x":10,"y":10,"width":90,"height":90},"to":{"x":10,"y":10,"width":140,"height":140}}"#,
             &[],
             &[("$A", &["locked", "xf", "path", "fill.gradientVector", "content"])],
             &[("$A", &["opacity", "name"])],
@@ -1115,7 +1115,7 @@ pub fn checks() -> Vec<Check> {
         h("gap.move", r#"{"at":[120,40],"delta":5}"#, &[], &[("$SPREAD", &[])], &[("$A", &["opacity", "name"])], &["mode"]),
         h(
             "frame.grid",
-            r#"{"rect":[30,30,80,80],"rows":2,"cols":2,"content":"text"}"#,
+            r#"{"frame":{"x": 30, "y": 30, "width": 50, "height": 50},"rows":2,"columns":2,"content":"text"}"#,
             &[],
             &[
                 ("$ROOT", &["settings.styleDefaults.defaultParagraph", "settings.styleDefaults.defaultTextFrame", "setup.rightToLeftBinding"]),
@@ -1269,14 +1269,14 @@ pub fn checks() -> Vec<Check> {
         ),
         h(
             "frame.unthread",
-            r#"{"frame":"$FRAME"}"#,
+            r#"{"id":"$FRAME"}"#,
             &[("frame.thread", r#"{"from":"$FRAME","to":"$A"}"#)],
             &[("$FRAME", &["content"]), ("$A", &["content"]), ("$STORY", &["*"])],
             &[("$B", &["opacity"])],
             &["mode"],
         ),
         h("view.showTextThreads", "{}", &[], &[], &[("$A", &["*"])], &["mode"]),
-        h("frame.loadText", r#"{"frame":"$FRAME"}"#, &[], &[], &[("$B", &["opacity"])], &[]),
+        h("frame.loadText", r#"{"id":"$FRAME"}"#, &[], &[], &[("$B", &["opacity"])], &[]),
         h(
             "frame.fitText",
             r#"{"ids":["$FRAME"]}"#,
@@ -1343,7 +1343,7 @@ pub fn checks() -> Vec<Check> {
         ),
         h(
             "story.placeAndLink",
-            r#"{"story":"$STORY","rect":[30,30,100,100]}"#,
+            r#"{"story":"$STORY","frame":{"x": 30, "y": 30, "width": 70, "height": 70}}"#,
             &[],
             &[("$STORY", &["*"]), ("$SPREAD", &[]), ("$ROOT", &["settings.styleDefaults.defaultTextFrame"])],
             &[("$B", &["opacity"])],
@@ -1352,7 +1352,7 @@ pub fn checks() -> Vec<Check> {
         h(
             "story.updateLink",
             "{}",
-            &[("story.placeAndLink", r#"{"story":"$STORY","rect":[30,30,100,100]}"#)],
+            &[("story.placeAndLink", r#"{"story":"$STORY","frame":{"x": 30, "y": 30, "width": 70, "height": 70}}"#)],
             &[("$STORY", &["*"])],
             &[("$B", &["opacity"])],
             &["mode"],

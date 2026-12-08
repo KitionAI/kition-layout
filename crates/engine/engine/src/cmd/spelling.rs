@@ -252,7 +252,7 @@ fn check(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(word) = story.text.get(r.clone()) else { continue };
             let sugg = if want_sugg { suggest(dict, &word.to_lowercase()) } else { vec![] };
             let frame = composed.as_ref().and_then(|cs| cs.frames.iter().find(|f| f.range.contains(&r.start))).map(|f| f.frame.0);
-            out.push(json!({"story": sid.0, "start": r.start, "end": r.end, "word": word, "suggestions": sugg, "frame": frame}));
+            out.push(json!({"story": sid.0, "start": r.start, "end": r.end, "word": word, "suggestions": sugg, "textFrame": frame}));
         }
     }
     Ok(Value::Array(out))
@@ -292,7 +292,7 @@ mod tests {
     fn check_finds_misspellings() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 200], "content": "text", "text": "Thw quick brown fox jumpd over the NASA dog."}))
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 164}, "content": "text", "text": "Thw quick brown fox jumpd over the NASA dog."}))
             .unwrap();
         let r = s.execute("spelling.check", &json!({})).unwrap();
         let words: Vec<&str> = r.as_array().unwrap().iter().map(|m| m["word"].as_str().unwrap()).collect();
@@ -310,7 +310,7 @@ mod tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute(
             "frame.add",
-            &json!({"rect": [36, 36, 300, 200], "content": "text", "text": "极光是什么 Thw 北极光（aurora）とオーロラ 오로라 jumpd。"}),
+            &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 164}, "content": "text", "text": "极光是什么 Thw 北极光（aurora）とオーロラ 오로라 jumpd。"}),
         )
         .unwrap();
         let r = s.execute("spelling.check", &json!({})).unwrap();
@@ -340,7 +340,12 @@ mod hyphenation_exception_tests {
     fn user_exceptions_decide_where_words_break() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 172, 400], "content": "text", "text": "a internationalization"})).unwrap();
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 72, "width": 100, "height": 328}, "content": "text", "text": "a internationalization"}),
+            )
+            .unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("text.para", &json!({"hyphenate": true, "hyphLastWord": true})).unwrap();

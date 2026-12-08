@@ -3,7 +3,7 @@ import { ArrowDownIcon as ArrowDown, ArrowUpIcon as ArrowUp, CopyIcon as Copy, E
 import { IconButton, PanelFooter, useKitEditor, useReadOnly } from '@kition/sdk/editor'
 import { TreeView, type ListDropTarget, type ListRow } from '@kition/tessera/ui'
 import { PanelHeading } from './fields'
-import { flatten, type DocumentInfo, type Item, type Layer, type Spread } from '../layout'
+import { flatten, kindLabel, type DocumentInfo, type Item, type Layer, type Spread } from '../layout'
 import { useMenuOpener } from '../menus/ContextMenus'
 import { useDialogs } from './dialogsContext'
 import { moveTarget, reorderIndex } from './reorder'
@@ -125,7 +125,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
   const dragPreview = (keys: readonly string[]) => {
     const row = keys.length === 1 ? byKey.get(keys[0] ?? '') : undefined
     if (row?.kind === 'layer') return row.layer.name
-    if (row?.kind === 'item') return row.item.name || p(row.item.kind)
+    if (row?.kind === 'item') return row.item.name || p(kindLabel(row.item.kind))
     return t('dragObjects', { count: keys.length })
   }
   /** A right-click on a row: the layer menu, or the object menu (the row is selected first, unless it is selected). */
@@ -141,7 +141,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
     }
     const { item } = row
     const chosen = selected.has(item.id)
-    openMenu({ kind: 'object', textFrame: item.story != null, image: item.asset != null, group: item.kind === '<group>', count: chosen ? info.selection.length : 1 }, x, y)
+    openMenu({ kind: 'object', textFrame: item.story != null, image: item.asset != null, group: item.kind === 'group', count: chosen ? info.selection.length : 1 }, x, y)
   }
   const choose = (key: string | null, how: string) => {
     if (key == null) return
@@ -194,7 +194,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
       }
     }
     const { item, depth } = row
-    const name = item.name || p(item.kind)
+    const name = item.name || p(kindLabel(item.kind))
     return {
       key,
       kind: 'object',

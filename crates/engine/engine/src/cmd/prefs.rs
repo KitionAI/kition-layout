@@ -186,7 +186,7 @@ mod advanced_type_tests {
     fn advanced_type_sizes_superscripts() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "x2"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "x2"})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         s.execute("text.select", &json!({"story": r["story"], "anchor": 1, "focus": 2})).unwrap();
         s.execute("text.char", &json!({"position": "superscript"})).unwrap();
@@ -236,7 +236,7 @@ mod highlight_tests {
         s.execute("file.new", &json!({})).unwrap();
         // A narrow justified column of long words: loose lines.
         let r = s
-            .execute("frame.add", &json!({"rect": [72, 72, 172, 400], "content": "text", "text": "Incomprehensibilities notwithstanding characteristically uncharacteristically a b"}))
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 100, "height": 328}, "content": "text", "text": "Incomprehensibilities notwithstanding characteristically uncharacteristically a b"}))
             .unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 3})).unwrap();
         s.execute("text.para", &json!({"align": "fullyJustified"})).unwrap();
@@ -276,7 +276,9 @@ mod keep_highlight_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         let text = "word ".repeat(120);
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 160], "content": "text", "text": text, "caret": false})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 88}, "content": "text", "text": text, "caret": false}))
+            .unwrap();
         s.execute("object.textFrameOptions", &json!({"ids": [r["id"]], "columns": 2})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let flagged = |s: &Session| s.cache.get(&s.doc().unwrap().doc, sid, None).frames[0].lines.iter().any(|l| l.keep_violation);
@@ -316,7 +318,7 @@ mod glyph_fallback_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         assert_eq!(s.execute("file.preferences", &json!({})).unwrap()["glyphFallback"], false, "new documents: off");
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "語"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "語"})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let gid = |s: &Session| s.cache.get(&s.doc().unwrap().doc, sid, None).frames[0].lines[0].glyphs[0].gid;
         assert_eq!(gid(&s), 0);

@@ -87,7 +87,7 @@ export function FrameSizeDialog({ request, onClose }: { request: FrameSizeReques
       command="frame.add"
       title={t(`dialog.frameSize.${request.shape === 'ellipse' ? 'ellipse' : request.shape === 'polygon' ? 'polygon' : 'rectangle'}`)}
       okDisabled={!valid}
-      onOk={() => run('frame.add', { spread: request.spread, rect: [request.x, request.y, request.x + width, request.y + height], ...(request.shape ? { shape: request.shape } : {}), ...(request.content ? { content: request.content } : {}) })}
+      onOk={() => run('frame.add', { spread: request.spread, frame: { x: request.x, y: request.y, width, height }, ...(request.shape ? { shape: request.shape } : {}), ...(request.content ? { content: request.content } : {}) })}
       onClose={onClose}
     >
       <div className="layout-dialog-fields">

@@ -126,7 +126,7 @@ export function SpellingDialog({ goTo, onClose }: { goTo: GoTo; onClose: () => v
     if (!current) return
     setTo(current.suggestions[0] ?? current.word)
     void latest.current.run('text.select', { story: current.story, anchor: current.start, focus: current.end })
-    if (current.frame != null) latest.current.goTo.item(current.frame, true)
+    if (current.textFrame != null) latest.current.goTo.item(current.textFrame, true)
     // The word's place is what changes; its object stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])

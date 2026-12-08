@@ -35,24 +35,24 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwA
 const STATES = {
   nothing: (run) => run('select.set', { ids: [] }),
   frame: (run) => {
-    const frame = run('frame.add', { spread: 0, rect: [40, 40, 240, 240], content: 'text', text: 'Kition a\tb\nc\td', caret: false })
+    const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 200 }, content: 'text', text: 'Kition a\tb\nc\td', caret: false })
     run('select.set', { ids: [frame.id] })
   },
   three: (run) => {
-    const ids = [0, 1, 2].map((index) => run('frame.add', { spread: 0, rect: [40 + index * 60, 300, 90 + index * 60, 350], content: 'graphic' }).id)
+    const ids = [0, 1, 2].map((index) => run('frame.add', { spread: 0, frame: { x: 40 + index * 60, y: 300, width: 50, height: 50 }, content: 'graphic' }).id)
     run('select.set', { ids })
   },
   image: (run) => {
-    const frame = run('frame.add', { spread: 0, rect: [40, 400, 140, 500], content: 'graphic' })
-    run('file.place', { base64: PNG, name: 'dot.png', frame: frame.id })
+    const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 400, width: 100, height: 100 }, content: 'graphic' })
+    run('file.place', { base64: PNG, name: 'dot.png', id: frame.id })
     run('select.set', { ids: [frame.id] })
   },
   caret: (run) => {
-    const frame = run('frame.add', { spread: 0, rect: [40, 40, 240, 240], content: 'text', text: 'Kition a\tb\nc\td', caret: false })
+    const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 200 }, content: 'text', text: 'Kition a\tb\nc\td', caret: false })
     run('text.select', { story: frame.story, anchor: 3, focus: 3 })
   },
   table: (run) => {
-    const frame = run('frame.add', { spread: 0, rect: [40, 40, 240, 240], content: 'text', text: 'Kition', caret: false })
+    const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 200 }, content: 'text', text: 'Kition', caret: false })
     run('text.select', { story: frame.story, anchor: 6, focus: 6 })
     run('table.insert', { rows: 2, cols: 2 })
   },

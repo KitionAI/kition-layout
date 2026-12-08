@@ -246,8 +246,8 @@ const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
       c('transform.rotate'),
       c('transform.shear'),
       '-',
-      v('transform.rotate', 'cw90', 'Rotate 90° Clockwise', { angle: -90 }),
-      v('transform.rotate', 'ccw90', 'Rotate 90° Counterclockwise', { angle: 90 }),
+      v('transform.rotate', 'cw90', 'Rotate 90° Clockwise', { angle: 90 }),
+      v('transform.rotate', 'ccw90', 'Rotate 90° Counterclockwise', { angle: -90 }),
       v('transform.rotate', '180', 'Rotate 180°', { angle: 180 }),
       '-',
       ...each('transform.flip', 'axis', [

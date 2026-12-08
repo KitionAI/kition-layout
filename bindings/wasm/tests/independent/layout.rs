@@ -359,10 +359,10 @@ pub fn checks() -> Vec<Check> {
             &["mode"],
         ),
         check("place.load", r#"{"name":"input.png","base64":""}"#, &[], &[("$A", &["*"])], &["mode"]),
-        check("place.drop", r#"{"spread":0,"frame":"$A"}"#, &[("$A", &["path"])], &[("$A", &["name", "fill", "xf"])], &["mode", "active"]),
+        check("place.drop", r#"{"spread":0,"id":"$A"}"#, &[("$A", &["path"])], &[("$A", &["name", "fill", "xf"])], &["mode", "active"]),
         check(
             "file.place",
-            r#"{"name":"input.png","base64":"","frame":"$A"}"#,
+            r#"{"name":"input.png","base64":"","id":"$A"}"#,
             &[("$A", &["path"])],
             &[("$A", &["name", "fill", "xf"])],
             &["mode", "selection", "active"],
@@ -371,7 +371,7 @@ pub fn checks() -> Vec<Check> {
             setup: &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":1}"#)],
             ..check(
                 "file.place",
-                r#"{"name":"input.txt","base64":"QQ==","frame":"$A"}"#,
+                r#"{"name":"input.txt","base64":"QQ==","id":"$A"}"#,
                 &[("$STORY", &["text"])],
                 &[("$A", &["name", "fill", "path"])],
                 &["mode", "selection", "active"],

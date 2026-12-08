@@ -5,7 +5,7 @@ use kition_layout_doc::{Content, Fill, Item, ItemId, Selection, Shape};
 use kition_layout_geom::Rect;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, cmd, has_doc, rect_param, spread_param, str_param};
+use super::{CommandSpec, bad, cmd, frame_param, has_doc, spread_param, str_param};
 use crate::{Result, Session};
 
 /// Alt text prefix that marks a generated code (and carries its content for editing).
@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Generate QR Code…",
         ["Object"],
         None,
-        "{type?: url|text|sms|email|vcard (default url), content (url/text), number?, message?, to?, subject?, body?, name?, phone?, email?, org?, url?, color? (swatch, [Black]), rect? (new object; else into the selected frame, or re-encode a selected code), spread?} → {id, content}",
+        "{type?: url|text|sms|email|vcard (default url), content (url/text), number?, message?, to?, subject?, body?, name?, phone?, email?, org?, url?, color? (swatch, [Black]), frame?: {x, y, width, height} (pt, spread coords: a new object; else into the selected frame, or re-encode a selected code), spread?} → {id, content}",
         has_doc,
         qr_code
     )]
@@ -57,7 +57,7 @@ fn qr_code(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "object.qrCode";
     let text = encode(p).map_err(|e| bad(ID, e))?;
     let color = str_param(p, "color").unwrap_or(kition_layout_color::swatch::BLACK).to_string();
-    let rect = rect_param(p, "rect");
+    let rect = frame_param(p, ID, "frame")?;
     let sr = spread_param(s, p, "spread")?;
     let st = s.doc()?;
     let lid = st.active_layer;
@@ -117,7 +117,8 @@ mod tests {
     fn generate_and_edit_qr_codes() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("object.qrCode", &json!({"content": "https://example.com", "rect": [72, 72, 216, 216]})).unwrap();
+        let r =
+            s.execute("object.qrCode", &json!({"content": "https://example.com", "frame": {"x": 72, "y": 72, "width": 144, "height": 144}})).unwrap();
         let id = kition_layout_doc::ItemId(r["id"].as_u64().unwrap());
         let item = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().clone();
         let a = item(&s);
@@ -131,10 +132,12 @@ mod tests {
         assert!((b1.center() - b0.center()).hypot() < 1.0, "{b0:?} → {b1:?}");
         assert!((b1.width() - b0.width()).abs() < 4.0);
         // Into an empty frame.
-        let f = s.execute("frame.add", &json!({"rect": [300, 300, 400, 400], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+        let f = s.execute("frame.add", &json!({"frame": {"x": 300, "y": 300, "width": 100, "height": 100}, "content": "unassigned"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("object.qrCode", &json!({"type": "vcard", "name": "Ada", "phone": "+44 1"})).unwrap();
         let fr = s.doc().unwrap().doc.item(kition_layout_doc::ItemId(f)).unwrap().clone();
         assert!(fr.has_nested_items());
-        assert!(s.execute("object.qrCode", &json!({"type": "fax", "content": "x", "rect": [0, 0, 9, 9]})).is_err());
+        assert!(s.execute("object.qrCode", &json!({"type": "fax", "content": "x", "frame": {"x": 0, "y": 0, "width": 9, "height": 9}})).is_err());
     }
 }

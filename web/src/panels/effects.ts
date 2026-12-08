@@ -29,7 +29,7 @@ export type EffectPage = {
 const opacity: EffectField = { key: 'opacity', kind: 'number', unit: '%', scale: 100, min: 0, max: 100 }
 const color: EffectField = { key: 'color', kind: 'swatch' }
 const points = (key: string, max = 1000): EffectField => ({ key, kind: 'number', unit: 'pt', min: key === 'distance' ? -1000 : 0, max })
-const percent = (key: string): EffectField => ({ key, kind: 'number', unit: '%', min: 0, max: 100 })
+const percent = (key: string): EffectField => ({ key, kind: 'number', unit: '%', scale: 100, min: 0, max: 100 })
 const angle: EffectField = { key: 'angle', kind: 'number', unit: '°', min: -360, max: 360 }
 const check = (key: string): EffectField => ({ key, kind: 'check' })
 

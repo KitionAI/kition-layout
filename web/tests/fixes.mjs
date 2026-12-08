@@ -8,6 +8,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const only = new Set(process.argv.slice(3))
@@ -110,7 +113,7 @@ async function opened({ width = 1440, height = 900, query = '', countRenders = f
   const toScreen = async (x, y, s = 0) => {
     const d = await details()
     const placed = d.canvas.spreads[s]
-    const left = Math.min(...d.spreads[s].pages.map((p) => p.bounds[0]))
+    const left = Math.min(...d.spreads[s].pages.map((p) => boxOf(p.area)[0]))
     const [zoom, vx, vy] = await view()
     const box = await kit.getByTestId('layout-canvas-region').boundingBox()
     return { x: box.x + (placed.x + x - left - vx) * zoom, y: box.y + (placed.y + y - vy) * zoom, zoom }
@@ -231,7 +234,7 @@ const SECTIONS = {
     const w = await opened({ countRenders: true })
     const { page, kit, until, details, agent, one, tool } = w
     try {
-      const frame = (await agent([{ command: 'frame.add', params: { spread: 0, rect: [36, 36, 576, 756], content: 'text', caret: false } }])).completed[0].result
+      const frame = (await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 36, y: 36, width: 540, height: 720 }, content: 'text', caret: false } }])).completed[0].result
       await agent([{ command: 'select.set', params: { ids: [frame.id] } }, { command: 'object.primaryTextFrame', params: { ids: [frame.id], on: true } }])
       const para = 'The aurora is a natural light display in the sky, seen mostly in high-latitude regions. It forms when the solar wind disturbs the magnetosphere. '
       const long = Array.from({ length: 300 }, (_, i) => `${i + 1}. ${para}${para}`).join('\n')
@@ -281,7 +284,7 @@ const SECTIONS = {
     const { page, kit, until, details, itemOf, agent } = w
     try {
       // Enough objects that the Layers list scrolls.
-      await agent(Array.from({ length: 16 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, rect: [40 + i * 8, 600, 70 + i * 8, 630], content: 'unassigned' } })))
+      await agent(Array.from({ length: 16 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, frame: { x: 40 + i * 8, y: 600, width: 30, height: 30 }, content: 'unassigned' } })))
       await kit.getByTestId('layout-dock-tab-layers').click()
       await page.waitForTimeout(400)
       const bodies = await kit.locator('.layout-dock-group').evaluateAll((list) => list.map((group) => ({ tab: group.querySelector('[aria-selected="true"]')?.getAttribute('data-testid') ?? '', body: group.querySelector('.layout-dock-body')?.getBoundingClientRect().height ?? 0 })))
@@ -581,8 +584,8 @@ const SECTIONS = {
     const { page, kit, until, details, agent, itemOf } = w
     try {
       const made = (await agent([
-        { command: 'frame.add', params: { spread: 0, rect: [60, 400, 100, 440], content: 'graphic' } },
-        { command: 'frame.add', params: { spread: 0, rect: [200, 460, 300, 560], content: 'graphic' } },
+        { command: 'frame.add', params: { spread: 0, frame: { x: 60, y: 400, width: 40, height: 40 }, content: 'graphic' } },
+        { command: 'frame.add', params: { spread: 0, frame: { x: 200, y: 460, width: 100, height: 100 }, content: 'graphic' } },
       ])).completed.map((c) => c.result.id)
       const pick = async (id) => {
         const row = kit.getByTestId(`layout-object-name-${id}`)
@@ -604,7 +607,7 @@ const SECTIONS = {
       await page.keyboard.insertText('150')
       await page.keyboard.press('Enter')
       const width = async () => {
-        const b = (await itemOf(made[1])).bounds
+        const b = boxOf((await itemOf(made[1])).area)
         return b[2] - b[0]
       }
       step('the width typed is the width set', await until(async () => Math.abs((await width()) - 150) < 0.01, 40), String(await width()))
@@ -624,12 +627,12 @@ const SECTIONS = {
     const w = await opened({ slowQuery: 'edit.undo', slowBy: 400 })
     const { page, kit, until, details, agent, itemOf } = w
     try {
-      const id = (await agent([{ command: 'frame.add', params: { spread: 0, rect: [100, 400, 300, 500], content: 'graphic' } }])).completed[0].result.id
+      const id = (await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 100, y: 400, width: 200, height: 100 }, content: 'graphic' } }])).completed[0].result.id
       const row = kit.getByTestId(`layout-object-name-${id}`)
       await row.scrollIntoViewIfNeeded()
       await row.click()
       await until(async () => JSON.stringify((await details()).selection.items) === JSON.stringify([id]))
-      const x = async () => (await itemOf(id)).bounds[0]
+      const x = async () => boxOf((await itemOf(id)).area)[0]
       const x0 = await x()
       await kit.locator('.kui-app').focus()
       await page.keyboard.press('ArrowRight')
@@ -656,7 +659,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, agent, menu } = w
     try {
-      await agent([{ command: 'frame.add', params: { spread: 0, rect: [100, 600, 400, 640], content: 'text', text: 'Thw cat jumpd over Thw dog', caret: false } }])
+      await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 100, y: 600, width: 300, height: 40 }, content: 'text', text: 'Thw cat jumpd over Thw dog', caret: false } }])
       const word = () => kit.getByTestId('layout-spelling-word').textContent().catch(() => null)
       const done = async () => (await kit.getByTestId('layout-spelling-status').textContent()) === '拼写检查已完成。'
       const openCheck = async () => {
@@ -678,7 +681,7 @@ const SECTIONS = {
       step('opened again, nothing skipped or ignored comes up again', await until(done, 20), String(await word()))
       await kit.getByTestId('layout-spelling-close').click()
       // A new misspelling, and another "jumpd" (ignored by spelling): only the new word comes up.
-      await agent([{ command: 'frame.add', params: { spread: 0, rect: [100, 650, 400, 690], content: 'text', text: 'zorpish and jumpd', caret: false } }])
+      await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 100, y: 650, width: 300, height: 40 }, content: 'text', text: 'zorpish and jumpd', caret: false } }])
       await openCheck()
       step('… a new misspelling does', (await word()) === 'zorpish', String(await word()))
       await kit.getByTestId('layout-spelling-skip').click()
@@ -699,7 +702,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, details, agent } = w
     try {
-      const frame = (await agent([{ command: 'frame.add', params: { spread: 0, rect: [100, 600, 400, 660], content: 'text', text: 'A lead paragraph.', caret: false } }])).completed[0].result
+      const frame = (await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 100, y: 600, width: 300, height: 60 }, content: 'text', text: 'A lead paragraph.', caret: false } }])).completed[0].result
       const row = kit.getByTestId(`layout-object-name-${frame.id}`)
       await row.scrollIntoViewIfNeeded()
       await row.click()
@@ -748,7 +751,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, details, agent } = w
     try {
-      await agent(Array.from({ length: 20 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, rect: [40 + i * 8, 600, 70 + i * 8, 630], content: 'unassigned' } })))
+      await agent(Array.from({ length: 20 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, frame: { x: 40 + i * 8, y: 600, width: 30, height: 30 }, content: 'unassigned' } })))
       await agent(Array.from({ length: 8 }, (_, i) => ({ command: 'style.paragraph.add', params: { name: `Body ${i + 1}` } })))
       await until(async () => (await details()).paragraphStyles.length >= 10)
       /** Rows of the group showing `tab` wholly in view (inside its body and the dock), with no scrolling of the dock. */
@@ -866,7 +869,7 @@ const SECTIONS = {
     })
     try {
       // 4. Select a rectangle by clicking it, Cmd+3 hides it, Cmd+Alt+3 shows it again.
-      const id = (await one('frame.add', { spread: 0, rect: [400, 600, 480, 680], content: 'graphic' })).id
+      const id = (await one('frame.add', { spread: 0, frame: { x: 400, y: 600, width: 80, height: 80 }, content: 'graphic' })).id
       await kit.locator('.kui-app').focus()
       await page.keyboard.press('v')
       await until(async () => (await tool()) === 'selection', 30)
@@ -955,7 +958,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, details, agent } = w
     try {
-      await agent(Array.from({ length: 20 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, rect: [40 + i * 8, 600, 70 + i * 8, 630], content: 'unassigned' } })))
+      await agent(Array.from({ length: 20 }, (_, i) => ({ command: 'frame.add', params: { spread: 0, frame: { x: 40 + i * 8, y: 600, width: 30, height: 30 }, content: 'unassigned' } })))
       await agent(Array.from({ length: 8 }, (_, i) => ({ command: 'style.paragraph.add', params: { name: `Body ${i + 1}` } })))
       await until(async () => (await details()).paragraphStyles.length >= 10)
       await page.waitForTimeout(900)
@@ -1050,7 +1053,7 @@ const SECTIONS = {
         await until(async () => (await tool()) === 'selection', 30)
       }
       // (c) A table: the Type tool's click in a text frame, Table › Insert Table…, a word in the first cell.
-      await one('frame.add', { spread: 0, rect: [100, 560, 400, 700], content: 'text' })
+      await one('frame.add', { spread: 0, frame: { x: 100, y: 560, width: 300, height: 140 }, content: 'text' })
       await page.keyboard.press('t')
       await until(async () => (await tool()) === 'type', 30)
       const at = await w.toScreen(150, 580)

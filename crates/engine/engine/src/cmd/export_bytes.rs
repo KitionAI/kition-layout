@@ -256,7 +256,10 @@ mod tests {
         let d = s.doc().unwrap().doc.clone();
         let (si, pi) = d.page_loc(1).unwrap();
         let b = d.spreads[si].pages[pi].bounds();
-        let id = s.execute("frame.add", &json!({"spread": si, "rect": [b.x0 + 10.0, b.y0 + 10.0, b.x0 + 50.0, b.y0 + 50.0]})).unwrap()["id"].clone();
+        let id = s
+            .execute("frame.add", &json!({"spread": si, "frame": {"x": b.x0 + 10.0, "y": b.y0 + 10.0, "width": 40.0, "height": 40.0}}))
+            .unwrap()["id"]
+            .clone();
         s.execute("select.set", &json!({"ids": [id]})).unwrap();
         let second = s.execute("file.export", &json!({"format": "png", "dpi": 9})).unwrap();
         assert_eq!(second["files"][0]["page"], 2, "the selected frame's page");

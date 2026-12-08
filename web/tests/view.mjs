@@ -10,6 +10,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -50,7 +53,7 @@ const press = async (keys) => {
 const toScreen = async (x, y) => {
   const now = await inspect()
   const placed = now.canvas.spreads[0]
-  const left = Math.min(...now.spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...now.spreads[0].pages.map((p) => boxOf(p.area)[0]))
   const [zoom, vx, vy] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
   return { x: box.x + (placed.x + x - left - vx) * zoom, y: box.y + (placed.y + y - vy) * zoom, zoom }
@@ -95,7 +98,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1200)
   await press('ControlOrMeta+1')
-  const pageBounds = (await inspect()).spreads[0].pages[0].bounds
+  const pageBounds = boxOf((await inspect()).spreads[0].pages[0].area)
   await kit.getByTestId('layout-page-0').click().catch(() => undefined)
   await page.waitForTimeout(400)
 
@@ -155,7 +158,7 @@ try {
   await press('ControlOrMeta+;')
   step('and shows them again', await until(async () => guideBlue(await pixel(shown))))
   // An empty graphic frame between the sample's text and its rectangle: its edge and cross are frame edges.
-  const frame = await one('frame.add', { rect: [pageBounds[0] + 300, 350, pageBounds[0] + 420, 420], content: 'graphic' })
+  const frame = await one('frame.add', { frame: { x: pageBounds[0] + 300, y: 350, width: 120, height: 70 }, content: 'graphic' })
   const edge = await toScreen(pageBounds[0] + 300, 385)
   const edgeShown = async () => {
     const rgb = await pixel(edge, true)
@@ -185,15 +188,15 @@ try {
     return (await inspect()).spreads[0].items.at(-1)
   }
   const tall = await drawn(150, 103, 263)
-  step('a drawn shape is as tall as the drag', Math.abs(tall.bounds[3] - tall.bounds[1] - 160) < 1.5, JSON.stringify(tall.bounds))
+  step('a drawn shape is as tall as the drag', Math.abs(boxOf(tall.area)[3] - boxOf(tall.area)[1] - 160) < 1.5, JSON.stringify(boxOf(tall.area)))
   await one('guide.add', { orientation: 'horizontal', position: 400, spread: 0, page: 0 })
   await until(async () => (await guides()).length === 1)
   const snapped = await drawn(300, 330, 398)
-  step('a shape drawn to near a guide snaps to it', Math.abs(snapped.bounds[3] - 400) < 0.01, JSON.stringify(snapped.bounds))
+  step('a shape drawn to near a guide snaps to it', Math.abs(boxOf(snapped.area)[3] - 400) < 0.01, JSON.stringify(boxOf(snapped.area)))
   await press('ControlOrMeta+Shift+;')
   await press('ControlOrMeta+u')
   const loose = await drawn(420, 330, 398)
-  step('with snapping off it does not', Math.abs(loose.bounds[3] - 398) < 0.6, JSON.stringify(loose.bounds))
+  step('with snapping off it does not', Math.abs(boxOf(loose.area)[3] - 398) < 0.6, JSON.stringify(boxOf(loose.area)))
   await press('ControlOrMeta+Shift+;')
   await press('ControlOrMeta+u')
   await press('v')
@@ -204,7 +207,7 @@ try {
   await page.mouse.click(rulerBox.x + 200, rulerBox.y + 6, { button: 'right' })
   await kit.getByTestId('layout-context-row-kit:view.unit.mm').click()
   step('the ruler menu sets millimetres', await until(async () => (await kit.getByTestId('layout-ruler-x').getAttribute('data-unit')) === 'mm'))
-  const a4 = await one('frame.add', { rect: [pageBounds[0], 0, pageBounds[0] + 595.276, 841.89], content: 'graphic' })
+  const a4 = await one('frame.add', { frame: { x: pageBounds[0], y: 0, width: 595.276, height: 841.89 }, content: 'graphic' })
   await one('object.stroke', { weight: 0, ids: [a4.id] })
   await select(a4.id)
   const field = (id) => kit.getByTestId(id).locator('input').first()

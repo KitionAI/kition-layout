@@ -10,7 +10,7 @@ use super::*;
 fn with_text(text: &str) -> (Session, u64, u64) {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    let r = s.execute("frame.add", &json!({"rect": [36, 36, 300, 336], "content": "text"})).unwrap();
+    let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 300}, "content": "text"})).unwrap();
     s.execute("text.insert", &json!({"text": text})).unwrap();
     (s, r["story"].as_u64().unwrap(), r["id"].as_u64().unwrap())
 }
@@ -72,28 +72,28 @@ fn several_clicks_select_a_word_line_paragraph_or_story_and_a_drag_grows_by_it()
     let (mut s, _, fid) = with_text("Alpha beta gamma\nSecond paragraph here");
     let at = json!([60.0, 45.0]);
     let pick = |s: &mut Session, unit: &str| {
-        s.execute("text.selectWord", &json!({"frame": fid, "point": at, "unit": unit})).unwrap();
+        s.execute("text.selectWord", &json!({"id": fid, "point": at, "unit": unit})).unwrap();
         selected(s)
     };
     assert_eq!(pick(&mut s, "word"), (0, 5));
     assert_eq!(pick(&mut s, "line"), (0, 16));
     assert_eq!(pick(&mut s, "paragraph"), (0, 17), "with its return");
     assert_eq!(pick(&mut s, "story").1, 38);
-    assert!(s.execute("text.selectWord", &json!({"frame": fid, "point": at, "unit": "sentence"})).is_err());
+    assert!(s.execute("text.selectWord", &json!({"id": fid, "point": at, "unit": "sentence"})).is_err());
     // Without a unit it is a word, as before.
-    s.execute("text.selectWord", &json!({"frame": fid, "point": at})).unwrap();
+    s.execute("text.selectWord", &json!({"id": fid, "point": at})).unwrap();
     assert_eq!(selected(&s), (0, 5));
     // A drag after a double click grows by whole words; after a triple click by lines.
-    s.execute("text.extendTo", &json!({"frame": fid, "point": [110.0, 45.0], "unit": "word"})).unwrap();
+    s.execute("text.extendTo", &json!({"id": fid, "point": [110.0, 45.0], "unit": "word"})).unwrap();
     let (a, e) = selected(&s);
     assert_eq!(a, 0);
     assert!(e >= 10 && [10, 16].contains(&e), "ends on a word's end: {e}");
     pick(&mut s, "line");
-    s.execute("text.extendTo", &json!({"frame": fid, "point": [60.0, 60.0], "unit": "line"})).unwrap();
+    s.execute("text.extendTo", &json!({"id": fid, "point": [60.0, 60.0], "unit": "line"})).unwrap();
     assert_eq!(selected(&s), (0, 38), "the second line too");
     // The press that follows a multiple click and ends it is not a drop of the selection.
     pick(&mut s, "line");
-    s.execute("text.release", &json!({"frame": fid, "point": at, "moved": false})).unwrap();
+    s.execute("text.release", &json!({"id": fid, "point": at, "moved": false})).unwrap();
     assert_eq!(selected(&s), (0, 16));
 }
 
@@ -142,7 +142,7 @@ fn dragging_a_border_resizes_a_column_or_row() {
     let near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6);
     assert!(near(&widths(&mut s, tid), &[80.0, 80.0, 80.0]));
     let steps = s.doc().unwrap().undo_steps();
-    s.execute("table.resizeBorder", &json!({"story": sid, "table": tid, "frame": fid, "axis": "column", "index": 0, "delta": 20})).unwrap();
+    s.execute("table.resizeBorder", &json!({"story": sid, "table": tid, "id": fid, "axis": "column", "index": 0, "delta": 20})).unwrap();
     assert!(near(&widths(&mut s, tid), &[100.0, 80.0, 80.0]), "the table grows");
     assert_eq!(s.doc().unwrap().undo_steps(), steps + 1);
     // Shift: the next column gives the space.
@@ -165,7 +165,7 @@ fn dragging_a_border_resizes_a_column_or_row() {
         json!({"table": tid, "axis": "diagonal", "index": 0, "delta": 5}),
         json!({"table": tid, "axis": "row", "index": 0}),
         json!({"table": tid, "axis": "row", "index": 0, "delta": 1e308, "keepTableSize": true}),
-        json!({"table": tid, "axis": "column", "index": 0, "delta": 5, "frame": 999_999}),
+        json!({"table": tid, "axis": "column", "index": 0, "delta": 5, "id": 999_999}),
     ] {
         let r = s.execute("table.resizeBorder", &bad);
         if let Ok(v) = &r {
@@ -174,7 +174,7 @@ fn dragging_a_border_resizes_a_column_or_row() {
     }
     s.execute("object.lock", &json!({"ids": [fid]})).ok();
     if s.doc().unwrap().doc.item(kition_layout_doc::ItemId(fid)).is_some_and(|i| i.locked) {
-        assert!(s.execute("table.resizeBorder", &json!({"table": tid, "frame": fid, "axis": "column", "index": 0, "delta": 5})).is_err());
+        assert!(s.execute("table.resizeBorder", &json!({"table": tid, "id": fid, "axis": "column", "index": 0, "delta": 5})).is_err());
     }
 }
 
@@ -193,7 +193,7 @@ fn a_cell_selected_and_back_to_its_text() {
     let it = st.doc.item(kition_layout_doc::ItemId(fid)).unwrap();
     let loc = st.doc.find(kition_layout_doc::ItemId(fid)).unwrap();
     let p = st.doc.parent_xf(&loc) * st.doc.text_xf(it) * cell.center();
-    s.execute("text.selectWord", &json!({"frame": fid, "point": [p.x, p.y], "unit": "story"})).unwrap();
+    s.execute("text.selectWord", &json!({"id": fid, "point": [p.x, p.y], "unit": "story"})).unwrap();
     let st = s.doc().unwrap();
     assert!(st.selection.cells.is_none());
     assert_eq!(st.selection.text.unwrap().range(), 0..3);

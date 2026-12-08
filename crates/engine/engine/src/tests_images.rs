@@ -60,7 +60,11 @@ fn fitting_a_placed_image_changes_its_scale_once_the_frame_differs() {
         assert!(close(boxes(&s, id).0, [g0.x0, g0.y0, g0.x1, g0.y1]), "{mode} on a frame the graphic's size changes nothing");
     }
     // The frame made square (the graphic keeps its size): now the fittings scale it.
-    s.execute("transform.resize", &json!({"ids": [id], "from": [100, 100, 300, 200], "to": [100, 100, 300, 300]})).unwrap();
+    s.execute(
+        "transform.resize",
+        &json!({"ids": [id], "from": {"x": 100, "y": 100, "width": 200, "height": 100}, "to": {"x": 100, "y": 100, "width": 200, "height": 200}}),
+    )
+    .unwrap();
     s.execute("object.fit", &json!({"mode": "fillProportionally", "ids": [id]})).unwrap();
     assert!(close(boxes(&s, id).0, [0.0, 100.0, 400.0, 300.0]), "fills the square, centred: {:?}", boxes(&s, id).0);
     s.execute("object.fit", &json!({"mode": "fitProportionally", "ids": [id]})).unwrap();
@@ -79,25 +83,28 @@ fn the_graphic_moves_and_sizes_inside_its_frame() {
     assert!(close(f, [100.0, 100.0, 300.0, 200.0]), "the frame stays: {f:?}");
     assert_eq!(steps(&s), before + 1);
     // Its own box, on the spread.
-    s.execute("transform.set", &json!({"ids": [id], "content": true, "bounds": [100, 100, 500, 300]})).unwrap();
+    s.execute("transform.set", &json!({"ids": [id], "content": true, "frame": {"x": 100, "y": 100, "width": 400, "height": 200}})).unwrap();
     assert!(close(boxes(&s, id).0, [100.0, 100.0, 500.0, 300.0]));
     assert!(close(boxes(&s, id).1, [100.0, 100.0, 300.0, 200.0]), "the frame stays");
-    // Read back and set as the Properties panel does: 200 % across and down.
+    // Read back and set as the Properties panel does: 200 % (2) across and down.
     let info = s.execute("transform.info", &json!({"ids": [id], "content": true})).unwrap();
-    assert_eq!((info["scaleX"].as_f64(), info["scaleY"].as_f64(), info["width"].as_f64()), (Some(200.0), Some(200.0), Some(400.0)), "{info}");
-    s.execute("transform.set", &json!({"ids": [id], "content": true, "scaleX": 50, "scaleY": 50})).unwrap();
+    assert_eq!((info["scaleX"].as_f64(), info["scaleY"].as_f64(), info["width"].as_f64()), (Some(2.0), Some(2.0), Some(400.0)), "{info}");
+    s.execute("transform.set", &json!({"ids": [id], "content": true, "scaleX": 0.5, "scaleY": 0.5})).unwrap();
     let info = s.execute("transform.info", &json!({"ids": [id], "content": true})).unwrap();
     assert_eq!(
         (info["scaleX"].as_f64(), info["width"].as_f64(), info["x"].as_f64(), info["y"].as_f64()),
-        (Some(50.0), Some(100.0), Some(100.0), Some(100.0)),
+        (Some(0.5), Some(100.0), Some(100.0), Some(100.0)),
         "about the top left: {info}"
     );
     s.execute("transform.set", &json!({"ids": [id], "content": true, "x": 120, "y": 90})).unwrap();
     assert!(close(boxes(&s, id).0, [120.0, 90.0, 220.0, 140.0]), "{:?}", boxes(&s, id).0);
     // Turning a graphic on its own is refused, and nonsense too; nothing panics.
     assert!(s.execute("transform.set", &json!({"ids": [id], "content": true, "rotation": 10})).is_err());
-    assert!(s.execute("transform.set", &json!({"ids": [id], "content": true, "bounds": [1, 1, 1, 1]})).is_err());
-    let text = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50], "content": "text", "text": "x"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.execute("transform.set", &json!({"ids": [id], "content": true, "frame": {"x": 1, "y": 1, "width": 0, "height": 0}})).is_err());
+    let text =
+        s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}, "content": "text", "text": "x"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
     assert!(s.execute("transform.info", &json!({"ids": [text], "content": true})).is_err(), "a text frame holds no graphic");
     s.execute("transform.move", &json!({"ids": [text], "dx": 5, "dy": 5, "content": true})).unwrap();
 }
@@ -105,7 +112,7 @@ fn the_graphic_moves_and_sizes_inside_its_frame() {
 #[test]
 fn fit_frame_to_content_along_one_side() {
     let (mut s, id) = with_image();
-    s.execute("transform.set", &json!({"ids": [id], "content": true, "bounds": [80, 60, 380, 210]})).unwrap();
+    s.execute("transform.set", &json!({"ids": [id], "content": true, "frame": {"x": 80, "y": 60, "width": 300, "height": 150}})).unwrap();
     s.execute("object.fit", &json!({"ids": [id], "mode": "fitFrameToContent", "axis": "width"})).unwrap();
     assert!(close(boxes(&s, id).1, [80.0, 100.0, 380.0, 200.0]), "across only: {:?}", boxes(&s, id).1);
     s.execute("object.fit", &json!({"ids": [id], "mode": "fitFrameToContent", "axis": "height"})).unwrap();
@@ -117,8 +124,8 @@ fn fit_frame_to_content_along_one_side() {
 fn the_key_object_is_one_of_the_selection() {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    let a = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50]})).unwrap()["id"].as_u64().unwrap();
-    let b = s.execute("frame.add", &json!({"rect": [100, 100, 150, 150]})).unwrap()["id"].as_u64().unwrap();
+    let a = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}})).unwrap()["id"].as_u64().unwrap();
+    let b = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 50, "height": 50}})).unwrap()["id"].as_u64().unwrap();
     let key = |s: &Session| s.doc().unwrap().selection.key.map(|k| k.0);
     s.execute("select.set", &json!({"ids": [a, b], "key": b})).unwrap();
     assert_eq!(key(&s), Some(b));
@@ -136,7 +143,9 @@ fn the_key_object_is_one_of_the_selection() {
 #[test]
 fn the_eyedropper_samples_an_image_and_picks_up_text_formatting() {
     let (mut s, img) = with_image();
-    let shape = s.execute("frame.add", &json!({"rect": [400, 400, 450, 450], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+    let shape = s.execute("frame.add", &json!({"frame": {"x": 400, "y": 400, "width": 50, "height": 50}, "content": "unassigned"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("select.set", &json!({"ids": [shape]})).unwrap();
     // The left half is red, the right blue.
     let r = s.execute("object.matchAttributes", &json!({"from": img, "point": [120, 150]})).unwrap();
@@ -149,11 +158,16 @@ fn the_eyedropper_samples_an_image_and_picks_up_text_formatting() {
     // Outside the graphic: the object's attributes, as without a point.
     s.execute("object.matchAttributes", &json!({"from": img, "point": [10, 10]})).unwrap();
     // Text: the formatting under the point goes to the selected text.
-    let src = s.execute("frame.add", &json!({"rect": [36, 400, 300, 450], "content": "text", "text": "Source"})).unwrap()["id"].as_u64().unwrap();
+    let src = s
+        .execute("frame.add", &json!({"frame": {"x": 36, "y": 400, "width": 264, "height": 50}, "content": "text", "text": "Source"}))
+        .unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("select.set", &json!({"ids": [src]})).unwrap();
     s.execute("text.char", &json!({"attrs": {"size": 30, "underline": true}})).unwrap();
     s.execute("text.para", &json!({"attrs": {"align": "center"}})).unwrap();
-    let dst = s.execute("frame.add", &json!({"rect": [36, 500, 300, 560], "content": "text", "text": "Target"})).unwrap();
+    let dst =
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 500, "width": 264, "height": 60}, "content": "text", "text": "Target"})).unwrap();
     let story = dst["story"].as_u64().unwrap();
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 6})).unwrap();
     s.execute("object.matchAttributes", &json!({"from": src, "point": [40, 420]})).unwrap();
@@ -204,7 +218,9 @@ fn several_graphics_wait_in_the_place_cursor() {
 fn several_commands_are_one_undo_step() {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    let id = s.execute("frame.add", &json!({"rect": [10, 10, 50, 50], "content": "unassigned"})).unwrap()["id"].as_u64().unwrap();
+    let id = s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 40, "height": 40}, "content": "unassigned"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
     s.execute("object.stroke", &json!({"ids": [id], "swatch": "[None]"})).unwrap();
     let before = steps(&s);

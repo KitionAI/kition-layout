@@ -19,10 +19,10 @@ fn fixtures() -> Vec<std::path::PathBuf> {
 #[test]
 fn clipboard_paste_into_text_allocates_fresh_item_ids_after_reopen() {
     let mut doc = LayoutDocument::create("Paste.klayout", 612, 792).unwrap();
-    let item = doc.execute("frame.add", json!({"rect":[20,20,100,100]})).unwrap()["id"].clone();
+    let item = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 80, "height": 80}})).unwrap()["id"].clone();
     doc.execute("select.set", json!({"ids":[item]})).unwrap();
     doc.execute("edit.copy", json!({})).unwrap();
-    let text = doc.execute("frame.add", json!({"rect":[20,200,400,600],"content":"text","text":"Body"})).unwrap();
+    let text = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 380, "height": 400},"content":"text","text":"Body"})).unwrap();
     doc.execute("text.select", json!({"story":text["story"],"anchor":0})).unwrap();
     let state = doc.editor_state();
     let bytes = doc.save(None).unwrap();
@@ -38,8 +38,10 @@ fn clipboard_paste_into_text_allocates_fresh_item_ids_after_reopen() {
 }
 
 fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
-    let a = doc.execute("frame.add", json!({"rect":[20,20,200,180],"content":"text","text":"Guard review text"})).unwrap();
-    let b = doc.execute("frame.add", json!({"rect":[220,20,400,180],"content":"unassigned"})).unwrap();
+    let a = doc
+        .execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 180, "height": 160},"content":"text","text":"Guard review text"}))
+        .unwrap();
+    let b = doc.execute("frame.add", json!({"frame":{"x": 220, "y": 20, "width": 180, "height": 160},"content":"unassigned"})).unwrap();
     let layer = doc.execute("layer.new", json!({"name":"Saved review"})).unwrap()["id"].clone();
     doc.execute("style.paragraph.add", json!({"name":"Saved para"})).unwrap();
     doc.execute("style.paragraph.add", json!({"name":"Saved applied para","chars":{"size":19}})).unwrap();
@@ -49,7 +51,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     doc.execute("style.table.add", json!({"name":"Saved table","body":"Saved cell"})).unwrap();
     doc.execute("condition.new", json!({"name":"Saved condition"})).unwrap();
     doc.execute("bookmark.add", json!({"name":"Saved bookmark"})).unwrap();
-    let table_frame = doc.execute("frame.add", json!({"rect":[20,420,400,700],"content":"text","text":""})).unwrap();
+    let table_frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 420, "width": 380, "height": 280},"content":"text","text":""})).unwrap();
     doc.execute("text.select", json!({"story":table_frame["story"],"anchor":0})).unwrap();
     let table = doc.execute("table.insert", json!({"rows":3,"cols":3})).unwrap();
     doc.execute("table.setCell", json!({"story":table_frame["story"],"table":table["table"],"row":0,"col":0,"text":"Distinct first cell"})).unwrap();
@@ -62,8 +64,8 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     let line = doc.execute("line.add", json!({"a":[30,300],"b":[300,300]})).unwrap();
     let path_text = doc.execute("line.add", json!({"a":[30,330],"b":[300,330]})).unwrap();
     doc.execute("text.onPath", json!({"id":path_text["id"],"text":"Saved path text"})).unwrap();
-    let c = doc.execute("frame.add", json!({"rect":[420,20,480,80]})).unwrap();
-    let d = doc.execute("frame.add", json!({"rect":[480,20,540,80]})).unwrap();
+    let c = doc.execute("frame.add", json!({"frame":{"x": 420, "y": 20, "width": 60, "height": 60}})).unwrap();
+    let d = doc.execute("frame.add", json!({"frame":{"x": 480, "y": 20, "width": 60, "height": 60}})).unwrap();
     let group = doc.execute("state.add", json!({"ids":[c["id"],d["id"]]})).unwrap();
     let media = doc.execute("file.place", json!({"base64":"AAAAGGZ0eXBtcDQy","name":"Saved.mp4","x":420,"y":220})).unwrap();
     doc.execute("select.set", json!({"ids":[b["id"]]})).unwrap();
@@ -85,7 +87,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     let anchor = doc.execute("anchor.add", json!({"name":"Saved anchor"})).unwrap();
     doc.execute("toc.generate", json!({"styles":["Saved para"],"title":"Before contents"})).unwrap();
     doc.execute("index.generate", json!({"title":"Before index"})).unwrap();
-    let linked = doc.execute("story.placeAndLink", json!({"story":a["story"],"rect":[20,220,300,400]})).unwrap();
+    let linked = doc.execute("story.placeAndLink", json!({"story":a["story"],"frame":{"x": 20, "y": 220, "width": 280, "height": 180}})).unwrap();
     doc.execute("story.replaceRange", json!({"story":a["story"],"start":0,"end":0,"text":"X"})).unwrap();
     doc.execute("data.source.select", json!({"name":"Saved.csv","base64":"bmFtZQpBZGEK"})).unwrap();
     doc.execute("text.select", json!({"story":a["story"],"anchor":0})).unwrap();
@@ -140,7 +142,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         table_write("table.convertToText", json!({})),
         table_write("style.cell.apply", json!({"name":"Saved cell","row":1,"col":1})),
         table_write("style.table.apply", json!({"name":"Saved table"})),
-        ("story.placeAndLink", json!({"story":a["story"],"rect":[20,220,200,400]})),
+        ("story.placeAndLink", json!({"story":a["story"],"frame":{"x": 20, "y": 220, "width": 180, "height": 180}})),
         ("xml.tag", json!({"ids":[b["id"]],"tag":"SavedTag"})),
         ("button.set", json!({"ids":[b["id"]],"action":"nextPage"})),
         ("object.caption", json!({"ids":[b["id"]],"text":"Saved caption"})),
@@ -155,7 +157,10 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ),
     ];
     scenarios.extend([
-        ("transform.resize", json!({"ids":[b["id"]],"from":[220,20,400,180],"to":[220,20,420,200]})),
+        (
+            "transform.resize",
+            json!({"ids":[b["id"]],"from":{"x": 220, "y": 20, "width": 180, "height": 160},"to":{"x": 220, "y": 20, "width": 200, "height": 180}}),
+        ),
         ("transform.rotate", json!({"ids":[b["id"]],"angle":23})),
         ("transform.scale", json!({"ids":[b["id"]],"sx":1.2,"sy":0.8})),
         ("transform.shear", json!({"ids":[b["id"]],"angle":12})),
@@ -165,7 +170,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("object.textWrap", json!({"ids":[b["id"]],"mode":"bounds","offset":5})),
         ("object.dropShadow", json!({"ids":[b["id"]],"on":true,"opacity":0.6})),
         ("object.cornerOptions", json!({"ids":[b["id"]],"size":12})),
-        ("object.qrCode", json!({"content":"https://saved.example","rect":[420,420,500,500]})),
+        ("object.qrCode", json!({"content":"https://saved.example","frame":{"x": 420, "y": 420, "width": 80, "height": 80}})),
         ("form.set", json!({"ids":[b["id"]],"kind":"textField","name":"Saved field","value":"Saved"})),
         ("state.show", json!({"id":group["id"],"index":1})),
         ("state.rename", json!({"id":group["id"],"index":0,"name":"Saved state"})),

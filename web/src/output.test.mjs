@@ -147,9 +147,9 @@ test('Skip and Ignore All are kept per open document, Skip by occurrence', () =>
 
 test('a primary text frame fills the margins, the inside one by the spine', () => {
   const margins = { top: 10, bottom: 20, inside: 30, outside: 40 }
-  assert.deepEqual(marginBox({ bounds: [0, 0, 600, 800], side: 'right', margins }), [30, 10, 560, 780])
-  assert.deepEqual(marginBox({ bounds: [0, 0, 600, 800], side: 'left', margins }), [40, 10, 570, 780])
-  assert.deepEqual(marginBox({ bounds: [600, 0, 1200, 800], side: 'right', margins }), [630, 10, 1160, 780])
+  assert.deepEqual(marginBox({ area: { x: 0, y: 0, width: 600, height: 800 }, side: 'right', margins }), { x: 30, y: 10, width: 530, height: 770 })
+  assert.deepEqual(marginBox({ area: { x: 0, y: 0, width: 600, height: 800 }, side: 'left', margins }), { x: 40, y: 10, width: 530, height: 770 })
+  assert.deepEqual(marginBox({ area: { x: 600, y: 0, width: 600, height: 800 }, side: 'right', margins }), { x: 630, y: 10, width: 530, height: 770 })
 })
 
 test("New Document's primary text frame: one story in the margins that adds pages as text flows", { skip }, async () => {
@@ -160,7 +160,7 @@ test("New Document's primary text frame: one story in the margins that adds page
     await addPrimaryTextFrames(async (command, params) => doc.execute(command, JSON.stringify(params)), 2, 12)
     let info = JSON.parse(doc.inspect())
     const frame = info.spreads[0].items[0]
-    assert.deepEqual([frame.kind, frame.bounds, frame.textFrame.columns], ['<text frame>', [54, 36, 559, 806], 2])
+    assert.deepEqual([frame.kind, frame.area, frame.textFrame.columns], ['textFrame', { x: 54, y: 36, width: 505, height: 770 }, 2])
     assert.deepEqual(info.selection.items, [], 'nothing left selected')
     run('text.select', { story: frame.story, anchor: 0, focus: 0 })
     run('text.insert', { text: 'Lorem ipsum dolor sit amet. '.repeat(800) })
@@ -198,7 +198,7 @@ function layout() {
 test('the engine gives refusals codes, preflight its details and spelling its frames', { skip }, () => {
   const { doc, run } = layout()
   try {
-    const frame = run('frame.add', { rect: [72, 72, 172, 92], content: 'text', text: 'Teh quick wrod. '.repeat(20), caret: false })
+    const frame = run('frame.add', { frame: { x: 72, y: 72, width: 100, height: 20 }, content: 'text', text: 'Teh quick wrod. '.repeat(20), caret: false })
     const refusal = (command, params) => {
       try {
         run(command, params)
@@ -221,8 +221,8 @@ test('the engine gives refusals codes, preflight its details and spelling its fr
     assert.ok(overset.details.chars > 0)
     const spelling = run('spelling.check')
     const first = spelling.find((word) => word.word === 'wrod')
-    assert.equal(first.frame, frame.id, 'the frame showing it')
-    assert.ok(spelling.some((word) => word.frame === null), 'an overset word has no frame')
+    assert.equal(first.textFrame, frame.id, 'the frame showing it')
+    assert.ok(spelling.some((word) => word.textFrame === null), 'an overset word has no frame')
   } finally {
     doc.free()
   }

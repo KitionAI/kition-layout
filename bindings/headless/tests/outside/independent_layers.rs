@@ -94,9 +94,10 @@ async fn independent_layers_delete_unused_holds_usage_and_layer_membership() {
         let basis = f.basis().await;
         match change {
             "unused-becomes-used" => f.colleague(&[("object.setLayer", json!({"ids":[f.c],"layer":f.layers[1]}))]),
-            "new-used-item" => {
-                f.colleague(&[("layer.activate", json!({"id":f.layers[1]})), ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"}))])
-            }
+            "new-used-item" => f.colleague(&[
+                ("layer.activate", json!({"id":f.layers[1]})),
+                ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
+            ]),
             "new-layer" => f.colleague(&[("layer.new", json!({"name":"Colleague"}))]),
             "layer-name" => f.colleague(&[("layer.set", json!({"id":f.layers[1],"name":"Colleague"}))]),
             "layer-order" => f.colleague(&[("layer.move", json!({"id":f.layers[1],"to":3}))]),

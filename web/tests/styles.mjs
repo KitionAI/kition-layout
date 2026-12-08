@@ -132,7 +132,7 @@ try {
   if (wanted('objectStyles')) {
     // ---- Object styles: apply, options (live, one step), "+", clear, redefine, delete (item 2). ----
     await one('swatch.add', { name: 'Card Ink', color: '#108080' })
-    const id = (await one('frame.add', { spread: 0, rect: [60, 60, 160, 160], content: 'graphic' })).id
+    const id = (await one('frame.add', { spread: 0, frame: { x: 60, y: 60, width: 100, height: 100 }, content: 'graphic' })).id
     await one('style.object.add', { name: 'Card', fromSelection: false, fill: 'Card Ink' })
     await select(id)
     await tab('styles')
@@ -211,7 +211,7 @@ try {
     step('OK keeps a radial gradient with two stops, one step', await until(async () => (await sky())?.kind === 'radial' && (await sky())?.stops?.length === 2) && (await history()) === start + 2, JSON.stringify(await sky()))
 
     // On a stroke from the Swatches panel.
-    const id = (await one('frame.add', { spread: 0, rect: [200, 60, 300, 160], content: 'graphic' })).id
+    const id = (await one('frame.add', { spread: 0, frame: { x: 200, y: 60, width: 100, height: 100 }, content: 'graphic' })).id
     await one('object.stroke', { ids: [id], weight: 6 })
     await select(id)
     await tab('swatches')

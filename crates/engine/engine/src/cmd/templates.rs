@@ -138,8 +138,14 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
         let [x, y, w, h] = item.rect;
         let rect = [x, y, x + w, y + h];
         let made = match item.kind.as_str() {
-            "text" => run("frame.add", json!({"rect": rect, "content": "text", "text": item.text.clone().unwrap_or_default(), "caret": false}))?,
-            "rectangle" | "ellipse" => run("frame.add", json!({"rect": rect, "shape": item.kind, "content": "unassigned"}))?,
+            "text" => run(
+                "frame.add",
+                json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": item.text.clone().unwrap_or_default(), "caret": false}),
+            )?,
+            "rectangle" | "ellipse" => run(
+                "frame.add",
+                json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "shape": item.kind, "content": "unassigned"}),
+            )?,
             other => return Err(bad("file.applyTemplate", format!("unknown item type `{other}`"))),
         };
         let id = made.get("id").and_then(Value::as_u64).ok_or_else(|| bad("file.applyTemplate", "a frame was not made"))?;
@@ -236,11 +242,17 @@ mod tests {
         s.execute("layout.addAlternate", &json!({"name": "Square", "width": 1080, "height": 1080})).unwrap();
         let inspected = s.execute("file.inspect", &json!({})).unwrap();
         let body = |spread: usize| {
-            inspected["spreads"][spread]["items"].as_array().unwrap().iter().find(|i| i["name"] == "Body").map(|i| i["bounds"].clone()).unwrap()
+            inspected["spreads"][spread]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["name"] == "Body")
+                .map(|i| i["area"]["y"].as_f64().unwrap() + i["area"]["height"].as_f64().unwrap())
+                .unwrap()
         };
         // The body is pinned to the bottom: 1440 - 1306 = 134 pt from the bottom edge on both.
         let tall = body(0);
         let square = body(1);
-        assert!((1440.0 - tall[3].as_f64().unwrap() - (1080.0 - square[3].as_f64().unwrap())).abs() < 0.5, "{tall} {square}");
+        assert!((1440.0 - tall - (1080.0 - square)).abs() < 0.5, "{tall} {square}");
     }
 }

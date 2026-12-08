@@ -11,6 +11,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -52,7 +55,7 @@ const view = async () => {
 const toScreen = async (x, y, spread = 0) => {
   const now = await details()
   const placed = now.canvas.spreads[spread]
-  const left = Math.min(...now.spreads[spread].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...now.spreads[spread].pages.map((p) => boxOf(p.area)[0]))
   const v = await view()
   const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
   return { x: box.x + (placed.x + x - left - v.x) * v.zoom, y: box.y + (placed.y + y - v.y) * v.zoom }
@@ -82,7 +85,7 @@ try {
   await page.goto(`${origin}/dev.html?locale=zh-CN`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await page.waitForTimeout(1200)
-  const box = (await details()).spreads[0].pages[0].bounds
+  const box = boxOf((await details()).spreads[0].pages[0].area)
 
   // Out of text, Cmd+V makes a text frame of text copied elsewhere (nothing copied here yet).
   if (clipboard) {
@@ -95,7 +98,7 @@ try {
 
   // A right-click on an object selects it; its menu's Rotate 90° turns it.
   await deselect()
-  const shape = await one('frame.add', { rect: [box[0] + 60, 420, box[0] + 260, 480], content: 'graphic' })
+  const shape = await one('frame.add', { frame: { x: box[0] + 60, y: 420, width: 200, height: 60 }, content: 'graphic' })
   const onShape = await toScreen(box[0] + 160, 450)
   await page.mouse.click(onShape.x, onShape.y, { button: 'right' })
   const objectMenu = kit.getByTestId('layout-context-object')
@@ -104,10 +107,10 @@ try {
   step('the object menu is in Chinese', (await objectMenu.textContent()).includes('剪切'), (await objectMenu.textContent()).slice(0, 60))
   await kit.getByTestId('layout-context-row-transform.rotate|cw90').click()
   const turned = async () => {
-    const [x0, y0, x1, y1] = (await itemOf(shape.id)).bounds
+    const [x0, y0, x1, y1] = boxOf((await itemOf(shape.id)).area)
     return Math.abs(x1 - x0 - 60) < 0.5 && Math.abs(y1 - y0 - 200) < 0.5
   }
-  step('its Rotate 90° turns the object', await until(turned), JSON.stringify((await itemOf(shape.id)).bounds))
+  step('its Rotate 90° turns the object', await until(turned), JSON.stringify(boxOf((await itemOf(shape.id)).area)))
 
   // On the pasteboard: the view and the rulers.
   await deselect()
@@ -140,7 +143,7 @@ try {
   await escape()
 
   // In the text being typed: the text menu; Cmd+C and Cmd+V with the system clipboard.
-  const frame = await one('frame.add', { rect: [box[0] + 60, 520, box[0] + 400, 600], content: 'text', text: 'Kition 排版', caret: false })
+  const frame = await one('frame.add', { frame: { x: box[0] + 60, y: 520, width: 340, height: 80 }, content: 'text', text: 'Kition 排版', caret: false })
   const story = (await details()).stories.find((item) => item.frames.includes(frame.id)).id
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('t')
@@ -196,14 +199,14 @@ try {
     }, { x: at.x - frameBox.x, y: at.y - frameBox.y, b64: data })
   }
   await deselect()
-  const empty = await one('frame.add', { rect: [box[0] + 300, 400, box[0] + 400, 480], content: 'graphic' })
+  const empty = await one('frame.add', { frame: { x: box[0] + 300, y: 400, width: 100, height: 80 }, content: 'graphic' })
   await drop(await toScreen(box[0] + 350, 440))
   step('an image dropped on an empty frame fills it', await until(async () => (await itemOf(empty.id))?.asset != null), JSON.stringify(await itemOf(empty.id)))
   const count = (await items()).length
   await drop(await toScreen(box[0] + 420, 100))
   step('an image dropped elsewhere lands where it was dropped', await until(async () => (await items()).length === count + 1))
-  const landed = (await items()).find((item) => item.asset != null && Math.abs(item.bounds[0] - (box[0] + 420)) < 2 && Math.abs(item.bounds[1] - 100) < 2)
-  step('at the drop point', landed != null, JSON.stringify((await items()).filter((item) => item.asset != null).map((item) => item.bounds)))
+  const landed = (await items()).find((item) => item.asset != null && Math.abs(boxOf(item.area)[0] - (box[0] + 420)) < 2 && Math.abs(boxOf(item.area)[1] - 100) < 2)
+  step('at the drop point', landed != null, JSON.stringify((await items()).filter((item) => item.asset != null).map((item) => boxOf(item.area))))
 
   // Place… loads the place cursor; a click puts the image down.
   await page.evaluate(async (b64) => {

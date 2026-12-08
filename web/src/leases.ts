@@ -102,7 +102,7 @@ function subjectScopes(s: Scene, c: string, p: Params, agent?: Agent): Scope[] {
     by(kind).filter(
       (r) => refs.includes(r.id) || (r.local !== undefined && (refs.includes(r.local) || refs.includes(String(r.local)))) || refs.includes(r.name),
     )
-  const named = [...values(p.ids), ...values(p.id), ...values(p.frame)]
+  const named = [...values(p.ids), ...values(p.id)]
   const items = find('item', named.length ? named : selected)
   const spreadKind = s.editingParents ? 'parent' : 'spread'
   const ref = p.spread
@@ -159,10 +159,10 @@ function subjectScopes(s: Scene, c: string, p: Params, agent?: Agent): Scope[] {
     const kind = c.startsWith('swatch.') ? 'swatch' : c.split('.')[1]
     return itemScopes(s, find(kind, [...values(p.name), ...values(p.names), ...values(p.swatch), ...values(p.swatches)]))
   }
-  if (c === 'file.place') return p.frame == null ? [] : itemScopes(s, items)
+  if (c === 'file.place') return p.id == null ? [] : itemScopes(s, items)
   if (/^frame\.(add|grid)$/.test(c)) return spread ? [order(spread.id)] : []
   if (/^frame\.(thread|unthread)$/.test(c))
-    return itemScopes(s, find('item', [...values(p.from), ...values(p.to), ...values(p.frame), ...items.map((r) => r.id)]), true)
+    return itemScopes(s, find('item', [...values(p.from), ...values(p.to), ...items.map((r) => r.id)]), true)
   if (
     /^(text\.(?!convertToOutlines|onPath|pathOptions)|select\.|tool\.|file\.|story\.|layout\.list|path\.add$|shape\.|edit\.(undo|redo|copy|selectAll|deselectAll|find|replace)$)/.test(
       c,

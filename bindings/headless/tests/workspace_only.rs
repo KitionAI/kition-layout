@@ -166,7 +166,8 @@ fn relink_idml(bytes: &[u8], links: &[(&str, String)]) -> Vec<u8> {
 /// A layout whose one text frame holds `text`.
 fn layout_with_text(text: &str) -> LayoutDocument {
     let mut doc = LayoutDocument::create("planted.klayout", 612, 792).unwrap();
-    doc.execute("frame.add", json!({ "rect": [72, 72, 400, 200], "content": "text", "text": text, "caret": false })).unwrap();
+    doc.execute("frame.add", json!({ "frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": text, "caret": false }))
+        .unwrap();
     doc
 }
 

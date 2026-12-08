@@ -13,10 +13,11 @@ export type Page = {
   /** The swatch of the page's background (a locked rectangle on its parent), if any. */
   background: string | null
 }
-/** An object on a spread; groups hold their children. */
+/** An object on a spread; groups hold their children. `name` only when a person named it. */
 export type Item = {
   id: number
-  name: string
+  name?: string
+  /** `group`, `textPath`, `textFrame`, `image`, `rectangle`, `ellipse`, `polygon`, `line` or `path`. */
   kind: string
   layer: number
   bounds: [number, number, number, number]
@@ -58,7 +59,7 @@ export type ColorValue = {
   tint?: number
   /** How many objects and runs of text use it. */
   uses?: number
-  /** A gradient swatch's kind and stops: each stop's colour, location and midpoint to the next, in percent. */
+  /** A gradient swatch's kind and stops: each stop's colour, location and midpoint to the next, as ratios (1 for 100%). */
   gradient?: { kind: string; stops: Array<{ hex?: string; cmyk?: number[]; location: number; midpoint: number }> }
 }
 export type SwatchInfo = { name: string; kind: string; color: string | null; locked: boolean }
@@ -116,7 +117,7 @@ export type PlaceQueued = { asset: number; name: string; width: number; height: 
 
 type Inspected = {
   pageCount?: number
-  spreads?: Array<{ index?: number; pages?: Array<Partial<Page>>; items?: Item[] }>
+  spreads?: Array<{ index?: number; pages?: Array<Partial<Omit<Page, 'bounds'>> & { area?: Area }>; items?: InspectedItem[] }>
   canvas?: { spreads?: Array<{ x: number; y: number; width: number; height: number; guides?: unknown[] }> }
   selection?: { selectedText?: string; items?: number[]; text?: { story?: number; anchor?: number; focus?: number; cell?: unknown } | null; cells?: unknown; anchors?: Array<[number, number, number]> }
   layers?: Layer[]
@@ -139,7 +140,31 @@ type Inspected = {
   sections?: SectionInfo[]
 }
 
+/** The label an object without a name shows, by its kind (the words `inspect()` reads), for `p()`. */
+const KIND_LABELS: Record<string, string> = {
+  group: '<group>',
+  textPath: '<text path>',
+  textFrame: '<text frame>',
+  image: '<image>',
+  rectangle: '<rectangle>',
+  ellipse: '<ellipse>',
+  polygon: '<polygon>',
+  line: '<line>',
+  path: '<path>',
+}
+export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind
+
 const NO_BOUNDS: [number, number, number, number] = [0, 0, 0, 0]
+
+/** What the engine reads a page or an object covers: `{x, y, width, height}` in spread points. */
+type Area = { x: number; y: number; width: number; height: number }
+/** An object as `inspect()` lists it. */
+type InspectedItem = Omit<Item, 'bounds' | 'children'> & { area?: Area; children?: InspectedItem[] }
+
+/** An area as the editor's box `[x0, y0, x1, y1]`. */
+const box = (area: Area | undefined): [number, number, number, number] => (area ? [area.x, area.y, area.x + area.width, area.y + area.height] : NO_BOUNDS)
+
+const listedItem = ({ area, children, ...rest }: InspectedItem): Item => ({ ...rest, bounds: box(area), ...(children ? { children: children.map(listedItem) } : {}) })
 
 export function describe(info: KitEngineInfo): DocumentInfo {
   const inspected = info.inspected as Inspected
@@ -151,7 +176,7 @@ export function describe(info: KitEngineInfo): DocumentInfo {
       const pages: Page[] = (spread.pages ?? []).map((page, pageIndex) => ({
         index: page.index ?? pageIndex,
         name: page.name ?? '',
-        bounds: page.bounds ?? NO_BOUNDS,
+        bounds: box(page.area),
         parent: page.parent ?? null,
         margins: page.margins ?? null,
         columns: page.columns ?? 1,
@@ -161,7 +186,7 @@ export function describe(info: KitEngineInfo): DocumentInfo {
         index: spread.index ?? index,
         area: { x0: at.x, y0: at.y, x1: at.x + at.width, y1: at.y + at.height },
         pages,
-        items: spread.items ?? [],
+        items: (spread.items ?? []).map(listedItem),
         left: pages.length ? Math.min(...pages.map((page) => page.bounds[0])) : 0,
         guides: placed[index]?.guides ?? [],
       }

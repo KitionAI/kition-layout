@@ -73,7 +73,12 @@ mod tests {
         s.execute("list.define", &json!({"name": "Steps"})).unwrap();
         let mut stories = vec![];
         for (spread, text) in [(0, "Mix\nStir"), (1, "Bake\nServe")] {
-            let r = s.execute("frame.add", &json!({"spread": spread, "rect": [72, 72, 400, 300], "content": "text", "text": text})).unwrap();
+            let r = s
+                .execute(
+                    "frame.add",
+                    &json!({"spread": spread, "frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": text}),
+                )
+                .unwrap();
             let sid = r["story"].as_u64().unwrap();
             s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": text.len()})).unwrap();
             s.execute("text.para", &json!({"attrs": {"listType": "numbers", "listName": "Steps"}})).unwrap();

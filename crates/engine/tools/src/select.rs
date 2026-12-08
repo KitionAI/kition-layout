@@ -18,7 +18,7 @@ use kition_layout_doc::{Content, Item, ItemId, SpreadRef};
 use kition_layout_geom::{Affine, Point, Rect, Vec2};
 use serde_json::{Value, json};
 
-use crate::{Action, Cursor, Gesture, Mods, Overlay, PointerEvent, PointerKind, SnapRequest, Tool, ToolContext, ToolKey, rect_json, spread_json};
+use crate::{Action, Cursor, Gesture, Mods, Overlay, PointerEvent, PointerKind, SnapRequest, Tool, ToolContext, ToolKey, frame_json, spread_json};
 
 #[derive(Clone, Debug)]
 enum Drag {
@@ -954,7 +954,7 @@ impl Tool for SelectionTool {
                     }
                     vec![Action::Preview(
                         "transform.resize".into(),
-                        json!({"from": rect_json(from), "to": rect_json(to), "content": ev.mods.cmd, "distribute": distribute}),
+                        json!({"from": frame_json(from), "to": frame_json(to), "content": ev.mods.cmd, "distribute": distribute}),
                     )]
                 }
                 Drag::ContentResize { id, handle, from, spread } => {
@@ -963,7 +963,7 @@ impl Tool for SelectionTool {
                     if to.width() < 1e-3 || to.height() < 1e-3 {
                         return vec![];
                     }
-                    vec![Action::Preview("transform.set".into(), json!({"ids": [id.0], "content": true, "bounds": rect_json(to)}))]
+                    vec![Action::Preview("transform.set".into(), json!({"ids": [id.0], "content": true, "frame": frame_json(to)}))]
                 }
                 Drag::Marquee { start, .. } => {
                     self.drag = Drag::Marquee { start, cur: p };
@@ -1007,8 +1007,8 @@ impl Tool for SelectionTool {
                             self.guides = hit.guides;
                         }
                     }
-                    // Screen y points down: a positive screen angle is clockwise.
-                    vec![Action::Preview("transform.rotate".into(), json!({"angle": -a}))]
+                    // Screen y points down: a positive screen angle is clockwise, as `transform.rotate` takes it.
+                    vec![Action::Preview("transform.rotate".into(), json!({"angle": a}))]
                 }
                 Drag::Anchor { id, si, ai, handle, start, at, others } => {
                     // A Shift press on a selected point that drags moves it, and keeps it.
@@ -1082,7 +1082,7 @@ impl Tool for SelectionTool {
                     Drag::Move { .. } | Drag::Resize { .. } | Drag::ContentResize { .. } | Drag::Anchor { .. } | Drag::Rotate { .. } => {
                         vec![Action::Commit]
                     }
-                    Drag::Port { id, side } => vec![Action::Exec("frame.loadText".into(), json!({"frame": id.0, "side": side.as_str()}))],
+                    Drag::Port { id, side } => vec![Action::Exec("frame.loadText".into(), json!({"id": id.0, "side": side.as_str()}))],
                     Drag::Pending { .. } => match (release, key) {
                         (Some(id), _) => vec![Action::Exec("select.toggle".into(), json!({"id": id}))],
                         (None, Some(id)) => {
@@ -1140,7 +1140,7 @@ impl Tool for SelectionTool {
                 if !self.direct
                     && let Some((id, side)) = crate::thread::port_at(cx, p)
                 {
-                    return vec![Action::Exec("frame.unthread".into(), json!({"frame": id.0, "side": side.as_str()}))];
+                    return vec![Action::Exec("frame.unthread".into(), json!({"id": id.0, "side": side.as_str()}))];
                 }
                 if let Some((_, id)) = cx.hit(p)
                     && cx.doc.item(id).is_some_and(|i| i.is_text_frame())
@@ -1149,7 +1149,7 @@ impl Tool for SelectionTool {
                     let _ = sr;
                     return vec![
                         Action::SwitchTool("type".into()),
-                        Action::Exec("text.placeCaret".into(), json!({"frame": id.0, "point": [sp.x, sp.y]})),
+                        Action::Exec("text.placeCaret".into(), json!({"id": id.0, "point": [sp.x, sp.y]})),
                     ];
                 }
                 vec![]

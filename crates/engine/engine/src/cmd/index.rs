@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Generate Index…",
             ["Layout", "Index"],
             None,
-            "{title?: \"Index\", sectionHeadings?: true, runIn?: false, page?: 1-based page for a new frame, rect?: [x0,y0,x1,y1]} — replaces the existing index → {story, entries}",
+            "{title?: \"Index\", sectionHeadings?: true, runIn?: false, page?: 1-based page for a new frame, frame?: {x, y, width, height} (pt, spread coords)} — replaces the existing index → {story, entries}",
             has_doc,
             generate
         ),
@@ -206,7 +206,7 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
         spec.run_in = b;
     }
     let page = p.get("page").and_then(Value::as_u64).unwrap_or(1).max(1) as usize - 1;
-    fill_index(s, spec, Some((page, super::rect_param(p, "rect"))))
+    fill_index(s, spec, Some((page, super::frame_param(p, "index.generate", "frame")?)))
 }
 
 #[cfg(test)]
@@ -221,7 +221,12 @@ mod tests {
         for page in 0..3usize {
             let sp = s.doc().unwrap().doc.page_loc(page).unwrap().0;
             let text = ["Kerning adjusts pairs.", "Leading sets line spacing. Kerning again.", "Grids organise pages."][page];
-            let r = s.execute("frame.add", &json!({"spread": sp, "rect": [72, 72, 400, 300], "content": "text", "text": text})).unwrap();
+            let r = s
+                .execute(
+                    "frame.add",
+                    &json!({"spread": sp, "frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": text}),
+                )
+                .unwrap();
             sids.push(s.doc().unwrap().doc.item(kition_layout_doc::ItemId(r["id"].as_u64().unwrap())).unwrap().text_frame().unwrap().story);
         }
         // Topic from the selected word, explicit nested topics, a See reference.

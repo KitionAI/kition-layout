@@ -11,6 +11,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -82,10 +85,10 @@ try {
   await page.keyboard.press('v')
   await until(async () => (await details()).tool === 'selection')
 
-  const box = (await details()).spreads[0].pages[0].bounds
-  const shape = await one('frame.add', { rect: [box[0] + 60, 400, box[0] + 160, 450], content: 'graphic' })
+  const box = boxOf((await details()).spreads[0].pages[0].area)
+  const shape = await one('frame.add', { frame: { x: box[0] + 60, y: 400, width: 100, height: 50 }, content: 'graphic' })
   await select(shape.id)
-  const at = async () => (await itemOf(shape.id)).bounds
+  const at = async () => boxOf((await itemOf(shape.id)).area)
   const start = await at()
   const before = await history()
   await press('ArrowRight')
@@ -113,12 +116,12 @@ try {
   step('Delete deletes the selection', await until(async () => (await itemCount()) === count), `${await itemCount()} objects`)
 
   // Typing: Cmd+Left goes to the line's start; one Undo takes back a word.
-  const frame = await one('frame.add', { rect: [box[0] + 60, 480, box[0] + 400, 560], content: 'text', text: '', caret: false })
+  const frame = await one('frame.add', { frame: { x: box[0] + 60, y: 480, width: 340, height: 80 }, content: 'text', text: '', caret: false })
   const story = (await details()).stories.find((item) => item.frames.includes(frame.id)).id
   const placed = (await details()).canvas?.spreads?.[0]
   const surface = await kit.getByTestId('kit-canvas-surface').boundingBox()
   const v = await view()
-  const left = Math.min(...(await details()).spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...(await details()).spreads[0].pages.map((p) => boxOf(p.area)[0]))
   const toScreen = (x, y) => ({ x: surface.x + ((placed?.x ?? 0) + x - left - v.x) * v.zoom, y: surface.y + ((placed?.y ?? 0) + y - v.y) * v.zoom })
   await page.keyboard.press('t')
   await until(async () => (await details()).tool === 'type')

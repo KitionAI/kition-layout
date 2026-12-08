@@ -50,7 +50,13 @@ impl Fixture {
         let mut doc = LayoutDocument::create(FILE, 612, 792).unwrap();
         let mut frames = Vec::new();
         for (n, rect) in [[20, 20, 60, 60], [100, 20, 140, 60], [300, 300, 340, 340]].into_iter().enumerate() {
-            let id = doc.execute("frame.add", json!({"rect":rect,"content":"unassigned"})).unwrap()["id"].clone();
+            let id = doc
+                .execute(
+                    "frame.add",
+                    json!({"frame":{"x":rect[0],"y":rect[1],"width":rect[2]-rect[0],"height":rect[3]-rect[1]},"content":"unassigned"}),
+                )
+                .unwrap()["id"]
+                .clone();
             doc.execute("object.rename", json!({"id":id,"name":format!("F{n}")})).unwrap();
             frames.push(id);
         }
@@ -61,7 +67,10 @@ impl Fixture {
             doc.execute("layer.new", json!({"name":name})).unwrap();
         }
         doc.execute("layout.pages.insert", json!({"count":5})).unwrap();
-        let story = doc.execute("frame.add", json!({"rect":[20,500,300,700],"content":"text","text":"0123456789"})).unwrap()["story"].clone();
+        let story = doc
+            .execute("frame.add", json!({"frame":{"x": 20, "y": 500, "width": 280, "height": 200},"content":"text","text":"0123456789"}))
+            .unwrap()["story"]
+            .clone();
         let layers = doc.inspect().unwrap()["layers"].as_array().unwrap().iter().map(|layer| layer["id"].clone()).collect();
         std::fs::write(root.join(FILE), doc.save(None).unwrap()).unwrap();
         let kit = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
@@ -302,7 +311,7 @@ fn change(f: &Fixture, kind: usize, round: usize) -> (&'static str, Value) {
         2 => ("object.opacity", json!({"ids":[f.a],"opacity":0.5})),
         3 => ("transform.move", json!({"ids":[f.a],"dx":200,"dy":0})),
         4 => ("transform.move", json!({"ids":[f.c],"dx":10,"dy":0})),
-        5 => ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"})),
+        5 => ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
         6 => ("edit.delete", json!({"ids":[f.c]})),
         7 => ("style.character.edit", json!({"name":"A","rename":"Gone"})),
         8 => ("layer.set", json!({"id":f.layers[0],"name":"Changed"})),
@@ -393,7 +402,10 @@ async fn receipt_bytes_and_saved_values() {
         let mut doc = f.disk();
         let mut ids = vec![f.a.clone()];
         for n in 1..children {
-            ids.push(doc.execute("frame.add", json!({"rect":[10+n,100,20+n,110],"content":"unassigned"})).unwrap()["id"].clone());
+            ids.push(
+                doc.execute("frame.add", json!({"frame":{"x": 10+n, "y": 100, "width": 10, "height": 10.0},"content":"unassigned"})).unwrap()["id"]
+                    .clone(),
+            );
         }
         if group {
             ids = vec![doc.execute("arrange.group", json!({"ids":ids})).unwrap()["id"].clone()];

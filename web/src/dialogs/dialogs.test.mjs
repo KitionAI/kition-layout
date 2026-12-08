@@ -123,11 +123,11 @@ test('lengths in millimetres, inches and points', () => {
 })
 
 test('greyed-out rows say why, and the engine\'s refusals a menu meets are worded for the person', () => {
-  const one = { items: [{ kind: '<rectangle>', image: false, story: false }], editingText: false }
+  const one = { items: [{ kind: 'rectangle', image: false, story: false }], editingText: false }
   assert.equal(contextReason('arrange.group', one), 'needTwo')
   assert.equal(contextReason('object.distribute', { ...one, items: [...one.items, ...one.items] }), 'needThree')
   assert.equal(contextReason('object.clippingPath', one), 'needImage')
-  assert.equal(contextReason('object.clippingPath', { items: [{ kind: '<rectangle>', image: true, story: false }], editingText: false }), null)
+  assert.equal(contextReason('object.clippingPath', { items: [{ kind: 'rectangle', image: true, story: false }], editingText: false }), null)
   assert.equal(contextReason('object.lock', one), null)
   assert.equal(disabledReason('table.merge'), 'needTable')
   assert.equal(disabledReason('table.insert'), 'needCaret')

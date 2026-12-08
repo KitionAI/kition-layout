@@ -43,7 +43,8 @@ async fn new_text_frame_holds_creation_defaults() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f.write(basis, "frame.add", json!({"rect":[400,20,500,120],"content":"text","text":"New"})).await;
+        let answer =
+            f.write(basis, "frame.add", json!({"frame":{"x": 400, "y": 20, "width": 100, "height": 100},"content":"text","text":"New"})).await;
         if change == "binding" {
             conflict(&answer.unwrap_err(), "changed");
         } else {

@@ -19,7 +19,8 @@ fn threads(doc: &mut LayoutDocument) -> Vec<Value> {
 #[test]
 fn threads_on_items_and_page_points_round_trip_and_undo_one_step_each() {
     let mut doc = LayoutDocument::create("Review.klayout", 612, 792).unwrap();
-    let frame = doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"text","text":"Headline"})).unwrap();
+    let frame =
+        doc.execute("frame.add", json!({"frame":{"x": 72, "y": 72, "width": 228, "height": 128},"content":"text","text":"Headline"})).unwrap();
     let item = scene_id(&doc, "item", frame["id"].as_u64());
     let page = scene_id(&doc, "page", None);
     let on_item = doc
@@ -65,7 +66,7 @@ fn threads_on_items_and_page_points_round_trip_and_undo_one_step_each() {
 #[test]
 fn editorial_notes_are_not_comments() {
     let mut doc = LayoutDocument::create("Notes.klayout", 612, 792).unwrap();
-    let frame = doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"text","text":"Body"})).unwrap();
+    let frame = doc.execute("frame.add", json!({"frame":{"x": 72, "y": 72, "width": 228, "height": 128},"content":"text","text":"Body"})).unwrap();
     doc.execute("text.select", json!({"story": frame["story"], "anchor": 2, "focus": 2})).unwrap();
     doc.execute("note.new", json!({"text":"An editorial note"})).unwrap();
     assert!(threads(&mut doc).is_empty());
@@ -74,7 +75,7 @@ fn editorial_notes_are_not_comments() {
 #[test]
 fn a_thread_is_planned_as_its_lease_and_a_new_one_takes_none() {
     let mut doc = LayoutDocument::create("Leases.klayout", 612, 792).unwrap();
-    doc.execute("frame.add", json!({"rect":[72,72,300,200],"content":"unassigned"})).unwrap();
+    doc.execute("frame.add", json!({"frame":{"x": 72, "y": 72, "width": 228, "height": 128},"content":"unassigned"})).unwrap();
     let page = scene_id(&doc, "page", None);
     let added = doc.execute("comment.add", json!({"body":"Hi","anchor":{"page":page,"point":{"x":1,"y":1}}})).unwrap();
     let plan = |request: Value| doc.collaboration_scopes(&request).unwrap();

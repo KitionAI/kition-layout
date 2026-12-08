@@ -95,13 +95,21 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             place_load
         ),
-        cmd!("place.drop", "Place Loaded Graphic", [], None, "{spread?, x, y, rect?: [x0,y0,x1,y1], frame?: id}", has_doc, place_drop),
+        cmd!(
+            "place.drop",
+            "Place Loaded Graphic",
+            [],
+            None,
+            "{spread?, x, y, frame?: {x, y, width, height} (pt, spread coords: the dragged area), id?: frame id (place into)}",
+            has_doc,
+            place_drop
+        ),
         cmd!(
             "file.place",
             "Place…",
             ["File"],
             Some("Cmd+D"),
-            "{path?|base64?, name?, frame?: id (place into), spread?, x?, y?, width?, pdfPage?: n (1-based, Image Import Options), pdfCrop?: crop|trim|bleed|art|media, layoutPage?: n (IDML / .klayout: that page's objects as a group)} — places an image (into the selected empty frame if any); text files (.txt, .docx, .rtf, .md) and Excel workbooks (.xlsx, as a table) go into the insertion point, the selected frame or a new frame on `page`/`rect` — {autoflow?: adds pages with threaded frames until the text fits, removeStyles?, styleMap?: {imported name: document style}, styleConflicts?: useExisting|redefine|autoRename}",
+            "{path?|base64?, name?, id?: frame id (place into), spread?, x?, y?, width?, frame?: {x, y, width, height} (pt, spread coords: a new text frame for a text file), pdfPage?: n (1-based, Image Import Options), pdfCrop?: crop|trim|bleed|art|media, layoutPage?: n (IDML / .klayout: that page's objects as a group)} — places an image (into the selected empty frame if any); text files (.txt, .docx, .rtf, .md) and Excel workbooks (.xlsx, as a table) go into the insertion point, the selected frame or a new frame on `page` or at `frame` — {autoflow?: adds pages with threaded frames until the text fits, removeStyles?, styleMap?: {imported name: document style}, styleConflicts?: useExisting|redefine|autoRename}",
             has_doc,
             file_place
         ),
@@ -398,7 +406,7 @@ fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => None,
         None => None,
     };
-    let target_frame = super::id_param(p, "frame").or_else(|| {
+    let target_frame = super::id_param(p, "id").or_else(|| {
         let st = s.active()?;
         st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Graphic(_))))
     });
@@ -611,8 +619,8 @@ fn place_drop(s: &mut Session, p: &Value) -> Result<Value> {
     let (aid, (nw, nh)) = s.loaded.ok_or_else(|| bad("place.drop", "nothing loaded in the place cursor"))?;
     let sr = super::spread_param(s, p, "spread")?;
     let lid = s.doc()?.active_layer;
-    let frame = super::id_param(p, "frame");
-    let rect = super::rect_param(p, "rect");
+    let frame = super::id_param(p, "id");
+    let rect = super::frame_param(p, "place.drop", "frame")?;
     let (x, y) = (super::f64_or(p, "x", 0.0), super::f64_or(p, "y", 0.0));
     let r = s.edit(|d, sel| {
         let id = match frame {
@@ -922,8 +930,12 @@ mod layout_place_tests {
     fn place_a_page_of_an_idml_file_as_a_group() {
         let mut a = Session::new();
         a.execute("file.new", &json!({"pages": 2})).unwrap();
-        a.execute("frame.add", &json!({"rect": [100, 100, 200, 150], "content": "text", "text": "From page one", "caret": false})).unwrap();
-        a.execute("frame.add", &json!({"rect": [300, 400, 350, 450]})).unwrap();
+        a.execute(
+            "frame.add",
+            &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}, "content": "text", "text": "From page one", "caret": false}),
+        )
+        .unwrap();
+        a.execute("frame.add", &json!({"frame": {"x": 300, "y": 400, "width": 50, "height": 50}})).unwrap();
         let idml = kition_layout_idml::export_idml(&a.doc().unwrap().doc);
         let b64 = super::base64_encode(&idml);
         let mut b = Session::new();
@@ -960,7 +972,7 @@ mod document_fonts_tests {
     /// A new document in `s` with a text frame holding `text` set in `family`.
     fn new_document(s: &mut Session, family: &str, text: &str) {
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": text})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": text})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": text.len()})).unwrap();
         s.execute("text.char", &json!({"fontFamily": family, "fontStyle": "Regular"})).unwrap();
     }
@@ -1154,7 +1166,7 @@ mod document_fonts_tests {
 
         let mut s = Session::new();
         open(&mut s, &path);
-        s.execute("frame.add", &json!({"rect": [72, 400, 200, 500], "content": "text", "text": "x"})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 72, "y": 400, "width": 128, "height": 100}, "content": "text", "text": "x"})).unwrap();
         s.execute("file.revert", &json!({})).unwrap();
         assert_eq!(font_entry(&mut s, FAMILY)["source"], "document");
         assert!(glyph_faces(&s).iter().all(|(_, f)| f.family == FAMILY));
@@ -1172,7 +1184,7 @@ mod properties_tests {
     fn properties_read_the_facts_and_set_the_title() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 3, "facingPages": false, "width": 600, "height": 800})).unwrap();
-        s.execute("frame.add", &json!({"rect": [36, 36, 300, 300], "content": "text", "text": "Two words"})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "Two words"})).unwrap();
         let read = s.execute("file.properties", &json!({})).unwrap();
         let fact = |key: &str| read["facts"].as_array().unwrap().iter().find(|f| f["key"] == key).map(|f| f["value"].clone());
         assert_eq!(fact("pages"), Some(json!("3")));

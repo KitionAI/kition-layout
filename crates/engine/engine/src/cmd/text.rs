@@ -11,13 +11,13 @@ use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(noundo "text.placeCaret", "Place Caret", [], None, "{frame, point: [x,y] (spread coords)} — converts empty frames to text frames", has_doc, |s, p| place(s, p, false)),
+        cmd!(noundo "text.placeCaret", "Place Caret", [], None, "{id: frame id, point: [x,y] (spread coords)} — converts empty frames to text frames", has_doc, |s, p| place(s, p, false)),
         cmd!(
             "text.release",
             "Release",
             [],
             None,
-            "{frame, point, moved: bool, copy?: bool} — ends a press in text: a drag that started in the selected text moves (copy: duplicates) it to the point; a click places the caret",
+            "{id: frame id, point, moved: bool, copy?: bool} — ends a press in text: a drag that started in the selected text moves (copy: duplicates) it to the point; a click places the caret",
             has_doc,
             release
         ),
@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Extend Text Selection",
             [],
             None,
-            "{frame, point, unit?: word|line|paragraph|story} — moves the selection's focus to the point; with `unit`, after a text.selectWord with that unit, the selection grows by whole units from the unit first selected (a drag after a double, triple, quadruple or quintuple click)",
+            "{id: frame id, point, unit?: word|line|paragraph|story} — moves the selection's focus to the point; with `unit`, after a text.selectWord with that unit, the selection grows by whole units from the unit first selected (a drag after a double, triple, quadruple or quintuple click)",
             has_doc,
             |s, p| place(s, p, true)
         ),
@@ -35,7 +35,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Select Word",
             [],
             None,
-            "{frame, point, unit?: word|line|paragraph|story (default word)} — what a double, triple, quadruple or quintuple click selects: the word under the point, its line, its paragraph with the paragraph return, or the whole story (in a table cell, the cell's text)",
+            "{id: frame id, point, unit?: word|line|paragraph|story (default word)} — what a double, triple, quadruple or quintuple click selects: the word under the point, its line, its paragraph with the paragraph return, or the whole story (in a table cell, the cell's text)",
             has_doc,
             |s, p| select_unit(s, p, str_param(p, "unit").unwrap_or("word"))
         ),
@@ -128,7 +128,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 })
             }
         ),
-        cmd!(query "story.get", "Get Story", [], None, "{story? | frame?} → text, frames, paragraphs, vertical, overset", has_doc, |s, p| {
+        cmd!(query "story.get", "Get Story", [], None, "{story? | id?: text frame id} → text, frames, paragraphs, vertical, overset", has_doc, |s, p| {
             let st = s.doc()?;
             let sid = story_of(s, p).ok_or_else(|| bad("story.get", "no story"))?;
             let mut v = st.doc.story_summary(sid).ok_or(kition_layout_doc::DocError::NoStory(sid))?;
@@ -137,7 +137,7 @@ pub fn specs() -> Vec<CommandSpec> {
             v["lines"] = json!(cs.line_count());
             Ok(v)
         }),
-        cmd!("text.fillWithPlaceholder", "Fill with Placeholder Text", ["Type"], None, "{frame?}", has_text_or_frames, fill_placeholder),
+        cmd!("text.fillWithPlaceholder", "Fill with Placeholder Text", ["Type"], None, "{id?: frame id}", has_text_or_frames, fill_placeholder),
         cmd!(
             "text.char",
             "Character Formatting",
@@ -282,7 +282,7 @@ pub fn story_of(s: &Session, p: &Value) -> Option<StoryId> {
     if let Some(v) = p.get("story").and_then(Value::as_u64) {
         return Some(StoryId(v));
     }
-    let frame = id_param(p, "frame").or_else(|| st.selection.items.first().copied());
+    let frame = id_param(p, "id").or_else(|| st.selection.items.first().copied());
     if let Some(f) = frame {
         return st.doc.item(f).and_then(|i| i.text_frame()).map(|t| t.story);
     }
@@ -360,7 +360,7 @@ pub(crate) fn pick_up_format(s: &mut Session, frame: ItemId, pt: Point) -> Resul
 }
 
 fn place(s: &mut Session, p: &Value, extend: bool) -> Result<Value> {
-    let frame = id_param(p, "frame").ok_or_else(|| bad("text.placeCaret", "missing frame"))?;
+    let frame = id_param(p, "id").ok_or_else(|| bad("text.placeCaret", "missing `id` (a frame id)"))?;
     let pt = point_param(p, "point").unwrap_or(Point::ZERO);
     // Empty frames become text frames.
     let needs_convert = s.doc()?.doc.item(frame).is_some_and(|i| matches!(i.content, Content::Unassigned));
@@ -422,7 +422,7 @@ fn place(s: &mut Session, p: &Value, extend: bool) -> Result<Value> {
 /// Selects the `unit` (word, line, paragraph or story) at `point` in `frame` (several clicks).
 fn select_unit(s: &mut Session, p: &Value, unit: &str) -> Result<Value> {
     const ID: &str = "text.selectWord";
-    let frame = id_param(p, "frame").ok_or_else(|| bad(ID, "missing frame"))?;
+    let frame = id_param(p, "id").ok_or_else(|| bad(ID, "missing `id` (a frame id)"))?;
     let pt = point_param(p, "point").unwrap_or(Point::ZERO);
     // Empty frames become text frames, as a click in them does.
     if s.doc()?.doc.item(frame).is_some_and(|i| matches!(i.content, Content::Unassigned)) {
@@ -472,12 +472,12 @@ fn release(s: &mut Session, p: &Value) -> Result<Value> {
     if !std::mem::take(&mut s.text_drag) {
         return ok();
     }
-    let frame = id_param(p, "frame").ok_or_else(|| bad("text.release", "missing frame"))?;
+    let frame = id_param(p, "id").ok_or_else(|| bad("text.release", "missing `id` (a frame id)"))?;
     let pt = point_param(p, "point").unwrap_or(Point::ZERO);
     if !p.get("moved").and_then(Value::as_bool).unwrap_or(false) {
         // A click in the selection: the caret goes there.
         s.doc_mut()?.selection.text = None;
-        return place(s, &json!({"frame": frame.0, "point": [pt.x, pt.y]}), false);
+        return place(s, &json!({"id": frame.0, "point": [pt.x, pt.y]}), false);
     }
     let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
     let Some(t) = s.doc()?.selection.text else { return ok() };
@@ -1251,7 +1251,7 @@ Iamque tibi rursus ponet nova carmina vates, et longas umbras quaerit sub tegmin
 
 fn fill_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
-    let frame = id_param(p, "frame").or_else(|| st.selection.items.first().copied()).or_else(|| st.selection.text.and_then(|t| t.frame));
+    let frame = id_param(p, "id").or_else(|| st.selection.items.first().copied()).or_else(|| st.selection.text.and_then(|t| t.frame));
     let sid = match frame.and_then(|f| st.doc.item(f)).and_then(|i| i.text_frame()) {
         Some(t) => t.story,
         None => {
@@ -1375,7 +1375,8 @@ mod open_type_tests {
     fn text_selection_stays_on_utf8_boundaries() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [0, 0, 200, 100], "content": "text", "text": "é漢🙂x"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 200, "height": 100}, "content": "text", "text": "é漢🙂x"})).unwrap();
         let sid = r["story"].clone();
         s.execute("text.select", &json!({"story": sid, "anchor": 1, "focus": 4})).unwrap();
         let t = s.doc().unwrap().selection.text.unwrap();
@@ -1395,7 +1396,8 @@ mod open_type_tests {
     fn replacing_a_range_stays_on_utf8_boundaries() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [0, 0, 200, 100], "content": "text", "text": "é漢🙂x"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 200, "height": 100}, "content": "text", "text": "é漢🙂x"})).unwrap();
         let sid = r["story"].clone();
         // Offsets inside 漢 (2..5) and 🙂 (5..9) snap back to the character starts: 漢 is replaced.
         s.execute("story.replaceRange", &json!({"story": sid, "start": 3, "end": 6, "text": "字"})).unwrap();
@@ -1416,7 +1418,9 @@ mod open_type_tests {
     fn open_type_toggles_reach_the_text() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "Office 1/2 0"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Office 1/2 0"}))
+            .unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 12})).unwrap();
         let r = s.execute("text.openType", &json!({"feature": "dlig"})).unwrap();
         assert_eq!(r["features"], json!(["dlig"]));
@@ -1436,7 +1440,9 @@ mod open_type_tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Head", "para": {"spaceBefore": 6}, "chars": {"size": 24}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Em", "chars": {"fontStyle": "Italic"}})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "Title here"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "Title here"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 10})).unwrap();
         s.execute("style.paragraph.apply", &json!({"name": "Head"})).unwrap();
@@ -1459,7 +1465,8 @@ mod open_type_tests {
     fn oldstyle_figures_change_the_glyphs() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "2024"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "2024"})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let gids = |s: &Session| {
             let d = &s.doc().unwrap().doc;
@@ -1485,7 +1492,12 @@ mod nested_style_tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("style.character.add", &json!({"name": "Lead", "chars": {"fill": "C=100 M=0 Y=0 K=0"}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Num", "chars": {"fill": "C=0 M=100 Y=0 K=0"}})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "Opening words then 2026 here"})).unwrap();
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "Opening words then 2026 here"}),
+            )
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 3})).unwrap();
         s.execute(
@@ -1520,7 +1532,9 @@ mod drag_text_tests {
     fn drag_selected_text_to_move_or_copy_it() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 200], "content": "text", "text": "Hello brave world"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 128}, "content": "text", "text": "Hello brave world"}))
+            .unwrap();
         let (fid, sid) = (r["id"].as_u64().unwrap(), r["story"].as_u64().unwrap());
         // Spread point of the glyph at byte `b`.
         let at = |s: &Session, b: usize| {
@@ -1537,19 +1551,19 @@ mod drag_text_tests {
             json!([l.end_x + 2.0, l.baseline - 3.0])
         };
         s.execute("text.select", &json!({"story": sid, "anchor": 6, "focus": 12})).unwrap();
-        let r = s.execute("text.placeCaret", &json!({"frame": fid, "point": at(&s, 8)})).unwrap();
+        let r = s.execute("text.placeCaret", &json!({"id": fid, "point": at(&s, 8)})).unwrap();
         assert_eq!(r["dragging"], true);
-        s.execute("text.extendTo", &json!({"frame": fid, "point": end(&s)})).unwrap();
-        s.execute("text.release", &json!({"frame": fid, "point": end(&s), "moved": true})).unwrap();
+        s.execute("text.extendTo", &json!({"id": fid, "point": end(&s)})).unwrap();
+        s.execute("text.release", &json!({"id": fid, "point": end(&s), "moved": true})).unwrap();
         let text = |s: &Session| s.doc().unwrap().doc.story(kition_layout_doc::StoryId(sid)).unwrap().text.clone();
         assert_eq!(text(&s), "Hello worldbrave ");
         // Alt-drag copies (the moved text is still selected).
-        s.execute("text.placeCaret", &json!({"frame": fid, "point": at(&s, 12)})).unwrap();
-        s.execute("text.release", &json!({"frame": fid, "point": at(&s, 0), "moved": true, "copy": true})).unwrap();
+        s.execute("text.placeCaret", &json!({"id": fid, "point": at(&s, 12)})).unwrap();
+        s.execute("text.release", &json!({"id": fid, "point": at(&s, 0), "moved": true, "copy": true})).unwrap();
         assert_eq!(text(&s), "brave Hello worldbrave ");
         // A click inside the selection just places the caret.
-        s.execute("text.placeCaret", &json!({"frame": fid, "point": at(&s, 2)})).unwrap();
-        s.execute("text.release", &json!({"frame": fid, "point": at(&s, 2), "moved": false})).unwrap();
+        s.execute("text.placeCaret", &json!({"id": fid, "point": at(&s, 2)})).unwrap();
+        s.execute("text.release", &json!({"id": fid, "point": at(&s, 2), "moved": false})).unwrap();
         let t = s.doc().unwrap().selection.text.unwrap();
         assert_eq!(t.anchor, t.focus);
     }
@@ -1562,7 +1576,9 @@ mod drag_text_tests {
     fn a_drag_within_the_selected_text_selects_anew() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 200], "content": "text", "text": "Hello brave world"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 128}, "content": "text", "text": "Hello brave world"}))
+            .unwrap();
         let (fid, sid) = (r["id"].as_u64().unwrap(), r["story"].as_u64().unwrap());
         let at = |s: &Session, b: usize| {
             let d = &s.doc().unwrap().doc;
@@ -1572,10 +1588,10 @@ mod drag_text_tests {
             json!([g.x + g.adv * 0.25, l.baseline - 3.0])
         };
         // Five clicks: the story.
-        s.execute("text.selectWord", &json!({"frame": fid, "point": at(&s, 8), "unit": "story"})).unwrap();
-        s.execute("text.placeCaret", &json!({"frame": fid, "point": at(&s, 2)})).unwrap();
-        s.execute("text.extendTo", &json!({"frame": fid, "point": at(&s, 10)})).unwrap();
-        s.execute("text.release", &json!({"frame": fid, "point": at(&s, 10), "moved": true})).unwrap();
+        s.execute("text.selectWord", &json!({"id": fid, "point": at(&s, 8), "unit": "story"})).unwrap();
+        s.execute("text.placeCaret", &json!({"id": fid, "point": at(&s, 2)})).unwrap();
+        s.execute("text.extendTo", &json!({"id": fid, "point": at(&s, 10)})).unwrap();
+        s.execute("text.release", &json!({"id": fid, "point": at(&s, 10), "moved": true})).unwrap();
         let t = s.doc().unwrap().selection.text.unwrap();
         assert_eq!((t.anchor, t.focus), (2, 10), "from the press to the release");
         assert_eq!(s.doc().unwrap().doc.story(kition_layout_doc::StoryId(sid)).unwrap().text, "Hello brave world", "nothing moved");
@@ -1594,7 +1610,7 @@ mod nested_line_style_tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("style.character.add", &json!({"name": "Lead", "chars": {"size": 18}})).unwrap();
         let text = "The opening line of this paragraph reads larger, and the lines after it return to the body size again.";
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 400], "content": "text", "text": text})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 328}, "content": "text", "text": text})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("text.para", &json!({"nestedLineStyles": [{"style": "Lead", "lines": 1}]})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
@@ -1628,7 +1644,9 @@ mod rule_tests {
         s.execute("file.new", &json!({})).unwrap();
         let rule = json!({"on": true, "weight": 3.0, "color": "[Black]", "tint": 0.5, "columnWidth": false, "offset": 4.0, "leftIndent": 6.0, "rightIndent": 2.0});
         s.execute("style.paragraph.add", &json!({"name": "Ruled", "para": {"ruleBelow": rule}})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 400], "content": "text", "text": "One\nTwo"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 328}, "content": "text", "text": "One\nTwo"}))
+            .unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("style.paragraph.apply", &json!({"name": "Ruled"})).unwrap();
         // Local: only the colour changes; the rest is inherited from the style.
@@ -1652,7 +1670,8 @@ mod rule_tests {
     fn rule_above_width_follows_column_or_text() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 400], "content": "text", "text": "Short"})).unwrap();
+        let r =
+            s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 328}, "content": "text", "text": "Short"})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let mut widths = vec![];
@@ -1677,7 +1696,9 @@ mod border_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         let text = "word ".repeat(80);
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 160], "content": "text", "text": text, "caret": false})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 88}, "content": "text", "text": text, "caret": false}))
+            .unwrap();
         s.execute("object.textFrameOptions", &json!({"ids": [r["id"]], "columns": 2})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
         s.execute("text.para", &json!({"borderOn": true, "borderWeights": [2, 1, 2, 1], "borderOffsets": [4, 4, 4, 4], "borderColor": "[Black]", "shadingOn": true, "shadingOffsets": [4, 4, 4, 4]})).unwrap();
@@ -1711,7 +1732,7 @@ mod autocorrect_tests {
     fn autocorrect_fixes_the_word_before_a_space() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": ""})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 0})).unwrap();
         let text = |s: &Session| s.doc().unwrap().doc.stories[&sid].text.clone();
@@ -1741,7 +1762,9 @@ mod break_tests {
     fn inserted_break_ends_its_paragraph() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "OneTwo\nThree"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "OneTwo\nThree"}))
+            .unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let story = |s: &Session| s.doc().unwrap().doc.stories[&sid].clone();
         s.execute("text.select", &json!({"story": sid.0, "anchor": 3, "focus": 3})).unwrap();
@@ -1781,7 +1804,7 @@ mod language_tests {
     fn language_sets_quotes_spelling_and_hyphenation() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": ""})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": ""})).unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.char", &json!({"attrs": {"language": "German: 2006 Reform"}})).unwrap();
         s.execute("text.insert", &json!({"text": "\"Wort\" ist's"})).unwrap();
@@ -1849,7 +1872,7 @@ mod language_tests {
         kition_layout_fonts::FontDb::global().add_font(kition_layout_fonts::testing::font_with("Songti SC", &['直']).unwrap());
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 300, 200], "content": "text", "text": "直"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "直"})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 3})).unwrap();
         s.execute("text.char", &json!({"attrs": {"language": "Simplified Chinese"}})).unwrap();
         let idml = kition_layout_idml::export_idml(&s.doc().unwrap().doc);
@@ -1887,7 +1910,12 @@ mod tcy_tests {
     fn tate_chu_yoko_toggles_on_the_selection() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 200, 400], "content": "text", "text": "令和12年", "vertical": true})).unwrap();
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 328}, "content": "text", "text": "令和12年", "vertical": true}),
+            )
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         let at = "令和".len();
         s.execute("text.select", &json!({"story": sid, "anchor": at, "focus": at + 2})).unwrap();
@@ -1904,7 +1932,9 @@ mod tcy_tests {
     fn ruby_and_kenten_on_the_selection() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "漢字です"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "漢字です"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": "漢字".len()})).unwrap();
         s.execute("text.ruby", &json!({"text": "かんじ"})).unwrap();
@@ -1922,7 +1952,9 @@ mod tcy_tests {
     fn warichu_toggles_on_the_selection_and_undoes() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "注釈です"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "注釈です"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         let n = "注釈".len();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": n})).unwrap();
@@ -1951,7 +1983,9 @@ mod tcy_tests {
     fn warichu_up_and_down_move_between_the_rows() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 500, 200], "content": "text", "text": "ABCDEFGHZ"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 128}, "content": "text", "text": "ABCDEFGHZ"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 8})).unwrap();
         s.execute("text.warichu", &json!({"lines": 2, "align": "left"})).unwrap();
@@ -1976,7 +2010,9 @@ mod bidi_caret_tests {
     fn arrow_keys_in_a_right_to_left_paragraph() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "سلام عليكم"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "سلام عليكم"}))
+            .unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.para", &json!({"attrs": {"direction": "rightToLeft"}})).unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 0})).unwrap();
@@ -1998,7 +2034,7 @@ mod arabic_tests {
     fn arabic_story_direction_command_validates_and_supports_undo() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [0, 0, 300, 200], "content": "text", "text": "abc"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 300, "height": 200}, "content": "text", "text": "abc"})).unwrap();
         let sid = StoryId(r["story"].as_u64().unwrap());
         let before = s.cache.get(&s.doc().unwrap().doc, sid, None);
         s.execute("story.setDirection", &json!({"story": sid.0, "direction": "rightToLeft"})).unwrap();
@@ -2021,7 +2057,9 @@ mod korean_breaks_tests {
     fn korean_character_breaks_are_a_paragraph_attribute() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "한국어 문장"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "한국어 문장"}))
+            .unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         s.execute("text.para", &json!({"attrs": {"koreanCharBreaks": true}})).unwrap();
         assert_eq!(s.doc().unwrap().doc.story(sid).unwrap().paras[0].para.korean_char_breaks, Some(true));
@@ -2038,7 +2076,7 @@ mod story_direction_tests {
     use crate::Session;
 
     fn frame(s: &mut Session, rect: [f64; 4], text: &str, vertical: bool) -> (ItemId, StoryId) {
-        let r = s.execute("frame.add", &json!({"rect": rect, "content": "text", "text": text, "caret": false, "vertical": vertical})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": text, "caret": false, "vertical": vertical})).unwrap();
         (ItemId(r["id"].as_u64().unwrap()), StoryId(r["story"].as_u64().unwrap()))
     }
 
@@ -2077,7 +2115,7 @@ mod story_direction_tests {
         s.execute("file.new", &json!({})).unwrap();
         let (a, sid) = frame(&mut s, [72.0, 72.0, 200.0, 400.0], "縦書きの文章です。", true);
         let (b, _) = frame(&mut s, [300.0, 72.0, 428.0, 400.0], "", false);
-        let c = s.execute("frame.add", &json!({"rect": [450, 72, 550, 400]})).unwrap();
+        let c = s.execute("frame.add", &json!({"frame": {"x": 450, "y": 72, "width": 100, "height": 328}})).unwrap();
         let c = ItemId(c["id"].as_u64().unwrap());
         s.edit(|d, _| {
             d.thread(a, b)?;
@@ -2100,7 +2138,7 @@ mod vertical_caret_tests {
         s.execute("file.new", &json!({})).unwrap();
         let text = "一二三四五六七八九十".repeat(8);
         let rect = if vertical { [72, 72, 200, 400] } else { [72, 72, 400, 200] };
-        let r = s.execute("frame.add", &json!({"rect": rect, "content": "text", "text": text, "vertical": vertical})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": text, "vertical": vertical})).unwrap();
         StoryId(r["story"].as_u64().unwrap())
     }
 
@@ -2174,9 +2212,9 @@ mod story_query_contract_tests {
         let mut s = crate::Session::new();
         s.execute("file.new", &json!({})).unwrap();
         assert!(s.execute("story.get", &json!({"story":999})).unwrap_err().to_string().contains("no such story"));
-        let f = s.execute("frame.add", &json!({"rect":[36,36,300,200],"content":"text"})).unwrap();
+        let f = s.execute("frame.add", &json!({"frame":{"x": 36, "y": 36, "width": 264, "height": 164},"content":"text"})).unwrap();
         assert_eq!(s.execute("story.get", &json!({"story":f["story"]})).unwrap()["text"], "");
-        assert_eq!(s.execute("story.get", &json!({"frame":f["id"]})).unwrap()["text"], "");
+        assert_eq!(s.execute("story.get", &json!({"id":f["id"]})).unwrap()["text"], "");
         s.execute("text.select", &json!({"story":f["story"],"anchor":0})).unwrap();
         assert_eq!(s.execute("story.get", &json!({})).unwrap()["text"], "");
     }

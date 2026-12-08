@@ -64,7 +64,7 @@ fn clicks_in_a_row_select_a_word_a_line_a_paragraph_and_the_story() {
     assert_eq!(unit(t.pointer(&cx, &PointerEvent::new(PointerKind::DoubleClick, x, y))).as_deref(), Some("word"));
     // Moving while pressed extends the selection by the unit the clicks chose.
     let a = t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, x + 40.0, y));
-    assert!(matches!(&a[..], [Action::Exec(id, p)] if id == "text.extendTo" && p["unit"] == "word" && p["frame"] == fid.0), "{a:?}");
+    assert!(matches!(&a[..], [Action::Exec(id, p)] if id == "text.extendTo" && p["unit"] == "word" && p["id"] == fid.0), "{a:?}");
     t.pointer(&cx, &PointerEvent::new(PointerKind::Up, x + 40.0, y));
     t.pointer(&cx, &press(3));
     let a = t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, x + 40.0, y));
@@ -100,7 +100,7 @@ fn type_tool_click_converts_an_empty_frame_and_a_drag_draws_over_it() {
     assert_eq!(t.pointer(&cx, &PointerEvent::new(PointerKind::Up, x1, y1)), vec![Action::Commit]);
     assert!(t.pointer(&cx, &PointerEvent::new(PointerKind::Down, x, y)).is_empty());
     let a = t.pointer(&cx, &PointerEvent::new(PointerKind::Up, x, y));
-    assert!(matches!(&a[..], [Action::Exec(cmd, p)] if cmd == "text.placeCaret" && p["frame"] == id.0), "{a:?}");
+    assert!(matches!(&a[..], [Action::Exec(cmd, p)] if cmd == "text.placeCaret" && p["id"] == id.0), "{a:?}");
     // A release away from the press with no drag in between isn't a click: nothing changes.
     assert!(t.pointer(&cx, &PointerEvent::new(PointerKind::Down, x, y)).is_empty());
     assert!(t.pointer(&cx, &PointerEvent::new(PointerKind::Up, x1, y1)).is_empty());
@@ -143,7 +143,7 @@ fn type_tool_keys_in_a_table_cell() {
     let cx = ctx(&d, &s, &c, &l);
     let a = t.key(&cx, ToolKey::Escape, Mods::default());
     let [Action::Exec(cmd, p)] = a.as_slice() else { panic!("{a:?}") };
-    assert_eq!((cmd.as_str(), &p["unit"], &p["frame"]), ("text.selectWord", &json!("story"), &json!(id.0)));
+    assert_eq!((cmd.as_str(), &p["unit"], &p["id"]), ("text.selectWord", &json!("story"), &json!(id.0)));
     let cs = c.get(&d, sid, None);
     let placed = kition_layout_compose::find_cell(&cs, table, 1, 1).unwrap().2.rect;
     let pt = Point::new(p["point"][0].as_f64().unwrap(), p["point"][1].as_f64().unwrap());
@@ -204,7 +204,7 @@ fn type_tool_drags_a_table_column_border() {
         assert_eq!(a[0], Action::Begin("Resize Column".into()));
         let Action::Preview(cmd, p) = &a[1] else { panic!("{a:?}") };
         assert_eq!(
-            (cmd.as_str(), &p["axis"], &p["index"], &p["frame"], &p["keepTableSize"]),
+            (cmd.as_str(), &p["axis"], &p["index"], &p["id"], &p["keepTableSize"]),
             ("table.resizeBorder", &json!("column"), &json!(0), &json!(id.0), &json!(true))
         );
         assert!((p["delta"].as_f64().unwrap() - 20.0).abs() < 1e-6, "{p}");
@@ -335,7 +335,7 @@ fn loaded_click_on_the_linked_frame_unthreads() {
     assert_eq!(t.cursor(&cx, at(375.0, 130.0), Mods::default()), Cursor::LoadedText);
     assert_eq!(
         click(&mut t, at(375.0, 450.0)),
-        vec![Action::SwitchTool("selection".into()), Action::Exec("frame.unthread".into(), json!({"frame": x.0, "side": "out"}))]
+        vec![Action::SwitchTool("selection".into()), Action::Exec("frame.unthread".into(), json!({"id": x.0, "side": "out"}))]
     );
     assert!(matches!(click(&mut t, at(175.0, 450.0)).as_slice(), [Action::Exec(id, p)] if id == "frame.thread" && p["to"] == e.0));
     assert!(click(&mut t, at(175.0, 650.0)).is_empty(), "a picture takes no text");
@@ -344,6 +344,6 @@ fn loaded_click_on_the_linked_frame_unthreads() {
     assert_eq!(t.cursor(&cx, at(375.0, 130.0), Mods::default()), Cursor::Unthread);
     assert_eq!(
         click(&mut t, at(375.0, 130.0)),
-        vec![Action::SwitchTool("selection".into()), Action::Exec("frame.unthread".into(), json!({"frame": y.0, "side": "in"}))]
+        vec![Action::SwitchTool("selection".into()), Action::Exec("frame.unthread".into(), json!({"id": y.0, "side": "in"}))]
     );
 }

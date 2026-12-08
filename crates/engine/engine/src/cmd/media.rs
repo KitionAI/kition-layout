@@ -16,7 +16,7 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
         p.get("width").and_then(Value::as_f64).unwrap_or(if video { 320.0 } else { 200.0 }),
         p.get("height").and_then(Value::as_f64).unwrap_or(if video { 180.0 } else { 48.0 }),
     );
-    let target = super::id_param(p, "frame").or_else(|| {
+    let target = super::id_param(p, "id").or_else(|| {
         let st = s.active()?;
         st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Graphic(_))))
     });

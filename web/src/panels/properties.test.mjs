@@ -126,7 +126,7 @@ test('the engine takes every value the panel sends and reads it back', { skip },
   const run = (command, params = {}) => JSON.parse(doc.execute(command, JSON.stringify(params)) || 'null')
   const inspected = () => JSON.parse(doc.inspect())
   const itemOf = (id) => inspected().spreads.flatMap((spread) => spread.items).find((item) => item.id === id)
-  const frame = run('frame.add', { spread: 0, rect: [40, 40, 240, 140], content: 'text', text: 'Kition aurora words here', caret: false })
+  const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 100 }, content: 'text', text: 'Kition aurora words here', caret: false })
   for (const kind of STROKE_TYPES) {
     run('object.stroke', { ids: [frame.id], type: strokeType(kind, 2) })
     assert.equal(itemOf(frame.id).strokeDetail.type.kind, kind)
@@ -167,6 +167,6 @@ test('the engine takes every value the panel sends and reads it back', { skip },
   for (const id of layers) {
     run('layer.activate', { id })
     assert.equal(inspected().activeLayer, id)
-    assert.equal(run('frame.add', { spread: 0, rect: [300, 300, 340, 340], content: 'graphic' }) && itemOf(Math.max(...inspected().spreads[0].items.map((item) => item.id))).layer, id)
+    assert.equal(run('frame.add', { spread: 0, frame: { x: 300, y: 300, width: 40, height: 40 }, content: 'graphic' }) && itemOf(Math.max(...inspected().spreads[0].items.map((item) => item.id))).layer, id)
   }
 })

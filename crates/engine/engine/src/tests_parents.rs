@@ -24,7 +24,9 @@ fn parent(s: &mut Session, prefix: &str) -> Value {
 fn square_on(s: &mut Session, prefix: &str, x: f64, y: f64) -> u64 {
     let pi = s.doc().unwrap().doc.parents.iter().position(|p| p.parent.as_ref().is_some_and(|i| i.prefix == prefix)).unwrap();
     let page = s.doc().unwrap().doc.parents[pi].pages.last().unwrap().x;
-    let r = s.execute("frame.add", &json!({"spread": prefix, "rect": [page + x, y, page + x + 40.0, y + 40.0], "content": "graphic"})).unwrap();
+    let r = s
+        .execute("frame.add", &json!({"spread": prefix, "frame": {"x": page + x, "y": y, "width": 40.0, "height": 40.0}, "content": "graphic"}))
+        .unwrap();
     let id = r["id"].as_u64().unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
     id
@@ -75,7 +77,8 @@ fn parent_options_rename_rebase_and_resize_a_parent_in_one_step_each() {
     // A one-page A: pages go from the end, so the object on its right page goes with it.
     let left = {
         let x = s.doc().unwrap().doc.parents[0].pages[0].x;
-        s.execute("frame.add", &json!({"spread": "A", "rect": [x + 10.0, 10.0, x + 50.0, 50.0], "content": "graphic"})).unwrap()["id"]
+        s.execute("frame.add", &json!({"spread": "A", "frame": {"x": x + 10.0, "y": 10.0, "width": 40.0, "height": 40.0}, "content": "graphic"}))
+            .unwrap()["id"]
             .as_u64()
             .unwrap()
     };
@@ -100,7 +103,11 @@ fn duplicate_parent_copies_its_objects_under_the_next_prefix() {
     let square = square_on(&mut s, "A", 50.0, 50.0);
     let pi = 0;
     let x = s.doc().unwrap().doc.parents[pi].pages[1].x;
-    s.execute("frame.add", &json!({"spread": "A", "rect": [x + 50.0, 300.0, x + 300.0, 400.0], "content": "text", "text": "Running head"})).unwrap();
+    s.execute(
+        "frame.add",
+        &json!({"spread": "A", "frame": {"x": x + 50.0, "y": 300.0, "width": 250.0, "height": 100.0}, "content": "text", "text": "Running head"}),
+    )
+    .unwrap();
     let steps = s.doc().unwrap().undo_steps();
     let r = s.execute("layout.parents.duplicate", &json!({"parent": "A-Parent"})).unwrap();
     assert_eq!(r["prefix"], "B");

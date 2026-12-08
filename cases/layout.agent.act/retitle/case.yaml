@@ -28,12 +28,12 @@ expected:
     collateral: true
     value:
       details.spreads.0.items: { count: 2 }
-      details.spreads.0.items.0.bounds: [72, 72, 540, 160]
+      details.spreads.0.items.0.area: { x: 72, y: 72, width: 468, height: 88 }
   - actual: out:after
     compare: values
     collateral: true
     value:
-      details.spreads.0.items: { any: { kind: "<rectangle>", bounds: [72, 200, 540, 260] } }
+      details.spreads.0.items: { any: { kind: rectangle, area: { x: 72, y: 200, width: 468, height: 60 } } }
 solution:
   - tool: layout_run
     args: { path: poster.klayout, steps: [{ command: story.setText, params: { story: 8, text: Spring concert 2026 } }] }

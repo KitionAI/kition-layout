@@ -74,7 +74,7 @@ mod xref;
 use kition_layout_doc::{ItemId, SpreadRef};
 use kition_layout_geom::{Point, Rect};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session};
 
@@ -286,10 +286,41 @@ pub(crate) fn point_param(p: &Value, key: &str) -> Option<Point> {
     let a = p.get(key)?.as_array()?;
     Some(Point::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?))
 }
-pub(crate) fn rect_param(p: &Value, key: &str) -> Option<Rect> {
-    let a = p.get(key)?.as_array()?;
-    let f = |i: usize| a.get(i).and_then(Value::as_f64);
-    Some(Rect::new(f(0)?, f(1)?, f(2)?, f(3)?))
+/// A rectangle parameter, written as a frame: `{x, y, width, height}` in points, `x` and `y` its
+/// top-left corner. `None` when the call leaves `key` out; a value of another form is refused with
+/// the form to write.
+pub(crate) fn frame_param(p: &Value, cmd: &str, key: &str) -> Result<Option<Rect>> {
+    let Some(v) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
+    let wrong = || bad(cmd, format!("`{key}` is a frame {{\"x\", \"y\", \"width\", \"height\"}} in points, not {v}"));
+    let o = v.as_object().ok_or_else(wrong)?;
+    if let Some(other) = o.keys().find(|k| !matches!(k.as_str(), "x" | "y" | "width" | "height")) {
+        return Err(bad(cmd, format!("`{key}` has no member `{other}`: a frame is {{\"x\", \"y\", \"width\", \"height\"}} in points")));
+    }
+    let n = |m: &str| o.get(m).and_then(Value::as_f64).ok_or_else(wrong);
+    let (x, y, width, height) = (n("x")?, n("y")?, n("width")?, n("height")?);
+    Ok(Some(Rect::new(x, y, x + width, y + height)))
+}
+
+/// An angle parameter in degrees, clockwise on the page (x+ toward y+), as the document stores
+/// it, in the engine's counter-clockwise sense.
+pub(crate) fn angle_param(p: &Value, key: &str) -> Option<f64> {
+    p.get(key).and_then(Value::as_f64).map(kition_layout_doc::stored::clockwise::flip)
+}
+
+/// A ratio parameter (1 for 100%), as the document stores it, as the engine's percentage.
+pub(crate) fn ratio_param(p: &Value, key: &str) -> Option<f64> {
+    p.get(key).and_then(Value::as_f64).map(kition_layout_doc::stored::ratio::percent)
+}
+
+/// An `f32` as its shortest decimal (0.4, not 0.4000000059604645), for reads of values the engine
+/// keeps as `f32`.
+pub(crate) fn short(v: f32) -> f64 {
+    v.to_string().parse().unwrap_or(f64::from(v))
+}
+
+/// A frame as the frame parameters take it and reads give it: `{x, y, width, height}`.
+pub(crate) fn frame_json(r: Rect) -> Value {
+    json!({"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()})
 }
 /// A spread: its index (`0`), `{"kind": "doc"|"parent", "index"}`, or a parent spread's prefix
 /// (`"A"`) or label (`"A-Parent"`); absent, spread 0. A value that names no spread of the document

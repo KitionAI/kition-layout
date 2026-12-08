@@ -17,7 +17,9 @@ fn session() -> Session {
 }
 
 fn rect(s: &mut Session, x: f64) -> u64 {
-    s.execute("frame.add", &json!({"rect": [x, 36.0, x + 80.0, 116.0], "content": "graphic"})).unwrap()["id"].as_u64().unwrap()
+    s.execute("frame.add", &json!({"frame": {"x": x, "y": 36.0, "width": 80.0, "height": 80.0}, "content": "graphic"})).unwrap()["id"]
+        .as_u64()
+        .unwrap()
 }
 
 fn item(s: &mut Session, id: u64) -> kition_layout_doc::Item {
@@ -80,7 +82,8 @@ fn based_on_redefine_rename_and_text_frame_options() {
 
     // Text frame options and the paragraph style reach a text frame using the style.
     s.execute("style.paragraph.add", &json!({"name": "Body"})).unwrap();
-    let t = s.execute("frame.add", &json!({"rect": [36, 200, 300, 400], "content": "text", "text": "One\rTwo"})).unwrap();
+    let t =
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 264, "height": 200}, "content": "text", "text": "One\rTwo"})).unwrap();
     let (frame, story) = (t["id"].as_u64().unwrap(), t["story"].as_u64().unwrap());
     s.execute("style.object.add", &json!({"name": "Columns", "fromSelection": false})).unwrap();
     s.execute("style.object.apply", &json!({"name": "Columns", "ids": [frame]})).unwrap();

@@ -7,6 +7,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -57,7 +60,7 @@ const view = async () => (await kit.getByTestId('layout-workspace').getAttribute
 const toScreen = async (x, y) => {
   const d = await details()
   const placed = d.canvas.spreads[0]
-  const left = Math.min(...d.spreads[0].pages.map((p) => p.bounds[0]))
+  const left = Math.min(...d.spreads[0].pages.map((p) => boxOf(p.area)[0]))
   const [zoom, vx, vy] = await view()
   const box = await kit.getByTestId('layout-canvas-region').boundingBox()
   return { x: box.x + (placed.x + x - left - vx) * zoom, y: box.y + (placed.y + y - vy) * zoom }
@@ -73,7 +76,7 @@ try {
   // A story of a few threaded columns' worth of text on the first spread.
   const para = 'The aurora is a natural light display in the sky, seen mostly in high-latitude regions. It forms when the solar wind disturbs the magnetosphere. '
   const text = Array.from({ length: 14 }, (_, i) => `${i + 1}. ${para}`).join('\n')
-  await agent([{ command: 'frame.add', params: { spread: 0, rect: [60, 300, 300, 760], content: 'text', text, caret: false } }])
+  await agent([{ command: 'frame.add', params: { spread: 0, frame: { x: 60, y: 300, width: 240, height: 460 }, content: 'text', text, caret: false } }])
   await page.waitForTimeout(800)
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('t')

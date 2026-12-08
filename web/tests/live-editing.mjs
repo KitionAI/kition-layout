@@ -2,6 +2,9 @@ import './platform.mjs'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({
@@ -88,10 +91,10 @@ try {
   assert(await page.evaluate(() => !!window.devHost.connection().live), 'runtime negotiates live editing')
   const d = await inspect()
   const spread = d.spreads[0],
-    left = spread.pages[0].bounds[0]
-  const made = await run('frame.add', { rect: [left + 75, 120, left + 275, 200], content: 'text', text: 'Shared story', caret: false })
-  const toDelete = await run('frame.add', { rect: [left + 75, 210, left + 275, 260], content: 'text', text: 'Active frame', caret: false })
-  const other = await run('frame.add', { rect: [left + 300, 280, left + 400, 370], content: 'unassigned' })
+    left = boxOf(spread.pages[0].area)[0]
+  const made = await run('frame.add', { frame: { x: left + 75, y: 120, width: 200, height: 80 }, content: 'text', text: 'Shared story', caret: false })
+  const toDelete = await run('frame.add', { frame: { x: left + 75, y: 210, width: 200, height: 50 }, content: 'text', text: 'Active frame', caret: false })
+  const other = await run('frame.add', { frame: { x: left + 300, y: 280, width: 100, height: 90 }, content: 'unassigned' })
   const f = await frame()
   await f.evaluate(() => {
     window.messages.length = 0
@@ -226,7 +229,7 @@ try {
   await remote('object.opacity', { ids: [other.id], opacity: 0.5 })
   await page.mouse.move(p.x + 40, p.y + 14, { steps: 4 })
   await page.mouse.up()
-  assert((await inspect()).spreads[0].items.find((i) => i.id === made.id).bounds[0] > left + 85, 'drag commits after receiving')
+  assert(boxOf((await inspect()).spreads[0].items.find((i) => i.id === made.id).area)[0] > left + 85, 'drag commits after receiving')
   await remote('edit.delete', { ids: [made.id] })
   assert(!(await inspect()).selection.items.includes(made.id))
   await kit.locator('[data-kit-ui-id="tool:type"]').first().click()
@@ -246,8 +249,8 @@ try {
     false,
   )
   await f.waitForFunction(() => window.messages.some((m) => m.method === 'host/notify' && m.params.title.includes('removed')))
-  const kid = await run('frame.add', { rect: [left + 60, 400, left + 90, 430], content: 'unassigned' })
-  const sibling = await run('frame.add', { rect: [left + 100, 400, left + 130, 430], content: 'unassigned' })
+  const kid = await run('frame.add', { frame: { x: left + 60, y: 400, width: 30, height: 30 }, content: 'unassigned' })
+  const sibling = await run('frame.add', { frame: { x: left + 100, y: 400, width: 30, height: 30 }, content: 'unassigned' })
   const group = await run('arrange.group', { ids: [kid.id, sibling.id] })
   const rows = await f.evaluate(async () => JSON.parse(await window.workerCall({ method: 'invoke', name: 'collaborationScene', args: [] })).rows)
   const groupId = rows.find((r) => r.kind === 'item' && r.local === group.id).id
@@ -273,7 +276,7 @@ try {
   // L2: a drag takes the frame's lease at the press and reconfirms it before the release writes.
   // Mid-drag this session's lease expires and Ada takes the frame: the drag is dropped, nothing is
   // written, and the person is told who holds it.
-  const dragged = await run('frame.add', { rect: [left + 300, 450, left + 450, 520], content: 'text', text: 'Drag me', caret: false })
+  const dragged = await run('frame.add', { frame: { x: left + 300, y: 450, width: 150, height: 70 }, content: 'text', text: 'Drag me', caret: false })
   await kit.locator('[data-kit-ui-id="tool:selection"]').first().click()
   const otherRow = (await f.evaluate(async () => JSON.parse(await window.workerCall({ method: 'invoke', name: 'collaborationScene', args: [] })).rows)).find(
     (r) => r.kind === 'item' && r.local === dragged.id,
@@ -283,7 +286,7 @@ try {
   const [vz, vx, vy] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
   const at = d.canvas.spreads[0]
   const centre = { x: box.x + (at.x + 375 - vx) * vz, y: box.y + (at.y + 485 - vy) * vz }
-  const otherBounds = async () => (await inspect()).spreads[0].items.find((i) => i.id === dragged.id).bounds
+  const otherBounds = async () => boxOf((await inspect()).spreads[0].items.find((i) => i.id === dragged.id).area)
   const placed = await otherBounds()
   const unchanged = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
   await f.evaluate(() => {
@@ -319,7 +322,7 @@ try {
   await page.mouse.move(centre.x + 30, centre.y + 10, { steps: 3 })
   await page.mouse.up()
   await page.waitForFunction(
-    async ([id, x]) => (await window.devHost.connection().ai.inspect()).details.spreads[0].items.find((i) => i.id === id).bounds[0] > x,
+    async ([id, x]) => (await window.devHost.connection().ai.inspect()).details.spreads[0].items.find((i) => i.id === id).area.x > x,
     [dragged.id, placed[0]],
   )
   await page.evaluate(() => window.devHost.connection().save())

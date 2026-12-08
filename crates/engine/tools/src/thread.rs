@@ -195,7 +195,7 @@ impl LoadedTextTool {
     fn new_frame(&self, sr: SpreadRef, rect: Rect) -> Action {
         let mut p = self.base();
         p["spread"] = crate::spread_json(sr);
-        p["rect"] = crate::rect_json(rect);
+        p["frame"] = crate::frame_json(rect);
         Action::Exec("frame.thread".into(), p)
     }
 
@@ -256,7 +256,7 @@ impl Tool for LoadedTextTool {
                     // The frame already linked there: the thread breaks between them.
                     Target::Unthread => vec![
                         Action::SwitchTool("selection".into()),
-                        Action::Exec("frame.unthread".into(), json!({ "frame": self.from.0, "side": self.side.as_str() })),
+                        Action::Exec("frame.unthread".into(), json!({ "id": self.from.0, "side": self.side.as_str() })),
                     ],
                     Target::Thread(id) => self.onto(cx, id).into_iter().collect(),
                     Target::Empty => vec![self.new_frame(sr, Self::click_rect(cx, sr, sa))],
@@ -275,7 +275,7 @@ impl Tool for LoadedTextTool {
                 }
                 vec![
                     Action::SwitchTool("selection".into()),
-                    Action::Exec("frame.unthread".into(), json!({ "frame": self.from.0, "side": self.side.as_str() })),
+                    Action::Exec("frame.unthread".into(), json!({ "id": self.from.0, "side": self.side.as_str() })),
                 ]
             }
         }

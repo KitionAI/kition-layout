@@ -5,7 +5,7 @@ use kition_layout_doc::SpreadRef;
 use kition_layout_geom::{Point, Rect};
 use serde_json::json;
 
-use crate::{Action, Cursor, Gesture, Mods, Overlay, PointerEvent, PointerKind, Snap, SnapRequest, Tool, ToolContext, rect_json, spread_json};
+use crate::{Action, Cursor, Gesture, Mods, Overlay, PointerEvent, PointerKind, Snap, SnapRequest, Tool, ToolContext, frame_json, spread_json};
 
 pub struct FrameTool {
     id: &'static str,
@@ -31,10 +31,10 @@ impl FrameTool {
         if c * rw > 1 {
             Action::Preview(
                 "frame.grid".into(),
-                json!({"spread": spread, "shape": shape, "content": content, "rect": rect_json(r), "cols": c, "rows": rw}),
+                json!({"spread": spread, "shape": shape, "content": content, "frame": frame_json(r), "columns": c, "rows": rw}),
             )
         } else {
-            Action::Preview("frame.add".into(), json!({"spread": spread, "shape": shape, "content": content, "rect": rect_json(r)}))
+            Action::Preview("frame.add".into(), json!({"spread": spread, "shape": shape, "content": content, "frame": frame_json(r)}))
         }
     }
     /// The size readout while drawing: the shape as it is drawn (snapped, Shift and Alt applied),

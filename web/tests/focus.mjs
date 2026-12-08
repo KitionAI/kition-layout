@@ -6,6 +6,9 @@ import './platform.mjs'
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -66,8 +69,8 @@ try {
   // Back to the selection tool; then a selection is something to cancel.
   await page.keyboard.press('v')
   await until('V picks the selection tool', async () => (await details()).tool === 'selection')
-  const box = (await details()).spreads[0].pages[0].bounds
-  const frame = await one('frame.add', { rect: [box[0] + 60, box[1] + 60, box[0] + 160, box[1] + 110], content: 'graphic' })
+  const box = boxOf((await details()).spreads[0].pages[0].area)
+  const frame = await one('frame.add', { frame: { x: box[0] + 60, y: box[1] + 60, width: 100, height: 50 }, content: 'graphic' })
   await kit.getByTestId(`layout-object-name-${frame.id}`).click()
   await until('a click on its row in Layers selects a frame', async () => JSON.stringify((await details()).selection.items) === JSON.stringify([frame.id]))
   // The editor's state follows the engine's answer to the click a moment later.

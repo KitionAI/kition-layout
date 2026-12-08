@@ -97,12 +97,13 @@ async fn page_deletion_holds_items_arriving_on_the_page() {
     // after the observation must refuse; an item put on a later spread must not.
     for change in ["created-on-page", "moved-onto-page", "created-elsewhere"] {
         let f = Fixture::new(Guard::Premise);
-        let elsewhere = prepare(&f, &[("frame.add", json!({"rect":[20,20,60,60],"content":"unassigned","spread":3}))]).remove(0);
+        let elsewhere =
+            prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":3}))]).remove(0);
         let basis = f.basis().await;
         f.colleague(&[match change {
-            "created-on-page" => ("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"})),
+            "created-on-page" => ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
             "moved-onto-page" => ("transform.move", json!({"ids":[elsewhere["id"]],"dx":0,"dy":0,"toSpread":{"kind":"doc","index":0}})),
-            _ => ("frame.add", json!({"rect":[100,100,140,140],"content":"unassigned","spread":4})),
+            _ => ("frame.add", json!({"frame":{"x": 100, "y": 100, "width": 40, "height": 40},"content":"unassigned","spread":4})),
         }]);
         expect_conflict_or_apply(&f, basis, "layout.pages.delete", json!({"pages":[0]}), change != "created-elsewhere").await;
         f.close().await;
@@ -116,7 +117,7 @@ async fn page_size_holds_items_arriving_on_the_page() {
     // after `basis` refuses `relocated`: the write would move an item the agent never observed.
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
-    f.colleague(&[("frame.add", json!({"rect":[400,400,440,440],"content":"unassigned"}))]);
+    f.colleague(&[("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"}))]);
     let answer = f.write(basis, "layout.pageSize", json!({"pages":[1],"width":500})).await;
     conflict(&answer.unwrap_err(), "relocated");
     f.close().await;
@@ -210,7 +211,7 @@ async fn reflow_holds_wrap_geometry() {
             &f,
             &[(
                 "frame.add",
-                json!({"rect":[20,20,250,200],"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
+                json!({"frame":{"x": 20, "y": 20, "width": 230, "height": 180},"content":"text","text":"Words that fit around a wrapping object and occupy several lines."}),
             )],
         )
         .remove(0);
@@ -319,7 +320,11 @@ async fn joined_fit_and_caret_keep_story_text() {
     for command in ["frame.fitText", "text.placeCaret"] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Original text"}))]).remove(0);
+            let frame = prepare(
+                &f,
+                &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Original text"}))],
+            )
+            .remove(0);
             let basis = f.basis().await;
             f.colleague(&[if needed {
                 ("story.setText", json!({"story":frame["story"],"text":"Colleague text that is longer than before"}))
@@ -327,7 +332,7 @@ async fn joined_fit_and_caret_keep_story_text() {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
             let answer = if command == "text.placeCaret" {
-                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"frame":frame["id"],"point":[25,205]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
+                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"id":frame["id"],"point":[25,205]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
             } else {
                 f.write(basis, command, json!({"ids":[frame["id"]]})).await
             };
@@ -361,7 +366,8 @@ async fn joined_page_prefix_keeps_earlier_page_content() {
 async fn places_note_identity_and_content() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Body"}))]).remove(0);
+        let frame =
+            prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Body"}))]).remove(0);
         let note = prepare(&f, &[("text.select", json!({"story":frame["story"],"anchor":0})), ("note.new", json!({"text":"Original"}))]).remove(1);
         let basis = f.basis().await;
         f.colleague(&[if needed {
@@ -378,7 +384,9 @@ async fn places_note_identity_and_content() {
 async fn places_frame_formatting_holds_story_text() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Original text"}))]).remove(0);
+        let frame =
+            prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Original text"}))])
+                .remove(0);
         let basis = f.basis().await;
         f.colleague(&[if needed {
             ("story.replaceRange", json!({"story":frame["story"],"start":0,"end":0,"text":"Earlier "}))
@@ -400,7 +408,11 @@ async fn sources_copies_and_outlines_hold_story_content() {
     for command in ["transform.move", "edit.stepAndRepeat", "text.convertToOutlines"] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Original text"}))]).remove(0);
+            let frame = prepare(
+                &f,
+                &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Original text"}))],
+            )
+            .remove(0);
             let basis = f.basis().await;
             f.colleague(&[if needed {
                 ("story.setText", json!({"story":frame["story"],"text":"Colleague text"}))
@@ -422,7 +434,11 @@ async fn sources_copies_and_outlines_hold_story_content() {
 async fn sources_destructive_groups_hold_descendant_stories() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
-        let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Keep colleague text"}))]).remove(0);
+        let frame = prepare(
+            &f,
+            &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Keep colleague text"}))],
+        )
+        .remove(0);
         let group = prepare(&f, &[("arrange.group", json!({"ids":[frame["id"],f.b]}))]).remove(0)["id"].clone();
         let basis = f.basis().await;
         f.colleague(&[if needed {
@@ -485,8 +501,8 @@ async fn sources_threading_holds_both_stories() {
             let frames = prepare(
                 &f,
                 &[
-                    ("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"First"})),
-                    ("frame.add", json!({"rect":[20,420,300,700],"content":"text","text":"Second"})),
+                    ("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"First"})),
+                    ("frame.add", json!({"frame":{"x": 20, "y": 420, "width": 280, "height": 280},"content":"text","text":"Second"})),
                 ],
             );
             if side == "unthread" {
@@ -499,7 +515,7 @@ async fn sources_threading_holds_both_stories() {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
             let (command, params) = if side == "unthread" {
-                ("frame.unthread", json!({"frame":frames[0]["id"]}))
+                ("frame.unthread", json!({"id":frames[0]["id"]}))
             } else {
                 ("frame.thread", json!({"from":frames[0]["id"],"to":frames[1]["id"]}))
             };
@@ -517,7 +533,7 @@ async fn reflow_holds_used_style_based_on_definitions() {
             let frame = prepare(
                 &f,
                 &[
-                    ("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Style composition"})),
+                    ("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Style composition"})),
                     ("style.paragraph.add", json!({"name":"Composition base","chars":{"size":12}})),
                     ("style.paragraph.add", json!({"name":"Composition","basedOn":"Composition base"})),
                     ("style.paragraph.add", json!({"name":"Unused","chars":{"size":12}})),
@@ -558,7 +574,10 @@ async fn names_style_application_holds_resolution_not_definition() {
         let f = Fixture::new(Guard::Premise);
         let frame = prepare(
             &f,
-            &[("frame.add", json!({"rect":[20,200,300,400],"content":"text","text":"Text"})), ("style.paragraph.add", json!({"name":"A"}))],
+            &[
+                ("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Text"})),
+                ("style.paragraph.add", json!({"name":"A"})),
+            ],
         )
         .remove(0);
         let basis = f.basis().await;
@@ -599,7 +618,7 @@ async fn sources_master_override_holds_copied_story() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let source =
-            prepare(&f, &[("frame.add", json!({"spread":{"kind":"parent","index":0},"rect":[20,20,300,200],"content":"text","text":"Master text"}))])
+            prepare(&f, &[("frame.add", json!({"spread":{"kind":"parent","index":0},"frame":{"x": 20, "y": 20, "width": 280, "height": 180},"content":"text","text":"Master text"}))])
                 .remove(0);
         let basis = f.basis().await;
         f.colleague(&[if needed {
@@ -616,7 +635,8 @@ async fn sources_master_override_holds_copied_story() {
 async fn tables_addressed_cells_and_windows() {
     for change in ["target", "other", "row-before", "row-after", "merged"] {
         let f = Fixture::new(Guard::Premise);
-        let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,500,700],"content":"text","text":""}))]).remove(0);
+        let frame =
+            prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 480, "height": 500},"content":"text","text":""}))]).remove(0);
         let table = prepare(
             &f,
             &[
@@ -670,7 +690,11 @@ async fn tables_structural_scopes_and_story_anchor() {
     ] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
-            let frame = prepare(&f, &[("frame.add", json!({"rect":[20,200,500,700],"content":"text","text":"Before\nAfter"}))]).remove(0);
+            let frame = prepare(
+                &f,
+                &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 480, "height": 500},"content":"text","text":"Before\nAfter"}))],
+            )
+            .remove(0);
             let table =
                 prepare(&f, &[("text.select", json!({"story":frame["story"],"anchor":7})), ("table.insert", json!({"rows":4,"cols":4}))]).remove(1);
             let mut mine = params.clone();
@@ -705,7 +729,10 @@ async fn receipt_all_offsets_are_stated() {
     let mut doc = f.disk();
     let mut ids = Vec::new();
     for n in 0..200 {
-        ids.push(doc.execute("frame.add", json!({"rect":[10+n,100,20+n,110],"content":"unassigned"})).unwrap()["id"].clone());
+        ids.push(
+            doc.execute("frame.add", json!({"frame":{"x": 10+n, "y": 100, "width": 10, "height": 10.0},"content":"unassigned"})).unwrap()["id"]
+                .clone(),
+        );
     }
     std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
     let receipt = f.write(f.basis().await, "transform.move", json!({"ids":ids,"dx":0.123456789,"dy":0})).await.unwrap();
@@ -811,19 +838,22 @@ async fn reflow_point_and_outlines_hold_earlier_thread_geometry() {
             let frames = prepare(
                 &f,
                 &[
-                    ("frame.add", json!({"rect":[20,200,200,240],"content":"text","text":"Threaded words ".repeat(30)})),
-                    ("frame.add", json!({"rect":[20,300,200,500],"content":"text","text":""})),
+                    (
+                        "frame.add",
+                        json!({"frame":{"x": 20, "y": 200, "width": 180, "height": 40},"content":"text","text":"Threaded words ".repeat(30)}),
+                    ),
+                    ("frame.add", json!({"frame":{"x": 20, "y": 300, "width": 180, "height": 200},"content":"text","text":""})),
                 ],
             );
             prepare(&f, &[("frame.thread", json!({"from":frames[0]["id"],"to":frames[1]["id"]}))]);
             let basis = f.basis().await;
             f.colleague(&[if needed {
-                ("transform.resize", json!({"ids":[frames[0]["id"]],"from":[20,200,200,240],"to":[20,200,200,290]}))
+                ("transform.resize", json!({"ids":[frames[0]["id"]],"from":{"x": 20, "y": 200, "width": 180, "height": 40},"to":{"x": 20, "y": 200, "width": 180, "height": 90}}))
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
             let answer = if command == "text.placeCaret" {
-                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"frame":frames[1]["id"],"point":[25,315]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
+                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"id":frames[1]["id"],"point":[25,315]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
             } else {
                 f.write(basis, command, json!({"ids":[frames[1]["id"]]})).await
             };

@@ -34,7 +34,7 @@ fn cmyk_components_are_percentages() {
 #[test]
 fn special_characters_have_a_command() {
     let mut doc = LayoutDocument::create("folio.klayout", 600, 800).unwrap();
-    let frame = run(&mut doc, "frame.add", json!({ "spread": 0, "rect": [40, 740, 300, 760], "text": "Page " }));
+    let frame = run(&mut doc, "frame.add", json!({ "spread": 0, "frame": {"x": 40, "y": 740, "width": 260, "height": 20}, "text": "Page " }));
     run(&mut doc, "text.select", json!({ "story": frame["story"], "anchor": 5, "focus": 5 }));
     run(&mut doc, "text.insertSpecial", json!({ "character": "currentPageNumber" }));
     let story = run(&mut doc, "story.get", json!({ "story": frame["story"] }));
@@ -45,16 +45,16 @@ fn special_characters_have_a_command() {
 #[test]
 fn step_and_repeat_offsets_only_the_axes_given() {
     let mut doc = LayoutDocument::create("buoys.klayout", 600, 800).unwrap();
-    let buoy = run(&mut doc, "frame.add", json!({ "spread": 0, "rect": [40, 100, 60, 120], "content": "graphic" }));
+    let buoy = run(&mut doc, "frame.add", json!({ "spread": 0, "frame": {"x": 40, "y": 100, "width": 20, "height": 20}, "content": "graphic" }));
     let copies = run(&mut doc, "edit.stepAndRepeat", json!({ "ids": [buoy["id"]], "count": 3, "dx": 50 }));
     assert_eq!(copies["created"], json!(3), "{copies}");
     let inspected = doc.inspect().unwrap();
     let items = inspected["spreads"][0]["items"].as_array().unwrap();
     assert_eq!(items.len(), 4);
-    let mut lefts: Vec<f64> = items.iter().map(|item| item["bounds"][0].as_f64().unwrap()).collect();
+    let mut lefts: Vec<f64> = items.iter().map(|item| item["area"]["x"].as_f64().unwrap()).collect();
     lefts.sort_by(f64::total_cmp);
     assert_eq!(lefts, [40.0, 90.0, 140.0, 190.0], "{items:?}");
     for item in items {
-        assert_eq!(item["bounds"][1], json!(100.0), "every copy stays level: {item}");
+        assert_eq!(item["area"]["y"], json!(100.0), "every copy stays level: {item}");
     }
 }

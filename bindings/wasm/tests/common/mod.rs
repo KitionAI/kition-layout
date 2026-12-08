@@ -179,7 +179,7 @@ fn base64(bytes: &[u8]) -> String {
 /// A rectangle frame at (`x`, `y`) on the first spread; answers its id.
 pub fn frame(doc: &mut LayoutDocument, x: u64, y: u64) -> Result<u64> {
     let (x, y) = (20 + x % 520, 300 + y % 400);
-    let made = exec(doc, "frame.add", json!({ "rect": [x, y, x + 40, y + 30], "content": "unassigned" }))?;
+    let made = exec(doc, "frame.add", json!({ "frame": {"x": x, "y": y, "width": 40.0, "height": 30.0}, "content": "unassigned" }))?;
     made["id"].as_u64().ok_or_else(|| format!("frame.add answered {made}"))
 }
 
@@ -187,7 +187,7 @@ pub fn frame(doc: &mut LayoutDocument, x: u64, y: u64) -> Result<u64> {
 /// two paragraphs, two pairs of grouped rectangles, and a loose one with a fill.
 pub fn starting_layout() -> Result<LayoutDocument> {
     let mut doc = LayoutDocument::create(NAME, WIDTH, HEIGHT)?;
-    exec(&mut doc, "frame.add", json!({ "rect": [72, 72, 540, 200], "content": "text", "text": "Spring concert" }))?;
+    exec(&mut doc, "frame.add", json!({ "frame": {"x": 72, "y": 72, "width": 468, "height": 128}, "content": "text", "text": "Spring concert" }))?;
     let id = story(&doc).ok_or("no story")?;
     exec(&mut doc, "story.setText", json!({ "story": id, "text": "Spring concert\rIn the park at noon" }))?;
     let loose = frame(&mut doc, 0, 0)?;

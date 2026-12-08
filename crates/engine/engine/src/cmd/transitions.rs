@@ -100,7 +100,7 @@ mod tests {
         let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert_eq!(String::from_utf8_lossy(&bytes).matches("/Trans<<").count(), 1);
         // With transparency too, the page keeps both its group and its transition.
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 200, 200]})).unwrap()["id"].clone();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 100}})).unwrap()["id"].clone();
         s.execute("object.opacity", &json!({"ids": [id], "opacity": 0.5})).unwrap();
         let r = s.execute("file.export", &json!({"format": "pdf", "pages": [1]})).unwrap();
         let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());

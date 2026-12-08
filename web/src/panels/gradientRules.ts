@@ -1,7 +1,7 @@
 /**
  * Gradient swatches: a gradient swatch as the dialog edits it (kind,
  * stops with a colour, a location and a midpoint to the next stop, in percent), the `swatch.add` /
- * `swatch.set` parameters it makes, and the stop bar's moves (add a stop where the bar is clicked,
+ * `swatch.set` parameters it makes (locations and midpoints as ratios, 1 for 100%), and the stop bar's moves (add a stop where the bar is clicked,
  * with the colour the gradient has there; drag one along; drag one off to remove it). Pure, so it
  * is tested in Node.
  */
@@ -33,18 +33,20 @@ export function newGradientDraft(name = ''): GradientDraft {
 
 /** The values the dialog opens with for an existing gradient swatch. */
 export function gradientDraft(name: string, entry: GradientEntry | undefined): GradientDraft {
-  const stops = (entry?.stops ?? []).map((stop) => ({ location: stop.location ?? 0, color: stopColor(stop), midpoint: stop.midpoint ?? 50 }))
+  const stops = (entry?.stops ?? []).map((stop) => ({ location: round((stop.location ?? 0) * 100), color: stopColor(stop), midpoint: round((stop.midpoint ?? 0.5) * 100) }))
   return { name, kind: entry?.kind === 'radial' ? 'radial' : 'linear', stops: stops.length >= 2 ? stops : newGradientDraft(name).stops }
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const round = (value: number) => Math.round(value * 10) / 10
+/** A percentage as the ratio the engine takes (1 for 100%), to a thousandth. */
+const ratio = (percent: number) => Math.round(percent * 10) / 1000
 
 /** The `gradient` parameter of `swatch.add` / `swatch.set`. */
 export function gradientParam(draft: GradientDraft) {
   return {
     kind: draft.kind,
-    stops: [...draft.stops].sort((a, b) => a.location - b.location).map((stop) => ({ location: round(clamp(stop.location, 0, 100)), color: colorParam(stop.color), midpoint: round(clamp(stop.midpoint, 13, 87)) })),
+    stops: [...draft.stops].sort((a, b) => a.location - b.location).map((stop) => ({ location: ratio(clamp(stop.location, 0, 100)), color: colorParam(stop.color), midpoint: ratio(clamp(stop.midpoint, 13, 87)) })),
   }
 }
 
@@ -109,7 +111,7 @@ export function cssGradient(entry: GradientEntry | undefined, { asOnPage = false
   // conversion), so a CMYK cyan chip matches the page (it once showed #00ffff).
   const color = (stop: NonNullable<GradientEntry['stops']>[number]) =>
     asOnPage && stop.hex ? stop.hex : stop.cmyk && stop.cmyk.length === 4 ? rgbToHex(cmykToRgb([stop.cmyk[0], stop.cmyk[1], stop.cmyk[2], stop.cmyk[3]])) : (stop.hex ?? '#000000')
-  const parts = stops.map((stop) => `${color(stop)} ${stop.location ?? 0}%`)
+  const parts = stops.map((stop) => `${color(stop)} ${round((stop.location ?? 0) * 100)}%`)
   return entry?.kind === 'radial' ? `radial-gradient(circle, ${parts.join(', ')})` : `linear-gradient(to right, ${parts.join(', ')})`
 }
 

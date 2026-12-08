@@ -16,7 +16,12 @@ fn long_story(pages: usize, paras: usize) -> (Session, u64, Vec<u64>) {
     s.execute("file.new", &json!({"pages": pages, "width": 612, "height": 792, "facingPages": false})).unwrap();
     let mut frames = Vec::new();
     for page in 0..pages {
-        let r = s.execute("frame.add", &json!({"spread": page, "rect": [36, 36, 576, 756], "content": "text", "caret": false})).unwrap();
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"spread": page, "frame": {"x": 36, "y": 36, "width": 540, "height": 720}, "content": "text", "caret": false}),
+            )
+            .unwrap();
         frames.push(r["id"].as_u64().unwrap());
     }
     for w in frames.windows(2) {
@@ -120,12 +125,20 @@ fn an_incremental_composition_is_the_composition_from_scratch() {
     check(&mut s, "justified a paragraph");
     // A frame resized: the text after it flows again.
     s.execute("select.set", &json!({"ids": [frames[2]]})).unwrap();
-    s.execute("transform.resize", &json!({"ids": [frames[2]], "from": [36, 36, 576, 756], "to": [36, 36, 576, 600]})).unwrap();
+    s.execute(
+        "transform.resize",
+        &json!({"ids": [frames[2]], "from": {"x": 36, "y": 36, "width": 540, "height": 720}, "to": {"x": 36, "y": 36, "width": 540, "height": 564}}),
+    )
+    .unwrap();
     check(&mut s, "made the third frame shorter");
-    s.execute("transform.resize", &json!({"ids": [frames[2]], "from": [36, 36, 576, 600], "to": [36, 36, 576, 756]})).unwrap();
+    s.execute(
+        "transform.resize",
+        &json!({"ids": [frames[2]], "from": {"x": 36, "y": 36, "width": 540, "height": 564}, "to": {"x": 36, "y": 36, "width": 540, "height": 720}}),
+    )
+    .unwrap();
     check(&mut s, "made it tall again");
     // A wrap object on page four, then moved.
-    let r = s.execute("frame.add", &json!({"spread": 3, "rect": [200, 300, 400, 420]})).unwrap();
+    let r = s.execute("frame.add", &json!({"spread": 3, "frame": {"x": 200, "y": 300, "width": 200, "height": 120}})).unwrap();
     let pic = r["id"].as_u64().unwrap();
     s.execute("select.set", &json!({"ids": [pic]})).unwrap();
     s.execute("object.textWrap", &json!({"ids": [pic], "mode": "boundingBox"})).unwrap();

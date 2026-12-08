@@ -390,6 +390,10 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "start": {
+    "type": "number",
+    "description": "a byte offset in the story"
    }
   }
  },
@@ -414,6 +418,10 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "start": {
+    "type": "number",
+    "description": "a byte offset in the story"
    }
   }
  },
@@ -669,6 +677,14 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "start": {
+    "type": "number",
+    "description": "a byte offset in the story"
+   },
+   "end": {
+    "type": "number",
+    "description": "a byte offset in the story"
    }
   }
  },
@@ -872,11 +888,30 @@
         "items": {
          "additionalProperties": true,
          "properties": {
-          "bounds": {
-           "items": {
-            "type": "number"
-           },
-           "type": "array"
+          "area": {
+           "type": "object",
+           "additionalProperties": false,
+           "description": "the box the object covers on the spread, in spread coordinates (read only: a rotated object's box is not its frame)",
+           "properties": {
+            "x": {
+             "type": "number",
+             "unit": "pt",
+             "description": "left edge"
+            },
+            "y": {
+             "type": "number",
+             "unit": "pt",
+             "description": "top edge"
+            },
+            "width": {
+             "type": "number",
+             "unit": "pt"
+            },
+            "height": {
+             "type": "number",
+             "unit": "pt"
+            }
+           }
           },
           "columnRule": {
            "type": "boolean"
@@ -950,11 +985,30 @@
           "background": {
            "type": "json"
           },
-          "bounds": {
-           "items": {
-            "type": "number"
-           },
-           "type": "array"
+          "area": {
+           "type": "object",
+           "additionalProperties": false,
+           "description": "the page on its spread, in spread coordinates",
+           "properties": {
+            "x": {
+             "type": "number",
+             "unit": "pt",
+             "description": "left edge"
+            },
+            "y": {
+             "type": "number",
+             "unit": "pt",
+             "description": "top edge"
+            },
+            "width": {
+             "type": "number",
+             "unit": "pt"
+            },
+            "height": {
+             "type": "number",
+             "unit": "pt"
+            }
+           }
           },
           "columns": {
            "type": "number"
@@ -1135,8 +1189,18 @@
   "description": "Copies the selection; for selected text it answers the text with its formatting.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "text": { "type": "string" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "text": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -1165,7 +1229,12 @@
   "description": "Pastes the copied objects into the selected frame as its content, clipped by it."
  },
  "edit.pasteWithoutFormatting": {
-  "description": "Pastes plain text at the insertion point in the formatting there."
+  "description": "Pastes plain text at the insertion point in the formatting there.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "edit.redo": {
   "description": "Redoes the last undone step of the caller's own scope."
@@ -1197,11 +1266,19 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
  "endnote.insert": {
-  "description": "Inserts an endnote reference at the insertion point with its text; the first one creates the endnote frame."
+  "description": "Inserts an endnote reference at the insertion point with its text; the first one creates the endnote frame.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "endnote.list": {
   "description": "Lists the endnotes in numbering order with their story, id, number and text.",
@@ -1256,10 +1333,18 @@
       "type": "object",
       "additionalProperties": true,
       "properties": {
-       "id": { "type": "string" },
-       "suggestedName": { "type": "string" },
-       "size": { "type": "integer" },
-       "mime": { "type": "string" }
+       "id": {
+        "type": "string"
+       },
+       "suggestedName": {
+        "type": "string"
+       },
+       "size": {
+        "type": "integer"
+       },
+       "mime": {
+        "type": "string"
+       }
       }
      }
     },
@@ -1498,7 +1583,12 @@
   "description": "Exports the tagged content as XML, to a path or as text."
  },
  "file.importXml": {
-  "description": "Imports XML, putting each element's content into the next frame with that tag."
+  "description": "Imports XML, putting each element's content into the next frame with that tag.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "file.new": {
   "description": "Replaces the open document with a new one from a page preset or size, with page count, facing pages, columns, gutter, margins and bleed.",
@@ -1586,6 +1676,31 @@
       "type": "string"
      }
     ]
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "a new text frame there for a text file, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -1850,7 +1965,10 @@
    },
    "range": {
     "type": "array",
-    "items": { "type": "integer", "minimum": 0 },
+    "items": {
+     "type": "integer",
+     "minimum": 0
+    },
     "minItems": 2,
     "maxItems": 2,
     "description": "Start and end byte offsets in the specified story for a fixed selection."
@@ -1928,7 +2046,10 @@
    },
    "range": {
     "type": "array",
-    "items": { "type": "integer", "minimum": 0 },
+    "items": {
+     "type": "integer",
+     "minimum": 0
+    },
     "minItems": 2,
     "maxItems": 2,
     "description": "Start and end byte offsets in the specified story for a fixed selection."
@@ -2030,7 +2151,12 @@
   "description": "Moves the caret from footnote text to just after its reference."
  },
  "footnote.insert": {
-  "description": "Inserts a footnote reference at the insertion point with its text; the caret moves into the footnote."
+  "description": "Inserts a footnote reference at the insertion point with its text; the caret moves into the footnote.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "footnote.list": {
   "description": "Lists footnotes in story order with their story, id, anchor and text.",
@@ -2095,6 +2221,9 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -2126,7 +2255,7 @@
   }
  },
  "frame.add": {
-  "description": "Creates a frame on a spread from a rectangle [x0, y0, x1, y1] in spread coordinates, with a shape and content type (graphic, text, unassigned); answers its id.",
+  "description": "Creates a frame on a spread at a frame {x, y, width, height} in spread coordinates (points), with a shape and content type (graphic, text, unassigned); answers its id.",
   "params": {
    "content": {
     "enum": [
@@ -2153,6 +2282,31 @@
       "type": "string"
      }
     ]
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the new frame on the spread: its top-left corner and size, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -2169,11 +2323,8 @@
   }
  },
  "frame.grid": {
-  "description": "Creates a grid of frames filling a rectangle with columns, rows and a gutter.",
+  "description": "Creates a grid of frames filling a frame {x, y, width, height} with columns, rows and a gutter; answers their ids.",
   "params": {
-   "cols": {
-    "type": "integer"
-   },
    "content": {
     "description": "graphic, text or unassigned",
     "type": "string"
@@ -2181,13 +2332,6 @@
    "gutter": {
     "description": "points",
     "type": "number"
-   },
-   "rect": {
-    "description": "[x0, y0, x1, y1] in points",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
    },
    "shape": {
     "description": "a frame shape such as rectangle or ellipse",
@@ -2205,15 +2349,43 @@
       "type": "object"
      }
     ]
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the area the grid fills, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
+   },
+   "columns": {
+    "type": "integer"
    }
   }
  },
  "frame.loadText": {
   "description": "Loads the text cursor from a text frame's out port (or in port) to continue its story elsewhere.",
   "params": {
-   "frame": {
-    "description": "an object id from file.inspect or object.list",
-    "type": "integer"
+   "id": {
+    "type": "integer",
+    "description": "a text frame's object id, from file.inspect or object.list"
    }
   }
  },
@@ -2245,15 +2417,40 @@
    "to": {
     "description": "an object id from file.inspect or object.list",
     "type": "integer"
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "a new text frame there, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
  "frame.unthread": {
   "description": "Breaks a text frame's thread after it (or before it); the following frames lose the story.",
   "params": {
-   "frame": {
-    "description": "an object id from file.inspect or object.list",
-    "type": "integer"
+   "id": {
+    "type": "integer",
+    "description": "a text frame's object id, from file.inspect or object.list"
    }
   }
  },
@@ -2502,6 +2699,31 @@
    "page": {
     "description": "a page counted from 1",
     "type": "integer"
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "a new frame there, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -2576,7 +2798,9 @@
  },
  "layer.selectItems": {
   "description": "Selects every object on a layer.",
-  "output": { "type": "null" }
+  "output": {
+   "type": "null"
+  }
  },
  "layer.set": {
   "description": "Sets a layer's name, visibility, lock, printing and colour.",
@@ -3131,6 +3355,10 @@
    "latex": {
     "description": "a LaTeX expression",
     "type": "string"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3214,6 +3442,9 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -3228,6 +3459,9 @@
   "params": {
    "author": {
     "type": "string"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -3235,7 +3469,12 @@
   "description": "Aligns objects' edges or centres to each other, the key object, the margins, the page or the spread."
  },
  "object.altText": {
-  "description": "Sets the alternative text of objects for tagged PDF and EPUB."
+  "description": "Sets the alternative text of objects for tagged PDF and EPUB.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "object.arrange": {
   "description": "Moves objects to the front, forward, backward or to the back of the stacking order."
@@ -3258,24 +3497,42 @@
   "description": "Turns bevel and emboss on or off with size, depth, angle, highlight and shadow.",
   "params": {
    "depth": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how deep the bevel looks, 1 for 100%"
    },
    "highlight": {
     "description": "a colour or swatch name",
     "type": "string"
    },
    "highlightOpacity": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the highlight's opacity"
    },
    "shadow": {
     "description": "a colour or swatch name",
     "type": "string"
    },
    "shadowOpacity": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the shadow's opacity"
+   },
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "the light's angle, clockwise (x toward y)"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3331,7 +3588,13 @@
   "description": "Converts objects to another shape (rectangle, rounded rectangle, ellipse, triangle, polygon, line…)."
  },
  "object.cornerOptions": {
-  "description": "Sets objects' corner shape (rounded, inverse rounded, inset, bevel, fancy) and size."
+  "description": "Sets objects' corner shape (rounded, inverse rounded, inset, bevel, fancy) and size.",
+  "params": {
+   "size": {
+    "type": "number",
+    "unit": "pt"
+   }
+  }
  },
  "object.directionalFeather": {
   "description": "Turns a directional feather on or off with widths per side.",
@@ -3370,17 +3633,31 @@
     "type": "number"
    },
    "spread": {
-    "oneOf": [
-     {
-      "description": "a spread counted from 0",
-      "type": "integer"
-     },
-     {
-      "additionalProperties": true,
-      "description": "a spread reference such as {kind: doc, index: 0}",
-      "type": "object"
-     }
-    ]
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how much of the size grows the silhouette, 1 for 100%"
+   },
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "the light's angle, clockwise (x toward y)"
+   },
+   "opacity": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the effect's opacity"
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3460,7 +3737,14 @@
   }
  },
  "object.globalLight": {
-  "description": "Sets the light angle shared by effects that use global light."
+  "description": "Sets the light angle shared by effects that use global light.",
+  "params": {
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "clockwise (x toward y)"
+   }
+  }
  },
  "object.gradient": {
   "description": "Applies a linear or radial gradient with colour stops to objects' fill or stroke."
@@ -3472,8 +3756,23 @@
     "type": "boolean"
    },
    "start": {
-    "description": "opacity from 0 to 100",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the opacity where the gradient starts (default 1)"
+   },
+   "end": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the opacity where the gradient ends (default 0)"
+   },
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "clockwise (x toward y)"
    }
   }
  },
@@ -3487,8 +3786,26 @@
   "description": "Turns an inner glow on or off and sets its opacity, size, choke, source and colour.",
   "params": {
    "choke": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how much of the size hardens the glow, 1 for 100%"
+   },
+   "opacity": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the effect's opacity"
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3496,12 +3813,35 @@
   "description": "Turns an inner shadow on or off and sets its distance, angle, opacity, size, choke and colour.",
   "params": {
    "choke": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how much of the size hardens the shadow, 1 for 100%"
    },
    "distance": {
     "description": "points",
     "type": "number"
+   },
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "the light's angle, clockwise (x toward y)"
+   },
+   "opacity": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the effect's opacity"
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3550,17 +3890,26 @@
   "description": "Turns an outer glow on or off and sets its opacity, size, spread and colour.",
   "params": {
    "spread": {
-    "oneOf": [
-     {
-      "description": "a spread counted from 0",
-      "type": "integer"
-     },
-     {
-      "additionalProperties": true,
-      "description": "a spread reference such as {kind: doc, index: 0}",
-      "type": "object"
-     }
-    ]
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how much of the size grows the glow, 1 for 100%"
+   },
+   "opacity": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the effect's opacity"
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3616,13 +3965,6 @@
    "phone": {
     "type": "string"
    },
-   "rect": {
-    "description": "[x0, y0, x1, y1] in points",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
-   },
    "spread": {
     "description": "the spread (default spread 0); one that names no spread is refused",
     "oneOf": [
@@ -3650,6 +3992,35 @@
    },
    "type": {
     "type": "string"
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "a new object there, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
    }
   }
  },
@@ -3665,6 +4036,26 @@
    "distance": {
     "description": "points",
     "type": "number"
+   },
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "the light's angle, clockwise (x toward y)"
+   },
+   "opacity": {
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the effect's opacity"
+   },
+   "color": {
+    "type": "string",
+    "description": "a swatch name"
+   },
+   "size": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3691,8 +4082,11 @@
     "type": "string"
    },
    "gapTint": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the gap colour's tint, 1 for 100%"
    },
    "miterLimit": {
     "type": "number"
@@ -3702,8 +4096,15 @@
     "type": "string"
    },
    "tint": {
-    "description": "percent from 0 to 100",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the stroke colour's tint, 1 for 100%"
+   },
+   "start": {
+    "type": "string",
+    "description": "the arrowhead at the start"
    }
   }
  },
@@ -3918,6 +4319,31 @@
       "type": "string"
      }
     ]
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the area dragged, in spread coordinates: the graphic fits in it",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -4006,7 +4432,11 @@
     "type": "boolean"
    },
    "starInset": {
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how far a star's points go in, 1 for 100%"
    },
    "transformationsAreTotals": {
     "type": "boolean"
@@ -4017,14 +4447,29 @@
   }
  },
  "script.run": {
-  "description": "Runs a command script (lines of command ids with JSON parameters, or a JSON array) as one undo step."
+  "description": "Runs a command script (lines of command ids with JSON parameters, or a JSON array) as one undo step.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "select.container": {
   "description": "Selects the group or frame that holds the selection.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4032,8 +4477,18 @@
   "description": "Selects the graphic inside a frame, or the first object in a group.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4041,8 +4496,18 @@
   "description": "Selects the frontmost object on the spread.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4050,8 +4515,18 @@
   "description": "Selects the backmost object on the spread.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4059,8 +4534,18 @@
   "description": "Selects the next object above the selection in the stacking order.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4068,8 +4553,18 @@
   "description": "Selects the next object below the selection in the stacking order.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4077,8 +4572,18 @@
   "description": "Selects the next object in the selection's group.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4086,8 +4591,18 @@
   "description": "Selects the previous object in the selection's group.",
   "output": {
    "oneOf": [
-    { "type": "null" },
-    { "type": "object", "properties": { "id": { "type": "integer" } }, "additionalProperties": false }
+    {
+     "type": "null"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "integer"
+      }
+     },
+     "additionalProperties": false
+    }
    ]
   }
  },
@@ -4097,8 +4612,12 @@
    "key": {
     "description": "the key object Align aligns to: one of the selected objects; null drops it",
     "oneOf": [
-     { "type": "integer" },
-     { "type": "null" }
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
     ]
    }
   }
@@ -4162,6 +4681,14 @@
    "to": {
     "description": "the replacement word",
     "type": "string"
+   },
+   "start": {
+    "type": "number",
+    "description": "a byte offset in the story"
+   },
+   "end": {
+    "type": "number",
+    "description": "a byte offset in the story"
    }
   }
  },
@@ -4264,13 +4791,6 @@
  "story.placeAndLink": {
   "description": "Places a linked copy of a story in a new frame; the copy follows the parent when updated.",
   "params": {
-   "rect": {
-    "description": "[x0, y0, x1, y1] in points",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
-   },
    "spread": {
     "description": "the spread (default spread 0); one that names no spread is refused",
     "oneOf": [
@@ -4292,6 +4812,31 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the new frame, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -4301,6 +4846,17 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "text": {
+    "type": "string"
+   },
+   "start": {
+    "type": "number",
+    "description": "a byte offset in the story"
+   },
+   "end": {
+    "type": "number",
+    "description": "a byte offset in the story"
    }
   }
  },
@@ -4319,6 +4875,9 @@
    "story": {
     "description": "a story id from file.inspect",
     "type": "integer"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -4392,8 +4951,11 @@
     "type": "string"
    },
    "tint": {
-    "description": "percent from 0 to 100",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the fill's tint, 1 for 100%"
    }
   }
  },
@@ -4523,15 +5085,23 @@
    "basedOn": {
     "description": "an object style name; null for none",
     "oneOf": [
-     { "type": "string" },
-     { "type": "null" }
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
     ]
    },
    "fill": {
     "description": "a swatch name; null leaves the fill out of the style",
     "oneOf": [
-     { "type": "string" },
-     { "type": "null" }
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
     ]
    },
    "fillTint": {
@@ -4541,8 +5111,12 @@
    "stroke": {
     "description": "a swatch name; null leaves the stroke out of the style",
     "oneOf": [
-     { "type": "string" },
-     { "type": "null" }
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
     ]
    },
    "strokeTint": {
@@ -4556,15 +5130,24 @@
    "paragraphStyle": {
     "description": "a paragraph style name; null for none",
     "oneOf": [
-     { "type": "string" },
-     { "type": "null" }
+     {
+      "type": "string"
+     },
+     {
+      "type": "null"
+     }
     ]
    },
    "textFrame": {
     "description": "{columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out",
     "oneOf": [
-     { "type": "object", "additionalProperties": true },
-     { "type": "null" }
+     {
+      "type": "object",
+      "additionalProperties": true
+     },
+     {
+      "type": "null"
+     }
     ]
    },
    "fromSelection": {
@@ -4692,7 +5275,7 @@
     "type": "string"
    },
    "gradient": {
-    "description": "{kind: linear|radial, stops: [{location: 0 to 100, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 13 to 87, to the next stop}]}",
+    "description": "{kind: linear|radial, stops: [{location: 0 to 1, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 0.13 to 0.87, to the next stop}]}",
     "type": "object",
     "additionalProperties": true
    }
@@ -4726,7 +5309,7 @@
     "type": "number"
    },
    "gradient": {
-    "description": "a gradient swatch's {kind: linear|radial, stops: [{location: 0 to 100, color, midpoint: 13 to 87}]}",
+    "description": "a gradient swatch's {kind: linear|radial, stops: [{location: 0 to 1, color, midpoint: 0.13 to 0.87}]}",
     "type": "object",
     "additionalProperties": true
    }
@@ -4986,8 +5569,14 @@
     ]
    },
    "tint": {
-    "description": "percent from 0 to 100",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "the fill's tint, 1 for 100%"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -5097,7 +5686,12 @@
   }
  },
  "text.insert": {
-  "description": "Types text at the caret, replacing the selected text, with typographer's quotes unless raw."
+  "description": "Types text at the caret, replacing the selected text, with typographer's quotes unless raw.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "text.insertSpecial": {
   "description": "Inserts a special character at the caret, replacing the selected text: a marker the text shows in place (the number of the page it sits on, the next or previous page's, the section marker) or a break (column, frame, page, odd or even page, forced line) or Indent to Here or Right Indent Tab."
@@ -5202,6 +5796,31 @@
    "page": {
     "description": "a page counted from 1",
     "type": "integer"
+   },
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "a new frame there, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
@@ -5243,8 +5862,11 @@
     "type": "number"
    },
    "starInset": {
-    "description": "0–100 (%)",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "minimum": 0,
+    "maximum": 1,
+    "description": "how far a star's points go in, 1 for 100%"
    }
   }
  },
@@ -5328,26 +5950,69 @@
   }
  },
  "transform.resize": {
-  "description": "Resizes objects from one rectangle to another, scaling content when asked.",
+  "description": "Resizes objects from one box to another (each {x, y, width, height} in spread coordinates), scaling content when asked.",
   "params": {
    "from": {
-    "description": "[x0, y0, x1, y1] in points",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the box the objects are measured in now, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    },
    "to": {
-    "description": "[x0, y0, x1, y1] in points",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
+    "type": "object",
+    "additionalProperties": false,
+    "description": "the box to fit them to, in spread coordinates",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
    }
   }
  },
  "transform.rotate": {
-  "description": "Rotates objects by an angle in degrees, counter-clockwise, about their centre."
+  "description": "Rotates objects by an angle in degrees, clockwise on the page (x toward y), about their centre.",
+  "params": {
+   "angle": {
+    "type": "number",
+    "unit": "deg",
+    "description": "clockwise (x toward y)"
+   }
+  }
  },
  "transform.scale": {
   "description": "Scales objects by sx and sy about the selection centre.",
@@ -5366,12 +6031,14 @@
   "description": "Sets objects' position, size, scale, rotation and shear exactly, as the Transform panel does.",
   "params": {
    "scaleX": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "description": "horizontal scale, 1 for 100%"
    },
    "scaleY": {
-    "description": "percent",
-    "type": "number"
+    "type": "number",
+    "unit": "ratio",
+    "description": "vertical scale, 1 for 100%"
    },
    "shear": {
     "description": "degrees",
@@ -5381,12 +6048,35 @@
     "description": "size and place each frame's placed graphic, not the frame",
     "type": "boolean"
    },
-   "bounds": {
-    "description": "with content: the graphic's box [x0, y0, x1, y1] on the spread",
-    "items": {
-     "type": "number"
-    },
-    "type": "array"
+   "frame": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "with content: the graphic's frame on the spread",
+    "properties": {
+     "x": {
+      "type": "number",
+      "unit": "pt",
+      "description": "left edge"
+     },
+     "y": {
+      "type": "number",
+      "unit": "pt",
+      "description": "top edge"
+     },
+     "width": {
+      "type": "number",
+      "unit": "pt"
+     },
+     "height": {
+      "type": "number",
+      "unit": "pt"
+     }
+    }
+   },
+   "rotation": {
+    "type": "number",
+    "unit": "deg",
+    "description": "the rotation, clockwise (x toward y)"
    }
   }
  },
@@ -5447,6 +6137,9 @@
    "start": {
     "description": "distance along the path in points",
     "type": "number"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -5466,11 +6159,19 @@
   "params": {
    "flip": {
     "type": "boolean"
+   },
+   "start": {
+    "type": "number"
    }
   }
  },
  "text.ruby": {
-  "description": "Sets the ruby reading over the selected text; empty text removes it."
+  "description": "Sets the ruby reading over the selected text; empty text removes it.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "text.selectionAttrs": {
   "description": "Answers the resolved character and paragraph attributes at the text selection.",
@@ -6041,6 +6742,9 @@
    },
    "section": {
     "type": "boolean"
+   },
+   "text": {
+    "type": "string"
    }
   }
  },
@@ -6102,7 +6806,12 @@
   "description": "Deletes an XML tag; tagged objects are untagged."
  },
  "xml.loadDtd": {
-  "description": "Loads a DTD for validation and adds a tag for each element it declares."
+  "description": "Loads a DTD for validation and adds a tag for each element it declares.",
+  "params": {
+   "text": {
+    "type": "string"
+   }
+  }
  },
  "xml.mapStyle": {
   "description": "Maps a paragraph style to an XML tag for export.",

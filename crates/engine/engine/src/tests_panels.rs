@@ -26,7 +26,9 @@ fn item_fill(s: &mut Session, id: u64) -> String {
 
 /// A rectangle filled with `swatch`: its id.
 fn filled(s: &mut Session, swatch: &str) -> u64 {
-    let id = s.execute("frame.add", &json!({"rect": [36, 36, 136, 136], "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+    let id = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 100, "height": 100}, "content": "graphic"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": swatch})).unwrap();
     id
 }
@@ -36,7 +38,8 @@ fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
     let mut s = session();
     s.execute("swatch.add", &json!({"name": "Brand", "color": "#336699"})).unwrap();
     let rect = filled(&mut s, "Brand");
-    let text = s.execute("frame.add", &json!({"rect": [36, 200, 300, 300], "content": "text", "text": "Coloured"})).unwrap();
+    let text =
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 264, "height": 100}, "content": "text", "text": "Coloured"})).unwrap();
     let story = text["story"].as_u64().unwrap();
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 8})).unwrap();
     s.execute("text.char", &json!({"attrs": {"fill": "Brand"}})).unwrap();
@@ -97,7 +100,8 @@ fn a_deleted_swatch_hands_its_uses_to_the_one_chosen() {
     s.execute("swatch.add", &json!({"name": "Old", "color": "#884422"})).unwrap();
     s.execute("swatch.add", &json!({"name": "New", "color": "#224488"})).unwrap();
     let rect = filled(&mut s, "Old");
-    let text = s.execute("frame.add", &json!({"rect": [36, 200, 300, 300], "content": "text", "text": "Words"})).unwrap();
+    let text =
+        s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 264, "height": 100}, "content": "text", "text": "Words"})).unwrap();
     let story = text["story"].as_u64().unwrap();
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 5})).unwrap();
     s.execute("text.char", &json!({"attrs": {"fill": "Old", "stroke": "Old"}})).unwrap();
@@ -144,7 +148,12 @@ fn a_tint_swatch_changes_its_tint() {
 fn styled_text(style: &str) -> (Session, u64) {
     let mut s = session();
     s.execute("style.paragraph.add", &json!({"name": style, "chars": {"size": 12}, "para": {"spaceAfter": 6}})).unwrap();
-    let r = s.execute("frame.add", &json!({"rect": [36, 36, 400, 300], "content": "text", "text": "First paragraph\rSecond paragraph"})).unwrap();
+    let r = s
+        .execute(
+            "frame.add",
+            &json!({"frame": {"x": 36, "y": 36, "width": 364, "height": 264}, "content": "text", "text": "First paragraph\rSecond paragraph"}),
+        )
+        .unwrap();
     let story = r["story"].as_u64().unwrap();
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 32})).unwrap();
     s.execute("style.paragraph.apply", &json!({"name": style})).unwrap();

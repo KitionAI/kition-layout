@@ -19,7 +19,8 @@ fn refused(s: &mut Session, id: &str, p: Value) -> String {
 fn a_hyperlink_on_text_another_starts_from_is_refused() {
     let mut s = Session::new();
     run(&mut s, "file.new", json!({"pages": 1}));
-    let frame = run(&mut s, "frame.add", json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Visit us today"}));
+    let frame =
+        run(&mut s, "frame.add", json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Visit us today"}));
     run(&mut s, "text.select", json!({"story": frame["story"], "anchor": 0, "focus": 8}));
     run(&mut s, "link.add", json!({"url": "https://a.example"}));
     run(&mut s, "text.select", json!({"story": frame["story"], "anchor": 6, "focus": 14}));
@@ -35,7 +36,7 @@ fn a_placeholder_needs_text_no_other_placeholder_covers() {
     run(&mut s, "file.new", json!({"facingPages": false, "pages": 1}));
     let csv = kition_layout_engine::cmd::base64_encode(b"Name,Link\nAda,https://example.com\n");
     run(&mut s, "data.source.select", json!({"bytes": csv, "name": "people.csv"}));
-    let frame = run(&mut s, "frame.add", json!({"rect": [10, 10, 200, 40], "content": "text", "text": "Go there"}));
+    let frame = run(&mut s, "frame.add", json!({"frame": {"x": 10, "y": 10, "width": 190, "height": 30}, "content": "text", "text": "Go there"}));
     run(&mut s, "text.select", json!({"story": frame["story"], "anchor": 2}));
     assert!(refused(&mut s, "data.placeholder.add", json!({"field": "Link", "role": "hyperlink"})).contains("select the text"));
     run(&mut s, "text.select", json!({"story": frame["story"], "anchor": 0, "focus": 2}));

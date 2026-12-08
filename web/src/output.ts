@@ -53,8 +53,8 @@ export function issueText(issue: Issue, t: Words): string {
   }
 }
 
-/** A word `spelling.check` found: its story, byte range, the word, suggestions and its frame. */
-export type Misspelling = { story: number; start: number; end: number; word: string; suggestions: string[]; frame: number | null }
+/** A word `spelling.check` found: its story, byte range, the word, suggestions and the text frame showing it. */
+export type Misspelling = { story: number; start: number; end: number; word: string; suggestions: string[]; textFrame: number | null }
 
 /**
  * Which occurrence a misspelled word is: its story, its spelling and how many times the same

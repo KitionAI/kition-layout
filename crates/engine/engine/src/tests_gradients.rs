@@ -22,7 +22,7 @@ fn gradient(s: &mut Session, name: &str) -> kition_layout_color::Gradient {
     }
 }
 
-const SUNSET: &str = r##"{"kind": "linear", "stops": [{"location": 0, "color": "Ink", "midpoint": 30}, {"location": 100, "color": "#ff0000"}]}"##;
+const SUNSET: &str = r##"{"kind": "linear", "stops": [{"location": 0, "color": "Ink", "midpoint": 0.3}, {"location": 1, "color": "#ff0000"}]}"##;
 
 #[test]
 fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
@@ -39,7 +39,9 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     assert_eq!(g.stops[1].color, Color::from_hex("#ff0000").unwrap());
 
     // On a fill and a stroke: the screen shows the gradient on both.
-    let id = s.execute("frame.add", &json!({"rect": [36, 36, 236, 136], "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+    let id = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 200, "height": 100}, "content": "graphic"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "Sunset"})).unwrap();
     s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "weight": 12})).unwrap();
     let d = s.doc().unwrap().doc.clone();
@@ -53,7 +55,7 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     // Swatch Options: radial, three stops; the object follows (it names the swatch).
     s.execute(
         "swatch.set",
-        &json!({"name": "Sunset", "gradient": {"kind": "radial", "stops": [{"location": 0, "color": "#ffffff"}, {"location": 40, "color": "#00ff00", "midpoint": 70}, {"location": 100, "color": "#000000"}]}}),
+        &json!({"name": "Sunset", "gradient": {"kind": "radial", "stops": [{"location": 0, "color": "#ffffff"}, {"location": 0.4, "color": "#00ff00", "midpoint": 0.7}, {"location": 1, "color": "#000000"}]}}),
     )
     .unwrap();
     let g = gradient(&mut s, "Sunset");
@@ -67,7 +69,7 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     // Refusals: one stop, a midpoint out of range, a colour on a gradient, a gradient on a colour.
     let one = json!({"stops": [{"location": 0, "color": "#000000"}]});
     assert!(s.execute("swatch.add", &json!({"gradient": one})).is_err());
-    let bad_mid = json!({"stops": [{"location": 0, "color": "#000000", "midpoint": 95}, {"location": 100, "color": "#ffffff"}]});
+    let bad_mid = json!({"stops": [{"location": 0, "color": "#000000", "midpoint": 0.95}, {"location": 1, "color": "#ffffff"}]});
     assert!(s.execute("swatch.set", &json!({"name": "Dawn", "gradient": bad_mid})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "Dawn", "color": "#123456"})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "Ink", "gradient": serde_json::from_str::<serde_json::Value>(SUNSET).unwrap()})).is_err());
@@ -83,7 +85,9 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
 fn a_gradient_swatch_survives_save_and_reopen_and_idml() {
     let mut s = session();
     s.execute("swatch.add", &json!({"name": "Sunset", "gradient": serde_json::from_str::<serde_json::Value>(SUNSET).unwrap()})).unwrap();
-    let id = s.execute("frame.add", &json!({"rect": [36, 36, 236, 136], "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+    let id = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 200, "height": 100}, "content": "graphic"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "Sunset"})).unwrap();
     s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "weight": 4})).unwrap();
     let before = gradient(&mut s, "Sunset");

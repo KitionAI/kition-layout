@@ -70,7 +70,7 @@ export function useCanvasContextMenu({ info, canvas, onOpen, spread }: CanvasMen
       const chosen = now.selection.includes(item.id)
       if (!chosen) void editorNow.session.run('select.set', { ids: [item.id] }).catch(() => undefined)
       const count = chosen ? now.selection.length : 1
-      open({ kind: 'object', textFrame: item.story != null, image: item.asset != null, group: item.kind === '<group>', count }, event.clientX, event.clientY)
+      open({ kind: 'object', textFrame: item.story != null, image: item.asset != null, group: item.kind === 'group', count }, event.clientX, event.clientY)
     }
     // The right button's release is the menu's: the text being typed would take the keyboard
     // back from the menu on it (kit-editor's text field refocuses on every release).

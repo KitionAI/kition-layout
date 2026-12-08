@@ -166,9 +166,10 @@ mod tests {
 
     #[test]
     fn parses_all_forms() {
-        let a = parse(r#"[{"command": "file.new"}, {"command": "frame.add", "params": {"rect": [0, 0, 10, 10]}}]"#).unwrap();
-        let b = parse("# comment\nfile.new\n\nframe.add {\"rect\": [0, 0, 10, 10]}\n").unwrap();
-        let c = parse("{\"command\": \"file.new\"}\nframe.add={\"rect\": [0, 0, 10, 10]}").unwrap();
+        let a = parse(r#"[{"command": "file.new"}, {"command": "frame.add", "params": {"frame": {"x": 0, "y": 0, "width": 10, "height": 10}}}]"#)
+            .unwrap();
+        let b = parse("# comment\nfile.new\n\nframe.add {\"frame\": {\"x\": 0, \"y\": 0, \"width\": 10, \"height\": 10}}\n").unwrap();
+        let c = parse("{\"command\": \"file.new\"}\nframe.add={\"frame\": {\"x\": 0, \"y\": 0, \"width\": 10, \"height\": 10}}").unwrap();
         assert_eq!(a, b);
         assert_eq!(a, c);
         assert!(parse("frame.add {bad").unwrap_err().contains("line 1"));
@@ -189,7 +190,7 @@ mod tests {
         let mut s = crate::Session::new();
         let steps = parse(
             "file.new {\"pages\": 2}\n\
-             frame.add {\"rect\": [72, 72, 300, 200], \"content\": \"text\", \"text\": \"Hello\"}\n\
+             frame.add {\"frame\": {\"x\": 72, \"y\": 72, \"width\": 228, \"height\": 128}, \"content\": \"text\", \"text\": \"Hello\"}\n\
              text.select {\"story\": \"$1.story\", \"anchor\": 5, \"focus\": 5}\n\
              text.insert {\"text\": \" world\"}\n\
              story.get {\"story\": \"$1.story\"}",

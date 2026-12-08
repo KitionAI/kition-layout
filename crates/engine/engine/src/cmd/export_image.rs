@@ -110,7 +110,9 @@ mod tests {
     fn exports_pages_as_png_and_jpeg() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2, "facingPages": false, "width": 200, "height": 100})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [0, 0, 100, 100], "content": "graphic"})).unwrap()["id"].as_u64().unwrap();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 100, "height": 100}, "content": "graphic"})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
         s.execute("object.fill", &json!({"ids": [id], "swatch": "[Black]"})).unwrap();
         let r = s.execute("file.export", &json!({"format": "png", "pages": [1], "dpi": 144})).unwrap();
         let files = r["files"].as_array().unwrap();

@@ -223,13 +223,12 @@ fn add_subpaths(entry: &mut Value, doc: &Document, item: &Item) {
     }
 }
 
-/// Every effect with all its settings (the defaults too), for the Effects dialog.
-/// Every effect of an item in the units its command takes (`object.dropShadow`, ...): angles
-/// counter-clockwise and `spread`, `choke` and `depth` as percentages, the engine's own units,
-/// where the file stores them clockwise and as fractions.
+/// Every effect with all its settings (the defaults too), for the Effects dialog, as the document
+/// stores them and their commands (`object.dropShadow`, ...) take them: angles clockwise, and
+/// `spread`, `choke` and `depth` as ratios (1 for 100%).
 fn effects(effects: &kition_layout_doc::Effects) -> Value {
     let value = |part: Result<Value, serde_json::Error>| part.unwrap_or(Value::Null);
-    let mut out = json!({
+    json!({
         "dropShadow": value(serde_json::to_value(&effects.drop_shadow)),
         "innerShadow": value(serde_json::to_value(&effects.inner_shadow)),
         "outerGlow": value(serde_json::to_value(&effects.outer_glow)),
@@ -239,25 +238,7 @@ fn effects(effects: &kition_layout_doc::Effects) -> Value {
         "feather": effects.feather,
         "directionalFeather": value(serde_json::to_value(&effects.directional_feather)),
         "gradientFeather": value(serde_json::to_value(&effects.gradient_feather)),
-    });
-    let own = [
-        ("dropShadow", "angle", effects.drop_shadow.angle),
-        ("dropShadow", "spread", effects.drop_shadow.spread),
-        ("innerShadow", "angle", effects.inner_shadow.angle),
-        ("innerShadow", "choke", effects.inner_shadow.choke),
-        ("outerGlow", "spread", effects.outer_glow.spread),
-        ("innerGlow", "choke", effects.inner_glow.choke),
-        ("bevel", "angle", effects.bevel.angle),
-        ("bevel", "depth", effects.bevel.depth),
-        ("satin", "angle", effects.satin.angle),
-        ("gradientFeather", "angle", effects.gradient_feather.angle),
-    ];
-    for (effect, key, v) in own {
-        if let Some(entry) = out.get_mut(effect).and_then(Value::as_object_mut) {
-            entry.insert(key.into(), json!(v));
-        }
-    }
-    out
+    })
 }
 
 fn extend_story(entry: &mut Value, doc: &Document, scratch: &Session) {
@@ -308,7 +289,8 @@ fn colors(doc: &Document) -> Value {
             _ => None,
         };
         // A gradient swatch: its kind and stops, each stop's colour as the screen shows
-        // it (and its CMYK), location and midpoint to the next stop in percent.
+        // it (and its CMYK), location and midpoint to the next stop as ratios (1 for 100%), as
+        // `swatch.add` and `swatch.set` take them.
         if let SwatchValue::Gradient { gradient } = &swatch_entry.value {
             let stops: Vec<Value> = gradient
                 .stops
@@ -316,7 +298,7 @@ fn colors(doc: &Document) -> Value {
                 .map(|stop| {
                     let [r, g, b, _] = stop.color.to_rgba8(1.0);
                     let mut value =
-                        json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "location": percent(stop.offset), "midpoint": percent(stop.midpoint) });
+                        json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "location": ratio(stop.offset), "midpoint": ratio(stop.midpoint) });
                     if let Color::Cmyk { c, m, y, k } = stop.color {
                         value["cmyk"] = json!([percent(c), percent(m), percent(y), percent(k)]);
                     }
@@ -419,6 +401,11 @@ fn swatch_uses(doc: &Document) -> HashMap<&str, usize> {
 
 fn percent(part: f32) -> f64 {
     (f64::from(part) * 1000.0).round() / 10.0
+}
+
+/// A ratio the engine keeps as `f32`, as its shortest decimal (0.4, not 0.4000000059604645).
+fn ratio(part: f32) -> f64 {
+    part.to_string().parse().unwrap_or(f64::from(part))
 }
 
 #[cfg(test)]

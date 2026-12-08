@@ -141,12 +141,18 @@ fn the_graphics_own_handles_size_it() {
     assert_eq!(t.cursor(&cx, corner, Mods::default()), Cursor::ResizeNwSe);
     assert_eq!(t.pointer(&cx, &ev(PointerKind::Down, corner)), vec![Action::Begin("Resize Content".into())]);
     let a = t.pointer(&cx, &ev(PointerKind::Drag, at(&l, 400.0, 250.0)));
-    assert_eq!(a, vec![Action::Preview("transform.set".into(), json!({"ids": [id.0], "content": true, "bounds": [100.0, 100.0, 400.0, 250.0]}))]);
+    assert_eq!(
+        a,
+        vec![Action::Preview(
+            "transform.set".into(),
+            json!({"ids": [id.0], "content": true, "frame": {"x": 100.0, "y": 100.0, "width": 300.0, "height": 150.0}})
+        )]
+    );
     assert_eq!(t.ghost(), Some(id));
     // Shift keeps the graphic's proportions.
     let shift = Mods { shift: true, ..Mods::default() };
     let a = t.pointer(&cx, &ev(PointerKind::Drag, at(&l, 300.0, 280.0)).with_mods(shift));
-    assert!(matches!(&a[..], [Action::Preview(_, p)] if p["bounds"] == json!([100.0, 100.0, 460.0, 280.0])), "{a:?}");
+    assert!(matches!(&a[..], [Action::Preview(_, p)] if p["frame"] == json!({"x": 100.0, "y": 100.0, "width": 360.0, "height": 180.0})), "{a:?}");
     assert_eq!(t.pointer(&cx, &ev(PointerKind::Up, corner)), vec![Action::Commit]);
     // The frame's corner (300, 200) is no handle now: a press there is on the graphic.
     let a = t.pointer(&cx, &ev(PointerKind::Down, at(&l, 299.0, 199.0)));

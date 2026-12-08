@@ -14,7 +14,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert Endnote",
             ["Type"],
             None,
-            "{text?} — a reference at the insertion point; the first one makes the endnote frame on a new last page → {story, id, frame}",
+            "{text?} — a reference at the insertion point; the first one makes the endnote frame on a new last page → {story, id, textFrame}",
             has_text,
             insert
         ),
@@ -127,7 +127,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(t) = &mut sel.text {
             (t.anchor, t.focus) = (caret, caret);
         }
-        Ok(json!({"story": ts.story.0, "id": id, "frame": frame}))
+        Ok(json!({"story": ts.story.0, "id": id, "textFrame": frame}))
     })
 }
 
@@ -141,15 +141,17 @@ mod tests {
     fn endnotes_number_through_the_document_and_fill_the_endnote_frame() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2})).unwrap();
-        let a = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Alpha beta."})).unwrap();
+        let a = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Alpha beta."}))
+            .unwrap();
         s.execute("text.select", &json!({"story": a["story"], "anchor": 5, "focus": 5})).unwrap();
         let r1 = s.execute("endnote.insert", &json!({"text": "First source."})).unwrap();
         let pages = s.doc().unwrap().doc.page_count();
         assert_eq!(pages, 3, "a new last page holds the endnote frame");
-        assert!(r1["frame"].is_u64());
+        assert!(r1["textFrame"].is_u64());
         s.execute("text.select", &json!({"story": a["story"], "anchor": 0, "focus": 0})).unwrap();
         let r0 = s.execute("endnote.insert", &json!({"text": "Earlier."})).unwrap();
-        assert!(r0["frame"].is_null(), "one endnote frame");
+        assert!(r0["textFrame"].is_null(), "one endnote frame");
         let list = s.execute("endnote.list", &json!({})).unwrap();
         assert_eq!(list.as_array().unwrap().len(), 2);
         let d = s.doc().unwrap().doc.clone();

@@ -12,7 +12,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "{path?, type?: saddleStitch|twoUpConsecutive, spaceBetween? (pt)} — printer spreads as PDF (pages imposed in booklet order) → {path, bytes, sheets} (no path: {base64, …})",
         has_doc, print_booklet),
         cmd!(noundo "file.exportText", "Export Text…", ["File"], None,
-        "{path?, format?: \"txt\"|\"rtf\"|\"tagged\" (Tagged Text; default from the path, else txt), story?, frame?} — the story being edited or of the selected frame → {path, bytes} (no path: {text, bytes})",
+        "{path?, format?: \"txt\"|\"rtf\"|\"tagged\" (Tagged Text; default from the path, else txt), story?, id?: text frame id} — the story being edited or of the frame → {path, bytes} (no path: {text, bytes})",
         has_story_target, export_text),
     ]
 }
@@ -622,7 +622,7 @@ mod text_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         // A plain rectangle rasterised for EPUB, centred, after a page break.
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 200, 200], "shape": "ellipse"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 128}, "shape": "ellipse"})).unwrap();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [r["id"]]})).unwrap();
         s.execute(
             "object.exportOptions",
@@ -653,7 +653,11 @@ mod text_tests {
     fn epub_cover_and_fixed_layout() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 2})).unwrap();
-        s.execute("frame.add", &json!({"rect": [72, 72, 400, 200], "content": "text", "text": "Page one words", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "Page one words", "caret": false}),
+        )
+        .unwrap();
         let r = s.execute("file.export", &json!({"format": "epub", "cover": true})).unwrap();
         let mut z = unzip(r["data"].as_str().unwrap());
         let opf = read(&mut z, "OEBPS/content.opf");
@@ -672,14 +676,18 @@ mod text_tests {
     fn flattener_rasterises_spreads_with_transparency() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 3})).unwrap();
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].clone();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [id]})).unwrap();
         // Opaque: nothing to flatten.
         let r = s.execute("file.export", &json!({"format": "pdf", "flatten": "low"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().all(|w| !w.as_str().unwrap().contains("flattened")));
         s.execute("object.opacity", &json!({"ids": [id], "opacity": 0.5})).unwrap();
         // Text away from the transparency stays live text.
-        s.execute("frame.add", &json!({"rect": [72, 400, 400, 450], "content": "text", "text": "Still vector", "caret": false})).unwrap();
+        s.execute(
+            "frame.add",
+            &json!({"frame": {"x": 72, "y": 400, "width": 328, "height": 50}, "content": "text", "text": "Still vector", "caret": false}),
+        )
+        .unwrap();
         let r = s.execute("file.export", &json!({"format": "pdf", "flatten": "low"})).unwrap();
         let pdf = super::super::file::base64_decode(r["data"].as_str().unwrap());
         assert!(String::from_utf8_lossy(&pdf).contains("/FontFile"), "the text is still text");
@@ -710,18 +718,20 @@ mod text_tests {
     fn export_story_as_text_and_rtf() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "One\nTwo"})).unwrap();
-        assert!(s.execute("file.exportText", &json!({"frame": r["id"]})).unwrap()["text"] == "One\r\nTwo");
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "One\nTwo"}))
+            .unwrap();
+        assert!(s.execute("file.exportText", &json!({"id": r["id"]})).unwrap()["text"] == "One\r\nTwo");
         let html = s.execute("file.export", &json!({"format": "html"})).unwrap();
         assert!(String::from_utf8(crate::cmd::base64_decode(html["data"].as_str().unwrap())).unwrap().contains("One</p>"));
-        let tagged = s.execute("file.exportText", &json!({"frame": r["id"], "format": "tagged"})).unwrap();
+        let tagged = s.execute("file.exportText", &json!({"id": r["id"], "format": "tagged"})).unwrap();
         assert!(tagged["text"].as_str().unwrap().contains("<ParaStyle:"));
-        let rtf = s.execute("file.exportText", &json!({"frame": r["id"], "format": "rtf"})).unwrap();
+        let rtf = s.execute("file.exportText", &json!({"id": r["id"], "format": "rtf"})).unwrap();
         assert!(rtf["text"].as_str().unwrap().starts_with("{\\rtf1"));
         let dir = std::env::temp_dir().join(format!("dc-export-text-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("story.rtf");
-        s.execute("file.exportText", &json!({"frame": r["id"], "path": path.to_string_lossy()})).unwrap();
+        s.execute("file.exportText", &json!({"id": r["id"], "path": path.to_string_lossy()})).unwrap();
         assert!(std::fs::read_to_string(&path).unwrap().starts_with("{\\rtf1"));
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -737,8 +747,8 @@ mod tagged_tests {
     fn tagged_pdf_has_structure_and_alt_text() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Hello"})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 320, 200, 420]})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Hello"})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 320, "width": 128, "height": 100}})).unwrap();
         s.execute("object.altText", &json!({"text": "A plain box", "ids": [r["id"]]})).unwrap();
         let pdf = |s: &mut Session, tagged: bool| {
             let b64 = s.execute("file.export", &json!({"format": "pdf", "tagged": tagged})).unwrap()["data"].as_str().unwrap().to_string();
@@ -763,7 +773,9 @@ mod variable_font_tests {
         kition_layout_fonts::FontDb::global().add_font(data);
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let r = s.execute("frame.add", &json!({"rect": [72, 72, 400, 300], "content": "text", "text": "Variable"})).unwrap();
+        let r = s
+            .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 228}, "content": "text", "text": "Variable"}))
+            .unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 8})).unwrap();
         s.execute("text.char", &json!({"fontFamily": "Skia", "fontStyle": "Black"})).unwrap();
         let out = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
@@ -794,7 +806,7 @@ mod booklet_tests {
         assert!(mb.contains("1242"), "two 612 pt pages and an 18 pt gap: {mb}");
         assert!(s.execute("file.printBooklet", &json!({"type": "perfectBound"})).is_err());
         // Page 1's black box lands on the right half of the first sheet (page 4 is on the left).
-        let id = s.execute("frame.add", &json!({"rect": [100, 100, 300, 300]})).unwrap()["id"].clone();
+        let id = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "[Black]", "ids": [id]})).unwrap();
         let r = s.execute("file.printBooklet", &json!({})).unwrap();
         let bytes = super::super::file::base64_decode(r["base64"].as_str().unwrap());
@@ -818,7 +830,7 @@ mod placed_pdf_print_tests {
     fn logo() -> Vec<u8> {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 100, "height": 50})).unwrap();
-        s.execute("frame.add", &json!({"rect": [10, 10, 90, 40]})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 80, "height": 30}})).unwrap();
         s.execute("object.fill", &json!({"swatch": "[Black]"})).unwrap();
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         base64_decode(r["data"].as_str().unwrap())
@@ -861,7 +873,7 @@ mod print_group_tests {
     fn logo() -> Vec<u8> {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 100, "height": 50})).unwrap();
-        s.execute("frame.add", &json!({"rect": [10, 10, 90, 40]})).unwrap();
+        s.execute("frame.add", &json!({"frame": {"x": 10, "y": 10, "width": 80, "height": 30}})).unwrap();
         s.execute("object.fill", &json!({"swatch": "[Black]"})).unwrap();
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         base64_decode(r["data"].as_str().unwrap())

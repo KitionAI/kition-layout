@@ -34,7 +34,7 @@ fn frame_tool_drag_emits_begin_preview_commit() {
     match &a[1] {
         Action::Preview(cmd, p) => {
             assert_eq!(cmd, "frame.add");
-            assert_eq!(p["rect"], serde_json::json!([10.0, 10.0, 110.0, 60.0]));
+            assert_eq!(p["frame"], serde_json::json!({"x": 10.0, "y": 10.0, "width": 100.0, "height": 50.0}));
             assert_eq!(p["content"], "graphic");
         }
         other => panic!("{other:?}"),
@@ -63,7 +63,7 @@ fn the_drawing_readout_is_the_drawn_shape_in_the_ruler_unit() {
     let mut t = create("rectangle");
     t.pointer(&cx, &PointerEvent::new(PointerKind::Down, 100.0, 100.0));
     let a = t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, 172.0, 158.0));
-    assert!(a.iter().any(|action| matches!(action, Action::Preview(_, p) if p["rect"] == serde_json::json!([100.0, 96.0, 172.0, 156.0]))), "{a:?}");
+    assert!(a.iter().any(|action| matches!(action, Action::Preview(_, p) if p["frame"] == serde_json::json!({"x": 100.0, "y": 96.0, "width": 72.0, "height": 60.0}))), "{a:?}");
     // With the grid hidden the editor leaves it out of snapping.
     cx.snap.snap_to_baseline_grid = false;
     let mut t = create("rectangle");
@@ -71,10 +71,10 @@ fn the_drawing_readout_is_the_drawn_shape_in_the_ruler_unit() {
     // The pointer stops 2 pt short of the guide at 160: the bottom edge snaps to it.
     let a = t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, 172.0, 158.0));
     let drawn = a.iter().find_map(|action| match action {
-        Action::Preview(_, p) => Some(p["rect"].clone()),
+        Action::Preview(_, p) => Some(p["frame"].clone()),
         _ => None,
     });
-    assert_eq!(drawn, Some(serde_json::json!([100.0, 100.0, 172.0, 160.0])));
+    assert_eq!(drawn, Some(serde_json::json!({"x": 100.0, "y": 100.0, "width": 72.0, "height": 60.0})));
     let readout = |t: &dyn Tool, cx: &ToolContext| {
         t.overlays(cx).into_iter().find_map(|o| match o {
             Overlay::Measure { text, .. } => Some(text),
@@ -419,8 +419,9 @@ fn shift_alt_resize_keeps_aspect_and_center() {
         }
         other => panic!("{other:?}"),
     };
-    let to = params["to"].as_array().unwrap();
-    let (x0, y0, x1, y1) = (to[0].as_f64().unwrap(), to[1].as_f64().unwrap(), to[2].as_f64().unwrap(), to[3].as_f64().unwrap());
+    let to = &params["to"];
+    let n = |k: &str| to[k].as_f64().unwrap();
+    let (x0, y0, x1, y1) = (n("x"), n("y"), n("x") + n("width"), n("y") + n("height"));
     let (w, h) = (x1 - x0, y1 - y0);
     let (cx0, cy0) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     assert!((cx0 - 150.0).abs() < 1e-4 && (cy0 - 125.0).abs() < 1e-4, "center walked to ({cx0}, {cy0}) rect {to:?}");
@@ -561,11 +562,12 @@ fn shift_frame_stays_square_on_the_driving_guide() {
     let rect = actions
         .iter()
         .find_map(|act| match act {
-            Action::Preview(cmd, p) if cmd == "frame.add" => p["rect"].as_array(),
+            Action::Preview(cmd, p) if cmd == "frame.add" => p.get("frame"),
             _ => None,
         })
         .unwrap();
-    let (x0, y0, x1, y1) = (rect[0].as_f64().unwrap(), rect[1].as_f64().unwrap(), rect[2].as_f64().unwrap(), rect[3].as_f64().unwrap());
+    let n = |k: &str| rect[k].as_f64().unwrap();
+    let (x0, y0, x1, y1) = (n("x"), n("y"), n("x") + n("width"), n("y") + n("height"));
     assert!((x1 - 203.0).abs() < 1e-4, "driving edge {x1} left the guide");
     assert!((y1 - y0 - (x1 - x0)).abs() < 1e-4, "not square: {x0} {y0} {x1} {y1}");
     assert!((y1 - 203.0).abs() < 1e-4, "other edge {y1} did not follow the snapped size");
@@ -667,11 +669,12 @@ fn dimension_guide_lies_on_the_committed_side() {
     let to = match &a[..] {
         [Action::Preview(cmd, p)] => {
             assert_eq!(cmd, "transform.resize");
-            p["to"].as_array().unwrap()
+            &p["to"]
         }
         other => panic!("{other:?}"),
     };
-    let rect = Rect::new(to[0].as_f64().unwrap(), to[1].as_f64().unwrap(), to[2].as_f64().unwrap(), to[3].as_f64().unwrap());
+    let n = |k: &str| to[k].as_f64().unwrap();
+    let rect = Rect::new(n("x"), n("y"), n("x") + n("width"), n("y") + n("height"));
     let xf = layout.xf(SpreadRef::Doc(0));
     let y = rect.y0.max(rect.y1);
     let (x0, x1) = (rect.x0.min(rect.x1), rect.x0.max(rect.x1));
@@ -719,7 +722,7 @@ fn rotation_drag_lands_on_the_other_angle() {
         }
         other => panic!("{other:?}"),
     };
-    assert!((angle - 20.0).abs() < 1e-4, "preview angle {angle}, want 20");
+    assert!((angle + 20.0).abs() < 1e-4, "preview angle {angle}, want -20 (clockwise)");
 }
 
 fn add_rotated(doc: &mut Document, rect: Rect, degrees: f64) -> ItemId {
@@ -792,10 +795,11 @@ fn a_shape_being_drawn_does_not_snap_to_its_own_preview() {
     let rect = actions
         .iter()
         .find_map(|act| match act {
-            Action::Preview(cmd, p) if cmd == "frame.add" => p["rect"].as_array().cloned(),
+            Action::Preview(cmd, p) if cmd == "frame.add" => p.get("frame").cloned(),
             _ => None,
         })
         .unwrap();
-    let got: Vec<f64> = rect.iter().map(|v| v.as_f64().unwrap()).collect();
-    assert_eq!(got, vec![350.0, 60.0, 450.0, 120.0], "the drawn size is the dragged size");
+    let n = |k: &str| rect[k].as_f64().unwrap();
+    let got = [n("x"), n("y"), n("x") + n("width"), n("y") + n("height")];
+    assert_eq!(got, [350.0, 60.0, 450.0, 120.0], "the drawn size is the dragged size");
 }

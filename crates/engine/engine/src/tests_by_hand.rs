@@ -34,7 +34,7 @@ fn no_two_commands_share_a_shortcut() {
 fn esc_in_a_cell_selects_it_and_typing_then_stops() {
     let mut s = Session::new();
     s.execute("file.new", &serde_json::json!({"pages": 1})).unwrap();
-    let r = s.execute("frame.add", &serde_json::json!({"rect": [36, 36, 336, 500], "content": "text"})).unwrap();
+    let r = s.execute("frame.add", &serde_json::json!({"frame": {"x": 36, "y": 36, "width": 300, "height": 464}, "content": "text"})).unwrap();
     let frame = r["id"].as_u64().unwrap();
     s.execute("table.insert", &serde_json::json!({"rows": 2, "cols": 2})).unwrap();
     s.set_tool("type");
@@ -70,7 +70,11 @@ fn spelling_flags_teh_and_the_other_listed_typos() {
     }
     let mut s = Session::new();
     s.execute("file.new", &serde_json::json!({})).unwrap();
-    s.execute("frame.add", &serde_json::json!({"rect": [36, 36, 400, 200], "content": "text", "text": "Teh cat nad teh dog ont here."})).unwrap();
+    s.execute(
+        "frame.add",
+        &serde_json::json!({"frame": {"x": 36, "y": 36, "width": 364, "height": 164}, "content": "text", "text": "Teh cat nad teh dog ont here."}),
+    )
+    .unwrap();
     let r = s.execute("spelling.check", &serde_json::json!({})).unwrap();
     let words: Vec<&str> = r.as_array().unwrap().iter().map(|m| m["word"].as_str().unwrap()).collect();
     assert_eq!(words, vec!["Teh", "nad", "teh", "ont"]);
@@ -93,7 +97,9 @@ fn parent_objects_wrap_the_pages_text_through_the_based_on_chain() {
     s.execute("layout.parents.set", &serde_json::json!({"parent": "B", "basedOn": "A"})).unwrap();
     s.execute("layout.pages.applyParent", &serde_json::json!({"pages": [1], "parent": "B"})).unwrap();
     let text = ["Warm boots, a tripod, spare batteries, a red torch and patience."; 12].join(" ");
-    let r = s.execute("frame.add", &serde_json::json!({"rect": [36, 36, 336, 500], "content": "text", "text": text})).unwrap();
+    let r = s
+        .execute("frame.add", &serde_json::json!({"frame": {"x": 36, "y": 36, "width": 300, "height": 464}, "content": "text", "text": text}))
+        .unwrap();
     let story = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
     let first_x = |s: &Session| {
         let d = s.doc().unwrap().doc.clone();
@@ -105,7 +111,10 @@ fn parent_objects_wrap_the_pages_text_through_the_based_on_chain() {
         let pi = s.doc().unwrap().doc.parents.iter().position(|p| p.parent.as_ref().is_some_and(|i| i.prefix == prefix)).unwrap();
         let x = s.doc().unwrap().doc.parents[pi].pages[0].x;
         let id = s
-            .execute("frame.add", &serde_json::json!({"spread": prefix, "rect": [x + 30.0, 30.0, x + 130.0, 90.0], "content": "graphic"}))
+            .execute(
+                "frame.add",
+                &serde_json::json!({"spread": prefix, "frame": {"x": x + 30.0, "y": 30.0, "width": 100.0, "height": 60.0}, "content": "graphic"}),
+            )
             .unwrap()["id"]
             .as_u64()
             .unwrap();

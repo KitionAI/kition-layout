@@ -211,7 +211,7 @@ pub struct SnapRequest<'a> {
     pub copying: bool,
     /// Proposed width and height for the dimensions pass. None when that length is not being set.
     pub lengths: [Option<f64>; 2],
-    /// Proposed rotation in the same degrees `transform.rotate` already receives. None unless rotating.
+    /// Proposed rotation in counter-clockwise degrees (`transform.rotate` takes the negation). None unless rotating.
     pub angle: Option<f64>,
     pub radius: f64,
     pub pointer: Point,
@@ -486,8 +486,9 @@ impl Tool for NoopTool {
     }
 }
 
-pub(crate) fn rect_json(r: Rect) -> Value {
-    serde_json::json!([r.x0, r.y0, r.x1, r.y1])
+/// A rectangle as the commands take it: a frame `{x, y, width, height}`.
+pub(crate) fn frame_json(r: Rect) -> Value {
+    serde_json::json!({"x": r.x0, "y": r.y0, "width": r.width(), "height": r.height()})
 }
 
 pub(crate) fn spread_json(r: SpreadRef) -> Value {

@@ -13,7 +13,7 @@ import { PHRASES, withEllipsis } from './strings.ts'
 const info = {
   canvas: { x0: 0, y0: 0, x1: 1400, y1: 1900 },
   spreads: [
-    { index: 0, area: { x0: 36, y0: 36, x1: 648, y1: 828 }, left: 0, pages: [{ index: 0, name: '1', bounds: [0, 0, 612, 792] }], items: [{ id: 7, name: '', kind: '<rectangle>', layer: 1, bounds: [100, 100, 200, 150], hidden: false, locked: false }] },
+    { index: 0, area: { x0: 36, y0: 36, x1: 648, y1: 828 }, left: 0, pages: [{ index: 0, name: '1', bounds: [0, 0, 612, 792] }], items: [{ id: 7, name: '', kind: 'rectangle', layer: 1, bounds: [100, 100, 200, 150], hidden: false, locked: false }] },
     {
       index: 1,
       area: { x0: 36, y0: 900, x1: 1260, y1: 1692 },
@@ -23,8 +23,8 @@ const info = {
         { index: 2, name: '3', bounds: [0, 0, 612, 792] },
       ],
       items: [
-        { id: 8, name: '', kind: '<text frame>', layer: 1, bounds: [-500, 50, -300, 250], story: 3, hidden: false, locked: false },
-        { id: 9, name: '', kind: '<rectangle>', layer: 1, bounds: [-450, 100, -350, 200], hidden: false, locked: true },
+        { id: 8, name: '', kind: 'textFrame', layer: 1, bounds: [-500, 50, -300, 250], story: 3, hidden: false, locked: false },
+        { id: 9, name: '', kind: 'rectangle', layer: 1, bounds: [-450, 100, -350, 200], hidden: false, locked: true },
       ],
     },
   ],

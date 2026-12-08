@@ -3,6 +3,9 @@
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
+/** An inspected page's or object's area as a box [x0, y0, x1, y1]. */
+const boxOf = (area) => [area.x, area.y, area.x + area.width, area.y + area.height]
+
 
 const which = process.argv[2] ?? 'chromium'
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
@@ -106,11 +109,11 @@ try {
   // Threading by hand: click the out port of an overset frame, then an empty frame.
   const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
   const before = await details()
-  const pageBox = before.spreads[0].pages[0].bounds
+  const pageBox = boxOf(before.spreads[0].pages[0].area)
   const long = 'Words keep coming and the frame fills up quickly with them. '.repeat(14)
   const made = await agent([
-    { command: 'frame.add', params: { rect: [pageBox[0] + 60, 60, pageBox[0] + 260, 160], content: 'text', text: long, caret: false } },
-    { command: 'frame.add', params: { rect: [pageBox[0] + 60, 200, pageBox[0] + 260, 420], content: 'unassigned' } },
+    { command: 'frame.add', params: { frame: { x: pageBox[0] + 60, y: 60, width: 200, height: 100 }, content: 'text', text: long, caret: false } },
+    { command: 'frame.add', params: { frame: { x: pageBox[0] + 60, y: 200, width: 200, height: 220 }, content: 'unassigned' } },
   ])
   const [source, target] = made.completed.map((item) => item.result.id)
   await select(source)
@@ -120,7 +123,7 @@ try {
   const toScreen = async (x, y) => {
     const now = await details()
     const placed = (await inspect()).details.canvas.spreads[0]
-    const left = Math.min(...now.spreads[0].pages.map((p) => p.bounds[0]))
+    const left = Math.min(...now.spreads[0].pages.map((p) => boxOf(p.area)[0]))
     const [zoom, vx, vy] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
     const box = await kit.getByTestId('layout-canvas-region').boundingBox()
     return { x: box.x + (placed.x + x - left - vx) * zoom, y: box.y + (placed.y + y - vy) * zoom, zoom }
@@ -144,12 +147,12 @@ try {
   await page.keyboard.press('ControlOrMeta+Shift+z')
   await until(async () => (await storyOf(source))?.frames.length === 2)
   step('redo brings it back', (await storyOf(source))?.frames.length === 2)
-  const threaded = await agent([{ command: 'frame.unthread', params: { frame: source } }])
+  const threaded = await agent([{ command: 'frame.unthread', params: { id: source } }])
   step('the agent breaks the thread', threaded.completed[0].result.unthreaded === true && (await storyOf(source))?.frames.length === 1)
 
   // The package's fonts: the four OFL families Kition's designs use draw from the package.
   const families = ['Inter', 'Lora', 'JetBrains Mono', 'Bricolage Grotesque']
-  const fontFrames = await agent(families.map((family, index) => ({ command: 'frame.add', params: { rect: [pageBox[0] + 300, 60 + index * 40, pageBox[0] + 520, 90 + index * 40], content: 'text', text: `${family} Bold 123`, caret: false } })))
+  const fontFrames = await agent(families.map((family, index) => ({ command: 'frame.add', params: { frame: { x: pageBox[0] + 300, y: 60 + index * 40, width: 220, height: 30 }, content: 'text', text: `${family} Bold 123`, caret: false } })))
   await agent(fontFrames.completed.flatMap((item, index) => [
     { command: 'select.set', params: { ids: [item.result.id] } },
     { command: 'text.char', params: { attrs: { fontFamily: families[index], fontStyle: 'Bold' } } },
@@ -168,13 +171,13 @@ try {
     await input.fill(String(value))
     await input.press('Enter')
   }
-  const box = (await agent([{ command: 'frame.add', params: { rect: [pageBox[0] + 60, 460, pageBox[0] + 160, 560], content: 'graphic' } }])).completed[0].result.id
+  const box = (await agent([{ command: 'frame.add', params: { frame: { x: pageBox[0] + 60, y: 460, width: 100, height: 100 }, content: 'graphic' } }])).completed[0].result.id
   await select(box)
   await until(async () => (await kit.getByTestId('layout-geometry').getAttribute('data-item').catch(() => null)) === String(box))
   await setField('layout-w', 150)
-  await until(async () => Math.abs((await itemOf(box)).bounds[2] - (await itemOf(box)).bounds[0] - 150) < 0.01)
+  await until(async () => Math.abs(boxOf((await itemOf(box)).area)[2] - boxOf((await itemOf(box)).area)[0] - 150) < 0.01)
   const sized = await itemOf(box)
-  step('Properties sets the width', Math.abs(sized.bounds[2] - sized.bounds[0] - 150) < 0.01, JSON.stringify(sized.bounds))
+  step('Properties sets the width', Math.abs(boxOf(sized.area)[2] - boxOf(sized.area)[0] - 150) < 0.01, JSON.stringify(boxOf(sized.area)))
   await kit.getByTestId('layout-fill').selectOption('C=100 M=0 Y=0 K=0')
   await until(async () => (await itemOf(box)).fill === 'C=100 M=0 Y=0 K=0')
   step('Properties sets the fill', (await itemOf(box)).fill === 'C=100 M=0 Y=0 K=0')
@@ -202,7 +205,7 @@ try {
   step('Properties sets the weight from the family\'s styles', (await styleAt()) === 'SemiBold')
 
   // Layers: thousands of objects, only the rows in view drawn.
-  await agent([{ command: 'frame.grid', params: { rect: [pageBox[0] + 20, 600, pageBox[0] + 400, 760], cols: 50, rows: 40, gutter: 1, content: 'graphic' } }])
+  await agent([{ command: 'frame.grid', params: { frame: { x: pageBox[0] + 20, y: 600, width: 380, height: 160 }, columns: 50, rows: 40, gutter: 1, content: 'graphic' } }])
   await until(async () => Number(await kit.getByTestId('layout-layer-list').getAttribute('data-rows')) > 2000)
   const rows = Number(await kit.getByTestId('layout-layer-list').getAttribute('data-rows'))
   const drawn = await kit.getByTestId('layout-layer-list').locator('.kui-list-row').count()
@@ -261,7 +264,7 @@ try {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
     window.devHost.files.set('photo.png', { bytes: await blob.arrayBuffer(), version: 1 })
   })
-  const empty = (await agent([{ command: 'frame.add', params: { rect: [pageBox[0] + 300, 460, pageBox[0] + 400, 560], content: 'graphic' } }])).completed[0].result.id
+  const empty = (await agent([{ command: 'frame.add', params: { frame: { x: pageBox[0] + 300, y: 460, width: 100, height: 100 }, content: 'graphic' } }])).completed[0].result.id
   await select(empty)
   await kit.getByText('链接', { exact: true }).click()
   await kit.getByTestId('layout-place-image').click()
@@ -283,7 +286,7 @@ try {
   await page.waitForTimeout(400)
   const ruler = kit.getByTestId('layout-ruler-x')
   const rulerBox = await ruler.boundingBox()
-  const pageLeft = await toScreen((await details()).spreads[0].pages[0].bounds[0], 0)
+  const pageLeft = await toScreen(boxOf((await details()).spreads[0].pages[0].area)[0], 0)
   const rulerAt = Number(await ruler.getAttribute('data-origin'))
   step('the ruler counts from the page', Math.abs(rulerBox.x + rulerAt - pageLeft.x) < 1.5, `${rulerBox.x + rulerAt} vs ${pageLeft.x}`)
   const guides = async () => (await agent([{ command: 'guide.list', params: { spread: 0 } }])).completed[0].result.length
@@ -322,7 +325,7 @@ try {
   // The remaining editor features: autoflow, text threads, fit text,
   // character style delete, templates, page background, sizes and "export all sizes".
   const pagesBefore = (await details()).pageCount
-  const flowFrom = (await agent([{ command: 'frame.add', params: { rect: [pageBox[0] + 60, 60, pageBox[0] + 200, 120], content: 'text', text: long.repeat(6), caret: false } }])).completed[0].result.id
+  const flowFrom = (await agent([{ command: 'frame.add', params: { frame: { x: pageBox[0] + 60, y: 60, width: 140, height: 60 }, content: 'text', text: long.repeat(6), caret: false } }])).completed[0].result.id
   // The person loads the text cursor from the frame's out port, as above.
   await select(flowFrom)
   await kit.getByTestId('layout-spread-0').click()
@@ -330,7 +333,7 @@ try {
   const flowPort = await toScreen(pageBox[0] + 200, 120 - 12 / (await toScreen(0, 0)).zoom)
   await page.mouse.click(flowPort.x, flowPort.y)
   await until(async () => (await details()).tool === 'loadedText')
-  const empty2 = await toScreen((await details()).spreads[0].pages[0].bounds[0] + 300, 640)
+  const empty2 = await toScreen(boxOf((await details()).spreads[0].pages[0].area)[0] + 300, 640)
   await page.keyboard.down('Shift')
   await page.mouse.click(empty2.x, empty2.y)
   await page.keyboard.up('Shift')
