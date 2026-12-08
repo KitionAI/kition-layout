@@ -13,10 +13,10 @@ use crate::{Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "font.families", "Font Families", [], None, "{family?} → the families text can be set in (bundled, installed, added), sorted; with `family`, {family, styles}", super::always, |_, p| {
+        cmd!(query "font.families", "Font Families", [], None, "{fontFamily?} → the families text can be set in (bundled, installed, added), sorted; with `fontFamily`, {fontFamily, fontStyles}", super::always, |_, p| {
             let db = kition_layout_fonts::FontDb::global();
-            match str_param(p, "family") {
-                Some(family) => Ok(json!({"family": family, "styles": db.styles(family)})),
+            match str_param(p, "fontFamily") {
+                Some(family) => Ok(json!({"fontFamily": family, "fontStyles": db.styles(family)})),
                 None => {
                     let mut families = db.families();
                     families.sort_by_key(|f| f.to_lowercase());
@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 }
             }
         }),
-        cmd!(query "font.list", "Fonts in Document", [], None, "{} → [{family, style, characters, missing, styleMissing, source: bundled|installed|document|added (null when missing)}] (missing first)", has_doc, |s, _| {
+        cmd!(query "font.list", "Fonts in Document", [], None, "{} → [{fontFamily, fontStyle, characters, missing, styleMissing, source: bundled|installed|document|added (null when missing)}] (missing first)", has_doc, |s, _| {
             Ok(Value::Array(list(&s.doc()?.doc)))
         }),
         cmd!(
@@ -33,7 +33,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Find/Replace Font…",
             ["Type"],
             None,
-            "{family, style?, toFamily, toStyle?, redefineStyles?: true} — replaces the font in text and (by default) in paragraph and character styles",
+            "{fontFamily, fontStyle?, toFontFamily, toFontStyle?, redefineStyles?: true} — replaces the font in text and (by default) in paragraph and character styles",
             has_doc,
             replace
         ),
@@ -94,7 +94,7 @@ fn list(d: &Document) -> Vec<Value> {
             });
             (
                 missing || style_missing,
-                json!({"family": family, "style": style, "characters": n, "missing": missing, "styleMissing": style_missing, "source": source}),
+                json!({"fontFamily": family, "fontStyle": style, "characters": n, "missing": missing, "styleMissing": style_missing, "source": source}),
             )
         })
         .collect();
@@ -117,10 +117,10 @@ fn swap(a: &mut CharAttrs, family: &str, style: Option<&str>, to_family: &str, t
 }
 
 fn replace(s: &mut Session, p: &Value) -> Result<Value> {
-    let family = str_param(p, "family").ok_or_else(|| bad("font.replace", "missing family"))?.to_string();
-    let style = str_param(p, "style").map(str::to_string);
-    let to_family = str_param(p, "toFamily").ok_or_else(|| bad("font.replace", "missing toFamily"))?.to_string();
-    let to_style = str_param(p, "toStyle").map(str::to_string);
+    let family = str_param(p, "fontFamily").ok_or_else(|| bad("font.replace", "missing `fontFamily` (the font to replace)"))?.to_string();
+    let style = str_param(p, "fontStyle").map(str::to_string);
+    let to_family = str_param(p, "toFontFamily").ok_or_else(|| bad("font.replace", "missing `toFontFamily` (the font to use instead)"))?.to_string();
+    let to_style = str_param(p, "toFontStyle").map(str::to_string);
     let styles_too = p.get("redefineStyles").and_then(Value::as_bool).unwrap_or(true);
     s.edit(|d, _| {
         let mut changed = 0usize;
@@ -190,21 +190,21 @@ mod tests {
         s.execute("text.char", &json!({"fontFamily": "Nonexistent Sans", "fontStyle": "Bold"})).unwrap();
         let families = s.execute("font.families", &json!({})).unwrap();
         assert!(families.as_array().unwrap().iter().any(|f| f == "Inter"), "{families}");
-        let styles = s.execute("font.families", &json!({"family": "Inter"})).unwrap();
-        assert!(styles["styles"].as_array().unwrap().iter().any(|v| v == "Regular"), "{styles}");
+        let styles = s.execute("font.families", &json!({"fontFamily": "Inter"})).unwrap();
+        assert!(styles["fontStyles"].as_array().unwrap().iter().any(|v| v == "Regular"), "{styles}");
         let l = s.execute("font.list", &json!({})).unwrap();
-        assert_eq!(l[0]["family"], "Nonexistent Sans", "missing fonts first: {l}");
+        assert_eq!(l[0]["fontFamily"], "Nonexistent Sans", "missing fonts first: {l}");
         assert_eq!(l[0]["missing"], true);
         assert_eq!(l[0]["characters"], 4);
         // Replace it with an available family.
-        let avail = l.as_array().unwrap().iter().find(|f| f["missing"] == false).unwrap()["family"].as_str().unwrap().to_string();
-        let r = s.execute("font.replace", &json!({"family": "Nonexistent Sans", "toFamily": avail, "toStyle": "Regular"})).unwrap();
+        let avail = l.as_array().unwrap().iter().find(|f| f["missing"] == false).unwrap()["fontFamily"].as_str().unwrap().to_string();
+        let r = s.execute("font.replace", &json!({"fontFamily": "Nonexistent Sans", "toFontFamily": avail, "toFontStyle": "Regular"})).unwrap();
         assert_eq!(r["changed"], 1);
         let l = s.execute("font.list", &json!({})).unwrap();
         assert!(l.as_array().unwrap().iter().all(|f| f["missing"] == false), "{l}");
         // Style definitions are redefined too.
         s.execute("style.paragraph.add", &json!({"name": "Odd", "chars": {"fontFamily": "Nonexistent Sans"}})).unwrap();
-        let r = s.execute("font.replace", &json!({"family": "Nonexistent Sans", "toFamily": avail})).unwrap();
+        let r = s.execute("font.replace", &json!({"fontFamily": "Nonexistent Sans", "toFontFamily": avail})).unwrap();
         assert_eq!(r["changed"], 1);
         assert_eq!(s.doc().unwrap().doc.styles.para("Odd").unwrap().chars.font_family.as_deref(), Some(avail.as_str()));
     }
@@ -222,7 +222,7 @@ mod tests {
         s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 15})).unwrap();
         s.execute("text.char", &json!({"fontFamily": "Source Serif 4 (OTF)", "fontStyle": "Bold"})).unwrap();
         let l = s.execute("font.list", &json!({})).unwrap();
-        let entry = l.as_array().unwrap().iter().find(|f| f["family"] == "Source Serif 4 (OTF)").unwrap();
+        let entry = l.as_array().unwrap().iter().find(|f| f["fontFamily"] == "Source Serif 4 (OTF)").unwrap();
         assert_eq!((&entry["missing"], &entry["styleMissing"], &entry["source"]), (&json!(false), &json!(false), &json!("bundled")), "{l}");
         let st = s.doc().unwrap();
         let cs = s.cache.get(&st.doc, sid, None);
@@ -242,7 +242,7 @@ mod tests {
         s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 4})).unwrap();
         s.execute("text.char", &json!({"fontFamily": "Nope (OTF)"})).unwrap();
         let l = s.execute("font.list", &json!({})).unwrap();
-        assert_eq!((&l[0]["family"], &l[0]["missing"]), (&json!("Nope (OTF)"), &json!(true)), "{l}");
+        assert_eq!((&l[0]["fontFamily"], &l[0]["missing"]), (&json!("Nope (OTF)"), &json!(true)), "{l}");
         assert!(kinds(&mut s).iter().any(|k| k == "missingFont"));
     }
 }

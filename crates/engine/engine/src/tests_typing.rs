@@ -128,7 +128,7 @@ fn marked_text_shows_in_place_and_only_the_committed_text_is_a_step() {
 
 fn table_session() -> (Session, u64, u64, u64) {
     let (mut s, sid, fid) = with_text("Intro");
-    let tid = s.execute("table.insert", &json!({"rows": 3, "cols": 3, "width": 240})).unwrap()["table"].as_u64().unwrap();
+    let tid = s.execute("table.insert", &json!({"rows": 3, "columns": 3, "width": 240})).unwrap()["table"].as_u64().unwrap();
     (s, sid, fid, tid)
 }
 

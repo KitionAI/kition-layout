@@ -49,7 +49,7 @@ export function CharacterGroup({ info, chars }: { info: DocumentInfo; chars: Cha
   const { run, t, phrase: p, session } = useKitEditor()
   const families = usePanelQuery<string[]>('font.families', {}, session.doc ? 'families' : null) ?? []
   const family = chars.fontFamily ?? ''
-  const styles = usePanelQuery<{ styles: string[] }>('font.families', { family }, family)
+  const styles = usePanelQuery<{ fontStyles: string[] }>('font.families', { fontFamily: family }, family)
   const char = (next: Record<string, unknown>) => void run('text.char', { attrs: next })
   const familyChoices = families.map((name) => [name, name] as const)
   if (family && !familyChoices.some(([name]) => name === family)) familyChoices.unshift([family, family])
@@ -85,7 +85,7 @@ export function CharacterGroup({ info, chars }: { info: DocumentInfo; chars: Cha
           <Choice label={t('props.font')} value={family} choices={familyChoices} onChange={(fontFamily) => char({ fontFamily })} testId="layout-font" />
           <FontMenu families={families} current={family} onPick={(fontFamily) => char({ fontFamily })} testId="layout-font" />
         </span>
-        <Choice label={t('fontStyle')} value={chars.fontStyle ?? 'Regular'} choices={styleChoices(styles?.styles ?? [], chars.fontStyle)} onChange={(fontStyle) => char({ fontStyle })} testId="layout-font-style" />
+        <Choice label={t('fontStyle')} value={chars.fontStyle ?? 'Regular'} choices={styleChoices(styles?.fontStyles ?? [], chars.fontStyle)} onChange={(fontStyle) => char({ fontStyle })} testId="layout-font-style" />
         <div className="layout-grid layout-grid-tight">
           <NumberField scrubSnap={false} label={t('fontSize')} value={round(chars.size ?? 12)} min={0.1} max={1296} step={0.5} unit="pt" onChange={(size, final) => final && char({ size })} testId="layout-font-size" />
           <NumberField

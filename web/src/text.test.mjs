@@ -40,10 +40,10 @@ test('bullets and numbering switch on, over each other, and off', () => {
 
 test('the Table panel adds rows and columns after the last and deletes the last ones', () => {
   const at = { story: 4, table: 9 }
-  assert.deepEqual(resizeTableSteps(at, 'rows', 3, 5), [['table.insertRow', { story: 4, table: 9, rows: [2, 2], cols: [0, 0], where: 'below', count: 2 }]])
-  assert.deepEqual(resizeTableSteps(at, 'columns', 3, 4), [['table.insertColumn', { story: 4, table: 9, rows: [0, 0], cols: [2, 2], where: 'right', count: 1 }]])
-  assert.deepEqual(resizeTableSteps(at, 'rows', 4, 2), [['table.deleteRow', { story: 4, table: 9, rows: [2, 3], cols: [0, 0] }]])
-  assert.deepEqual(resizeTableSteps(at, 'columns', 3, 0), [['table.deleteColumn', { story: 4, table: 9, rows: [0, 0], cols: [1, 2] }]], 'a table keeps one column')
+  assert.deepEqual(resizeTableSteps(at, 'rows', 3, 5), [['table.insertRow', { story: 4, table: 9, rows: [2, 2], columns: [0, 0], where: 'below', count: 2 }]])
+  assert.deepEqual(resizeTableSteps(at, 'columns', 3, 4), [['table.insertColumn', { story: 4, table: 9, rows: [0, 0], columns: [2, 2], where: 'right', count: 1 }]])
+  assert.deepEqual(resizeTableSteps(at, 'rows', 4, 2), [['table.deleteRow', { story: 4, table: 9, rows: [2, 3], columns: [0, 0] }]])
+  assert.deepEqual(resizeTableSteps(at, 'columns', 3, 0), [['table.deleteColumn', { story: 4, table: 9, rows: [0, 0], columns: [1, 2] }]], 'a table keeps one column')
   assert.deepEqual(resizeTableSteps(at, 'rows', 3, 3), [])
   assert.deepEqual(resizeTableSteps(at, 'rows', 3, Number.NaN), [])
 })

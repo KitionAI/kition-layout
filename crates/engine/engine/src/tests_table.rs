@@ -19,7 +19,7 @@ fn check(s: &Session) {
 #[test]
 fn insert_type_in_cells_and_tab() {
     let (mut s, sid, _) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 2, "cols": 3, "headerRows": 1})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 2, "columns": 3, "headerRows": 1})).unwrap();
     let tid = r["table"].as_u64().unwrap();
     check(&s);
     // The caret is in the first cell; typing goes there.
@@ -53,7 +53,7 @@ fn insert_type_in_cells_and_tab() {
 #[test]
 fn rows_columns_merge_and_options() {
     let (mut s, _, _) = session_with_frame();
-    s.execute("table.insert", &json!({"rows": 3, "cols": 3})).unwrap();
+    s.execute("table.insert", &json!({"rows": 3, "columns": 3})).unwrap();
     s.execute("table.insertRow", &json!({"where": "below", "count": 2})).unwrap();
     s.execute("table.insertColumnLeft", &json!({})).unwrap();
     check(&s);
@@ -61,11 +61,11 @@ fn rows_columns_merge_and_options() {
     assert_eq!((t["rows"].as_array().unwrap().len(), t["columns"].as_array().unwrap().len()), (5, 4));
     // The caret's cell moved right with the inserted column.
     assert_eq!(s.doc().unwrap().selection.text.unwrap().cell.unwrap().col, 1);
-    s.execute("table.select", &json!({"rows": [1, 2], "cols": [1, 2]})).unwrap();
+    s.execute("table.select", &json!({"rows": [1, 2], "columns": [1, 2]})).unwrap();
     s.execute("table.merge", &json!({})).unwrap();
     check(&s);
     let t = s.execute("table.get", &json!({})).unwrap();
-    let m = t["cells"].as_array().unwrap().iter().find(|c| c["row"] == 1 && c["col"] == 1).unwrap().clone();
+    let m = t["cells"].as_array().unwrap().iter().find(|c| c["row"] == 1 && c["column"] == 1).unwrap().clone();
     assert_eq!((m["rowSpan"].as_u64(), m["colSpan"].as_u64()), (Some(2), Some(2)));
     s.execute("table.unmerge", &json!({})).unwrap();
     check(&s);
@@ -73,7 +73,7 @@ fn rows_columns_merge_and_options() {
     s.execute("table.setCell", &json!({"fill": "[Black]", "tint": 0.3, "insets": 6, "vj": "center", "stroke": {"weight": 2, "edges": "bottom"}}))
         .unwrap();
     s.execute("table.setRowHeight", &json!({"height": 30, "mode": "exactly"})).unwrap();
-    s.execute("table.setColumnWidth", &json!({"cols": [0, 0], "width": 40})).unwrap();
+    s.execute("table.setColumnWidth", &json!({"columns": [0, 0], "width": 40})).unwrap();
     s.execute(
         "table.options",
         &json!({"headerRows": 1, "altRows": {"first": 1, "firstColor": "[Black]", "firstTint": 0.1, "next": 1}, "border": {"weight": 2}}),
@@ -96,7 +96,7 @@ fn rows_columns_merge_and_options() {
     assert!(tf.cell(1, 0).unwrap().fill.is_some());
     // Delete a row and a column, then the whole table.
     s.execute("table.deleteRow", &json!({"rows": [4, 4]})).unwrap();
-    s.execute("table.deleteColumn", &json!({"cols": [0, 0]})).unwrap();
+    s.execute("table.deleteColumn", &json!({"columns": [0, 0]})).unwrap();
     check(&s);
     let t = s.execute("table.get", &json!({})).unwrap();
     assert_eq!((t["rows"].as_array().unwrap().len(), t["columns"].as_array().unwrap().len()), (4, 3));
@@ -145,9 +145,9 @@ fn convert_text_to_table_leaves_the_caret_in_the_first_cell() {
 #[test]
 fn caret_placement_in_cells_and_cell_formatting() {
     let (mut s, sid, fid) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 2, "cols": 2})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 2, "columns": 2})).unwrap();
     let tid = r["table"].as_u64().unwrap();
-    s.execute("table.setCell", &json!({"rows": [1, 1], "cols": [1, 1], "text": "Hello"})).unwrap();
+    s.execute("table.setCell", &json!({"rows": [1, 1], "columns": [1, 1], "text": "Hello"})).unwrap();
     // Click inside cell (1,1): spread coordinates = frame inner space here.
     let (rect, _) = {
         let st = s.doc().unwrap();
@@ -157,7 +157,7 @@ fn caret_placement_in_cells_and_cell_formatting() {
     };
     let r = s.execute("text.placeCaret", &json!({"id": fid, "point": [rect.x1 - 1.0, rect.center().y]})).unwrap();
     assert_eq!(r["cell"]["row"], 1);
-    assert_eq!(r["cell"]["col"], 1);
+    assert_eq!(r["cell"]["column"], 1);
     assert_eq!(r["pos"], 5);
     s.execute("text.insert", &json!({"text": "!"})).unwrap();
     assert_eq!(s.execute("table.get", &json!({"table": tid})).unwrap()["cells"][3]["text"], "Hello!");
@@ -184,7 +184,7 @@ fn caret_placement_in_cells_and_cell_formatting() {
 #[test]
 fn file_roundtrip_keeps_tables() {
     let (mut s, sid, _) = session_with_frame();
-    s.execute("table.insert", &json!({"rows": 2, "cols": 2})).unwrap();
+    s.execute("table.insert", &json!({"rows": 2, "columns": 2})).unwrap();
     s.execute("text.insert", &json!({"text": "A1"})).unwrap();
     let d = s.doc().unwrap().doc.clone();
     let bytes = crate::cmd::file_bytes(&d);
@@ -206,7 +206,7 @@ fn explicit_cell_edges_win_imported_priorities_and_keep_undo_and_file_roundtrip(
     ] {
         for imported_priority in [-7, 41, i32::MAX] {
             let (mut s, sid, _) = session_with_frame();
-            let r = s.execute("table.insert", &json!({"rows": 3, "cols": 3})).unwrap();
+            let r = s.execute("table.insert", &json!({"rows": 3, "columns": 3})).unwrap();
             let tid = r["table"].as_u64().unwrap();
             s.edit(|d, _| {
                 let t = d.story_mut(doc::StoryId(sid)).unwrap().table_mut(tid).unwrap();
@@ -226,7 +226,7 @@ fn explicit_cell_edges_win_imported_priorities_and_keep_undo_and_file_roundtrip(
             })
             .unwrap();
             let before = table_for(&s, sid, tid).clone();
-            s.execute("table.setCell", &json!({"row": 1, "col": 1, "stroke": {"weight": 0, "edges": "all"}})).unwrap();
+            s.execute("table.setCell", &json!({"row": 1, "column": 1, "stroke": {"weight": 0, "edges": "all"}})).unwrap();
             let after = table_for(&s, sid, tid).clone();
             assert_eq!(after.cell(0, 0).unwrap().stroke_priorities[0], -9, "unrelated signed priorities are preserved");
             let edited = after.cell(1, 1).unwrap();
@@ -258,7 +258,7 @@ fn explicit_cell_edges_win_imported_priorities_and_keep_undo_and_file_roundtrip(
 #[test]
 fn perimeter_edits_override_imported_sides_and_uniform_border_clears_side_options() {
     let (mut s, sid, _) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 1, "cols": 1})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 1, "columns": 1})).unwrap();
     let tid = r["table"].as_u64().unwrap();
     s.edit(|d, _| {
         let t = d.story_mut(doc::StoryId(sid)).unwrap().table_mut(tid).unwrap();
@@ -290,7 +290,7 @@ fn perimeter_edits_override_imported_sides_and_uniform_border_clears_side_option
 #[test]
 fn inherited_cell_and_table_styles_apply_and_follow_base_edits() {
     let (mut s, sid, _) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap();
     let tid = r["table"].as_u64().unwrap();
     s.execute("style.cell.add", &json!({"name": "Cell Base", "insets": 7, "stroke": {"weight": 2}})).unwrap();
     s.execute("style.cell.add", &json!({"name": "Cell Child", "basedOn": "Cell Base", "fill": "[Paper]"})).unwrap();
@@ -320,7 +320,7 @@ fn inherited_cell_and_table_styles_apply_and_follow_base_edits() {
 #[test]
 fn uniform_style_edits_replace_imported_per_side_attributes() {
     let (mut s, sid, _) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 1, "cols": 1})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 1, "columns": 1})).unwrap();
     let tid = r["table"].as_u64().unwrap();
     s.edit(|d, _| {
         d.styles_mut().cell.push(doc::CellStyle {
@@ -351,22 +351,22 @@ fn uniform_style_edits_replace_imported_per_side_attributes() {
 #[test]
 fn rtl_cell_edge_selection_uses_physical_sides() {
     let (mut s, sid, _) = session_with_frame();
-    let r = s.execute("table.insert", &json!({"rows": 1, "cols": 3})).unwrap();
+    let r = s.execute("table.insert", &json!({"rows": 1, "columns": 3})).unwrap();
     let tid = r["table"].as_u64().unwrap();
     s.execute("table.options", &json!({"direction": "rightToLeft", "border": {"weight": 0}})).unwrap();
-    s.execute("table.setCell", &json!({"cols": [0, 2], "stroke": {"weight": 0}})).unwrap();
-    s.execute("table.setCell", &json!({"row": 0, "col": 0, "stroke": {"weight": 2, "edges": "left"}})).unwrap();
+    s.execute("table.setCell", &json!({"columns": [0, 2], "stroke": {"weight": 0}})).unwrap();
+    s.execute("table.setCell", &json!({"row": 0, "column": 0, "stroke": {"weight": 2, "edges": "left"}})).unwrap();
     let t = table_for(&s, sid, tid);
     assert_eq!(t.cell(0, 0).unwrap().strokes[1].weight, 2.0);
     assert_eq!(t.cell(0, 1).unwrap().strokes[3].weight, 2.0);
     assert_eq!(t.cell(0, 1).unwrap().strokes[1].weight, 0.0);
-    s.execute("table.setCell", &json!({"cols": [0, 2], "stroke": {"weight": 5, "edges": "outer"}})).unwrap();
+    s.execute("table.setCell", &json!({"columns": [0, 2], "stroke": {"weight": 5, "edges": "outer"}})).unwrap();
     let t = table_for(&s, sid, tid);
     assert_eq!(t.cell(0, 0).unwrap().strokes[3].weight, 5.0);
     assert_eq!(t.cell(0, 2).unwrap().strokes[1].weight, 5.0);
     assert_eq!(t.cell(0, 0).unwrap().strokes[1].weight, 2.0);
     assert_eq!(t.cell(0, 2).unwrap().strokes[3].weight, 0.0);
-    s.execute("table.setCell", &json!({"cols": [0, 2], "stroke": {"weight": 0, "edges": "inner"}})).unwrap();
+    s.execute("table.setCell", &json!({"columns": [0, 2], "stroke": {"weight": 0, "edges": "inner"}})).unwrap();
     let t = table_for(&s, sid, tid);
     assert_eq!(t.cell(0, 0).unwrap().strokes[3].weight, 5.0);
     assert_eq!(t.cell(0, 2).unwrap().strokes[1].weight, 5.0);
@@ -379,9 +379,9 @@ fn editing_beside_a_merged_cell_only_changes_the_selected_edge_segment() {
     for direction in [doc::TextDirection::LeftToRight, doc::TextDirection::RightToLeft] {
         for imported_priority in [41, i32::MAX] {
             let (mut s, sid, _) = session_with_frame();
-            let r = s.execute("table.insert", &json!({"rows": 2, "cols": 2})).unwrap();
+            let r = s.execute("table.insert", &json!({"rows": 2, "columns": 2})).unwrap();
             let tid = r["table"].as_u64().unwrap();
-            s.execute("table.merge", &json!({"row": 0, "cols": [0, 1]})).unwrap();
+            s.execute("table.merge", &json!({"row": 0, "columns": [0, 1]})).unwrap();
             s.edit(|d, _| {
                 let t = d.story_mut(doc::StoryId(sid)).unwrap().table_mut(tid).unwrap();
                 t.options.direction = direction;
@@ -398,7 +398,7 @@ fn editing_beside_a_merged_cell_only_changes_the_selected_edge_segment() {
             })
             .unwrap();
             let before = table_for(&s, sid, tid).clone();
-            s.execute("table.setCell", &json!({"row": 1, "col": 0, "stroke": {"weight": 0, "edges": "top"}})).unwrap();
+            s.execute("table.setCell", &json!({"row": 1, "column": 0, "stroke": {"weight": 0, "edges": "top"}})).unwrap();
             let t = table_for(&s, sid, tid);
             assert_eq!(t.cell(0, 0).unwrap().strokes[2].weight, 7.0, "the merged edge itself must not be erased");
             let priorities =

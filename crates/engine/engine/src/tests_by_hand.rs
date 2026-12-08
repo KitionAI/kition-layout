@@ -36,7 +36,7 @@ fn esc_in_a_cell_selects_it_and_typing_then_stops() {
     s.execute("file.new", &serde_json::json!({"pages": 1})).unwrap();
     let r = s.execute("frame.add", &serde_json::json!({"frame": {"x": 36, "y": 36, "width": 300, "height": 464}, "content": "text"})).unwrap();
     let frame = r["id"].as_u64().unwrap();
-    s.execute("table.insert", &serde_json::json!({"rows": 2, "cols": 2})).unwrap();
+    s.execute("table.insert", &serde_json::json!({"rows": 2, "columns": 2})).unwrap();
     s.set_tool("type");
     s.type_text("City").unwrap();
     assert!(s.wants_text());

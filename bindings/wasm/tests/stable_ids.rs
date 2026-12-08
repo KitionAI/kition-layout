@@ -65,7 +65,7 @@ fn made() -> LayoutDocument {
     run(&mut doc, "arrange.group", json!({ "ids": [a, b] }));
     run(&mut doc, "file.place", json!({ "base64": picture(), "name": "dot.png", "x": 72, "y": 500, "width": 40 }));
     run(&mut doc, "frame.add", json!({ "frame": {"x": 36, "y": 36, "width": 464, "height": 264}, "content": "text", "text": "A story of its own" }));
-    run(&mut doc, "table.insert", json!({ "rows": 2, "cols": 2 }));
+    run(&mut doc, "table.insert", json!({ "rows": 2, "columns": 2 }));
     doc
 }
 

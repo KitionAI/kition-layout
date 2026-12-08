@@ -139,7 +139,7 @@ fn grouping_nested_children_returns_a_parameter_error_without_panicking() {
 fn table_numbers_resolve_with_their_holder_and_hold_owned_cells() {
     let mut doc = LayoutDocument::create("Table.klayout", 612, 792).unwrap();
     let frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 280, "height": 280},"content":"text"})).unwrap();
-    let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap();
+    let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap();
     let under = doc.under("table.setRowHeight", &json!({"story":frame["story"],"table":table["table"],"row":0,"height":30})).unwrap().unwrap();
     assert!(under.objects.iter().any(Value::is_string), "a table's local number resolves to its stable model address: {under:?}");
     assert!(under.premises.len() >= 5, "the table and its owned cells/rows/columns are dependencies: {under:?}");

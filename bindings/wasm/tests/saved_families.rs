@@ -53,8 +53,9 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     doc.execute("bookmark.add", json!({"name":"Saved bookmark"})).unwrap();
     let table_frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 420, "width": 380, "height": 280},"content":"text","text":""})).unwrap();
     doc.execute("text.select", json!({"story":table_frame["story"],"anchor":0})).unwrap();
-    let table = doc.execute("table.insert", json!({"rows":3,"cols":3})).unwrap();
-    doc.execute("table.setCell", json!({"story":table_frame["story"],"table":table["table"],"row":0,"col":0,"text":"Distinct first cell"})).unwrap();
+    let table = doc.execute("table.insert", json!({"rows":3,"columns":3})).unwrap();
+    doc.execute("table.setCell", json!({"story":table_frame["story"],"table":table["table"],"row":0,"column":0,"text":"Distinct first cell"}))
+        .unwrap();
     let table_write = |command, mut params: Value| {
         params["story"] = table_frame["story"].clone();
         params["table"] = table["table"].clone();
@@ -75,7 +76,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     doc.execute("library.add", json!({"name":"Saved library"})).unwrap();
     doc.execute("variable.define", json!({"name":"Saved variable","text":"Before"})).unwrap();
     doc.execute("list.define", json!({"name":"Saved list"})).unwrap();
-    doc.execute("strokeStyle.new", json!({"name":"Saved stroke","type":"dot"})).unwrap();
+    doc.execute("strokeStyle.new", json!({"name":"Saved stroke","kind":"dot"})).unwrap();
     doc.execute("text.select", json!({"story":a["story"],"anchor":17})).unwrap();
     let note = doc.execute("note.new", json!({"text":"Before note"})).unwrap();
     let footnote = doc.execute("footnote.insert", json!({"text":"Before footnote"})).unwrap();
@@ -126,27 +127,27 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("link.add", json!({"ids":[b["id"]],"url":"https://saved.example"})),
         ("article.new", json!({"ids":[b["id"]],"name":"Saved article"})),
         ("condition.apply", json!({"name":"Saved condition"})),
-        ("variable.define", json!({"name":"Saved variable","type":"custom","text":"Saved"})),
+        ("variable.define", json!({"name":"Saved variable","kind":"custom","text":"Saved"})),
         ("note.new", json!({"text":"Saved note"})),
         ("footnote.insert", json!({"text":"Saved footnote"})),
         ("endnote.insert", json!({"text":"Saved endnote"})),
-        ("table.insert", json!({"rows":2,"cols":2})),
-        table_write("table.setCell", json!({"row":1,"col":1,"text":"Saved cell text"})),
+        ("table.insert", json!({"rows":2,"columns":2})),
+        table_write("table.setCell", json!({"row":1,"column":1,"text":"Saved cell text"})),
         table_write("table.setRowHeight", json!({"row":1,"height":32})),
-        table_write("table.setColumnWidth", json!({"col":1,"width":70})),
-        table_write("table.merge", json!({"rows":[0,1],"cols":[0,1]})),
+        table_write("table.setColumnWidth", json!({"column":1,"width":70})),
+        table_write("table.merge", json!({"rows":[0,1],"columns":[0,1]})),
         table_write("table.insertRow", json!({"row":1})),
-        table_write("table.insertColumn", json!({"col":1})),
+        table_write("table.insertColumn", json!({"column":1})),
         table_write("table.deleteRow", json!({"row":1})),
-        table_write("table.deleteColumn", json!({"col":1})),
+        table_write("table.deleteColumn", json!({"column":1})),
         table_write("table.convertToText", json!({})),
-        table_write("style.cell.apply", json!({"name":"Saved cell","row":1,"col":1})),
+        table_write("style.cell.apply", json!({"name":"Saved cell","row":1,"column":1})),
         table_write("style.table.apply", json!({"name":"Saved table"})),
         ("story.placeAndLink", json!({"story":a["story"],"frame":{"x": 20, "y": 220, "width": 180, "height": 180}})),
         ("xml.tag", json!({"ids":[b["id"]],"tag":"SavedTag"})),
         ("button.set", json!({"ids":[b["id"]],"action":"nextPage"})),
         ("object.caption", json!({"ids":[b["id"]],"text":"Saved caption"})),
-        ("strokeStyle.new", json!({"name":"Saved new stroke","type":"dot"})),
+        ("strokeStyle.new", json!({"name":"Saved new stroke","kind":"dot"})),
         ("list.define", json!({"name":"Saved new list"})),
         ("footnote.options", json!({"prefix":"Saved prefix"})),
         ("endnote.options", json!({"prefix":"Saved prefix"})),
@@ -211,7 +212,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("hyphenation.addException", json!({"word":"sav~edword"})),
         ("spelling.change", json!({"story":a["story"],"start":0,"end":0,"to":"Saved"})),
         ("edit.replace", json!({"story":a["story"],"text":"review","replacement":"saved","all":true})),
-        ("font.replace", json!({"family":"ReviewMissing","toFamily":"Inter"})),
+        ("font.replace", json!({"fontFamily":"ReviewMissing","toFontFamily":"Inter"})),
         ("guide.move", json!({"page":guide["page"],"index":guide["index"],"position":45})),
         ("guide.delete", json!({"page":guide["page"],"index":guide["index"]})),
         ("guide.liquid", json!({"page":guide["page"],"index":guide["index"],"on":true})),
@@ -232,13 +233,13 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("data.options", json!({"perPage":"multiple","columnSpacing":17})),
         ("data.placeholder.remove", json!({"id":placeholder["id"]})),
         ("data.source.remove", json!({})),
-        table_write("table.unmerge", json!({"row":0,"col":0})),
-        table_write("table.splitHorizontally", json!({"row":0,"col":0})),
-        table_write("table.splitVertically", json!({"row":0,"col":0})),
+        table_write("table.unmerge", json!({"row":0,"column":0})),
+        table_write("table.splitHorizontally", json!({"row":0,"column":0})),
+        table_write("table.splitVertically", json!({"row":0,"column":0})),
         table_write("table.moveRow", json!({"from":0,"to":2})),
         table_write("table.moveColumn", json!({"from":0,"to":2})),
         table_write("table.options", json!({"repeatHeader":false})),
-        table_write("table.setCell", json!({"row":0,"col":0,"stroke":{"weight":3,"color":"Black"}})),
+        table_write("table.setCell", json!({"row":0,"column":0,"stroke":{"weight":3,"color":"Black"}})),
     ]);
     scenarios
 }
@@ -265,7 +266,7 @@ fn every_conformance_fixture_write_family_survives_native_save() {
                     doc.execute("select.set", json!({"ids":[params["id"]]})).unwrap();
                 }
                 if command == "table.unmerge" {
-                    doc.execute("table.merge", json!({"story":params["story"],"table":params["table"],"rows":[0,1],"cols":[0,1]})).unwrap();
+                    doc.execute("table.merge", json!({"story":params["story"],"table":params["table"],"rows":[0,1],"columns":[0,1]})).unwrap();
                 }
                 let mut exchange = Exchange::new();
                 let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();

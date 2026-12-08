@@ -177,7 +177,7 @@ try {
   await page.waitForTimeout(1300)
 
   // Tables: a 3 × 3 table in a new frame.
-  const made = (await agent([{ command: 'frame.add', params: { frame: { x: x0, y: y0 + 300, width: 300, height: 150 }, content: 'text', text: '', caret: true } }, { command: 'table.insert', params: { rows: 3, cols: 3, width: 240 } }])).completed
+  const made = (await agent([{ command: 'frame.add', params: { frame: { x: x0, y: y0 + 300, width: 300, height: 150 }, content: 'text', text: '', caret: true } }, { command: 'table.insert', params: { rows: 3, columns: 3, width: 240 } }])).completed
   const tableFrame = made[0]?.result
   const tableStory = (await details()).stories.find((item) => item.frames.includes(tableFrame.id)).id
   const tableId = made[1]?.result?.table

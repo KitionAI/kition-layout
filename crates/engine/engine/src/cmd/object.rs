@@ -132,7 +132,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform Panel",
             [],
             None,
-            "{x?, y?, width?, height?, scaleX? (1 = 100%), scaleY? (1 = 100%), rotation? (degrees, clockwise), shear? (degrees), ref?: 0..8, ids?, content?: bool (size and place each frame's placed graphic instead of the frame), frame?: {x, y, width, height} (pt, spread coords; with content: the graphic's frame on the spread)} — reference-point based geometry; rotation and shear are absolute (Transformations are Totals decides whether nested objects measure them on the pasteboard)",
+            "{x?, y?, width?, height?, scaleX? (1 = 100%), scaleY? (1 = 100%), rotation? (degrees, clockwise), shear? (degrees), ref?: 0..8, ids?, content?: bool (size and place each frame's placed graphic instead of the frame), frame?: {x, y, width, height} (pt, spread coords: the object's frame as file.inspect reads it; with content: the graphic's frame)} — reference-point based geometry; rotation and shear are absolute (Transformations are Totals decides whether nested objects measure them on the pasteboard)",
             has_selection,
             transform_set
         ),
@@ -518,7 +518,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let w = f64_or(p, "width", 9.0).max(0.0);
             set_flag(s, p, move |i| i.effects.feather = w, false)
         }),
-        cmd!("object.content", "Content", ["Object", "Content"], None, "{type: graphic|text|unassigned, ids?}", has_selection, content_type),
+        cmd!("object.content", "Content", ["Object", "Content"], None, "{kind: graphic|text|unassigned, ids?}", has_selection, content_type),
         cmd!(
             "object.textFrameOptions",
             "Text Frame Options…",
@@ -1325,11 +1325,22 @@ fn transform_set(s: &mut Session, p: &Value) -> Result<Value> {
     if bool_or(p, "content", false) {
         return super::content::set(s, p, &ids);
     }
-    if p.get("frame").is_some() {
-        return Err(bad(
-            "transform.set",
-            "`frame` places a frame's graphic (with `content: true`); place the object itself with `x`, `y`, `width`, `height`",
-        ));
+    // `frame` (spread coordinates, as `file.inspect` reads an object's frame): the objects' box
+    // becomes that rectangle.
+    if let Some(to) = frame_param(p, "transform.set", "frame")? {
+        if let Some(other) = ["x", "y", "width", "height", "ref", "rotation", "shear", "scaleX", "scaleY"].iter().find(|k| p.get(**k).is_some()) {
+            return Err(bad("transform.set", format!("give `frame` or `{other}`, not both: `frame` is the whole box {{x, y, width, height}}")));
+        }
+        if !(to.width() > 1e-6 && to.height() > 1e-6) {
+            return Err(bad("transform.set", "`frame` has no area: give it a width and a height"));
+        }
+        return s.edit(|d, _| {
+            if ids.iter().any(|i| d.item(*i).is_some()) {
+                let geom = union_bounds(d, &ids);
+                fit_box(d, &ids, geom, to);
+            }
+            ok()
+        });
     }
     if ["rotation", "shear", "scaleX", "scaleY"].iter().any(|k| p.get(*k).is_some()) {
         let rf = p.get("ref").and_then(Value::as_u64).unwrap_or(4) as usize;
@@ -1379,21 +1390,27 @@ fn transform_set(s: &mut Session, p: &Value) -> Result<Value> {
             to = to + Vec2::new(0.0, y - anchor.y);
         }
         let to = Rect::new(to.x0 + pad.0, to.y0 + pad.1, (to.x1 - pad.2).max(to.x0 + pad.0 + 0.01), (to.y1 - pad.3).max(to.y0 + pad.1 + 0.01));
-        let m = Affine::translate((to.x0, to.y0))
-            * Affine::scale_non_uniform(to.width() / geom.width().max(1e-9), to.height() / geom.height().max(1e-9))
-            * Affine::translate((-geom.x0, -geom.y0));
-        for id in &ids {
-            if let Some(it) = d.item_mut(*id) {
-                if matches!(it.content, Content::Group { .. }) {
-                    it.xf = m * it.xf;
-                } else {
-                    let inner = it.xf.inverse() * m * it.xf;
-                    bake(it, inner);
-                }
-            }
-        }
+        fit_box(d, &ids, geom, to);
         ok()
     })
+}
+
+/// Maps the objects' box `geom` onto `to` (both in their parent's coordinates): a group moves
+/// and scales whole, another object's geometry is baked.
+fn fit_box(d: &mut kition_layout_doc::Document, ids: &[ItemId], geom: Rect, to: Rect) {
+    let m = Affine::translate((to.x0, to.y0))
+        * Affine::scale_non_uniform(to.width() / geom.width().max(1e-9), to.height() / geom.height().max(1e-9))
+        * Affine::translate((-geom.x0, -geom.y0));
+    for id in ids {
+        if let Some(it) = d.item_mut(*id) {
+            if matches!(it.content, Content::Group { .. }) {
+                it.xf = m * it.xf;
+            } else {
+                let inner = it.xf.inverse() * m * it.xf;
+                bake(it, inner);
+            }
+        }
+    }
 }
 
 fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1547,7 +1564,7 @@ fn all_flag(s: &mut Session, f: impl Fn(&mut Item)) -> Result<Value> {
 
 fn content_type(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = targets(s, p)?;
-    let t = str_param(p, "type").unwrap_or("unassigned").to_string();
+    let t = str_param(p, "kind").unwrap_or("unassigned").to_string();
     s.edit(|d, _| {
         for id in &ids {
             let cur = d.item(*id).map(|i| i.content.clone());

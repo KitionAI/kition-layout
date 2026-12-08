@@ -100,7 +100,7 @@ pub fn project(check: &Check) -> Projection {
 fn project_inner(check: &Check, report: &mut Projection) -> Result<(), String> {
     let mut fixture = Fixture::new(check.id, &mut report.notes)?;
     if matches!(check.id, "style.cell.add" | "style.cell.apply" | "style.cell.edit" | "style.table.apply" | "style.table.edit") {
-        fixture.execute("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#)?;
+        fixture.execute("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#)?;
     }
     for (command, params) in check.setup {
         fixture.execute(command, params).map_err(|error| format!("setup {command}: {error}"))?;
@@ -235,7 +235,7 @@ impl Fixture {
         tokens.insert("$TABLEFRAME".to_owned(), member(&table_frame, "id")?);
         tokens.insert("$TABLESTORY".to_owned(), table_story.clone());
         doc.execute("text.select", json!({"story":table_story,"anchor":0,"focus":0}))?;
-        let table = doc.execute("table.insert", json!({"rows":2,"cols":2}))?;
+        let table = doc.execute("table.insert", json!({"rows":2,"columns":2}))?;
         tokens.insert("$TABLE".to_owned(), member(&table, "table")?);
         doc.execute("layout.pages.insert", json!({"count":3,"parent":null}))?;
         let layer = doc.inspect()?["spreads"][0]["items"][0]["layer"].clone();
@@ -475,7 +475,7 @@ impl Fixture {
             notes.push("fixture provides a real parent item and, for removal/detach, its override copy".to_owned());
         }
         if matches!(command, "style.cell.add" | "style.cell.apply" | "style.cell.edit" | "style.table.apply" | "style.table.edit") {
-            self.execute("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#)?;
+            self.execute("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#)?;
             notes.push("fixture supplies the table caret used by style handlers".to_owned());
         }
         if command == "story.updateLink" {

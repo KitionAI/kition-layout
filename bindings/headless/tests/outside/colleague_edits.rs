@@ -462,7 +462,7 @@ async fn consumers_font_replacement() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "font.replace", json!({"family":"ReviewMissing","toFamily":"Inter"}), needed).await;
+        expect_conflict_or_apply(&f, basis, "font.replace", json!({"fontFamily":"ReviewMissing","toFontFamily":"Inter"}), needed).await;
         f.close().await;
     }
 }
@@ -641,7 +641,7 @@ async fn tables_addressed_cells_and_windows() {
             &f,
             &[
                 ("text.select", json!({"story":frame["story"],"anchor":0})),
-                ("table.insert", json!({"rows":3,"cols":3,"headerRows":1,"footerRows":1})),
+                ("table.insert", json!({"rows":3,"columns":3,"headerRows":1,"footerRows":1})),
             ],
         )
         .remove(1);
@@ -655,12 +655,12 @@ async fn tables_addressed_cells_and_windows() {
             }
             "merged" => {
                 theirs["rows"] = json!([0, 1]);
-                theirs["cols"] = json!([0, 1]);
+                theirs["columns"] = json!([0, 1]);
                 "table.merge"
             }
             _ => {
                 theirs["row"] = json!(if change == "target" { 1 } else { 4 });
-                theirs["col"] = json!(1);
+                theirs["column"] = json!(1);
                 theirs["text"] = json!("Colleague");
                 "table.setCell"
             }
@@ -669,7 +669,7 @@ async fn tables_addressed_cells_and_windows() {
         f.colleague(&[(command, theirs)]);
         let mut mine = address;
         mine["row"] = json!(1);
-        mine["col"] = json!(1);
+        mine["column"] = json!(1);
         mine["text"] = json!("Mine");
         expect_conflict_or_apply(&f, basis, "table.setCell", mine, matches!(change, "target" | "row-before" | "merged")).await;
         f.close().await;
@@ -679,12 +679,12 @@ async fn tables_addressed_cells_and_windows() {
 #[tokio::test]
 async fn tables_structural_scopes_and_story_anchor() {
     for (command, params) in [
-        ("table.merge", json!({"rows":[0,1],"cols":[0,1]})),
-        ("table.unmerge", json!({"row":0,"col":0})),
+        ("table.merge", json!({"rows":[0,1],"columns":[0,1]})),
+        ("table.unmerge", json!({"row":0,"column":0})),
         ("table.insertRow", json!({"row":0})),
-        ("table.insertColumn", json!({"col":0})),
+        ("table.insertColumn", json!({"column":0})),
         ("table.deleteRow", json!({"row":0})),
-        ("table.deleteColumn", json!({"col":0})),
+        ("table.deleteColumn", json!({"column":0})),
         ("table.convertToText", json!({})),
         ("table.delete", json!({})),
     ] {
@@ -695,8 +695,8 @@ async fn tables_structural_scopes_and_story_anchor() {
                 &[("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 480, "height": 500},"content":"text","text":"Before\nAfter"}))],
             )
             .remove(0);
-            let table =
-                prepare(&f, &[("text.select", json!({"story":frame["story"],"anchor":7})), ("table.insert", json!({"rows":4,"cols":4}))]).remove(1);
+            let table = prepare(&f, &[("text.select", json!({"story":frame["story"],"anchor":7})), ("table.insert", json!({"rows":4,"columns":4}))])
+                .remove(1);
             let mut mine = params.clone();
             mine["story"] = frame["story"].clone();
             mine["table"] = table["table"].clone();
@@ -710,9 +710,9 @@ async fn tables_structural_scopes_and_story_anchor() {
             } else {
                 let at = if needed { if matches!(command, "table.insertRow" | "table.insertColumn") { 1 } else { 0 } } else { 3 };
                 if command == "table.unmerge" && needed {
-                    ("table.merge", json!({"story":frame["story"],"table":table["table"],"rows":[0,1],"cols":[0,1]}))
+                    ("table.merge", json!({"story":frame["story"],"table":table["table"],"rows":[0,1],"columns":[0,1]}))
                 } else {
-                    ("table.setCell", json!({"story":frame["story"],"table":table["table"],"row":at,"col":at,"text":"Colleague","fill":"Black"}))
+                    ("table.setCell", json!({"story":frame["story"],"table":table["table"],"row":at,"column":at,"text":"Colleague","fill":"Black"}))
                 }
             };
             let basis = f.basis().await;
@@ -808,9 +808,9 @@ async fn settings_named_registers_and_document_options() {
         ),
         (
             "strokeStyle.new",
-            json!({"name":"Review","type":"dot"}),
-            json!({"name":"Review","type":"dash","pattern":[3,2]}),
-            json!({"name":"Review","type":"dot"}),
+            json!({"name":"Review","kind":"dot"}),
+            json!({"name":"Review","kind":"dash","pattern":[3,2]}),
+            json!({"name":"Review","kind":"dot"}),
         ),
         ("footnote.options", json!({"prefix":"Initial"}), json!({"prefix":"Theirs"}), json!({"prefix":"Mine"})),
         ("endnote.options", json!({"prefix":"Initial"}), json!({"prefix":"Theirs"}), json!({"prefix":"Mine"})),

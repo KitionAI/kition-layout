@@ -177,12 +177,12 @@ fn pages_guides_and_backgrounds_survive_save_and_reopen() {
 fn tables_survive_save_and_reopen() {
     let mut s = session();
     s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 464, "height": 364}, "content": "text"})).unwrap();
-    s.execute("table.insert", &json!({"rows": 3, "cols": 3, "headerRows": 1})).unwrap();
+    s.execute("table.insert", &json!({"rows": 3, "columns": 3, "headerRows": 1})).unwrap();
     for (row, text) in ["Name", "Alpha", "Beta"].iter().enumerate() {
-        s.execute("table.setCell", &json!({"row": row, "col": 0, "text": text})).unwrap();
+        s.execute("table.setCell", &json!({"row": row, "column": 0, "text": text})).unwrap();
     }
-    s.execute("table.setCell", &json!({"row": 1, "col": 1, "text": "12"})).unwrap();
-    s.execute("table.merge", &json!({"rows": [2, 2], "cols": [1, 2]})).unwrap();
+    s.execute("table.setCell", &json!({"row": 1, "column": 1, "text": "12"})).unwrap();
+    s.execute("table.merge", &json!({"rows": [2, 2], "columns": [1, 2]})).unwrap();
     let d = norm(&s);
     let story = d["stories"].as_object().unwrap().values().find(|st| st.get("tables").is_some()).unwrap().clone();
     let table = story["tables"].as_object().unwrap().values().next().unwrap().clone();

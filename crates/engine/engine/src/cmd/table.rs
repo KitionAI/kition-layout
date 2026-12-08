@@ -80,7 +80,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Create Table",
             [],
             Some("Cmd+Alt+Shift+T"),
-            "{rows?: body rows (4), cols? (4), headerRows? (0), footerRows? (0), width?} — at the text insertion point",
+            "{rows?: body rows (4), columns? (4), headerRows? (0), footerRows? (0), width?} — at the text insertion point",
             has_text,
             insert
         ),
@@ -230,7 +230,7 @@ fn table_specs() -> Vec<CommandSpec> {
             in_table,
             options
         ),
-        cmd!(noundo "table.select", "Select Cells", [], None, "{story?, table?, rows?: [a,b], cols?: [a,b], what?: cell|row|column|table}", in_table_or_ids, select),
+        cmd!(noundo "table.select", "Select Cells", [], None, "{story?, table?, rows?: [a,b], columns?: [a,b], what?: cell|row|column|table}", in_table_or_ids, select),
         cmd!(noundo "table.selectTable", "Select Table", ["Table", "Select"], None, "{}", in_table, |s, p| {
             select(s, &super::with_param(p, "what", json!("table")))
         }),
@@ -326,7 +326,7 @@ fn target(s: &Session, p: &Value, cmd: &str) -> Result<Tgt> {
         range.r0 = a;
         range.r1 = b;
     }
-    if let Some((a, b)) = pair(p, "cols", "col") {
+    if let Some((a, b)) = pair(p, "columns", "column") {
         range.c0 = a;
         range.c1 = b;
     }
@@ -417,7 +417,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("table.insert", "tables can't be nested in cells"));
     }
     let rows = p.get("rows").and_then(Value::as_u64).unwrap_or(4).clamp(1, 500) as usize;
-    let cols = p.get("cols").or_else(|| p.get("columns")).and_then(Value::as_u64).unwrap_or(4).clamp(1, 200) as usize;
+    let cols = p.get("columns").and_then(Value::as_u64).unwrap_or(4).clamp(1, 200) as usize;
     let header = p.get("headerRows").and_then(Value::as_u64).unwrap_or(0).min(100) as usize;
     let footer = p.get("footerRows").and_then(Value::as_u64).unwrap_or(0).min(100) as usize;
     let width = p.get("width").and_then(Value::as_f64).unwrap_or_else(|| column_width(s, &t));
@@ -613,7 +613,7 @@ fn split(s: &mut Session, p: &Value, horizontal: bool) -> Result<Value> {
     let g = target(s, p, "table.split")?;
     edit_table(s, &g, "table.split", |t| {
         t.split_cell(g.range.r0, g.range.c0, horizontal);
-        Ok(json!({"rows": t.nrows(), "cols": t.ncols()}))
+        Ok(json!({"rows": t.nrows(), "columns": t.ncols()}))
     })
 }
 
@@ -1143,7 +1143,7 @@ pub(crate) fn step_cell(s: &mut Session, forward: bool) -> Result<Value> {
     let len = st.doc.text_story(t.story, Some(CellAddr { table: c.table, row, col })).map_or(0, |x| x.len());
     st.selection = Selection::text(TextSel { anchor: 0, focus: len, cell: Some(CellAddr { table: c.table, row, col }), ..t });
     st.revision += 1;
-    Ok(json!({"row": row, "col": col}))
+    Ok(json!({"row": row, "column": col}))
 }
 
 fn get(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1156,7 +1156,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .filter(|&(r, c)| owners[r * t.ncols() + c] == (r, c))
         .filter_map(|(r, c)| {
             let cell = t.cell(r, c)?;
-            Some(json!({"row": r, "col": c, "rowSpan": cell.row_span, "colSpan": cell.col_span, "text": cell.text.text, "fill": cell.fill,
+            Some(json!({"row": r, "column": c, "rowSpan": cell.row_span, "colSpan": cell.col_span, "text": cell.text.text, "fill": cell.fill,
                 "insets": cell.insets, "vj": cell.vj, "style": cell.style}))
         })
         .collect();
@@ -1431,7 +1431,7 @@ mod style_tests {
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         let sid = r["story"].as_u64().unwrap();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
+        s.execute("table.insert", &json!({"rows": 3, "columns": 2, "headerRows": 1})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Cell Head"})).unwrap();
         s.execute("style.cell.add", &json!({"name": "Head", "fill": "Black", "paragraphStyle": "Cell Head", "insets": 6})).unwrap();
         s.execute("style.cell.add", &json!({"name": "Body", "fill": "[Paper]"})).unwrap();
@@ -1572,7 +1572,7 @@ fn place_graphic(s: &mut Session, p: &Value) -> Result<Value> {
             crop: [0.0; 4],
         });
         clamp_selection(d, sel);
-        Ok(json!({"asset": aid.0, "row": r, "col": c}))
+        Ok(json!({"asset": aid.0, "row": r, "column": c}))
     })
 }
 
@@ -1635,10 +1635,10 @@ mod sort_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 628}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
+        s.execute("table.insert", &json!({"rows": 3, "columns": 2, "headerRows": 1})).unwrap();
         for (row, height) in [(0, 25), (1, 40), (2, 80), (3, 30)] {
             s.execute("table.setRowHeight", &json!({"row": row, "height": height, "mode": "exactly"})).unwrap();
-            s.execute("table.setCell", &json!({"row": row, "col": 0, "text": format!("row {row}")})).unwrap();
+            s.execute("table.setCell", &json!({"row": row, "column": 0, "text": format!("row {row}")})).unwrap();
         }
         s
     }
@@ -1676,7 +1676,7 @@ mod sort_tests {
     fn distribution_uses_content_grown_heights_and_explicit_table() {
         let mut s = distribution_session();
         s.execute("table.setRowHeight", &json!({"rows": [1, 2], "height": 3, "mode": "atLeast"})).unwrap();
-        s.execute("table.setCell", &json!({"row": 2, "col": 0, "text": "one\ntwo\nthree"})).unwrap();
+        s.execute("table.setCell", &json!({"row": 2, "column": 0, "text": "one\ntwo\nthree"})).unwrap();
         let st = s.doc().unwrap();
         let story = st.doc.stories.values().find(|st| !st.tables.is_empty()).unwrap();
         let (sid, tid) = (story.id, *story.tables.keys().next().unwrap());
@@ -1698,7 +1698,7 @@ mod sort_tests {
     #[test]
     fn distribution_keeps_column_spans_and_caret() {
         let mut s = distribution_session();
-        s.execute("table.merge", &json!({"rows": [1, 1], "cols": [0, 1]})).unwrap();
+        s.execute("table.merge", &json!({"rows": [1, 1], "columns": [0, 1]})).unwrap();
         let before = table(&s);
         let caret = s.doc().unwrap().selection.text;
         let result = s.execute("table.distributeRows", &json!({"rows": [2, 1]})).unwrap();
@@ -1711,7 +1711,7 @@ mod sort_tests {
     #[test]
     fn distribution_rejects_merges_and_missing_rows_without_changes() {
         let mut s = distribution_session();
-        s.execute("table.merge", &json!({"rows": [1, 2], "cols": [0, 0]})).unwrap();
+        s.execute("table.merge", &json!({"rows": [1, 2], "columns": [0, 0]})).unwrap();
         let before = table(&s);
         assert!(s.execute("table.distributeRows", &json!({"rows": [1, 2]})).is_err());
         assert_eq!(table(&s), before);
@@ -1735,11 +1735,11 @@ mod sort_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 3, "cols": 2, "headerRows": 1})).unwrap();
+        s.execute("table.insert", &json!({"rows": 3, "columns": 2, "headerRows": 1})).unwrap();
         let cells = [("Name", "Qty"), ("pear", "10"), ("Apple", "9"), ("fig", "100")];
         for (r, (a, b)) in cells.iter().enumerate() {
-            s.execute("table.setCell", &json!({"rows": [r, r], "cols": [0, 0], "text": a})).unwrap();
-            s.execute("table.setCell", &json!({"rows": [r, r], "cols": [1, 1], "text": b})).unwrap();
+            s.execute("table.setCell", &json!({"rows": [r, r], "columns": [0, 0], "text": a})).unwrap();
+            s.execute("table.setCell", &json!({"rows": [r, r], "columns": [1, 1], "text": b})).unwrap();
         }
         let col = |s: &Session, c: usize| -> Vec<String> {
             let d = &s.doc().unwrap().doc;
@@ -1750,9 +1750,9 @@ mod sort_tests {
         assert_eq!(col(&s, 0), ["Name", "Apple", "fig", "pear"], "header stays; case-insensitive");
         s.execute("table.sortRows", &json!({"column": 1, "descending": true})).unwrap();
         assert_eq!(col(&s, 1), ["Qty", "100", "10", "9"], "numbers by value");
-        s.execute("table.splitVertically", &json!({"rows": [1, 1], "cols": [0, 0]})).unwrap();
-        let r = s.execute("table.splitHorizontally", &json!({"rows": [0, 0], "cols": [1, 1]})).unwrap();
-        assert_eq!((r["rows"].as_u64(), r["cols"].as_u64()), (Some(5), Some(3)));
+        s.execute("table.splitVertically", &json!({"rows": [1, 1], "columns": [0, 0]})).unwrap();
+        let r = s.execute("table.splitHorizontally", &json!({"rows": [0, 0], "columns": [1, 1]})).unwrap();
+        assert_eq!((r["rows"].as_u64(), r["columns"].as_u64()), (Some(5), Some(3)));
     }
 
     #[test]
@@ -1761,14 +1761,14 @@ mod sort_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 2, "cols": 2})).unwrap();
+        s.execute("table.insert", &json!({"rows": 2, "columns": 2})).unwrap();
         s.execute("table.rowHeight", &json!({"height": 100})).ok();
         // A red image into the first cell.
         let px: Vec<u8> = (0..40 * 40).flat_map(|_| [255, 0, 0, 255]).collect();
         let png = kition_layout_render::Rendered { width: 40, height: 40, pixels: px }.to_png();
-        s.execute("table.setCell", &json!({"rows": [0, 0], "cols": [0, 0], "text": ""})).ok();
+        s.execute("table.setCell", &json!({"rows": [0, 0], "columns": [0, 0], "text": ""})).ok();
         let g = s.execute("table.placeGraphic", &json!({"base64": super::super::file::base64_encode(&png), "name": "r.png", "fit": "fill"})).unwrap();
-        assert_eq!((g["row"].as_u64(), g["col"].as_u64()), (Some(0), Some(0)));
+        assert_eq!((g["row"].as_u64(), g["column"].as_u64()), (Some(0), Some(0)));
         let d = s.doc().unwrap().doc.clone();
         let st = d.stories.values().find(|st| !st.tables.is_empty()).unwrap();
         let t = st.tables.values().next().unwrap();
@@ -1793,9 +1793,9 @@ mod sort_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 3, "cols": 2})).unwrap();
+        s.execute("table.insert", &json!({"rows": 3, "columns": 2})).unwrap();
         for (r, c, t) in [(0, 0, "a"), (1, 0, "b"), (2, 0, "c"), (0, 1, "x")] {
-            s.execute("table.setCell", &json!({"rows": [r, r], "cols": [c, c], "text": t})).unwrap();
+            s.execute("table.setCell", &json!({"rows": [r, r], "columns": [c, c], "text": t})).unwrap();
         }
         let cell = |s: &Session, r: usize, c: usize| {
             let d = &s.doc().unwrap().doc;
@@ -1835,10 +1835,10 @@ mod arabic_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 400, "height": 300}, "content": "text", "text": ""})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
-        s.execute("table.setCell", &json!({"rows": [0, 0], "cols": [0, 0], "text": "Right"})).unwrap();
+        s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap();
+        s.execute("table.setCell", &json!({"rows": [0, 0], "columns": [0, 0], "text": "Right"})).unwrap();
         s.execute("table.options", &json!({"direction": "rightToLeft"})).unwrap();
-        s.execute("table.select", &json!({"rows": [0, 0], "cols": [0, 0]})).unwrap();
+        s.execute("table.select", &json!({"rows": [0, 0], "columns": [0, 0]})).unwrap();
         s.execute("table.insertColumnLeft", &json!({})).unwrap();
         let t = s.doc().unwrap().doc.stories.values().flat_map(|st| st.tables.values()).next().unwrap();
         assert_eq!(t.ncols(), 3);
@@ -1889,7 +1889,7 @@ mod arabic_tests {
 
         for (direction, expected) in [("rightToLeft", RightToLeft), ("leftToRight", LeftToRight)] {
             let (mut s, _) = styled_frame(direction, "x");
-            s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
+            s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap();
             assert_eq!(only_table(&s).options.direction, expected, "table.insert in a {direction} paragraph");
         }
     }

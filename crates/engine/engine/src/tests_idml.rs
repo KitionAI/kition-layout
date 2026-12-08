@@ -203,7 +203,7 @@ fn newer_features_round_trip_through_idml() {
     // Cell and table styles on a table.
     let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 228}, "content": "text", "text": ""})).unwrap();
     s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-    s.execute("table.insert", &json!({"rows": 2, "cols": 2, "headerRows": 1})).unwrap();
+    s.execute("table.insert", &json!({"rows": 2, "columns": 2, "headerRows": 1})).unwrap();
     s.execute("style.cell.add", &json!({"name": "Head", "fill": "[Black]", "insets": 5, "paragraphStyle": "Intro"})).unwrap();
     s.execute("style.table.add", &json!({"name": "Grid", "header": "Head", "border": {"weight": 3, "color": "[Black]"}})).unwrap();
     s.execute("style.table.apply", &json!({"name": "Grid"})).unwrap();

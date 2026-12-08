@@ -786,7 +786,7 @@ pub fn checks() -> Vec<Check> {
         ),
         h(
             "strokeStyle.new",
-            r#"{"name":"Rail","type":"dash","pattern":[6,3]}"#,
+            r#"{"name":"Rail","kind":"dash","pattern":[6,3]}"#,
             &[],
             &[("$ROOT", &["settings.strokeStyles"])],
             &[("$A", &["stroke", "opacity"])],
@@ -795,7 +795,7 @@ pub fn checks() -> Vec<Check> {
         h(
             "strokeStyle.delete",
             r#"{"name":"Rail"}"#,
-            &[("strokeStyle.new", r#"{"name":"Rail","type":"dot"}"#)],
+            &[("strokeStyle.new", r#"{"name":"Rail","kind":"dot"}"#)],
             &[("$ROOT", &["settings.strokeStyles"])],
             &[("$A", &["stroke", "opacity"])],
             &[],

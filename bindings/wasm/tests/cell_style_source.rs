@@ -6,11 +6,11 @@ use serde_json::json;
 fn cell_style_creation_accepts_explicit_source_cell_addresses() {
     let mut doc = LayoutDocument::create("Cell.klayout", 612, 792).unwrap();
     let frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 280, "height": 280},"content":"text"})).unwrap();
-    let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap();
-    doc.execute("table.setCell", json!({"row":1,"col":1,"fill":"Black"})).unwrap();
+    let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap();
+    doc.execute("table.setCell", json!({"row":1,"column":1,"fill":"Black"})).unwrap();
     doc.execute("select.set", json!({"ids":[]})).unwrap();
-    let result =
-        doc.execute("style.cell.add", json!({"name":"From Cell","fromSelection":true,"story":frame["story"],"table":table["table"],"row":1,"col":1}));
+    let result = doc
+        .execute("style.cell.add", json!({"name":"From Cell","fromSelection":true,"story":frame["story"],"table":table["table"],"row":1,"column":1}));
     assert!(result.is_ok(), "explicit address must reach table::target: {result:?}");
     let saved = doc.execute("style.list", json!({})).unwrap();
     assert!(saved["cell"].as_array().unwrap().contains(&json!("From Cell")), "created source style is retained: {saved}");
@@ -20,8 +20,8 @@ fn cell_style_creation_accepts_explicit_source_cell_addresses() {
 fn selected_cell_style_creation_declares_its_copied_source_values() {
     let mut doc = LayoutDocument::create("Cell.klayout", 612, 792).unwrap();
     let frame = doc.execute("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 280, "height": 280},"content":"text"})).unwrap();
-    let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap();
-    doc.execute("table.select", json!({"story":frame["story"],"table":table["table"],"row":1,"col":1})).unwrap();
+    let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap();
+    doc.execute("table.select", json!({"story":frame["story"],"table":table["table"],"row":1,"column":1})).unwrap();
     let params = json!({"name":"Selected Cell","fromSelection":true});
     let under = doc.under("style.cell.add", &params).unwrap().expect("a selected source has premises");
     let sources: Vec<_> =

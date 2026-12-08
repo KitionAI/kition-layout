@@ -95,7 +95,7 @@ fn table_cell_session() -> (Session, u64, u64) {
         .as_u64()
         .unwrap();
     session.execute("text.select", &json!({"story":story,"anchor":0,"focus":0})).unwrap();
-    let table = session.execute("table.insert", &json!({"rows":1,"cols":1})).unwrap()["table"].as_u64().unwrap();
+    let table = session.execute("table.insert", &json!({"rows":1,"columns":1})).unwrap()["table"].as_u64().unwrap();
     (session, story, table)
 }
 
@@ -107,7 +107,7 @@ fn deleting_a_paragraph_style_replaces_it_in_cells() {
     for name in ["P", "Q"] {
         session.execute("style.paragraph.add", &json!({"name":name})).unwrap();
     }
-    session.execute("table.select", &json!({"story":story,"table":table,"row":0,"col":0})).unwrap();
+    session.execute("table.select", &json!({"story":story,"table":table,"row":0,"column":0})).unwrap();
     session.execute("style.paragraph.apply", &json!({"name":"P"})).unwrap();
     session.execute("style.paragraph.delete", &json!({"name":"P","replaceWith":"Q"})).unwrap();
     let doc = &session.doc().unwrap().doc;
@@ -165,7 +165,7 @@ fn replacing_a_font_reaches_endnote_text() {
         }
         state.doc = std::sync::Arc::new(doc);
     }
-    session.execute("font.replace", &json!({"family":"Only In Endnote","toFamily":"Replacement"})).unwrap();
+    session.execute("font.replace", &json!({"fontFamily":"Only In Endnote","toFontFamily":"Replacement"})).unwrap();
     let doc = &session.doc().unwrap().doc;
     let note = &doc.story(sid).unwrap().endnotes[0];
     assert!(note.text.chars.iter().all(|run| run.format.over.font_family.as_deref() == Some("Replacement")));
@@ -211,9 +211,9 @@ fn replacing_a_story_text_drops_its_endnotes() {
 #[test]
 fn deleting_a_variable_reaches_instances_in_cells() {
     let (mut session, story, table) = table_cell_session();
-    session.execute("variable.define", &json!({"name":"Gone","type":"custom","text":"Gone value"})).unwrap();
-    session.execute("variable.define", &json!({"name":"Kept","type":"custom","text":"Kept value"})).unwrap();
-    session.execute("table.select", &json!({"story":story,"table":table,"row":0,"col":0})).unwrap();
+    session.execute("variable.define", &json!({"name":"Gone","kind":"custom","text":"Gone value"})).unwrap();
+    session.execute("variable.define", &json!({"name":"Kept","kind":"custom","text":"Kept value"})).unwrap();
+    session.execute("table.select", &json!({"story":story,"table":table,"row":0,"column":0})).unwrap();
     session.execute("variable.insert", &json!({"name":"Gone"})).unwrap();
     session.execute("variable.insert", &json!({"name":"Kept"})).unwrap();
     session.execute("variable.delete", &json!({"name":"Gone"})).unwrap();

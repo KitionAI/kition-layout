@@ -19,7 +19,7 @@ impl LayoutDocument {
             if params.get("rows").is_none() {
                 range.r1 = range.r0;
             }
-            if params.get("cols").is_none() {
+            if params.get("columns").is_none() {
                 range.c1 = range.c0;
             }
         }

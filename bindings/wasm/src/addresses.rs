@@ -312,7 +312,7 @@ fn declaration(command: &KitCommand) -> Declaration {
     if (id.starts_with("table.") || matches!(id, "style.cell.add" | "style.cell.apply" | "style.table.apply"))
         && command.schema.as_ref().and_then(|schema| schema.get("table")).is_some()
     {
-        places.extend(["table", "row", "col", "rows", "cols"]);
+        places.extend(["table", "row", "column", "rows", "columns"]);
         if !parameters.iter().any(|(path, _, _)| *path == "story") {
             parameters.push(("story", &["Story"], false));
         }

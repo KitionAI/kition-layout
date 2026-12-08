@@ -387,7 +387,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
     let (mut copied, mut taken) = (Vec::new(), Vec::new());
     let (mut font_lines, mut named) = (Vec::new(), Vec::new());
     for f in fonts.as_array().into_iter().flatten() {
-        let (family, style) = (f["family"].as_str().unwrap_or(""), f["style"].as_str().unwrap_or(""));
+        let (family, style) = (f["fontFamily"].as_str().unwrap_or(""), f["fontStyle"].as_str().unwrap_or(""));
         let missing = f["missing"].as_bool().unwrap_or(false) || f["styleMissing"].as_bool().unwrap_or(false);
         // A missing font's text is drawn in its substitute, which isn't a fallback font.
         let face = db.face(family, style);

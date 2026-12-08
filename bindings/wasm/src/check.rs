@@ -120,7 +120,7 @@ fn diagnostic(issue: Issue) -> Diagnostic {
         ("overset", Some(id)) => diagnostic.fix("frame.fitText", Some(json!({ "ids": [id] }))),
         // The family this build always has; the person may want another available one.
         ("missingFont", _) if missing_family.is_some() => {
-            diagnostic.fix("font.replace", Some(json!({ "family": missing_family, "toFamily": kition_layout_fonts::DEFAULT_FAMILY })))
+            diagnostic.fix("font.replace", Some(json!({ "fontFamily": missing_family, "toFontFamily": kition_layout_fonts::DEFAULT_FAMILY })))
         }
         ("emptyText", Some(id)) => diagnostic.fix("edit.delete", Some(json!({ "ids": [id] }))),
         _ => diagnostic,

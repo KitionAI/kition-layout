@@ -62,7 +62,7 @@ async fn table_style_edit_holds_the_tables_using_it() {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
         doc.execute("text.select", json!({"story":f.story,"anchor":0})).unwrap();
-        let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap()["table"].clone();
+        let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap()["table"].clone();
         doc.execute("style.table.add", json!({"name":"Grid"})).unwrap();
         doc.execute("style.table.apply", json!({"name":"Grid","story":f.story,"table":table})).unwrap();
         std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
@@ -89,8 +89,8 @@ async fn variable_insertion_holds_the_variable_list() {
     for change in ["earlier-variable", "other-item"] {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
-        doc.execute("variable.define", json!({"name":"First","type":"custom","text":"One"})).unwrap();
-        doc.execute("variable.define", json!({"name":"Var","type":"custom","text":"Value"})).unwrap();
+        doc.execute("variable.define", json!({"name":"First","kind":"custom","text":"One"})).unwrap();
+        doc.execute("variable.define", json!({"name":"Var","kind":"custom","text":"Value"})).unwrap();
         std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
         let basis = f.basis().await;
         f.colleague(&[if change == "earlier-variable" {

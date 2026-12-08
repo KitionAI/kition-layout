@@ -994,7 +994,7 @@ mod document_fonts_tests {
 
     fn font_entry(s: &mut Session, family: &str) -> Value {
         let l = s.execute("font.list", &json!({})).unwrap();
-        l.as_array().unwrap().iter().find(|f| f["family"] == family).cloned().unwrap_or_else(|| panic!("{family} in {l}"))
+        l.as_array().unwrap().iter().find(|f| f["fontFamily"] == family).cloned().unwrap_or_else(|| panic!("{family} in {l}"))
     }
 
     /// Each character of the active document's text with the face it is drawn in.

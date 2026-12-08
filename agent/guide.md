@@ -40,8 +40,9 @@ your draft of the document and leave the file as it is; only the person merges o
   **1**.
 - Items and stories are named by numeric **ids**: `layout_inspect` lists `spreads[].items[]` (each
   with `id`, `kind` (`textFrame`, `rectangle`, `image`, ...), `area` (the box it covers on the
-  spread, read only: a rotated object's box is not its frame), `name` when it has one, and `story` for
-  text frames) and `stories[]` (each with `id`,
+  spread), `frame` for an object that is not turned or slanted (the same box, which
+  [`transform.set`](/kits/layout/commands/transform.set/) `{ids, frame}` writes as it reads), `name` when
+  it has one, and `story` for text frames) and `stories[]` (each with `id`,
   `frames` and `overset`). [`frame.add`](/kits/layout/commands/frame.add/) answers `{id}` and,
   for a text frame, `{id, story}`.
 - Ids are stored in the document: an object keeps its id when the document is saved and opened
@@ -263,9 +264,9 @@ A missing font is replaced as the fix says:
 ```json
 layout_check {"path": "Poster.klayout"}
 → {"diagnostics": [{"code": "layout.missing-font", "severity": "error", "message": "Missing font: Kition Missing Sans.",
-    "fix": {"command": "font.replace", "params": {"family": "Kition Missing Sans", "toFamily": "Source Serif 4"}}}]}
+    "fix": {"command": "font.replace", "params": {"fontFamily": "Kition Missing Sans", "toFontFamily": "Source Serif 4"}}}]}
 layout_run {"path": "Poster.klayout", "steps": [
-  {"command": "font.replace", "params": {"family": "Kition Missing Sans", "toFamily": "Source Serif 4"}}
+  {"command": "font.replace", "params": {"fontFamily": "Kition Missing Sans", "toFontFamily": "Source Serif 4"}}
 ]}
 layout_check {"path": "Poster.klayout"}
 → {"diagnostics": []}
@@ -302,7 +303,7 @@ only when it is what the person asked for. Every code the kit reports is on the
 | Code | Severity | What to do |
 |---|---|---|
 | `layout.overset` | error | Text does not fit: enlarge the frame, thread a new frame, cut text, or `fix` [`frame.fitText`](/kits/layout/commands/frame.fitText/) `{ids}` (shrinks the type to fit: check the answered `size`) |
-| `layout.missing-font` | error | `fix` replaces it with the bundled family ([`font.replace`](/kits/layout/commands/font.replace/) `{family, toFamily}`); pick another available one with [`font.families`](/kits/layout/commands/font.families/) if the person wants |
+| `layout.missing-font` | error | `fix` replaces it with the bundled family ([`font.replace`](/kits/layout/commands/font.replace/) `{fontFamily, toFontFamily}`); pick another available one with [`font.families`](/kits/layout/commands/font.families/) if the person wants |
 | `layout.missing-glyphs` | error | The font lacks those characters: use a font that has them |
 | `layout.missing-link` | error | A placed graphic's file is gone or outside the workspace (never read from there): put it in the workspace and place it again ([`file.place`](/kits/layout/commands/file.place/) `{path}`), or remove the frame |
 | `layout.unsupported-typography` | warning | A setting the kit keeps but does not compose (kinsoku, mojikumi, Arabic justification); tell the person |

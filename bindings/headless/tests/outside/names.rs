@@ -81,7 +81,7 @@ async fn names_all_style_families_hold_resolution() {
             let mut params = json!({"name":"Review/Shared"});
             if matches!(family, "table" | "cell") {
                 let table = f
-                    .prepare_names(&[("text.select", json!({"story":frame["story"],"anchor":0})), ("table.insert", json!({"rows":2,"cols":2}))])
+                    .prepare_names(&[("text.select", json!({"story":frame["story"],"anchor":0})), ("table.insert", json!({"rows":2,"columns":2}))])
                     .remove(1);
                 params["story"] = frame["story"].clone();
                 params["table"] = table["table"].clone();

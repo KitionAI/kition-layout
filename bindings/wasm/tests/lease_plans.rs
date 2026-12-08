@@ -91,15 +91,15 @@ fn typing_needs_no_lease_and_a_new_frame_or_shape_takes_its_spread_order() {
 fn table_structure_story_options_conditions_variables_and_settings_are_leased() {
     let (mut doc, frame) = doc();
     doc.execute("text.select", json!({"story": frame["story"], "anchor": 5, "focus": 5})).unwrap();
-    doc.execute("table.insert", json!({"rows": 2, "cols": 2})).unwrap();
+    doc.execute("table.insert", json!({"rows": 2, "columns": 2})).unwrap();
     doc.execute("condition.new", json!({"name": "EU"})).unwrap();
-    doc.execute("variable.define", json!({"name": "Total", "type": "custom", "text": "of "})).unwrap();
+    doc.execute("variable.define", json!({"name": "Total", "kind": "custom", "text": "of "})).unwrap();
     doc.version().unwrap();
     let row = plan(&doc, "table.insertRow", json!({}));
     assert!(!row.is_empty(), "a new row changes the table's structure");
     let condition = plan(&doc, "condition.options", json!({"name": "EU", "visible": false}));
     assert!(!condition.is_empty(), "a condition's options are leased");
-    let variable = plan(&doc, "variable.define", json!({"name": "Total", "type": "custom", "text": "of all "}));
+    let variable = plan(&doc, "variable.define", json!({"name": "Total", "kind": "custom", "text": "of all "}));
     assert!(!variable.is_empty(), "redefining a text variable is leased");
     let direction = plan(&doc, "story.setDirection", json!({"story": frame["story"], "direction": "rightToLeft"}));
     assert!(!direction.is_empty(), "a story's options are leased");

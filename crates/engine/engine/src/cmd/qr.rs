@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Generate QR Code…",
         ["Object"],
         None,
-        "{type?: url|text|sms|email|vcard (default url), content (url/text), number?, message?, to?, subject?, body?, name?, phone?, email?, org?, url?, color? (swatch, [Black]), frame?: {x, y, width, height} (pt, spread coords: a new object; else into the selected frame, or re-encode a selected code), spread?} → {id, content}",
+        "{kind?: url|text|sms|email|vcard (default url), content (url/text), number?, message? (sms or email text), to?, subject?, name?, phone?, email?, org?, url?, color? (swatch, [Black]), frame?: {x, y, width, height} (pt, spread coords: a new object; else into the selected frame, or re-encode a selected code), spread?} → {id, content}",
         has_doc,
         qr_code
     )]
@@ -27,10 +27,10 @@ pub fn specs() -> Vec<CommandSpec> {
 fn encode(p: &Value) -> std::result::Result<String, String> {
     let g = |k: &str| str_param(p, k).unwrap_or("").trim().to_string();
     let esc = |s: String| s.replace('\\', r"\\").replace(';', r"\;").replace(':', r"\:").replace(',', r"\,");
-    let out = match str_param(p, "type").unwrap_or("url") {
+    let out = match str_param(p, "kind").unwrap_or("url") {
         "url" | "text" => g("content"),
         "sms" => format!("SMSTO:{}:{}", g("number"), g("message")),
-        "email" => format!("MATMSG:TO:{};SUB:{};BODY:{};;", esc(g("to")), esc(g("subject")), esc(g("body"))),
+        "email" => format!("MATMSG:TO:{};SUB:{};BODY:{};;", esc(g("to")), esc(g("subject")), esc(g("message"))),
         "vcard" => {
             let mut v = format!("MECARD:N:{};", esc(g("name")));
             for (k, tag) in [("org", "ORG"), ("phone", "TEL"), ("email", "EMAIL"), ("url", "URL")] {
@@ -40,7 +40,7 @@ fn encode(p: &Value) -> std::result::Result<String, String> {
             }
             v + ";"
         }
-        t => return Err(format!("unknown type `{t}` (url, text, sms, email, vcard)")),
+        t => return Err(format!("unknown kind `{t}`: url, text, sms, email or vcard")),
     };
     if out.is_empty() { Err("nothing to encode".into()) } else { Ok(out) }
 }
@@ -126,7 +126,7 @@ mod tests {
         let b0 = a.bounds();
         assert!(b0.x0 >= 72.0 && b0.x1 <= 216.0);
         // Edit QR Code: new content, same place.
-        let r = s.execute("object.qrCode", &json!({"type": "email", "to": "a@b.c", "subject": "Hi"})).unwrap();
+        let r = s.execute("object.qrCode", &json!({"kind": "email", "to": "a@b.c", "subject": "Hi"})).unwrap();
         assert_eq!(r["content"], "MATMSG:TO:a@b.c;SUB:Hi;BODY:;;");
         let b1 = item(&s).bounds();
         assert!((b1.center() - b0.center()).hypot() < 1.0, "{b0:?} → {b1:?}");
@@ -135,9 +135,9 @@ mod tests {
         let f = s.execute("frame.add", &json!({"frame": {"x": 300, "y": 300, "width": 100, "height": 100}, "content": "unassigned"})).unwrap()["id"]
             .as_u64()
             .unwrap();
-        s.execute("object.qrCode", &json!({"type": "vcard", "name": "Ada", "phone": "+44 1"})).unwrap();
+        s.execute("object.qrCode", &json!({"kind": "vcard", "name": "Ada", "phone": "+44 1"})).unwrap();
         let fr = s.doc().unwrap().doc.item(kition_layout_doc::ItemId(f)).unwrap().clone();
         assert!(fr.has_nested_items());
-        assert!(s.execute("object.qrCode", &json!({"type": "fax", "content": "x", "frame": {"x": 0, "y": 0, "width": 9, "height": 9}})).is_err());
+        assert!(s.execute("object.qrCode", &json!({"kind": "fax", "content": "x", "frame": {"x": 0, "y": 0, "width": 9, "height": 9}})).is_err());
     }
 }

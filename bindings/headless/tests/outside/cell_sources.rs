@@ -8,14 +8,14 @@ async fn cell_style_source_holds_the_resolved_cell() {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
         doc.execute("text.select", json!({"story":f.story,"anchor":0})).unwrap();
-        let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap()["table"].clone();
+        let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap()["table"].clone();
         std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
-        let address = json!({"story":f.story,"table":table,"row":1,"col":1});
+        let address = json!({"story":f.story,"table":table,"row":1,"column":1});
         let basis = f.basis().await;
         f.colleague(&[match change {
-            "source-fill" => ("table.setCell", json!({"story":f.story,"table":table,"row":1,"col":1,"fill":"Black"})),
-            "other-cell" => ("table.setCell", json!({"story":f.story,"table":table,"row":0,"col":0,"fill":"Black"})),
-            "source-text" => ("table.setCell", json!({"story":f.story,"table":table,"row":1,"col":1,"text":"Colleague"})),
+            "source-fill" => ("table.setCell", json!({"story":f.story,"table":table,"row":1,"column":1,"fill":"Black"})),
+            "other-cell" => ("table.setCell", json!({"story":f.story,"table":table,"row":0,"column":0,"fill":"Black"})),
+            "source-text" => ("table.setCell", json!({"story":f.story,"table":table,"row":1,"column":1,"text":"Colleague"})),
             _ => ("object.rename", json!({"id":f.b,"name":"Colleague"})),
         }]);
         let mut params = json!({"name":"From Cell","fromSelection":true});
@@ -38,11 +38,11 @@ async fn waiting_for_sdk_selection_step_source_premises() {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
         doc.execute("text.select", json!({"story":f.story,"anchor":0})).unwrap();
-        let table = doc.execute("table.insert", json!({"rows":2,"cols":2})).unwrap()["table"].clone();
+        let table = doc.execute("table.insert", json!({"rows":2,"columns":2})).unwrap()["table"].clone();
         std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
         let basis = f.basis().await;
         f.colleague(&[if needed {
-            ("table.setCell", json!({"story":f.story,"table":table,"row":1,"col":1,"fill":"Black"}))
+            ("table.setCell", json!({"story":f.story,"table":table,"row":1,"column":1,"fill":"Black"}))
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
@@ -50,7 +50,7 @@ async fn waiting_for_sdk_selection_step_source_premises() {
             .call(
                 "run",
                 json!({"basis":basis,"steps":[
-                    {"command":"table.select","params":{"story":f.story,"table":table,"row":1,"col":1}},
+                    {"command":"table.select","params":{"story":f.story,"table":table,"row":1,"column":1}},
                     {"command":"style.cell.add","params":{"name":"From Cell","fromSelection":true}}
                 ]}),
             )

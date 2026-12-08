@@ -39,6 +39,12 @@ fn item_json(it: &Item) -> Value {
         "fillTint": super::short(it.fill.tint), "opacity": super::short(it.opacity),
         "corner": {"shape": it.corners.corners[0].shape, "size": it.corners.corners[0].size},
     });
+    // An object that is not turned or slanted has a frame `transform.set` writes as it reads:
+    // its area. A turned one has only its area (the box it covers is not its frame).
+    let [a, b, c, d, _, _] = it.xf.as_coeffs();
+    if b.abs() < 1e-9 && c.abs() < 1e-9 && a > 0.0 && d > 0.0 {
+        v["frame"] = super::frame_json(it.bounds());
+    }
     // The name a person gave it; an unnamed object has none (the editor words its kind).
     if !it.name.is_empty() {
         v["name"] = json!(it.name);

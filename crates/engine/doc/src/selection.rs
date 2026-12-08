@@ -11,6 +11,7 @@ use crate::table::CellRange;
 pub struct CellAddr {
     pub table: u64,
     pub row: usize,
+    #[serde(rename = "column")]
     pub col: usize,
 }
 
@@ -42,7 +43,7 @@ pub struct TextSel {
     pub anchor: usize,
     pub focus: usize,
     /// The frame the caret is shown in (for carets at frame boundaries).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "textFrame")]
     pub frame: Option<ItemId>,
     /// Text in a table cell: `anchor`/`focus` index the cell's story instead of `story`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

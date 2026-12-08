@@ -294,8 +294,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     void doc
       .execute('font.list', {})
       .then((answer) => {
-        const fonts = (JSON.parse(String(answer ?? '[]')) as { family?: string; missing?: boolean }[]).filter((font) => font.missing && font.family)
-        const families = [...new Set(fonts.map((font) => font.family as string))]
+        const fonts = (JSON.parse(String(answer ?? '[]')) as { fontFamily?: string; missing?: boolean }[]).filter((font) => font.missing && font.fontFamily)
+        const families = [...new Set(fonts.map((font) => font.fontFamily as string))]
         if (current && families.length) host.notify({ level: 'warning', title: t('fontsMissing', { count: families.length, fonts: families.slice(0, 5).join(', ') }) })
       })
       .catch(() => undefined)

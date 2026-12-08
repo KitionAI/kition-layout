@@ -537,7 +537,7 @@ const FOOTNOTE: Setup = &[("text.select", r#"{"story":"$STORY","anchor":0,"focus
 const ENDNOTE: Setup = &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":0}"#), ("endnote.insert", r#"{"text":"Note"}"#)];
 const EDITORIAL: Setup = &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":0}"#), ("note.new", r#"{"text":"Note","author":"Reader"}"#)];
 const CONDITION: Setup = &[("condition.new", r#"{"name":"Flag","color":[12,34,56]}"#)];
-const VARIABLE: Setup = &[("variable.define", r#"{"name":"Var","type":"custom","text":"Value"}"#)];
+const VARIABLE: Setup = &[("variable.define", r#"{"name":"Var","kind":"custom","text":"Value"}"#)];
 
 fn check(id: &'static str, params: &'static str, setup: Setup, required: Holds, editor: &'static [&'static str]) -> Check {
     Check { id, params, setup, required, free: &[("$B", &["name"])], editor, provenance: "blind" }
@@ -831,7 +831,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "style.cell.apply",
-            r#"{"name":"Cell","story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#,
+            r#"{"name":"Cell","story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
             &[("style.cell.add", r#"{"name":"Cell","fill":"Ink"}"#)],
             &[("$CELL00", &["span", "props.fill"])],
             &["selection", "mode"],
@@ -841,7 +841,7 @@ fn table_checks() -> Vec<Check> {
             r#"{"name":"Cell","fill":"Ink"}"#,
             &[
                 ("style.cell.add", r#"{"name":"Cell"}"#),
-                ("style.cell.apply", r#"{"name":"Cell","story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#),
+                ("style.cell.apply", r#"{"name":"Cell","story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#),
             ],
             &[("$CELL00", &["style", "props.fill"])],
             &["mode"],
@@ -863,7 +863,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.insert",
-            r#"{"rows":2,"cols":2}"#,
+            r#"{"rows":2,"columns":2}"#,
             SELECT_CARET,
             &[("$STORY", &["text"]), ("$FRAME", &["textOptions", "path"])],
             &["selection", "mode"],
@@ -899,7 +899,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.insertColumn",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0}"#,
             &[],
             &[
                 ("$TABLE", &["options.direction"]),
@@ -911,14 +911,14 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.insertColumnLeft",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0}"#,
             &[],
             &[("$COL0", &["props.width"]), ("$CELL00", &["props"])],
             &["selection", "mode"],
         ),
         check(
             "table.insertColumnRight",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0}"#,
             &[],
             &[
                 ("$TABLE", &["options.direction"]),
@@ -937,7 +937,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.deleteColumn",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0}"#,
             &[],
             &[("$CELL00", &["text", "props", "span"])],
             &["selection", "mode"],
@@ -951,7 +951,7 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.merge",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"cols":[0,1]}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"columns":[0,1]}"#,
             &[],
             &[("$CELL00", &["span", "text"])],
             &["selection", "mode"],
@@ -965,14 +965,14 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.placeGraphic",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0,"base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPRkAAAAASUVORK5CYII=","name":"image.png"}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0,"base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jPRkAAAAASUVORK5CYII=","name":"image.png"}"#,
             &[],
             &[("$CELL00", &["span", "props.insets"]), ("$ROW0", &["props.height"]), ("$COL0", &["props.width"])],
             &["selection", "mode"],
         ),
         check(
             "table.textCell",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
             &[],
             &[("$CELL00", &["props.graphic"])],
             &["selection", "mode"],
@@ -998,24 +998,30 @@ fn table_checks() -> Vec<Check> {
             &[("$TABLE", &["rows", "cells"])],
             &["selection", "mode"],
         ),
-        check("table.unmerge", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#, &[], &[("$CELL00", &["span"])], &["selection", "mode"]),
+        check(
+            "table.unmerge",
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
+            &[],
+            &[("$CELL00", &["span"])],
+            &["selection", "mode"],
+        ),
         check(
             "table.splitHorizontally",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
             &[],
             &[("$TABLE", &["rows", "cells"])],
             &["selection", "mode"],
         ),
         check(
             "table.splitVertically",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
             &[],
             &[("$TABLE", &["columns", "cells"])],
             &["selection", "mode"],
         ),
         check(
             "table.setCell",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0,"fill":"Ink"}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0,"fill":"Ink"}"#,
             &[],
             &[("$CELL00", &["span", "props.fill"])],
             &["selection", "mode"],
@@ -1036,14 +1042,14 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.setColumnWidth",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","col":0,"width":120}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0,"width":120}"#,
             &[],
             &[("$COL0", &["props.width"])],
             &["selection", "mode"],
         ),
         check(
             "table.distributeColumns",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","cols":[0,1]}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","columns":[0,1]}"#,
             &[],
             &[("$COL0", &["props.width"])],
             &["selection", "mode"],
@@ -1064,25 +1070,31 @@ fn table_checks() -> Vec<Check> {
         ),
         check(
             "table.select",
-            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"col":0}"#,
+            r#"{"story":"$TABLESTORY","table":"$TABLE","row":0,"column":0}"#,
             &[],
             &[("$TABLE", &["rows", "columns"])],
             &["selection"],
         ),
         check("table.selectTable", r#"{"story":"$TABLESTORY","table":"$TABLE"}"#, &[], &[("$TABLE", &["rows", "columns"])], &["selection"]),
         check("table.selectRow", r#"{"story":"$TABLESTORY","table":"$TABLE","row":0}"#, &[], &[("$TABLE", &["rows", "columns"])], &["selection"]),
-        check("table.selectColumn", r#"{"story":"$TABLESTORY","table":"$TABLE","col":0}"#, &[], &[("$TABLE", &["rows", "columns"])], &["selection"]),
+        check(
+            "table.selectColumn",
+            r#"{"story":"$TABLESTORY","table":"$TABLE","column":0}"#,
+            &[],
+            &[("$TABLE", &["rows", "columns"])],
+            &["selection"],
+        ),
         check(
             "table.nextCell",
             r#"{}"#,
-            &[("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":1,"col":1}"#)],
+            &[("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":1,"column":1}"#)],
             &[("$TABLE", &["rows", "cells"])],
             &["selection"],
         ),
         check(
             "table.prevCell",
             r#"{}"#,
-            &[("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":1,"col":1}"#)],
+            &[("table.select", r#"{"story":"$TABLESTORY","table":"$TABLE","row":1,"column":1}"#)],
             &[("$TABLE", &["rows", "cells"])],
             &["selection"],
         ),
@@ -1096,7 +1108,7 @@ fn small_checks() -> Vec<Check> {
         check("edit.replace", r#"{"text":"a","replacement":"b","story":"$STORY","all":true}"#, &[], &[("$STORY", &["text"])], &["selection", "mode"]),
         check(
             "font.replace",
-            r#"{"family":"Inter","toFamily":"Source Serif 4"}"#,
+            r#"{"fontFamily":"Inter","toFontFamily":"Source Serif 4"}"#,
             &[],
             &[("$STORY", &["text"]), ("$BODY", &["attrs.fontFamily", "attrs.fontStyle"]), ("$EM", &["attrs.fontFamily", "attrs.fontStyle"])],
             &["mode"],
@@ -1195,12 +1207,12 @@ fn small_checks() -> Vec<Check> {
         check("change.reject", r#"{"story":"$STORY","start":0}"#, SELECT_CHANGES, &[("$STORY", &["text"])], &["selection", "mode"]),
         check("change.acceptAll", r#"{}"#, SELECT_CHANGES, &[("$STORY", &["text"]), ("$TABLESTORY", &["text"])], &["selection", "mode"]),
         check("change.rejectAll", r#"{}"#, SELECT_CHANGES, &[("$STORY", &["text"]), ("$TABLESTORY", &["text"])], &["selection", "mode"]),
-        check("variable.define", r#"{"name":"Var","type":"custom","text":"Updated"}"#, VARIABLE, &[("layout", &["textVariables"])], &["mode"]),
+        check("variable.define", r#"{"name":"Var","kind":"custom","text":"Updated"}"#, VARIABLE, &[("layout", &["textVariables"])], &["mode"]),
         check(
             "variable.delete",
             r#"{"name":"Var"}"#,
             &[
-                ("variable.define", r#"{"name":"Var","type":"custom","text":"Value"}"#),
+                ("variable.define", r#"{"name":"Var","kind":"custom","text":"Value"}"#),
                 ("text.select", r#"{"story":"$STORY","anchor":0,"focus":0}"#),
                 ("variable.insert", r#"{"name":"Var"}"#),
             ],
@@ -1210,7 +1222,7 @@ fn small_checks() -> Vec<Check> {
         check(
             "variable.insert",
             r#"{"name":"Var"}"#,
-            &[("variable.define", r#"{"name":"Var","type":"custom","text":"Value"}"#), ("text.select", r#"{"story":"$STORY","anchor":0,"focus":0}"#)],
+            &[("variable.define", r#"{"name":"Var","kind":"custom","text":"Value"}"#), ("text.select", r#"{"story":"$STORY","anchor":0,"focus":0}"#)],
             &[("$STORY", &["text"]), ("layout", &["textVariables"])],
             &["selection", "mode"],
         ),
@@ -1533,7 +1545,7 @@ fn small_families() -> Vec<Row> {
         ),
         row(
             "font.replace",
-            "family/style font strings; toFamily/toStyle literal replacements",
+            "fontFamily/fontStyle font strings; toFontFamily/toFontStyle literal replacements",
             "every top-level story, direct table cell and footnote character override; by default paragraph/character/composite font definitions; no font-file check",
             "replace matching explicit font overrides/definitions; endnotes not traversed",
             &[],

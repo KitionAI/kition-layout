@@ -1022,7 +1022,7 @@ pub fn checks() -> Vec<Check> {
         ),
         h(
             "object.content",
-            r#"{"ids":["$FRAME"],"type":"unassigned"}"#,
+            r#"{"ids":["$FRAME"],"kind":"unassigned"}"#,
             &[],
             &[("$FRAME", &["content"]), ("$STORY", &["*"])],
             &[("$FRAME", &["opacity", "name"])],

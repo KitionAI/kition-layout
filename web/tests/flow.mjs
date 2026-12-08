@@ -158,8 +158,8 @@ try {
     { command: 'text.char', params: { attrs: { fontFamily: families[index], fontStyle: 'Bold' } } },
   ]))
   const used = (await agent([{ command: 'font.list', params: {} }])).completed[0].result
-  const served = families.filter((family) => used.some((font) => font.family === family && !font.missing && !font.styleMissing))
-  step('the package serves Inter, Lora, JetBrains Mono and Bricolage Grotesque', served.length === families.length, JSON.stringify(used.filter((font) => families.includes(font.family))))
+  const served = families.filter((family) => used.some((font) => font.fontFamily === family && !font.missing && !font.styleMissing))
+  step('the package serves Inter, Lora, JetBrains Mono and Bricolage Grotesque', served.length === families.length, JSON.stringify(used.filter((font) => families.includes(font.fontFamily))))
 
   // The panels.
   const itemOf = async (id) => {

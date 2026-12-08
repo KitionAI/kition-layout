@@ -15,7 +15,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Page Reference…",
             ["Layout", "Index"],
             None,
-            "{topics?: [level 1..4] | topic?: \"Level 1 > Level 2\" (default: the selected text), sort?: [keys], range?: currentPage|toEndOfStory|suppressPageRange|nextParagraphs|see|seeAlso, paragraphs?: n, target?: topic for see/seeAlso} — a marker at the insertion point",
+            "{topics?: [level 1..4] | topic?: \"Level 1 > Level 2\" (default: the selected text), sort?: [keys], range?: currentPage|toEndOfStory|suppressPageRange|nextParagraphs|see|seeAlso, paragraphs?: n, seeTopic?: the topic a see or seeAlso reference points to} — a marker at the insertion point",
             in_story_text,
             add_reference
         ),
@@ -67,7 +67,7 @@ fn add_reference(s: &mut Session, p: &Value) -> Result<Value> {
     if topics.is_empty() || topics.len() > 4 {
         return Err(bad("index.addReference", "1 to 4 topic levels"));
     }
-    let target = || str_param(p, "target").unwrap_or("").to_string();
+    let target = || str_param(p, "seeTopic").unwrap_or("").to_string();
     let range = match str_param(p, "range").unwrap_or("currentPage") {
         "currentPage" => IndexRange::CurrentPage,
         "toEndOfStory" => IndexRange::ToEndOfStory,
@@ -75,7 +75,12 @@ fn add_reference(s: &mut Session, p: &Value) -> Result<Value> {
         "nextParagraphs" => IndexRange::NextParagraphs(p.get("paragraphs").and_then(Value::as_u64).unwrap_or(1) as u32),
         "see" => IndexRange::See(target()),
         "seeAlso" => IndexRange::SeeAlso(target()),
-        r => return Err(bad("index.addReference", format!("unknown range `{r}`"))),
+        r => {
+            return Err(bad(
+                "index.addReference",
+                format!("unknown range `{r}`: currentPage, toEndOfStory, suppressPageRange, nextParagraphs, see or seeAlso"),
+            ));
+        }
     };
     let sort: Vec<String> =
         p.get("sort").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
@@ -237,7 +242,7 @@ mod tests {
         s.execute("text.select", &json!({"story": sids[1].0, "anchor": 30, "focus": 30})).unwrap();
         s.execute("index.addReference", &json!({"topic": "Kerning"})).unwrap();
         s.execute("text.select", &json!({"story": sids[2].0, "anchor": 0, "focus": 0})).unwrap();
-        s.execute("index.addReference", &json!({"topic": "Line spacing", "range": "see", "target": "Type: Leading"})).unwrap();
+        s.execute("index.addReference", &json!({"topic": "Line spacing", "range": "see", "seeTopic": "Type: Leading"})).unwrap();
         // The marker doesn't change the selection's text.
         let st = s.doc().unwrap().doc.story(sids[0]).unwrap().clone();
         let sel = s.doc().unwrap().selection.text.unwrap();

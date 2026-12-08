@@ -322,7 +322,7 @@ const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
       c('object.fittingOptions'),
       '<',
       '>Content',
-      ...each('object.content', 'type', [
+      ...each('object.content', 'kind', [
         ['graphic', 'graphic', 'Graphic'],
         ['text', 'text', 'Text'],
         ['unassigned', 'unassigned', 'Unassigned'],

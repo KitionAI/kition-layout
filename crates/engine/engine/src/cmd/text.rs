@@ -365,7 +365,7 @@ fn place(s: &mut Session, p: &Value, extend: bool) -> Result<Value> {
     // Empty frames become text frames.
     let needs_convert = s.doc()?.doc.item(frame).is_some_and(|i| matches!(i.content, Content::Unassigned));
     if needs_convert {
-        s.execute("object.content", &json!({"ids": [frame.0], "type": "text"}))?;
+        s.execute("object.content", &json!({"ids": [frame.0], "kind": "text"}))?;
     }
     let (sid, b, cell) = hit_byte(s, frame, pt).ok_or_else(|| bad("text.placeCaret", "not a text frame"))?;
     // A drag after several clicks: whole units from the one first selected, in either direction.
@@ -426,7 +426,7 @@ fn select_unit(s: &mut Session, p: &Value, unit: &str) -> Result<Value> {
     let pt = point_param(p, "point").unwrap_or(Point::ZERO);
     // Empty frames become text frames, as a click in them does.
     if s.doc()?.doc.item(frame).is_some_and(|i| matches!(i.content, Content::Unassigned)) {
-        s.execute("object.content", &json!({"ids": [frame.0], "type": "text"}))?;
+        s.execute("object.content", &json!({"ids": [frame.0], "kind": "text"}))?;
     }
     let (sid, b, cell) = hit_byte(s, frame, pt).ok_or_else(|| bad(ID, "not a text frame"))?;
     let (a, e) = unit_at(s, sid, cell, b, unit, ID)?;
@@ -1256,7 +1256,7 @@ fn fill_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
         Some(t) => t.story,
         None => {
             if let Some(f) = frame {
-                s.execute("object.content", &json!({"ids": [f.0], "type": "text"}))?;
+                s.execute("object.content", &json!({"ids": [f.0], "kind": "text"}))?;
             }
             story_of(s, p).ok_or_else(|| super::refused("text.fillWithPlaceholder", "needTextFrame", "select a text frame"))?
         }

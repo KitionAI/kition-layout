@@ -14,8 +14,8 @@ export function resizeTableSteps(table: { story: number; table: number }, axis: 
   const last = have - 1
   if (next > have) {
     return axis === 'rows'
-      ? [['table.insertRow', { ...at, rows: [last, last], cols: [0, 0], where: 'below', count: next - have }]]
-      : [['table.insertColumn', { ...at, rows: [0, 0], cols: [last, last], where: 'right', count: next - have }]]
+      ? [['table.insertRow', { ...at, rows: [last, last], columns: [0, 0], where: 'below', count: next - have }]]
+      : [['table.insertColumn', { ...at, rows: [0, 0], columns: [last, last], where: 'right', count: next - have }]]
   }
-  return axis === 'rows' ? [['table.deleteRow', { ...at, rows: [next, last], cols: [0, 0] }]] : [['table.deleteColumn', { ...at, rows: [0, 0], cols: [next, last] }]]
+  return axis === 'rows' ? [['table.deleteRow', { ...at, rows: [next, last], columns: [0, 0] }]] : [['table.deleteColumn', { ...at, rows: [0, 0], columns: [next, last] }]]
 }

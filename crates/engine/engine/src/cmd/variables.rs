@@ -28,7 +28,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Define Text Variable…",
             ["Type", "Text Variables"],
             None,
-            "{name, type: custom|lastPageNumber|chapterNumber|fileName|creationDate|modificationDate|outputDate|runningHeader, text?, format?, style?, use?: firstOnPage|lastOnPage, character?, section?, extension?, before?, after?} — creates or replaces by name",
+            "{name, kind: custom|lastPageNumber|chapterNumber|fileName|creationDate|modificationDate|outputDate|runningHeader, text?, format?, style?, use?: firstOnPage|lastOnPage, character?, section?, extension?, before?, after?} — creates or replaces by name",
             has_doc,
             define
         ),
@@ -93,7 +93,7 @@ pub fn specs() -> Vec<CommandSpec> {
 fn define(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_param(p, "name").ok_or_else(|| bad("variable.define", "missing name"))?.to_string();
     let fmt = || str_param(p, "format").unwrap_or("MM/dd/yy").to_string();
-    let kind = match str_param(p, "type").unwrap_or("custom") {
+    let kind = match str_param(p, "kind").unwrap_or("custom") {
         "custom" => VarKind::Custom { text: str_param(p, "text").unwrap_or("").into() },
         "lastPageNumber" => VarKind::LastPageNumber { section: p.get("section").and_then(Value::as_bool).unwrap_or(false) },
         "chapterNumber" => VarKind::ChapterNumber,
@@ -151,8 +151,8 @@ mod tests {
             s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 1})).unwrap();
             s.execute("style.paragraph.apply", &json!({"name": "Heading"})).unwrap();
         }
-        s.execute("variable.define", &json!({"name": "Chapter Head", "type": "runningHeader", "style": "Heading"})).unwrap();
-        s.execute("variable.define", &json!({"name": "Total", "type": "custom", "text": "of "})).unwrap();
+        s.execute("variable.define", &json!({"name": "Chapter Head", "kind": "runningHeader", "style": "Heading"})).unwrap();
+        s.execute("variable.define", &json!({"name": "Total", "kind": "custom", "text": "of "})).unwrap();
         // A header frame on the parent with "<running header> · <page> / <last page>".
         let r = s
             .execute("frame.add", &json!({"spread": {"kind": "parent", "index": 0}, "frame": {"x": 72, "y": 30, "width": 428, "height": 30}, "content": "text", "text": ""}))

@@ -1036,7 +1036,7 @@ mod setup_tests {
             assert_eq!(first.x0 > last.x0, expected == RightToLeft, "{binding}: the first line is in the first column");
             // An empty frame given text content starts a story too.
             let g = s.execute("frame.add", &json!({"frame": {"x": 40, "y": 400, "width": 515, "height": 100}})).unwrap();
-            s.execute("object.content", &json!({"ids": [g["id"]], "type": "text"})).unwrap();
+            s.execute("object.content", &json!({"ids": [g["id"]], "kind": "text"})).unwrap();
             let d = &s.doc().unwrap().doc;
             let tf = d.item(kition_layout_doc::ItemId(g["id"].as_u64().unwrap())).unwrap().text_frame().unwrap().story;
             assert_eq!(d.story(tf).unwrap().direction, expected, "{binding}: object.content");

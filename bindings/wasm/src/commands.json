@@ -972,6 +972,31 @@
             }
            },
            "type": "object"
+          },
+          "frame": {
+           "type": "object",
+           "additionalProperties": false,
+           "description": "an object that is not turned or slanted: its frame, which transform.set {frame} writes as it reads",
+           "properties": {
+            "x": {
+             "type": "number",
+             "unit": "pt",
+             "description": "left edge"
+            },
+            "y": {
+             "type": "number",
+             "unit": "pt",
+             "description": "top edge"
+            },
+            "width": {
+             "type": "number",
+             "unit": "pt"
+            },
+            "height": {
+             "type": "number",
+             "unit": "pt"
+            }
+           }
           }
          },
          "type": "object"
@@ -2106,7 +2131,7 @@
      "characters": {
       "type": "number"
      },
-     "family": {
+     "fontFamily": {
       "type": "string"
      },
      "missing": {
@@ -2115,7 +2140,7 @@
      "source": {
       "type": "string"
      },
-     "style": {
+     "fontStyle": {
       "type": "string"
      },
      "styleMissing": {
@@ -2130,10 +2155,17 @@
  "font.replace": {
   "description": "Replaces a font family and style in text (and styles, unless told not to) with another.",
   "params": {
-   "toFamily": {
+   "toFontFamily": {
     "type": "string"
    },
-   "toStyle": {
+   "toFontStyle": {
+    "type": "string"
+   },
+   "fontStyle": {
+    "type": "string",
+    "description": "only this style of the family (default: every style)"
+   },
+   "fontFamily": {
     "type": "string"
    }
   }
@@ -2681,15 +2713,16 @@
  "index.addReference": {
   "description": "Adds an index page reference for topics (default: the selected text) or a see/see also reference.",
   "params": {
-   "target": {
-    "type": "string"
-   },
    "topics": {
     "description": "topic levels 1 to 4",
     "items": {
      "type": "string"
     },
     "type": "array"
+   },
+   "seeTopic": {
+    "type": "string",
+    "description": "the topic a see or seeAlso reference points to"
    }
   }
  },
@@ -3574,7 +3607,7 @@
  "object.content": {
   "description": "Sets what a frame holds: graphic, text or unassigned.",
   "params": {
-   "type": {
+   "kind": {
     "enum": [
      "graphic",
      "text",
@@ -3943,9 +3976,6 @@
  "object.qrCode": {
   "description": "Generates a QR code object for a URL, text, SMS, email or vCard.",
   "params": {
-   "body": {
-    "type": "string"
-   },
    "content": {
     "description": "the URL or text",
     "type": "string"
@@ -3954,7 +3984,8 @@
     "type": "string"
    },
    "message": {
-    "type": "string"
+    "type": "string",
+    "description": "the text of an sms or an email"
    },
    "number": {
     "type": "string"
@@ -3990,9 +4021,6 @@
     "description": "the recipient",
     "type": "string"
    },
-   "type": {
-    "type": "string"
-   },
    "frame": {
     "type": "object",
     "additionalProperties": false,
@@ -4021,6 +4049,16 @@
    "color": {
     "type": "string",
     "description": "a swatch name"
+   },
+   "kind": {
+    "enum": [
+     "url",
+     "text",
+     "sms",
+     "email",
+     "vcard"
+    ],
+    "type": "string"
    }
   }
  },
@@ -5411,9 +5449,6 @@
  "table.insert": {
   "description": "Creates a table at the text insertion point with body rows, columns, header and footer rows and width.",
   "params": {
-   "cols": {
-    "type": "integer"
-   },
    "footerRows": {
     "type": "integer"
    },
@@ -5421,6 +5456,9 @@
     "type": "integer"
    },
    "rows": {
+    "type": "integer"
+   },
+   "columns": {
     "type": "integer"
    }
   }
@@ -6051,7 +6089,7 @@
    "frame": {
     "type": "object",
     "additionalProperties": false,
-    "description": "with content: the graphic's frame on the spread",
+    "description": "the object's frame on the spread, as file.inspect reads it (with content: the graphic's frame)",
     "properties": {
      "x": {
       "type": "number",

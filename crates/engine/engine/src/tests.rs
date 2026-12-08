@@ -576,7 +576,7 @@ fn commands_take_non_object_params_without_panicking() {
     s.execute("file.new", &json!({})).unwrap();
     let frame = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 428, "height": 328}, "content": "text"})).unwrap();
     s.execute("text.select", &json!({"story": frame["story"], "anchor": 0, "focus": 0})).unwrap();
-    s.execute("table.insert", &json!({"rows": 1, "cols": 2})).unwrap();
+    s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap();
     for p in [json!([1, 2]), json!("text"), json!(3), Value::Null] {
         // This command supplies its own parameter, including when the incoming JSON is scalar.
         let selected = s.execute("table.selectTable", &p);
@@ -721,4 +721,36 @@ fn a_dialog_preview_keeps_the_typing_step_apart() {
     s.execute("edit.undo", &json!({})).unwrap();
     let text = s.execute("file.inspect", &json!({})).unwrap()["stories"][0]["preview"].as_str().map(str::to_owned);
     assert_eq!(text.as_deref(), Some("Helloo"));
+}
+
+/// An object's `frame` as `file.inspect` reads it goes back to `transform.set` unchanged and the
+/// document stays as it was; a turned object reads only its `area` (rule: read = write).
+#[test]
+fn an_objects_frame_reads_back_as_written() {
+    let mut s = session();
+    let made = s.execute("frame.add", &json!({"frame": {"x": 72.5, "y": 100, "width": 200.25, "height": 80}, "content": "unassigned"})).unwrap();
+    let id = made["id"].as_u64().unwrap();
+    let item = |s: &mut Session| {
+        let inspected = s.execute("file.inspect", &json!({})).unwrap();
+        inspected["spreads"][0]["items"].as_array().unwrap().iter().find(|i| i["id"] == id).cloned().unwrap()
+    };
+    let read = item(&mut s)["frame"].clone();
+    assert_eq!(read, json!({"x": 72.5, "y": 100.0, "width": 200.25, "height": 80.0}), "the frame as written");
+    let before = s.doc().unwrap().doc.item(kition_layout_doc::ItemId(id)).unwrap().clone();
+    s.execute("transform.set", &json!({"ids": [id], "frame": read})).unwrap();
+    assert_eq!(item(&mut s)["frame"], read, "written back, read again the same");
+    let after = s.doc().unwrap().doc.item(kition_layout_doc::ItemId(id)).unwrap().clone();
+    assert_eq!(after.bounds(), before.bounds(), "the document does not change");
+    // Another frame moves and sizes it.
+    let to = json!({"x": 10.0, "y": 20.0, "width": 30.0, "height": 40.0});
+    s.execute("transform.set", &json!({"ids": [id], "frame": to})).unwrap();
+    assert_eq!(item(&mut s)["frame"], to);
+    // Turned, it covers an area but has no frame to write.
+    s.execute("transform.rotate", &json!({"ids": [id], "angle": 30})).unwrap();
+    let turned = item(&mut s);
+    assert!(turned.get("frame").is_none() && turned["area"].is_object(), "{turned}");
+    // Wrong forms are refused with the form to write.
+    let err = s.execute("transform.set", &json!({"ids": [id], "frame": [0, 0, 10, 10]})).unwrap_err().to_string();
+    assert!(err.contains("{\"x\", \"y\", \"width\", \"height\"}"), "{err}");
+    assert!(s.execute("transform.set", &json!({"ids": [id], "frame": to, "x": 5})).is_err());
 }

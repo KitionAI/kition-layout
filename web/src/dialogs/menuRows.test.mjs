@@ -54,7 +54,7 @@ const STATES = {
   table: (run) => {
     const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 200 }, content: 'text', text: 'Kition', caret: false })
     run('text.select', { story: frame.story, anchor: 6, focus: 6 })
-    run('table.insert', { rows: 2, cols: 2 })
+    run('table.insert', { rows: 2, columns: 2 })
   },
 }
 
@@ -118,7 +118,7 @@ test('no menu row ends in an English engine error, in any state a person meets',
 
 /** Values a person types where the dialog cannot start with one (a name, what a QR code encodes). */
 const TYPED = {
-  name: 'Sample', latex: 'x^2', word: 'kition', family: 'Inter', toFamily: 'Lora', definition: '<pageNum />', content: 'https://kition.ai', styles: '[Basic Paragraph]',
+  name: 'Sample', latex: 'x^2', word: 'kition', fontFamily: 'Inter', toFontFamily: 'Lora', definition: '<pageNum />', content: 'https://kition.ai', styles: '[Basic Paragraph]',
   topic: 'Kition', paragraph: 'Kition', dx: 12, dy: 12, sx: 1.5, sy: 1.5, angle: 15, size: 6, width: 300, height: 400, page: 1, pages: '1', spread: 0, text: 'Kition',
 }
 
@@ -137,7 +137,7 @@ test("every generic dialog's starting values run, once the values a person must 
       const layout = layoutIn(state)
       try {
         // Insert Variable chooses one of the document's variables: there is one.
-        if (command.id === 'variable.insert') layout.run('variable.define', { name: TYPED.name, type: 'custom' })
+        if (command.id === 'variable.insert') layout.run('variable.define', { name: TYPED.name, kind: 'custom' })
         if (layout.disabled.has(command.id) || contextReason(command.id, layout.context)) continue
         tried = true
         layout.run(command.id, params)

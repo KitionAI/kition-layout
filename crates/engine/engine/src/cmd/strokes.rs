@@ -15,13 +15,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Stroke Style…",
             ["Object", "Stroke Styles"],
             None,
-            "{name, type: stripes|dash|dot, bands?: [[start, width] (fractions of the weight)], pattern?: [dash, gap, …] (pt)} — apply with object.stroke {type: {kind: \"style\", name}}",
+            "{name, kind: stripes|dash|dot, bands?: [[start, width] (fractions of the weight)], pattern?: [dash, gap, …] (pt)} — apply with object.stroke {type: {kind: \"style\", name}}",
             has_doc,
             |s, p| {
                 const ID: &str = "strokeStyle.new";
                 let name = str_param(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad(ID, "`name` required"))?.to_string();
                 let nums = |v: &Value| v.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<_>>()).unwrap_or_default();
-                let kind = match str_param(p, "type").unwrap_or("stripes") {
+                let kind = match str_param(p, "kind").unwrap_or("stripes") {
                     "stripes" => {
                         let bands: Vec<(f64, f64)> = p
                             .get("bands")
@@ -81,7 +81,7 @@ mod tests {
     fn custom_stripes_render_with_gaps_and_round_trip() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("strokeStyle.new", &json!({"name": "Rails", "type": "stripes", "bands": [[0, 0.3], [0.7, 0.3]]})).unwrap();
+        s.execute("strokeStyle.new", &json!({"name": "Rails", "kind": "stripes", "bands": [[0, 0.3], [0.7, 0.3]]})).unwrap();
         let id = s
             .execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}, "shape": "rectangle", "content": "unassigned"}))
             .unwrap()["id"]

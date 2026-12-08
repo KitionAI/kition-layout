@@ -39,6 +39,21 @@ Six P0 features are proved by command-level save-and-reopen round trips in
 `crates/engine/engine/src/tests_roundtrip.rs`; `features.yaml` and its cases under `cases/` are
 the rest of the feature catalogue ([quality.md](quality.md)).
 
+### Regenerate the committed files
+
+After a change to the file format or the commands, write the committed files again with the
+kit's own generators, never by hand:
+
+```sh
+export KITION_REPRODUCIBLE_IDS=1794182400 SOURCE_DATE_EPOCH=1794182400
+KITION_WRITE_CONFORMANCE=1 cargo test -p kition-layout-kit conformance -- --test-threads=1          # conformance/, agent/checks.json
+KITION_LAYOUT_WRITE_TEMPLATES=1 cargo test -p kition-layout-engine --test templates -- --test-threads=1  # web/public/templates/
+```
+
+The two variables and one test thread make every run write the same bytes (object ids, and the
+times of comments); without them each run writes new ones. `docs/writing-format.md` comes from
+kition-sdk's `tools/writing-format.mjs` and `docs/format.md` from its `tools/format-page.mjs`.
+
 By default the editor's dependencies come from npm: `pnpm install` in `web/` installs the
 published `@kition/sdk` and `@kition/tessera` packages at the versions the committed
 `web/pnpm-lock.yaml` pins, so no other checkout is needed. To develop against local checkouts

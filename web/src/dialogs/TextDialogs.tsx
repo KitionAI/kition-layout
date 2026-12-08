@@ -15,7 +15,7 @@ export function InsertTableDialog({ onClose }: { onClose: () => void }) {
     <NumberRow label={label} value={value} min={min} max={1000} decimals={0} onChange={(next) => next !== null && next >= min && set(Math.round(next))} testId={testId} />
   )
   return (
-    <DialogFrame command="table.insert" title={t('dialog.insertTable')} okDisabled={!(rows >= 1 && cols >= 1)} onOk={() => run('table.insert', { rows, cols, headerRows, footerRows })} onClose={onClose}>
+    <DialogFrame command="table.insert" title={t('dialog.insertTable')} okDisabled={!(rows >= 1 && cols >= 1)} onOk={() => run('table.insert', { rows, columns: cols, headerRows, footerRows })} onClose={onClose}>
       <div className="layout-dialog-fields">
         {count(t('param.rows'), rows, setRows, 1, 'layout-table-rows')}
         {count(t('param.cols'), cols, setCols, 1, 'layout-table-cols')}

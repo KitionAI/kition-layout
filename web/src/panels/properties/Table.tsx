@@ -12,7 +12,7 @@ export type TableInfo = {
   rows: { height: number; mode: 'atLeast' | 'exactly' }[]
   columns: { width: number }[]
   headerRows: number
-  cells: { row: number; col: number; insets?: number[]; vj?: string }[]
+  cells: { row: number; column: number; insets?: number[]; vj?: string }[]
   range: { r0: number; c0: number; r1: number; c1: number }
 }
 
@@ -30,8 +30,8 @@ export function TableGroup({ info }: { info: DocumentInfo }) {
   const range = table.range ?? { r0: 0, c0: 0, r1: 0, c1: 0 }
   const row = table.rows[range.r0] ?? table.rows[0]
   const column = table.columns[range.c0] ?? table.columns[0]
-  const cell = table.cells?.find((item) => item.row === range.r0 && item.col === range.c0)
-  const at = { story: table.story, table: table.table, rows: [range.r0, range.r1], cols: [range.c0, range.c1] }
+  const cell = table.cells?.find((item) => item.row === range.r0 && item.column === range.c0)
+  const at = { story: table.story, table: table.table, rows: [range.r0, range.r1], columns: [range.c0, range.c1] }
   const steps = async (list: [string, Record<string, unknown>][]) => {
     for (const [command, params] of list) await run(command, params)
   }
