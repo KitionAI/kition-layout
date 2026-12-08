@@ -756,7 +756,7 @@ attr_set! {
         position: Position = Position::Normal,
         underline: bool = false,
         strikethrough: bool = false,
-        /// Underline Options: weight and offset below the baseline (`None` = from the size),
+        /// Underline Options: stroke width and offset below the baseline (`None` = from the font size),
         /// colour (empty = the text colour) and tint.
         underline_stroke_width: Option<f64> = None,
         underline_offset: Option<f64> = None,
