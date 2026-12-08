@@ -195,7 +195,7 @@ pub fn specs() -> Vec<CommandSpec> {
                         })
                     }),
                 };
-                format_chars(s, &json!({"tate_chu_yoko": on}))
+                format_chars(s, &json!({"tateChuYoko": on}))
             }
         ),
         cmd!(
