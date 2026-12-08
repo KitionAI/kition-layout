@@ -152,7 +152,7 @@ try {
 
   // A frame: the stroke's options, the colour picker in CMYK, Add to Swatches.
   const box = await one('frame.add', { frame: { x: pageBox[0] + 60, y: 400, width: 100, height: 100 }, content: 'graphic' })
-  await one('object.stroke', { ids: [box.id], weight: 2, swatch: '[Black]' })
+  await one('object.stroke', { ids: [box.id], width: 2, swatch: '[Black]' })
   await select(box.id)
   await kit.getByTestId('layout-stroke-type').selectOption('dashed')
   step('the stroke type sets and reads back', await until(async () => (await itemOf(box.id))?.strokeDetail?.type?.kind === 'dashed'))

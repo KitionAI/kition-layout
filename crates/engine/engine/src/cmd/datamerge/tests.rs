@@ -235,13 +235,13 @@ fn typed_fields_keep_style_and_unknown_markers() {
     let story = s.documents()[0].doc.stories.values().next().unwrap();
     let marker = story.text.find("<<Name>>").unwrap();
     exec(&mut s, "text.select", json!({"story": made["story"], "anchor": marker, "focus": marker + "<<Name>>".len()}));
-    exec(&mut s, "text.char", json!({"size": 21}));
+    exec(&mut s, "text.char", json!({"fontSize": 21}));
     exec(&mut s, "data.merge", json!({}));
     let doc = &s.documents()[s.active_index().unwrap()].doc;
     let story = doc.stories.values().next().unwrap();
     assert_eq!(story.text, "AdaAdmiral and <<Nope>>");
     let at = story.text.find("Ada").unwrap();
-    assert_eq!(story.format_after(at).over.size, Some(21.0));
+    assert_eq!(story.format_after(at).over.font_size, Some(21.0));
 }
 
 #[test]

@@ -85,16 +85,16 @@ async fn independent_settings_composite_font_holds_only_its_named_record() {
         prepare(
             &f,
             &[
-                ("style.compositeFont.set", json!({"name":"Read","entries":[{"family":"Inter"}]})),
-                ("style.compositeFont.set", json!({"name":"Other","entries":[{"family":"Inter"}]})),
+                ("style.compositeFont.set", json!({"name":"Read","entries":[{"fontFamily":"Inter"}]})),
+                ("style.compositeFont.set", json!({"name":"Other","entries":[{"fontFamily":"Inter"}]})),
             ],
         );
         let basis = f.basis().await;
         f.colleague(&[(
             "style.compositeFont.set",
-            json!({"name":if needed {"Read"} else {"Other"},"entries":[{"family":"Inter","relativeSize":1.25}]}),
+            json!({"name":if needed {"Read"} else {"Other"},"entries":[{"fontFamily":"Inter","relativeSize":1.25}]}),
         )]);
-        let answer = f.write(basis, "style.compositeFont.set", json!({"name":"Read","entries":[{"family":"Inter","relativeSize":1.5}]})).await;
+        let answer = f.write(basis, "style.compositeFont.set", json!({"name":"Read","entries":[{"fontFamily":"Inter","relativeSize":1.5}]})).await;
         refused(&answer, needed, "style.compositeFont.set");
         let records = f.disk().execute("style.compositeFont.list", json!({})).unwrap();
         let own = records.as_array().unwrap().iter().find(|record| record["name"] == "Read").unwrap();

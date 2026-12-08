@@ -56,7 +56,7 @@ pub fn tagged_text(doc: &Document, story: &Story) -> String {
                 let _ = write!(out, "<cTypeface:{v}>");
                 open.push("cTypeface");
             }
-            if let Some(v) = f.over.size {
+            if let Some(v) = f.over.font_size {
                 let _ = write!(out, "<cSize:{v:.6}>");
                 open.push("cSize");
             }
@@ -168,7 +168,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
                     }
                     "cFont" => fmt.over.font_family = (!value.is_empty()).then(|| value.to_string()),
                     "cTypeface" => fmt.over.font_style = (!value.is_empty()).then(|| value.to_string()),
-                    "cSize" => fmt.over.size = value.trim().parse().ok(),
+                    "cSize" => fmt.over.font_size = value.trim().parse().ok(),
                     "DefineParaStyle" | "DefineCharStyle" => {
                         let nm = value.split('=').next().unwrap_or("").trim().to_string();
                         let list = if name == "DefineParaStyle" { &mut para_styles } else { &mut char_styles };
@@ -252,7 +252,7 @@ mod tests {
         assert_eq!(i.story.paras[0].style, "Head");
         assert_eq!(i.story.paras[1].style, "Body");
         assert_eq!(i.story.char_format_at(i.story.text.find("word").unwrap() + 1).style, "Em");
-        assert_eq!(i.story.char_format_at(i.story.text.find("big").unwrap() + 1).over.size, Some(18.0));
+        assert_eq!(i.story.char_format_at(i.story.text.find("big").unwrap() + 1).over.font_size, Some(18.0));
         assert_eq!(i.para_styles.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Head", "Body"]);
         // Export and back.
         let doc = Document::new(&kition_layout_doc::build::NewDocument::default());

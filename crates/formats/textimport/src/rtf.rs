@@ -33,7 +33,7 @@ impl State {
                 font_style,
                 underline: self.underline.then_some(true),
                 strikethrough: self.strike.then_some(true),
-                size: self.size,
+                font_size: self.size,
                 ..Default::default()
             },
         }
@@ -289,7 +289,7 @@ Caf\'e9 \u8364? price\tab tab\line next\par
         assert_eq!(st.format_after(at).over.font_style.as_deref(), Some("Bold"));
         assert_eq!(st.format_after(st.text.find("italic").unwrap()).over.font_style.as_deref(), Some("Italic"));
         assert_eq!(st.format_after(st.text.find("plain").unwrap()).over.font_style, None);
-        assert_eq!(st.format_after(0).over.size, Some(12.0));
+        assert_eq!(st.format_after(0).over.font_size, Some(12.0));
         assert!(!st.text.contains("Times"), "font table skipped");
     }
 

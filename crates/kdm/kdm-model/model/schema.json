@@ -270,7 +270,7 @@
         "number": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
         "color": { "kind": "json", "optional": true, "type": "DisplayColor", "description": "The layer's highlight colour." },
-        "visible": { "kind": "boolean", "optional": true },
+        "hidden": { "kind": "boolean", "optional": true },
         "locked": { "kind": "boolean", "optional": true },
         "printable": { "kind": "boolean", "optional": true },
         "props": { "kind": "json", "optional": true, "type": "LayerExtras" }
@@ -292,7 +292,7 @@
       "derived": {
         "queryFill": {},
         "queryStroke": {},
-        "queryWeight": {},
+        "queryStrokeWidth": {},
         "queryKind": {},
         "queryLayer": {},
         "queryLabel": {},
@@ -352,7 +352,7 @@
             "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
             "fontFamily": { "expand": "after", "kind": "string" },
             "fontStyle": { "expand": "after", "kind": "string" },
-            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "fontSize": { "expand": "after", "kind": "number", "unit": "pt" },
             "leading": { "expand": "after", "type": "Leading" },
             "kerning": { "expand": "after", "type": "Kerning" },
             "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
@@ -371,7 +371,7 @@
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
             "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
             "position": {
               "expand": "after",
@@ -379,11 +379,11 @@
             },
             "underline": { "expand": "after", "kind": "boolean" },
             "strikethrough": { "expand": "after", "kind": "boolean" },
-            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
@@ -465,7 +465,7 @@
             "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
             "fontFamily": { "expand": "after", "kind": "string" },
             "fontStyle": { "expand": "after", "kind": "string" },
-            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "fontSize": { "expand": "after", "kind": "number", "unit": "pt" },
             "leading": { "expand": "after", "type": "Leading" },
             "kerning": { "expand": "after", "type": "Kerning" },
             "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
@@ -484,7 +484,7 @@
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
             "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
             "position": {
               "expand": "after",
@@ -492,11 +492,11 @@
             },
             "underline": { "expand": "after", "kind": "boolean" },
             "strikethrough": { "expand": "after", "kind": "boolean" },
-            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
@@ -612,7 +612,7 @@
             "cStyle": { "expand": "after", "type": "StyleRef", "description": "The character style." },
             "fontFamily": { "expand": "after", "kind": "string" },
             "fontStyle": { "expand": "after", "kind": "string" },
-            "size": { "expand": "after", "kind": "number", "unit": "pt" },
+            "fontSize": { "expand": "after", "kind": "number", "unit": "pt" },
             "leading": { "expand": "after", "type": "Leading" },
             "kerning": { "expand": "after", "type": "Kerning" },
             "tracking": { "expand": "after", "kind": "number", "description": "In thousandths of an em.", "minimum": -1000, "maximum": 10000 },
@@ -631,7 +631,7 @@
             "fillTint": { "expand": "after", "kind": "number", "unit": "ratio" },
             "stroke": { "expand": "after", "type": "SwatchName", "description": "The swatch the characters are outlined with." },
             "strokeTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strokeWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "capitalization": { "expand": "after", "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ] },
             "position": {
               "expand": "after",
@@ -639,11 +639,11 @@
             },
             "underline": { "expand": "after", "kind": "boolean" },
             "strikethrough": { "expand": "after", "kind": "boolean" },
-            "underlineWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "underlineStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "underlineColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "underlineTint": { "expand": "after", "kind": "number", "unit": "ratio" },
-            "strikethroughWeight": { "expand": "after", "kind": "number", "unit": "pt" },
+            "strikethroughStrokeWidth": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughOffset": { "expand": "after", "kind": "number", "unit": "pt" },
             "strikethroughColor": { "expand": "after", "type": "SwatchName", "description": "Empty for the text's colour." },
             "strikethroughTint": { "expand": "after", "kind": "number", "unit": "ratio" },
@@ -743,7 +743,7 @@
             "pDecor": { "type": "ParaDecor", "description": "Paragraph styles.", "optional": true },
             "fontFamily": { "kind": "string", "optional": true },
             "fontStyle": { "kind": "string", "optional": true },
-            "size": { "kind": "number", "unit": "pt", "optional": true },
+            "fontSize": { "kind": "number", "unit": "pt", "optional": true },
             "leading": { "type": "Leading", "optional": true },
             "kerning": { "type": "Kerning", "optional": true },
             "tracking": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
@@ -762,7 +762,7 @@
             "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
             "stroke": { "type": "StyleStroke", "optional": true },
             "strokeTint": { "kind": "number", "unit": "ratio", "optional": true },
-            "strokeWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "strokeWidth": { "kind": "number", "unit": "pt", "optional": true },
             "capitalization": { "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ], "optional": true },
             "position": {
               "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ],
@@ -770,11 +770,11 @@
             },
             "underline": { "kind": "boolean", "optional": true },
             "strikethrough": { "kind": "boolean", "optional": true },
-            "underlineWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "underlineStrokeWidth": { "kind": "number", "unit": "pt", "optional": true },
             "underlineOffset": { "kind": "number", "unit": "pt", "optional": true },
             "underlineColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
             "underlineTint": { "kind": "number", "unit": "ratio", "optional": true },
-            "strikethroughWeight": { "kind": "number", "unit": "pt", "optional": true },
+            "strikethroughStrokeWidth": { "kind": "number", "unit": "pt", "optional": true },
             "strikethroughOffset": { "kind": "number", "unit": "pt", "optional": true },
             "strikethroughColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
             "strikethroughTint": { "kind": "number", "unit": "ratio", "optional": true },
@@ -1092,7 +1092,7 @@
     "CellData": {
       "members": {
         "rowSpan": { "kind": "integer", "minimum": 0 },
-        "colSpan": { "kind": "integer", "minimum": 0 },
+        "columnSpan": { "kind": "integer", "minimum": 0 },
         "text": { "type": "StoryData" },
         "fill": { "type": "SwatchName" },
         "fillTint": { "kind": "number", "unit": "ratio" },
@@ -1200,12 +1200,12 @@
       "description": "A cell's formatting."
     },
     "CellSpan": {
-      "members": { "rowSpan": { "kind": "integer", "minimum": 0 }, "colSpan": { "kind": "integer", "minimum": 0 } },
+      "members": { "rowSpan": { "kind": "integer", "minimum": 0 }, "columnSpan": { "kind": "integer", "minimum": 0 } },
       "description": "A merged cell's span; left out for one row and one column."
     },
     "CellStroke": {
       "members": {
-        "weight": { "kind": "number", "unit": "pt" },
+        "width": { "kind": "number", "unit": "pt" },
         "color": { "type": "SwatchName" },
         "tint": { "kind": "number", "unit": "ratio" },
         "kind": { "type": "StrokeType" }
@@ -1213,7 +1213,7 @@
     },
     "CellStrokeAttrs": {
       "members": {
-        "weight": { "kind": "number", "unit": "pt", "optional": true },
+        "width": { "kind": "number", "unit": "pt", "optional": true },
         "color": { "type": "SwatchName", "optional": true },
         "tint": { "kind": "number", "unit": "ratio", "optional": true },
         "kind": { "type": "StrokeType", "optional": true }
@@ -1224,7 +1224,7 @@
       "members": {
         "fontFamily": { "kind": "string", "optional": true },
         "fontStyle": { "kind": "string", "optional": true },
-        "size": { "kind": "number", "unit": "pt", "optional": true },
+        "fontSize": { "kind": "number", "unit": "pt", "optional": true },
         "leading": { "type": "Leading", "optional": true },
         "kerning": { "type": "Kerning", "optional": true },
         "tracking": { "kind": "number", "description": "In thousandths of an em.", "optional": true },
@@ -1243,7 +1243,7 @@
         "fillTint": { "kind": "number", "unit": "ratio", "optional": true },
         "stroke": { "type": "SwatchName", "description": "The swatch the characters are outlined with.", "optional": true },
         "strokeTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "strokeWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "strokeWidth": { "kind": "number", "unit": "pt", "optional": true },
         "capitalization": { "values": [ "normal", "allCaps", "smallCaps", "openTypeAllSmallCaps" ], "optional": true },
         "position": {
           "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ],
@@ -1251,11 +1251,11 @@
         },
         "underline": { "kind": "boolean", "optional": true },
         "strikethrough": { "kind": "boolean", "optional": true },
-        "underlineWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "underlineStrokeWidth": { "kind": "number", "unit": "pt", "optional": true },
         "underlineOffset": { "kind": "number", "unit": "pt", "optional": true },
         "underlineColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
         "underlineTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "strikethroughWeight": { "kind": "number", "unit": "pt", "optional": true },
+        "strikethroughStrokeWidth": { "kind": "number", "unit": "pt", "optional": true },
         "strikethroughOffset": { "kind": "number", "unit": "pt", "optional": true },
         "strikethroughColor": { "type": "SwatchName", "description": "Empty for the text's colour.", "optional": true },
         "strikethroughTint": { "kind": "number", "unit": "ratio", "optional": true },
@@ -1327,8 +1327,8 @@
             "members": {
               "name": { "kind": "string" },
               "characters": { "kind": "string" },
-              "family": { "kind": "string" },
-              "style": { "kind": "string" },
+              "fontFamily": { "kind": "string" },
+              "fontStyle": { "kind": "string" },
               "relativeSize": { "kind": "number", "unit": "ratio" },
               "horizontalScale": { "kind": "number", "unit": "ratio" },
               "verticalScale": { "kind": "number", "unit": "ratio" },
@@ -1340,7 +1340,7 @@
       }
     },
     "ConditionValue": {
-      "members": { "color": { "type": "DisplayColor", "description": "Its highlight colour." }, "visible": { "kind": "boolean" } },
+      "members": { "color": { "type": "DisplayColor", "description": "Its highlight colour." }, "hidden": { "kind": "boolean", "optional": true } },
       "description": "A condition for conditional text."
     },
     "Content": {
@@ -1822,7 +1822,7 @@
     "NoteRule": {
       "members": {
         "on": { "kind": "boolean" },
-        "weight": { "kind": "number", "unit": "pt" },
+        "strokeWidth": { "kind": "number", "unit": "pt" },
         "color": { "type": "SwatchName" },
         "tint": { "kind": "number", "unit": "ratio" },
         "width": { "kind": "number", "unit": "pt" },
@@ -1860,7 +1860,7 @@
         "transition": {
           "members": {
             "kind": { "values": [ "blinds", "box", "comb", "cover", "dissolve", "fade", "push", "split", "uncover", "wipe", "zoomIn", "zoomOut" ] },
-            "durationMs": { "kind": "integer", "unit": "ms", "minimum": 0 },
+            "duration": { "kind": "integer", "unit": "ms", "minimum": 0 },
             "horizontal": { "kind": "boolean" }
           },
           "description": "A page transition for interactive export.",
@@ -2276,7 +2276,7 @@
     "Rule": {
       "members": {
         "on": { "kind": "boolean" },
-        "weight": { "kind": "number", "unit": "pt" },
+        "width": { "kind": "number", "unit": "pt" },
         "color": { "type": "SwatchName" },
         "tint": { "kind": "number", "unit": "ratio" },
         "columnWidth": { "kind": "boolean" },
@@ -2504,7 +2504,7 @@
       "members": {
         "swatch": { "type": "SwatchName" },
         "tint": { "kind": "number", "unit": "ratio" },
-        "weight": { "kind": "number", "unit": "pt" },
+        "width": { "kind": "number", "unit": "pt" },
         "type": { "type": "StrokeType" },
         "align": { "values": [ "center", "inside", "outside" ] },
         "cap": { "values": [ "butt", "round", "projecting" ] },
@@ -2634,7 +2634,7 @@
             "name": { "kind": "string", "optional": true },
             "swatch": { "type": "SwatchName", "optional": true },
             "tint": { "kind": "number", "unit": "ratio", "optional": true },
-            "weight": { "kind": "number", "unit": "pt", "optional": true },
+            "width": { "kind": "number", "unit": "pt", "optional": true },
             "type": { "type": "StrokeType", "optional": true },
             "align": { "values": [ "center", "inside", "outside" ], "optional": true },
             "cap": { "values": [ "butt", "round", "projecting" ], "optional": true },
@@ -2793,7 +2793,7 @@
         "autoSize": { "values": [ "off", "heightOnly", "widthOnly", "heightAndWidth", "heightAndWidthProportionally" ] },
         "autoSizeRef": { "kind": "integer", "minimum": 0, "description": "The reference point that stays put, 0 to 8 row by row (4 the centre)." },
         "columnRule": { "kind": "boolean" },
-        "columnRuleWeight": { "kind": "number", "unit": "pt" },
+        "columnRuleStrokeWidth": { "kind": "number", "unit": "pt" },
         "columnRuleColor": { "type": "SwatchName" },
         "columnRuleTint": { "kind": "number", "unit": "ratio" },
         "columnRuleOffset": { "kind": "number", "unit": "pt" },

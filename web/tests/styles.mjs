@@ -146,11 +146,11 @@ try {
     await kit.getByTestId('layout-object-style-stroke-on').check()
     await kit.getByTestId('layout-object-style-stroke').selectOption('[Black]')
     await fill('layout-object-style-stroke-weight', '4')
-    step('a change shows on the object at once, with no step', await until(async () => (await itemOf(id))?.stroke?.weight === 4) && (await history()) === before, JSON.stringify((await itemOf(id))?.stroke))
+    step('a change shows on the object at once, with no step', await until(async () => (await itemOf(id))?.stroke?.width === 4) && (await history()) === before, JSON.stringify((await itemOf(id))?.stroke))
     await kit.getByTestId('layout-object-style-options-ok').click()
     await gone('layout-object-style-options')
     const def = async () => (await details()).styleDefs.object.find((style) => style.name === 'Card')
-    step('OK keeps it in the style, one step', (await def())?.own?.strokeWeight === 4 && (await history()) === before + 1, JSON.stringify((await def())?.own))
+    step('OK keeps it in the style, one step', (await def())?.own?.strokeWidth === 4 && (await history()) === before + 1, JSON.stringify((await def())?.own))
     // An override shows "+"; Clear Overrides takes the style's fill again.
     await one('object.fill', { ids: [id], swatch: '[Paper]' })
     step('an object that overrides its style shows "+"', await until(async () => (await row.getAttribute('data-overrides')) === 'true'))
@@ -212,7 +212,7 @@ try {
 
     // On a stroke from the Swatches panel.
     const id = (await one('frame.add', { spread: 0, frame: { x: 200, y: 60, width: 100, height: 100 }, content: 'graphic' })).id
-    await one('object.stroke', { ids: [id], weight: 6 })
+    await one('object.stroke', { ids: [id], width: 6 })
     await select(id)
     await tab('swatches')
     // The fill and stroke proxy: the two squares overlap, so each is pressed where the other does not cover it.

@@ -11,7 +11,7 @@ use crate::{Result, Session};
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(noundo "edit.findObjects", "Find Object", [], None,
-        "{fill?, stroke?: swatch, strokeWeight?, opacity? (0–1), kind?: text|graphic|shape|line|group, layer?, label?, select?: bool (default true)} → {ids} — Find/Change › Object, through the document",
+        "{fill?, stroke?: swatch, strokeWidth?, opacity? (0–1), kind?: text|graphic|shape|line|group, layer?, label?, select?: bool (default true)} → {ids} — Find/Change › Object, through the document",
         has_doc, |s, p| {
             let ids = find_objects(&s.doc()?.doc, p);
             if p.get("select").and_then(Value::as_bool).unwrap_or(true) && !ids.is_empty() {
@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Change All (Object)",
             [],
             None,
-            "{fill?, stroke?: swatch, strokeWeight?, opacity?, kind?, layer?, label?, change: {fill?, stroke?, strokeWeight?, opacity?}} → {changed}",
+            "{fill?, stroke?: swatch, strokeWidth?, opacity?, kind?, layer?, label?, change: {fill?, stroke?, strokeWidth?, opacity?}} → {changed}",
             has_doc,
             |s, p| {
                 let ids = find_objects(&s.doc()?.doc, p);
@@ -43,8 +43,8 @@ pub fn specs() -> Vec<CommandSpec> {
                         if let Some(c) = ch.get("stroke").and_then(Value::as_str) {
                             it.stroke.swatch = c.to_string();
                         }
-                        if let Some(w) = ch.get("strokeWeight").and_then(Value::as_f64) {
-                            it.stroke.weight = w.max(0.0);
+                        if let Some(w) = ch.get("strokeWidth").and_then(Value::as_f64) {
+                            it.stroke.width = w.max(0.0);
                         }
                         if let Some(o) = ch.get("opacity").and_then(Value::as_f64) {
                             it.opacity = o.clamp(0.0, 1.0) as f32;
@@ -595,14 +595,14 @@ pub fn object_query_facts(it: &kition_layout_doc::Item) -> Value {
         (_, Shape::GraphicLine) => "line",
         _ => "shape",
     };
-    json!({"queryFill":it.fill.swatch,"queryStroke":it.stroke.swatch,"queryWeight":it.stroke.weight,
+    json!({"queryFill":it.fill.swatch,"queryStroke":it.stroke.swatch,"queryStrokeWidth":it.stroke.width,
         "queryOpacity":it.opacity as f64,"queryKind":kind,"queryLayer":it.layer.0,"queryLabel":it.label})
 }
 
 pub fn object_query_matches(d: &kition_layout_doc::Document, p: &Value, facts: &Value) -> bool {
     let fill = str_param(p, "fill");
     let stroke = str_param(p, "stroke");
-    let weight = p.get("strokeWeight").and_then(Value::as_f64);
+    let weight = p.get("strokeWidth").and_then(Value::as_f64);
     let opacity = p.get("opacity").and_then(Value::as_f64);
     let kind = str_param(p, "kind");
     let layer = p
@@ -614,8 +614,8 @@ pub fn object_query_matches(d: &kition_layout_doc::Document, p: &Value, facts: &
     }
     let label = str_param(p, "label");
     fill.is_none_or(|f| facts["queryFill"] == f)
-        && stroke.is_none_or(|c| facts["queryStroke"] == c && facts["queryWeight"].as_f64().is_some_and(|w| w > 0.0))
-        && weight.is_none_or(|w| facts["queryWeight"].as_f64().is_some_and(|v| (v - w).abs() < 1e-6))
+        && stroke.is_none_or(|c| facts["queryStroke"] == c && facts["queryStrokeWidth"].as_f64().is_some_and(|w| w > 0.0))
+        && weight.is_none_or(|w| facts["queryStrokeWidth"].as_f64().is_some_and(|v| (v - w).abs() < 1e-6))
         && opacity.is_none_or(|o| facts["queryOpacity"].as_f64().is_some_and(|v| (v - o).abs() < 1e-3))
         && kind.is_none_or(|k| facts["queryKind"] == k)
         && layer.is_none_or(|l| facts["queryLayer"] == l)

@@ -26,7 +26,7 @@ fn uniform_cell_stroke(edges: &[kition_layout_doc::CellStrokeAttrs; 4]) -> Optio
     if edges.iter().any(|edge| edge != first) {
         return None;
     }
-    Some(kition_layout_doc::CellStroke { weight: first.weight?, color: first.color.clone()?, tint: first.tint?, kind: first.kind.clone()? })
+    Some(kition_layout_doc::CellStroke { width: first.width?, color: first.color.clone()?, tint: first.tint?, kind: first.kind.clone()? })
 }
 
 /// Import an IDML package. Linked images are read from disk when available (not on wasm).
@@ -291,8 +291,8 @@ impl<'r> Importer<'r> {
                 .map(|c| kition_layout_doc::cjk::CompositeFontEntry {
                     name: c.get("Name").unwrap_or("").into(),
                     characters: c.get("CustomCharacters").unwrap_or("").into(),
-                    family: c.prop("AppliedFont").unwrap_or_default(),
-                    style: c.get("FontStyle").unwrap_or("Regular").trim_start_matches("$ID/").into(),
+                    font_family: c.prop("AppliedFont").unwrap_or_default(),
+                    font_style: c.get("FontStyle").unwrap_or("Regular").trim_start_matches("$ID/").into(),
                     relative_size: c.num("RelativeSize").unwrap_or(100.0) / 100.0,
                     horizontal_scale: c.num("HorizontalScale").unwrap_or(100.0) / 100.0,
                     vertical_scale: c.num("VerticalScale").unwrap_or(100.0) / 100.0,
@@ -359,7 +359,7 @@ impl<'r> Importer<'r> {
                 id,
                 name: e.get("Name").unwrap_or("Layer").to_string(),
                 color,
-                visible: e.get("Visible") != Some("false"),
+                hidden: e.get("Visible") == Some("false"),
                 locked: e.get("Locked") == Some("true"),
                 printable: e.get("Printable") != Some("false"),
                 show_guides: e.get("ShowGuides") != Some("false"),
@@ -377,7 +377,7 @@ impl<'r> Importer<'r> {
                 id,
                 name: "Layer 1".into(),
                 color: LAYER_COLORS[0].1,
-                visible: true,
+                hidden: false,
                 locked: false,
                 printable: true,
                 show_guides: true,
@@ -760,7 +760,7 @@ impl<'r> Importer<'r> {
                 .collect();
             let color = if nums.len() == 3 { [nums[0], nums[1], nums[2]] } else { [79, 153, 255] };
             self.condition_names.insert(id.to_string(), name.to_string());
-            self.conditions.push(kition_layout_doc::Condition { name: name.to_string(), color, visible: e.get("Visible") != Some("false") });
+            self.conditions.push(kition_layout_doc::Condition { name: name.to_string(), color, hidden: e.get("Visible") == Some("false") });
         }
         for e in top.iter().filter(|e| e.local() == "NumberingList") {
             let name = e.get("Name").unwrap_or("").to_string();
@@ -1035,7 +1035,7 @@ impl<'r> Importer<'r> {
         o.first_baseline_min = e.num("FootnoteMinimumFirstBaselineOffset").unwrap_or(0.0);
         o.span_columns = e.boolean("EnableStraddling").unwrap_or(false);
         o.rule.on = e.boolean("RuleOn").unwrap_or(true);
-        o.rule.weight = e.num("RuleLineWeight").unwrap_or(1.0);
+        o.rule.stroke_width = e.num("RuleLineWeight").unwrap_or(1.0);
         o.rule.tint = (e.num("RuleTint").unwrap_or(100.0) / 100.0).clamp(0.0, 1.0) as f32;
         o.rule.left_indent = e.num("RuleLeftIndent").unwrap_or(0.0);
         o.rule.width = e.num("RuleWidth").unwrap_or(72.0);
@@ -1076,7 +1076,7 @@ impl<'r> Importer<'r> {
             }
         }
         a.font_style = e.prop("FontStyle");
-        a.size = e.num("PointSize");
+        a.font_size = e.num("PointSize");
         a.leading = e.prop("Leading").and_then(|l| names::leading_in(l.trim()));
         // Automatic kerning may carry an inactive numeric value (including the
         // 1e11 IDML sentinel). It must not become a multi-million-em advance.
@@ -1108,7 +1108,7 @@ impl<'r> Importer<'r> {
             a.stroke = Some(self.swatch_ref(r.trim()));
         }
         a.stroke_tint = tint(e.num("StrokeTint"));
-        a.stroke_weight = e.num("StrokeWeight");
+        a.stroke_width = e.num("StrokeWeight");
         a.capitalization = e.prop("Capitalization").and_then(|v| names::caps_in(v.trim()));
         a.position = e.prop("Position").and_then(|v| names::position_in(v.trim()));
         a.underline = e.boolean("Underline");
@@ -1122,12 +1122,12 @@ impl<'r> Importer<'r> {
             let color = e.prop(&format!("{k}Color")).map(|r| if r.trim() == "Text Color" { String::new() } else { self.swatch_ref(r.trim()) });
             let tint = e.num(&format!("{k}Tint")).filter(|v| *v >= 0.0).map(|v| (v / 100.0) as f32);
             if k == "Underline" {
-                a.underline_weight = num("Weight").map(Some);
+                a.underline_stroke_width = num("Weight").map(Some);
                 a.underline_offset = num("Offset").map(Some);
                 a.underline_color = color;
                 a.underline_tint = tint;
             } else {
-                a.strikethrough_weight = num("Weight").map(Some);
+                a.strikethrough_stroke_width = num("Weight").map(Some);
                 a.strikethrough_offset = num("Offset").map(Some);
                 a.strikethrough_color = color;
                 a.strikethrough_tint = tint;
@@ -1393,7 +1393,7 @@ impl<'r> Importer<'r> {
         on.or(weight.map(|_| false))?;
         let mut r = Rule { on: on.unwrap_or(false), ..Rule::default() };
         if let Some(w) = weight {
-            r.weight = w;
+            r.width = w;
         }
         if let Some(c) = e.prop(&format!("{k}Color")) {
             let c = c.trim();
@@ -1429,7 +1429,7 @@ impl<'r> Importer<'r> {
 
     fn cell_stroke_attrs(&mut self, el: &El, prefix: &str) -> kition_layout_doc::CellStrokeAttrs {
         kition_layout_doc::CellStrokeAttrs {
-            weight: el.num(&format!("{prefix}StrokeWeight")).map(|v| v.max(0.0)),
+            width: el.num(&format!("{prefix}StrokeWeight")).map(|v| v.max(0.0)),
             color: el.prop(&format!("{prefix}StrokeColor")).map(|v| self.swatch_ref(&v)),
             tint: tint(el.num(&format!("{prefix}StrokeTint"))),
             kind: el.prop(&format!("{prefix}StrokeType")).map(|v| names::stroke_type_in(&v)),
@@ -1957,7 +1957,7 @@ impl<'r> Importer<'r> {
             s.swatch = self.swatch_ref(&c);
         }
         if let Some(w) = g(self, "StrokeWeight").and_then(|v| v.parse().ok()) {
-            s.weight = w;
+            s.width = w;
         }
         if let Some(t) = g(self, "StrokeTint").and_then(|v| v.parse().ok()) {
             s.tint = tint(Some(t)).unwrap_or(1.0);
@@ -2047,9 +2047,9 @@ impl<'r> Importer<'r> {
                 it.fill.gradient_vector = Some([x, y, x + len * a.cos(), y - len * a.sin()]);
             }
             it.stroke = self.stroke_from(e, Some(e));
-            if it.stroke.weight <= 0.0 {
+            if it.stroke.width <= 0.0 {
                 it.stroke.swatch = swatch::NONE.into();
-                it.stroke.weight = 1.0;
+                it.stroke.width = 1.0;
             }
         }
         // Corners.
@@ -2481,7 +2481,7 @@ fn text_frame_options(e: &El) -> TextFrameOptions {
     o.column_rule = e.get("ColumnRuleOverride") == Some("true");
     let finite = |k: &str| e.num(k).filter(|v| v.is_finite());
     if let Some(v) = finite("ColumnRuleStrokeWidth") {
-        o.column_rule_weight = v.clamp(0.0, 1000.0);
+        o.column_rule_stroke_width = v.clamp(0.0, 1000.0);
     }
     if let Some(t) = tint(finite("ColumnRuleStrokeTint")) {
         o.column_rule_tint = t.clamp(0.0, 1.0);

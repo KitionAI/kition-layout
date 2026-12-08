@@ -393,7 +393,8 @@ async fn places_frame_formatting_holds_story_text() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"text.char","on":[frame["id"]],"params":{"attrs":{"size":18}}}]})).await;
+        let answer =
+            f.call("run", json!({"basis":basis,"steps":[{"command":"text.char","on":[frame["id"]],"params":{"attrs":{"fontSize":18}}}]})).await;
         if needed {
             assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{answer:?}");
         } else {
@@ -534,9 +535,9 @@ async fn reflow_holds_used_style_based_on_definitions() {
                 &f,
                 &[
                     ("frame.add", json!({"frame":{"x": 20, "y": 200, "width": 280, "height": 200},"content":"text","text":"Style composition"})),
-                    ("style.paragraph.add", json!({"name":"Composition base","chars":{"size":12}})),
+                    ("style.paragraph.add", json!({"name":"Composition base","chars":{"fontSize":12}})),
                     ("style.paragraph.add", json!({"name":"Composition","basedOn":"Composition base"})),
-                    ("style.paragraph.add", json!({"name":"Unused","chars":{"size":12}})),
+                    ("style.paragraph.add", json!({"name":"Unused","chars":{"fontSize":12}})),
                 ],
             )
             .remove(0);
@@ -545,7 +546,7 @@ async fn reflow_holds_used_style_based_on_definitions() {
                 &[("text.select", json!({"story":frame["story"],"anchor":0,"focus":17})), ("style.paragraph.apply", json!({"name":"Composition"}))],
             );
             let basis = f.basis().await;
-            f.colleague(&[("style.paragraph.edit", json!({"name":if needed {"Composition base"} else {"Unused"},"chars":{"size":24}}))]);
+            f.colleague(&[("style.paragraph.edit", json!({"name":if needed {"Composition base"} else {"Unused"},"chars":{"fontSize":24}}))]);
             expect_conflict_or_apply(&f, basis, command, json!({"ids":[frame["id"]]}), needed).await;
             f.close().await;
         }
@@ -583,7 +584,7 @@ async fn names_style_application_holds_resolution_not_definition() {
         let basis = f.basis().await;
         f.colleague(&[match change {
             "rename" => ("style.paragraph.edit", json!({"name":"A","rename":"Gone"})),
-            "redefine" => ("style.paragraph.edit", json!({"name":"A","chars":{"size":20}})),
+            "redefine" => ("style.paragraph.edit", json!({"name":"A","chars":{"fontSize":20}})),
             "other-family" => ("style.character.edit", json!({"name":"A","rename":"Other"})),
             _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
         }]);
@@ -765,9 +766,9 @@ async fn names_cell_and_table_edits_hold_definition_content() {
             let edit = format!("style.{family}.edit");
             prepare(&f, &[(&create, json!({"name":"Review"}))]);
             let basis = f.basis().await;
-            let fields = if family == "cell" { json!({"name":"Review","fill":"Black"}) } else { json!({"name":"Review","border":{"weight":3}}) };
+            let fields = if family == "cell" { json!({"name":"Review","fill":"Black"}) } else { json!({"name":"Review","border":{"width":3}}) };
             f.colleague(&[if needed { (&edit, fields) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
-            let mine = if family == "cell" { json!({"name":"Review","fill":"Paper"}) } else { json!({"name":"Review","border":{"weight":5}}) };
+            let mine = if family == "cell" { json!({"name":"Review","fill":"Paper"}) } else { json!({"name":"Review","border":{"width":5}}) };
             expect_conflict_or_apply(&f, basis, &edit, mine, needed).await;
             f.close().await;
         }
@@ -781,11 +782,11 @@ async fn settings_condition_definition_is_a_premise() {
         prepare(&f, &[("condition.new", json!({"name":"Review"}))]);
         let basis = f.basis().await;
         f.colleague(&[if needed {
-            ("condition.options", json!({"name":"Review","visible":false}))
+            ("condition.options", json!({"name":"Review","hidden": true}))
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "condition.options", json!({"name":"Review","visible":true}), needed).await;
+        expect_conflict_or_apply(&f, basis, "condition.options", json!({"name":"Review","hidden": false}), needed).await;
         f.close().await;
     }
 }

@@ -211,7 +211,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 for r in refs {
                     if let Some(sp) = st.doc.spread(r) {
                         for it in &sp.items {
-                            let locked = it.locked || st.doc.layer(it.layer).is_some_and(|l| l.locked || !l.visible);
+                            let locked = it.locked || st.doc.layer(it.layer).is_some_and(|l| l.locked || l.hidden);
                             if !locked && !it.hidden {
                                 ids.push(it.id);
                             }

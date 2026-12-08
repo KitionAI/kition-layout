@@ -187,7 +187,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke",
             [],
             None,
-            "{swatch?, tint?, weight?, align?: center|inside|outside, type?: {kind:…}, cap?: butt|round|projecting, join?: miter|round|bevel, miterLimit?, start?, end?: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar, gapSwatch?, gapTint?, gapOverprint?: bool, ids?}",
+            "{swatch?, tint?, width? (pt), align?: center|inside|outside, type?: {kind:…}, cap?: butt|round|projecting, join?: miter|round|bevel, miterLimit?, start?, end?: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar, gapSwatch?, gapTint?, gapOverprint?: bool, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -202,8 +202,8 @@ pub fn specs() -> Vec<CommandSpec> {
                         if let Some(v) = p2.get("tint").and_then(Value::as_f64) {
                             st.tint = v as f32;
                         }
-                        if let Some(v) = p2.get("weight").and_then(Value::as_f64) {
-                            st.weight = v.max(0.0);
+                        if let Some(v) = p2.get("width").and_then(Value::as_f64) {
+                            st.width = v.max(0.0);
                         }
                         if let Some(v) = p2.get("miterLimit").and_then(Value::as_f64) {
                             st.miter_limit = v.clamp(1.0, 500.0);
@@ -524,7 +524,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text Frame Options…",
             ["Object"],
             Some("Cmd+B"),
-            "{columns?, gutter?, inset?: number|[t,l,b,r] (null keeps that side), verticalJustification?: top|center|bottom|justify, firstBaseline?, autoSize?, ignoreWrap?, balanceColumns?, columnRule?: bool, columnRuleWeight? (pt), columnRuleColor? (swatch name), columnRuleTint? (0..1), columnRuleOffset? (pt, horizontal), columnRuleTopInset? (pt), columnRuleBottomInset? (pt), vertical?: bool (sets the story direction of the frames' stories, as Type ▸ Story Direction), ids?}",
+            "{columns?, gutter?, inset?: number|[t,l,b,r] (null keeps that side), verticalJustification?: top|center|bottom|justify, firstBaseline?, autoSize?, ignoreWrap?, balanceColumns?, columnRule?: bool, columnRuleStrokeWidth? (pt), columnRuleColor? (swatch name), columnRuleTint? (0..1), columnRuleOffset? (pt, horizontal), columnRuleTopInset? (pt), columnRuleBottomInset? (pt), vertical?: bool (sets the story direction of the frames' stories, as Type ▸ Story Direction), ids?}",
             has_selection,
             text_frame_options
         ),
@@ -1105,7 +1105,7 @@ pub(crate) fn bake(it: &mut Item, inner: Affine) {
 
 /// Multiply the stroke weights of an item and everything nested in it.
 fn scale_weights(it: &mut Item, k: f64) {
-    it.stroke.weight *= k;
+    it.stroke.width *= k;
     if let Content::Group { items } = &mut it.content {
         for c in items.iter_mut() {
             scale_weights(Arc::make_mut(c), k);
@@ -1124,14 +1124,14 @@ pub(crate) fn scale_item(it: &mut Item, m: Affine, k: f64, strokes: bool) {
         Content::Unassigned => {
             bake(it, inner);
             if strokes {
-                it.stroke.weight *= k;
+                it.stroke.width *= k;
             }
         }
         Content::Graphic(g) => {
             g.xf = inner * g.xf;
             bake(it, inner);
             if strokes {
-                it.stroke.weight *= k;
+                it.stroke.width *= k;
             }
         }
         Content::Text(_) | Content::Group { .. } => {
@@ -1619,7 +1619,7 @@ fn text_frame_options(s: &mut Session, p: &Value) -> Result<Value> {
             _ => Err(bad(ID, format!("{key} must be {what} from {lo} to {hi}, not {v}"))),
         },
     };
-    let rule_weight = ranged("columnRuleWeight", 0.0, 1000.0, "a number of points")?;
+    let rule_weight = ranged("columnRuleStrokeWidth", 0.0, 1000.0, "a number of points")?;
     let rule_tint = ranged("columnRuleTint", 0.0, 1.0, "a tint")?;
     let rule_offset = ranged("columnRuleOffset", -1440.0, 1440.0, "a number of points")?;
     let rule_top = ranged("columnRuleTopInset", -1440.0, 1440.0, "a number of points")?;
@@ -1673,7 +1673,7 @@ fn text_frame_options(s: &mut Session, p: &Value) -> Result<Value> {
                 o.column_rule = v;
             }
             if let Some(w) = rule_weight {
-                o.column_rule_weight = w;
+                o.column_rule_stroke_width = w;
             }
             if let Some(c) = &rule_color {
                 o.column_rule_color = c.clone();
@@ -1707,7 +1707,7 @@ pub fn find_gap(d: &Document, sr: kition_layout_doc::SpreadRef, p: Point) -> Opt
     let items: Vec<(ItemId, Rect)> = sp
         .items
         .iter()
-        .filter(|it| !it.hidden && !it.locked && d.layer(it.layer).is_none_or(|l| !l.locked && l.visible))
+        .filter(|it| !it.hidden && !it.locked && d.layer(it.layer).is_none_or(|l| !l.locked && !l.hidden))
         .map(|it| (it.id, it.bounds()))
         .collect();
     gap_at(page, p, &items)
@@ -2387,8 +2387,8 @@ mod scale_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
-        s.execute("object.stroke", &json!({"weight": 4, "swatch": "Black"})).unwrap();
-        let weight = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().stroke.weight;
+        s.execute("object.stroke", &json!({"width": 4, "swatch": "Black"})).unwrap();
+        let weight = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().stroke.width;
         let bounds = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().bounds();
         s.execute("transform.scale", &json!({"sx": 2.0})).unwrap();
         assert_eq!(weight(&s), 8.0);
@@ -2862,18 +2862,18 @@ mod column_rule_tests {
         // An unknown swatch or a bad weight is an error and changes nothing.
         let e = s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRule": true, "columnRuleColor": "Mauve"})).unwrap_err();
         assert!(e.to_string().contains("Mauve"), "{e}");
-        assert!(s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRuleWeight": -1})).is_err());
+        assert!(s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRuleStrokeWidth": -1})).is_err());
         assert!(s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRuleTint": 2})).is_err());
         assert!(s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRuleTopInset": "x"})).is_err());
         assert_eq!(opts(&s), before);
         s.execute(
             "object.textFrameOptions",
-            &json!({"ids": [id.0], "columnRule": true, "columnRuleWeight": 0.5, "columnRuleColor": "C=100 M=0 Y=0 K=0", "columnRuleTint": 0.5,
+            &json!({"ids": [id.0], "columnRule": true, "columnRuleStrokeWidth": 0.5, "columnRuleColor": "C=100 M=0 Y=0 K=0", "columnRuleTint": 0.5,
                 "columnRuleOffset": -2, "columnRuleTopInset": 4, "columnRuleBottomInset": 6}),
         )
         .unwrap();
         let o = opts(&s);
-        assert!(o.column_rule && o.column_rule_weight == 0.5 && o.column_rule_color == "C=100 M=0 Y=0 K=0");
+        assert!(o.column_rule && o.column_rule_stroke_width == 0.5 && o.column_rule_color == "C=100 M=0 Y=0 K=0");
         assert_eq!(o.inset, [1.0, 2.0, 3.0, 4.0], "untouched options stay");
         assert_eq!((o.column_rule_tint, o.column_rule_offset, o.column_rule_top_inset, o.column_rule_bottom_inset), (0.5, -2.0, 4.0, 6.0));
         let item = s.execute("file.inspect", &json!({})).unwrap()["spreads"][0]["items"]
@@ -2884,7 +2884,7 @@ mod column_rule_tests {
             .cloned()
             .unwrap();
         assert_eq!(
-            (&item["columnRule"], &item["columnRuleWeight"], &item["columnRuleColor"]),
+            (&item["columnRule"], &item["columnRuleStrokeWidth"], &item["columnRuleColor"]),
             (&json!(true), &json!(0.5), &json!("C=100 M=0 Y=0 K=0"))
         );
         assert_eq!(

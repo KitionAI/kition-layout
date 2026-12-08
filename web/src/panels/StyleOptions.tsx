@@ -12,7 +12,7 @@ import { BUILT_IN_STYLES, sectionsOf, shownValue, styleAttrs, styleDraft, styleE
 export type NewStyle = { fromSelection: boolean; para?: Record<string, unknown>; chars?: Record<string, unknown> }
 
 /** The character attributes a new character style takes from the selected text (its look, not its paragraph). */
-const PICKED_CHARS = ['fontFamily', 'fontStyle', 'size', 'fill', 'tracking'] as const
+const PICKED_CHARS = ['fontFamily', 'fontStyle', 'fontSize', 'fill', 'tracking'] as const
 
 /**
  * Paragraph and Character Style Options: the sections in one
@@ -73,7 +73,7 @@ export function StyleOptionsDialog({ info, kind, name, make, onClose, onMade }: 
   const field = (item: StyleField) => {
     const value = draft[item.key] ?? ''
     const label = t(`style.field.${item.key}`)
-    const testId = `layout-style-${item.key === 'size' ? 'size' : item.key}`
+    const testId = `layout-style-${item.key === 'fontSize' ? 'size' : item.key}`
     const unset = kind === 'character' ? [['', t('style.notSet')] as const] : []
     switch (item.kind) {
       case 'font': {

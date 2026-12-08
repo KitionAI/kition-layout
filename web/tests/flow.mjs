@@ -251,7 +251,7 @@ try {
   await kit.getByTestId('layout-paragraph-style-edit').click()
   await kit.getByTestId('layout-style-size').fill('30')
   await kit.getByTestId('layout-style-ok').click()
-  const sizeAt = async () => (await agent([{ command: 'text.selectionAttrs', params: {} }])).completed[0].result?.chars?.size
+  const sizeAt = async () => (await agent([{ command: 'text.selectionAttrs', params: {} }])).completed[0].result?.chars?.fontSize
   await until(async () => (await sizeAt()) === 30)
   step('Styles edits the style, and its text follows', (await sizeAt()) === 30)
 
@@ -376,7 +376,7 @@ try {
   // Fit text to frame.
   const headline = templated.spreads[0].items.find((entry) => entry.name === 'Headline')
   await select(headline.id)
-  const sizeOf = async () => (await agent([{ command: 'text.selectionAttrs', params: {} }])).completed[0].result?.chars?.size
+  const sizeOf = async () => (await agent([{ command: 'text.selectionAttrs', params: {} }])).completed[0].result?.chars?.fontSize
   const sizeBefore = await sizeOf()
   await until(async () => (await kit.getByTestId('layout-fit-text').count()) > 0)
   await kit.getByTestId('layout-fit-text').click()

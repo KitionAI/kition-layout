@@ -14,7 +14,7 @@ fn representative_fixture_writes_equal_the_saved_document() {
             ("object.rename", json!({"name":"Saved name"})),
             ("object.opacity", json!({"opacity":0.123456789})),
             ("object.fill", json!({"swatch":"Black","tint":0.123456789})),
-            ("object.stroke", json!({"weight":1.23456789,"tint":0.123456789})),
+            ("object.stroke", json!({"width":1.23456789,"tint":0.123456789})),
             ("transform.move", json!({"dx":0.123456789,"dy":-2.3456789})),
             ("object.label", json!({"label":"Saved label"})),
         ] {

@@ -61,7 +61,7 @@ fn comparable(doc: &kition_layout_doc::Document) -> serde_json::Value {
             [round(b.x0), round(b.y0), round(b.x1), round(b.y1)],
             it.fill.swatch,
             it.stroke.swatch,
-            it.stroke.weight,
+            it.stroke.width,
             it.locked,
             text,
             it.liquid.is_some()

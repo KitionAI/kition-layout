@@ -15,7 +15,7 @@ export function LayerOptionsDialog({ info, id, onClose }: { info: DocumentInfo; 
   const run = useRunInDialog()
   const layer = info.layers.find((entry) => entry.id === id)
   const opened = useMemo<LayerDraft>(
-    () => ({ name: layer?.name ?? '', color: layer?.color ?? [0, 0, 0], visible: layer?.visible ?? true, locked: layer?.locked ?? false, printable: layer?.printable ?? true }),
+    () => ({ name: layer?.name ?? '', color: layer?.color ?? [0, 0, 0], hidden: layer?.hidden ?? false, locked: layer?.locked ?? false, printable: layer?.printable ?? true }),
     // The values it opens with stay fixed while the preview changes the layer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -47,7 +47,7 @@ export function LayerOptionsDialog({ info, id, onClose }: { info: DocumentInfo; 
         <Choice label={t('layer.color')} value={colorKey} choices={colors} onChange={(key) => setDraft({ ...draft, color: key.split(',').map(Number) })} testId="layout-layer-options-color" />
         <span className="layout-layer-color" style={{ background: `rgb(${colorKey})` }} aria-hidden="true" />
       </span>
-      <Checkbox label={t('layer.show')} checked={draft.visible} onChange={(visible) => setDraft({ ...draft, visible })} testId="layout-layer-options-visible" />
+      <Checkbox label={t('layer.show')} checked={!draft.hidden} onChange={(shown) => setDraft({ ...draft, hidden: !shown })} testId="layout-layer-options-visible" />
       <Checkbox label={t('layer.lock')} checked={draft.locked} onChange={(locked) => setDraft({ ...draft, locked })} testId="layout-layer-options-locked" />
       <Checkbox label={t('layer.print')} checked={draft.printable} onChange={(printable) => setDraft({ ...draft, printable })} testId="layout-layer-options-printable" />
     </DialogFrame>

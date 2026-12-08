@@ -5,7 +5,7 @@
 //! table in [`Story::tables`]. Deleting the anchor character deletes the table.
 //!
 //! The grid is `rows × columns` cells stored row-major. A merged cell is the top-left cell of its
-//! region with `row_span`/`col_span` > 1; the cells it covers stay in the grid (empty, ignored).
+//! region with `row_span`/`column_span` > 1; the cells it covers stay in the grid (empty, ignored).
 //! Each cell holds a [`Story`] (no frames) composed into the cell rectangle.
 
 use std::sync::Arc;
@@ -58,7 +58,7 @@ pub struct Column {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CellStroke {
-    pub weight: f64,
+    pub width: f64,
     pub color: String,
     pub tint: f32,
     pub kind: StrokeType,
@@ -66,16 +66,16 @@ pub struct CellStroke {
 
 impl Default for CellStroke {
     fn default() -> Self {
-        CellStroke { weight: 1.0, color: kition_layout_color::swatch::BLACK.into(), tint: 1.0, kind: StrokeType::Solid }
+        CellStroke { width: 1.0, color: kition_layout_color::swatch::BLACK.into(), tint: 1.0, kind: StrokeType::Solid }
     }
 }
 
 impl CellStroke {
     pub fn none() -> Self {
-        CellStroke { weight: 0.0, ..Default::default() }
+        CellStroke { width: 0.0, ..Default::default() }
     }
     pub fn is_visible(&self) -> bool {
-        self.weight > 0.0 && self.color != kition_layout_color::swatch::NONE
+        self.width > 0.0 && self.color != kition_layout_color::swatch::NONE
     }
 }
 
@@ -98,7 +98,7 @@ impl Default for AltStrokes {
             first: 0,
             next: 0,
             first_stroke: CellStroke::default(),
-            next_stroke: CellStroke { weight: 0.25, ..Default::default() },
+            next_stroke: CellStroke { width: 0.25, ..Default::default() },
             skip_first: 0,
             skip_last: 0,
         }
@@ -150,7 +150,7 @@ pub struct Cell {
     #[serde(default = "one")]
     pub row_span: u32,
     #[serde(default = "one")]
-    pub col_span: u32,
+    pub column_span: u32,
     /// Cell content (a frameless story).
     pub text: Story,
     #[serde(default = "no_fill")]
@@ -191,7 +191,7 @@ impl Default for Cell {
     fn default() -> Self {
         Cell {
             row_span: 1,
-            col_span: 1,
+            column_span: 1,
             text: Story::new(StoryId(0)),
             fill: no_fill(),
             fill_tint: 1.0,
@@ -214,7 +214,7 @@ impl Cell {
     }
     /// A cell with this cell's formatting and no text (new rows / columns, unmerged cells).
     pub fn blank_like(&self) -> Cell {
-        let mut c = Cell { row_span: 1, col_span: 1, ..self.clone() };
+        let mut c = Cell { row_span: 1, column_span: 1, ..self.clone() };
         let para = self.text.paras.first().cloned().map(|p| ParaFormat { table: None, ..p }).unwrap_or_default();
         let fmt = self.text.chars.first().map(|r| r.format.clone()).unwrap_or_default();
         c.text = Story::new(StoryId(0));
@@ -469,7 +469,7 @@ impl Table {
                     continue;
                 }
                 for rr in r..(r + cell.row_span.max(1) as usize).min(nr) {
-                    for cc in c..(c + cell.col_span.max(1) as usize).min(nc) {
+                    for cc in c..(c + cell.column_span.max(1) as usize).min(nc) {
                         v[rr * nc + cc] = (r, c);
                     }
                 }
@@ -483,15 +483,15 @@ impl Table {
         self.owners().get(r * self.ncols() + c).copied().unwrap_or((r, c))
     }
 
-    /// Merged regions `(r, c, row_span, col_span)` (span > 1 in some direction).
+    /// Merged regions `(r, c, row_span, column_span)` (span > 1 in some direction).
     pub fn regions(&self) -> Vec<(usize, usize, usize, usize)> {
         let owners = self.owners();
         let mut v = Vec::new();
         for r in 0..self.nrows() {
             for c in 0..self.ncols() {
                 let cell = &self.cells[r * self.ncols() + c];
-                if owners[r * self.ncols() + c] == (r, c) && (cell.row_span > 1 || cell.col_span > 1) {
-                    v.push((r, c, cell.row_span as usize, cell.col_span as usize));
+                if owners[r * self.ncols() + c] == (r, c) && (cell.row_span > 1 || cell.column_span > 1) {
+                    v.push((r, c, cell.row_span as usize, cell.column_span as usize));
                 }
             }
         }
@@ -501,7 +501,7 @@ impl Table {
     fn set_regions(&mut self, regions: &[(usize, usize, usize, usize)]) {
         for c in &mut self.cells {
             c.row_span = 1;
-            c.col_span = 1;
+            c.column_span = 1;
         }
         for &(r, c, rs, cs) in regions {
             if rs == 0 || cs == 0 {
@@ -509,7 +509,7 @@ impl Table {
             }
             if let Some(cell) = self.cell_mut(r, c) {
                 cell.row_span = rs as u32;
-                cell.col_span = cs as u32;
+                cell.column_span = cs as u32;
             }
         }
     }
@@ -737,7 +737,7 @@ impl Table {
             return;
         }
         let (or, oc) = self.owner(r, c);
-        let (rs, cs) = self.cell(or, oc).map_or((1, 1), |x| (x.row_span as usize, x.col_span as usize));
+        let (rs, cs) = self.cell(or, oc).map_or((1, 1), |x| (x.row_span as usize, x.column_span as usize));
         let mut regions: Vec<_> = self.regions().into_iter().filter(|&(rr, cc, _, _)| (rr, cc) != (or, oc)).collect();
         let span = if horizontal { rs } else { cs };
         if span > 1 {
@@ -907,17 +907,17 @@ impl Table {
         for r in 0..self.nrows() {
             for c in 0..self.ncols() {
                 let cell = &self.cells[r * self.ncols() + c];
-                if cell.row_span == 0 || cell.col_span == 0 {
+                if cell.row_span == 0 || cell.column_span == 0 {
                     return Err(format!("table {}: zero span at {r},{c}", self.id));
                 }
-                if cell.row_span == 1 && cell.col_span == 1 {
+                if cell.row_span == 1 && cell.column_span == 1 {
                     continue;
                 }
-                if r + cell.row_span as usize > self.nrows() || c + cell.col_span as usize > self.ncols() {
+                if r + cell.row_span as usize > self.nrows() || c + cell.column_span as usize > self.ncols() {
                     return Err(format!("table {}: span out of bounds at {r},{c}", self.id));
                 }
                 for rr in r..r + cell.row_span as usize {
-                    for cc in c..c + cell.col_span as usize {
+                    for cc in c..c + cell.column_span as usize {
                         let i = rr * self.ncols() + cc;
                         if seen[i] {
                             return Err(format!("table {}: overlapping merged cells at {rr},{cc}", self.id));
@@ -1183,11 +1183,11 @@ mod tests {
         t.insert_cols(1, 2, 50.0);
         t.check().unwrap();
         assert_eq!(t.ncols(), 5);
-        assert_eq!(t.cell(2, 3).unwrap().col_span, 2);
+        assert_eq!(t.cell(2, 3).unwrap().column_span, 2);
         t.delete_cols(3, 1);
         t.check().unwrap();
         assert_eq!(t.cell(2, 3).unwrap().text.text, "a\nb");
-        assert_eq!(t.cell(2, 3).unwrap().col_span, 1);
+        assert_eq!(t.cell(2, 3).unwrap().column_span, 1);
         t.unmerge(3, 3);
         t.check().unwrap();
         assert!(t.regions().is_empty());
@@ -1244,12 +1244,12 @@ mod tests {
         assert_eq!(back.border_overrides, [false; 4]);
         assert_eq!(back.stroke_defined, [false; 4]);
         assert_eq!(back.stroke_priorities, [0; 4]);
-        let legacy_options: TableOptions = serde_json::from_str(r#"{"border":{"weight":3}}"#).unwrap();
+        let legacy_options: TableOptions = serde_json::from_str(r#"{"border":{"width":3}}"#).unwrap();
         assert!(legacy_options.borders.iter().all(Option::is_none));
         assert!(legacy_options.row_strokes.is_none());
         assert!(legacy_options.column_strokes.is_none());
         for side in 0..4 {
-            assert_eq!(legacy_options.border_for(side).weight, 3.0);
+            assert_eq!(legacy_options.border_for(side).width, 3.0);
         }
 
         let explicit = Cell {
@@ -1279,7 +1279,7 @@ mod split_tests {
         assert_eq!(t.owner(1, 0), (1, 0), "the new half is its own cell");
         t.split_cell(2, 1, false);
         assert_eq!(t.ncols(), 3);
-        assert_eq!(t.cell(0, 0).unwrap().col_span, 1);
+        assert_eq!(t.cell(0, 0).unwrap().column_span, 1);
         assert_eq!(t.owner(2, 2), (2, 2));
         assert_eq!(t.owner(0, 2), (0, 1), "the merged cell above widens");
         // A merged cell splits its own span instead of adding rows.

@@ -637,10 +637,10 @@ fn text_checks() -> Vec<Check> {
             &[("$STORY", &["text"]), ("$FRAME", &["path", "textOptions", "xf"])],
             &["selection", "mode"],
         ),
-        check("text.char", r#"{"attrs":{"size":18}}"#, SELECT_TEXT, &[("$STORY", &["text"])], &["selection", "mode"]),
+        check("text.char", r#"{"attrs":{"fontSize":18}}"#, SELECT_TEXT, &[("$STORY", &["text"])], &["selection", "mode"]),
         check(
             "text.para",
-            r#"{"attrs":{"ruleAbove":{"weight":2}}}"#,
+            r#"{"attrs":{"ruleAbove":{"width":2}}}"#,
             &[("text.select", r#"{"story":"$STORY","anchor":0,"focus":1}"#), ("style.paragraph.apply", r#"{"name":"Body"}"#)],
             &[("$STORY", &["text"]), ("$BODY", &["attrs"])],
             &["selection", "mode"],
@@ -695,8 +695,8 @@ fn style_checks() -> Vec<Check> {
     vec![
         check(
             "style.compositeFont.set",
-            r#"{"name":"Composite","entries":[{"family":"Inter"}]}"#,
-            &[("style.compositeFont.set", r#"{"name":"Composite","entries":[{"family":"Inter"}]}"#)],
+            r#"{"name":"Composite","entries":[{"fontFamily":"Inter"}]}"#,
+            &[("style.compositeFont.set", r#"{"name":"Composite","entries":[{"fontFamily":"Inter"}]}"#)],
             &[("layout", &["settings.compositeFonts"])],
             &["mode"],
         ),
@@ -710,7 +710,7 @@ fn style_checks() -> Vec<Check> {
             &[("$STORY", &["text"]), ("$BODY", &["name"]), ("$EM", &["attrs"])],
             &["selection", "mode"],
         ),
-        check("style.paragraph.edit", r#"{"name":"Body","para":{"ruleAbove":{"weight":2}}}"#, &[], &[("$BODY", &["attrs", "basedOn"])], &["mode"]),
+        check("style.paragraph.edit", r#"{"name":"Body","para":{"ruleAbove":{"width":2}}}"#, &[], &[("$BODY", &["attrs", "basedOn"])], &["mode"]),
         check(
             "style.paragraph.delete",
             r#"{"name":"Body"}"#,
@@ -726,7 +726,7 @@ fn style_checks() -> Vec<Check> {
             &["mode"],
         ),
         check("style.character.add", r#"{"name":"Fresh","basedOn":"Em"}"#, &[], &[("$EM", &["name"])], &["mode"]),
-        check("style.character.edit", r#"{"name":"Em","chars":{"size":18}}"#, &[], &[("$EM", &["attrs"])], &["mode"]),
+        check("style.character.edit", r#"{"name":"Em","chars":{"fontSize":18}}"#, &[], &[("$EM", &["attrs"])], &["mode"]),
         check(
             "style.object.apply",
             r#"{"name":"Box","ids":["$FRAME"]}"#,
@@ -740,7 +740,7 @@ fn style_checks() -> Vec<Check> {
         // which objects use it and the default frame styles.
         Check {
             id: "style.object.edit",
-            params: r#"{"name":"Box","fill":"[Black]","strokeWeight":2}"#,
+            params: r#"{"name":"Box","fill":"[Black]","strokeWidth":2}"#,
             setup: &[
                 ("style.object.add", r#"{"name":"Box","fromSelection":false,"fill":"Ink"}"#),
                 ("style.object.apply", r#"{"name":"Box","ids":["$A"]}"#),
@@ -1235,7 +1235,7 @@ fn small_checks() -> Vec<Check> {
         ),
         check("list.delete", r#"{"name":"Numbered"}"#, &[("list.define", r#"{"name":"Numbered"}"#)], &[("layout", &["setup.lists"])], &["mode"]),
         check("condition.new", r#"{"name":"New Flag"}"#, &[], &[("layout", &["conditions"])], &["mode"]),
-        check("condition.options", r#"{"name":"Flag","visible":false}"#, CONDITION, &[("layout", &["conditions"])], &["mode"]),
+        check("condition.options", r#"{"name":"Flag","hidden": true}"#, CONDITION, &[("layout", &["conditions"])], &["mode"]),
         check(
             "condition.delete",
             r#"{"name":"Flag"}"#,

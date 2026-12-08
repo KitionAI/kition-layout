@@ -53,9 +53,9 @@ test('every fixed-value button of the panel is a menu row, with its label', () =
 
 test('X swaps fill and stroke, D gives the default ones', () => {
   const items = [
-    { id: 1, fill: 'Red', fillTint: 0.5, stroke: { swatch: '[Black]', weight: 1 }, strokeDetail: { tint: 1 } },
-    { id: 2, fill: 'Red', fillTint: 0.5, stroke: { swatch: '[Black]', weight: 3 }, strokeDetail: { tint: 1 } },
-    { id: 3, fill: '[None]', stroke: { swatch: 'Blue', weight: 1 } },
+    { id: 1, fill: 'Red', fillTint: 0.5, stroke: { swatch: '[Black]', width: 1 }, strokeDetail: { tint: 1 } },
+    { id: 2, fill: 'Red', fillTint: 0.5, stroke: { swatch: '[Black]', width: 3 }, strokeDetail: { tint: 1 } },
+    { id: 3, fill: '[None]', stroke: { swatch: 'Blue', width: 1 } },
   ]
   assert.deepEqual(swapFillStroke(items), [
     ['object.fill', { swatch: '[Black]', tint: 1, ids: [1, 2] }],
@@ -65,15 +65,15 @@ test('X swaps fill and stroke, D gives the default ones', () => {
   ])
   assert.deepEqual(defaultFillStroke([4]), [
     ['object.fill', { swatch: '[None]', ids: [4] }],
-    ['object.stroke', { swatch: '[Black]', tint: 1, weight: 1, ids: [4] }],
+    ['object.stroke', { swatch: '[Black]', tint: 1, width: 1, ids: [4] }],
   ])
 })
 
 test('new objects go on the selection\'s layer, not on an empty layer a document opened on', () => {
   const layers = [
-    { id: 16, visible: true, locked: false },
-    { id: 1, visible: true, locked: false },
-    { id: 5, visible: true, locked: true },
+    { id: 16, hidden: false, locked: false },
+    { id: 1, hidden: false, locked: false },
+    { id: 5, hidden: false, locked: true },
   ]
   const counts = new Map([[1, 3], [5, 2]])
   // Opened on the empty "Notes" layer: the content layer instead.

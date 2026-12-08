@@ -165,7 +165,7 @@ impl Document {
             id: lid,
             name: "Layer 1".into(),
             color: LAYER_COLORS[0].1,
-            visible: true,
+            hidden: false,
             locked: false,
             printable: true,
             show_guides: true,

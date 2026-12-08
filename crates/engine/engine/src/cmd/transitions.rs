@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Page Transition",
             [],
             None,
-            "{pages?: [1-based] | spread? | all?: bool, kind: blinds|box|comb|cover|dissolve|fade|push|split|uncover|wipe|zoomIn|zoomOut|none, duration?: seconds (1), horizontal?: bool} — for interactive PDF",
+            "{pages?: [1-based] | spread? | all?: bool, kind: blinds|box|comb|cover|dissolve|fade|push|split|uncover|wipe|zoomIn|zoomOut|none, duration?: ms (1000), horizontal?: bool} — for interactive PDF",
             has_doc,
             |s, p| {
                 let kind = p.get("kind").and_then(Value::as_str).unwrap_or("none");
@@ -43,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
                         serde_json::from_value(json!(kind)).map_err(|_| bad("page.transition", format!("unknown kind `{kind}`")))?;
                     Some(PageTransition {
                         kind: k,
-                        duration: p.get("duration").and_then(Value::as_f64).unwrap_or(1.0).clamp(0.0, 60.0),
+                        duration: p.get("duration").and_then(Value::as_f64).map_or(1.0, |ms| ms / 1000.0).clamp(0.0, 60.0),
                         horizontal: p.get("horizontal").and_then(Value::as_bool).unwrap_or(false),
                     })
                 };
@@ -59,7 +59,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 })
             }
         ),
-        cmd!(query "page.transitions", "Page Transitions", [], None, "{} → [{spread, kind, duration, horizontal}]", has_doc, |s, _| {
+        cmd!(query "page.transitions", "Page Transitions", [], None, "{} → [{spread, kind, duration (ms), horizontal}]", has_doc, |s, _| {
             let d = &s.doc()?.doc;
             Ok(Value::Array(
                 d.spreads
@@ -67,7 +67,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     .enumerate()
                     .filter_map(|(si, sp)| {
                         let t = sp.pages.first()?.transition?;
-                        Some(json!({"spread": si, "kind": t.kind, "duration": t.duration, "horizontal": t.horizontal}))
+                        Some(json!({"spread": si, "kind": t.kind, "duration": (t.duration * 1000.0).round() as u64, "horizontal": t.horizontal}))
                     })
                     .collect(),
             ))
@@ -85,7 +85,7 @@ mod tests {
     fn transitions_go_into_the_pdf() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 3})).unwrap();
-        s.execute("page.transition", &json!({"pages": [2], "kind": "wipe", "duration": 2})).unwrap();
+        s.execute("page.transition", &json!({"pages": [2], "kind": "wipe", "duration": 2000})).unwrap();
         assert_eq!(s.execute("page.transitions", &json!({})).unwrap()[0]["kind"], "wipe");
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());

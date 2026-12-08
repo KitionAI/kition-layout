@@ -22,7 +22,7 @@ export type Item = {
   layer: number
   bounds: [number, number, number, number]
   fill: string
-  stroke: { swatch: string; weight: number }
+  stroke: { swatch: string; width: number }
   locked: boolean
   hidden: boolean
   /** A text frame's columns. */
@@ -45,7 +45,7 @@ export type Spread = {
   /** Its ruler guides a person can take (shown, unlocked), as the engine reports them. */
   guides: unknown[]
 }
-export type Layer = { id: number; name: string; visible: boolean; locked: boolean; color: number[]; printable?: boolean }
+export type Layer = { id: number; name: string; hidden?: boolean; locked: boolean; color: number[]; printable?: boolean }
 /** A story; `words` and `oversetChars` (the characters that do not fit) for the status bar. */
 export type Story = { id: number; frames: number[]; overset: boolean; preview: string; length: number; words?: number; oversetChars?: number }
 /** A swatch's colour (`inspect().colors`, unnamed ones too): as the screen shows it, and its CMYK percentages when defined so. */

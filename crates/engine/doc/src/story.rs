@@ -548,14 +548,14 @@ mod tests {
     #[test]
     fn char_formats_split_and_merge() {
         let mut s = st("hello world");
-        s.format_chars(0..5, |f| f.over.size = Some(20.0));
+        s.format_chars(0..5, |f| f.over.font_size = Some(20.0));
         assert_eq!(s.chars.len(), 2);
         s.check().unwrap();
         // Typing at the end of the bold run continues it.
         s.insert(5, "!");
         assert_eq!(s.chars[0].len, 6);
         assert_eq!(s.text, "hello! world");
-        s.format_chars(0..12, |f| f.over.size = Some(20.0));
+        s.format_chars(0..12, |f| f.over.font_size = Some(20.0));
         assert_eq!(s.chars.len(), 1);
         s.check().unwrap();
     }
@@ -578,7 +578,7 @@ mod tests {
         let mut s = st("héllo");
         s.delete(1..2); // inside 'é' (2 bytes): clamps
         s.check().unwrap();
-        s.format_chars(0..3, |f| f.over.size = Some(9.0));
+        s.format_chars(0..3, |f| f.over.font_size = Some(9.0));
         s.check().unwrap();
     }
 
@@ -630,7 +630,7 @@ mod tests {
                             s.delete(a..b);
                             model.replace_range(a..b, "");
                         }
-                        Op::Fmt(p, n, k) => s.format_chars(p..p + n, |f| f.over.size = Some(8.0 + k as f64)),
+                        Op::Fmt(p, n, k) => s.format_chars(p..p + n, |f| f.over.font_size = Some(8.0 + k as f64)),
                     }
                     prop_assert_eq!(&s.text, &model);
                     prop_assert!(s.check().is_ok(), "{:?}", s.check());

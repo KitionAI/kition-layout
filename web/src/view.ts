@@ -152,7 +152,7 @@ export function itemAt(info: DocumentInfo, spread: Spread, x: number, y: number)
   for (let i = spread.items.length - 1; i >= 0; i -= 1) {
     const item = spread.items[i]
     const layer = layers.get(item.layer)
-    if (item.hidden || item.locked || layer?.visible === false || layer?.locked) continue
+    if (item.hidden || item.locked || layer?.hidden || layer?.locked) continue
     const [x0, y0, x1, y1] = item.bounds
     if (x >= Math.min(x0, x1) && x <= Math.max(x0, x1) && y >= Math.min(y0, y1) && y <= Math.max(y0, y1)) return item
   }

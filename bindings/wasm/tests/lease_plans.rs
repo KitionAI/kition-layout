@@ -97,7 +97,7 @@ fn table_structure_story_options_conditions_variables_and_settings_are_leased() 
     doc.version().unwrap();
     let row = plan(&doc, "table.insertRow", json!({}));
     assert!(!row.is_empty(), "a new row changes the table's structure");
-    let condition = plan(&doc, "condition.options", json!({"name": "EU", "visible": false}));
+    let condition = plan(&doc, "condition.options", json!({"name": "EU", "hidden": true}));
     assert!(!condition.is_empty(), "a condition's options are leased");
     let variable = plan(&doc, "variable.define", json!({"name": "Total", "kind": "custom", "text": "of all "}));
     assert!(!variable.is_empty(), "redefining a text variable is leased");

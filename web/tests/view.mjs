@@ -208,7 +208,7 @@ try {
   await kit.getByTestId('layout-context-row-kit:view.unit.mm').click()
   step('the ruler menu sets millimetres', await until(async () => (await kit.getByTestId('layout-ruler-x').getAttribute('data-unit')) === 'mm'))
   const a4 = await one('frame.add', { frame: { x: pageBounds[0], y: 0, width: 595.276, height: 841.89 }, content: 'graphic' })
-  await one('object.stroke', { weight: 0, ids: [a4.id] })
+  await one('object.stroke', { width: 0, ids: [a4.id] })
   await select(a4.id)
   const field = (id) => kit.getByTestId(id).locator('input').first()
   step('the panel reads an A4 page as 210 × 297 mm', await until(async () => Number.parseFloat(await field('layout-w').inputValue()) === 210 && Number.parseFloat(await field('layout-h').inputValue()) === 297), `${await field('layout-w').inputValue().catch(() => '?')} × ${await field('layout-h').inputValue().catch(() => '?')}`)

@@ -398,10 +398,10 @@ mod layer_tests {
         let g = |s: &Session| s.doc().unwrap().doc.spreads[0].pages[0].guides[0].clone();
         assert_eq!(g(&s).layer.map(|x| x.0), Some(l));
         assert!(g(&s).visible_in(&s.doc().unwrap().doc));
-        s.execute("layer.set", &json!({"id": l, "visible": false})).unwrap();
+        s.execute("layer.set", &json!({"id": l, "hidden": true})).unwrap();
         let d = s.doc().unwrap().doc.clone();
         assert!(!g(&s).visible_in(&d) && !g(&s).editable_in(&d));
-        s.execute("layer.set", &json!({"id": l, "visible": true, "locked": true})).unwrap();
+        s.execute("layer.set", &json!({"id": l, "hidden": false, "locked": true})).unwrap();
         let d = s.doc().unwrap().doc.clone();
         assert!(g(&s).visible_in(&d) && !g(&s).editable_in(&d));
     }

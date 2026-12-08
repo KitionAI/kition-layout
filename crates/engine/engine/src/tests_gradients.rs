@@ -43,7 +43,7 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
         .as_u64()
         .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "Sunset"})).unwrap();
-    s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "weight": 12})).unwrap();
+    s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "width": 12})).unwrap();
     let d = s.doc().unwrap().doc.clone();
     let mut rr = kition_layout_render::Renderer::new();
     rr.threads = 0;
@@ -89,7 +89,7 @@ fn a_gradient_swatch_survives_save_and_reopen_and_idml() {
         .as_u64()
         .unwrap();
     s.execute("object.fill", &json!({"ids": [id], "swatch": "Sunset"})).unwrap();
-    s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "weight": 4})).unwrap();
+    s.execute("object.stroke", &json!({"ids": [id], "swatch": "Sunset", "width": 4})).unwrap();
     let before = gradient(&mut s, "Sunset");
 
     // The .klayout file as the web app saves and opens it.

@@ -457,12 +457,12 @@ impl Renderer {
 
 /// Kurbo stroke for a table edge.
 fn cell_stroke(s: &kition_layout_doc::CellStroke) -> kurbo::Stroke {
-    let st = kurbo::Stroke::new(s.weight).with_caps(kurbo::Cap::Square);
+    let st = kurbo::Stroke::new(s.width).with_caps(kurbo::Cap::Square);
     match &s.kind {
         kition_layout_doc::StrokeType::Dashed { pattern } if !pattern.is_empty() => {
             st.with_caps(kurbo::Cap::Butt).with_dashes(0.0, pattern.iter().copied())
         }
-        kition_layout_doc::StrokeType::Dotted => st.with_dashes(0.0, [0.0, s.weight * 2.0]).with_caps(kurbo::Cap::Round),
+        kition_layout_doc::StrokeType::Dotted => st.with_dashes(0.0, [0.0, s.width * 2.0]).with_caps(kurbo::Cap::Round),
         _ => st,
     }
 }

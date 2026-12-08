@@ -46,7 +46,7 @@ fn rules_move_with_vertically_centred_text() {
     run(
         &mut doc,
         "style.paragraph.add",
-        json!({ "name": "Heading", "para": { "ruleBelow": { "on": true, "weight": 3, "offset": 6, "columnWidth": true } }, "chars": { "size": 28 } }),
+        json!({ "name": "Heading", "para": { "ruleBelow": { "on": true, "width": 3, "offset": 6, "columnWidth": true } }, "chars": { "fontSize": 28 } }),
     );
     let frame = run(&mut doc, "frame.add", json!({ "spread": 0, "frame": {"x": 50, "y": 100, "width": 300, "height": 400}, "text": "Garden party" }));
     run(&mut doc, "text.select", json!({ "story": frame["story"], "anchor": 0, "focus": 12 }));

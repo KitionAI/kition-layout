@@ -152,7 +152,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Paragraph Formatting",
             [],
             None,
-            "{attrs: {align?, leftIndent?, firstLineIndent?, spaceBefore?, spaceAfter?, dropCapLines?, hyphenate?, composer?, tabs?, ruleAbove?/ruleBelow?: {on?, weight?, color?, tint?, columnWidth?, offset?, leftIndent?, rightIndent?} (only the named rule fields change), …}}",
+            "{attrs: {align?, leftIndent?, firstLineIndent?, spaceBefore?, spaceAfter?, dropCapLines?, hyphenate?, composer?, tabs?, ruleAbove?/ruleBelow?: {on?, width?, color?, tint?, columnWidth?, offset?, leftIndent?, rightIndent?} (only the named rule fields change), …}}",
             has_text_or_frames,
             |s, p| format_paras(s, p.get("attrs").unwrap_or(p))
         ),
@@ -231,7 +231,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Warichu",
             [],
             None,
-            "{on?: bool, lines?: int, size?: number, lineSpacing?: number, align?: auto|left|center|right|justify, charsBeforeBreak?: int, charsAfterBreak?: int} — set the selection as an inline note in smaller lines inside one line height (toggles by default)",
+            "{on?: bool, lines?: int, relativeSize?: 0.01..10 (of the text size, 1 for 100%), lineSpacing?: number, align?: auto|left|center|right|justify, charsBeforeBreak?: int, charsAfterBreak?: int} — set the selection as an inline note in smaller lines inside one line height (toggles by default)",
             has_text_or_frames,
             warichu_cmd
         ),
@@ -966,7 +966,7 @@ pub(crate) fn format_targets(s: &Session) -> Vec<Target> {
 }
 
 fn warichu_cmd(s: &mut Session, p: &Value) -> Result<Value> {
-    let has_opts = ["lines", "size", "lineSpacing", "align", "charsBeforeBreak", "charsAfterBreak"].iter().any(|k| p.get(k).is_some());
+    let has_opts = ["lines", "relativeSize", "lineSpacing", "align", "charsBeforeBreak", "charsAfterBreak"].iter().any(|k| p.get(k).is_some());
     let on = match p.get("on").and_then(Value::as_bool) {
         Some(v) => v,
         None if has_opts => true,
@@ -983,8 +983,8 @@ fn warichu_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(v) = p.get("lines").and_then(Value::as_u64) {
             body.insert("warichuLines".into(), json!(v.clamp(2, 16)));
         }
-        if let Some(v) = p.get("size").and_then(Value::as_f64).filter(|v| v.is_finite()) {
-            body.insert("warichuSize".into(), json!(v.clamp(1.0, 1000.0)));
+        if let Some(v) = p.get("relativeSize").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+            body.insert("warichuSize".into(), json!(v.clamp(0.01, 10.0)));
         }
         if let Some(v) = p.get("lineSpacing").and_then(Value::as_f64).filter(|v| v.is_finite()) {
             body.insert("warichuLineSpacing".into(), json!(v.clamp(-10_000.0, 10_000.0)));
@@ -1153,8 +1153,8 @@ pub(crate) fn format_paras(s: &mut Session, attrs: &Value) -> Result<Value> {
 
 fn step_size(s: &mut Session, delta: f64) -> Result<Value> {
     let cur = selection_attrs(s, &json!({}))?;
-    let size = cur["chars"]["size"].as_f64().unwrap_or(12.0);
-    format_chars(s, &json!({"size": (size + delta).clamp(0.1, 1296.0)}))
+    let size = cur["chars"]["fontSize"].as_f64().unwrap_or(12.0);
+    format_chars(s, &json!({"fontSize": (size + delta).clamp(0.1, 1296.0)}))
 }
 
 fn break_link(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1438,7 +1438,7 @@ mod open_type_tests {
     fn break_link_to_paragraph_and_character_styles() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("style.paragraph.add", &json!({"name": "Head", "para": {"spaceBefore": 6}, "chars": {"size": 24}})).unwrap();
+        s.execute("style.paragraph.add", &json!({"name": "Head", "para": {"spaceBefore": 6}, "chars": {"fontSize": 24}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Em", "chars": {"fontStyle": "Italic"}})).unwrap();
         let r = s
             .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 328, "height": 128}, "content": "text", "text": "Title here"}))
@@ -1608,7 +1608,7 @@ mod nested_line_style_tests {
     fn first_line_takes_the_nested_line_style() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("style.character.add", &json!({"name": "Lead", "chars": {"size": 18}})).unwrap();
+        s.execute("style.character.add", &json!({"name": "Lead", "chars": {"fontSize": 18}})).unwrap();
         let text = "The opening line of this paragraph reads larger, and the lines after it return to the body size again.";
         let r = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 328}, "content": "text", "text": text})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
@@ -1642,7 +1642,7 @@ mod rule_tests {
     fn a_partial_rule_edit_keeps_the_other_fields() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let rule = json!({"on": true, "weight": 3.0, "color": "[Black]", "tint": 0.5, "columnWidth": false, "offset": 4.0, "leftIndent": 6.0, "rightIndent": 2.0});
+        let rule = json!({"on": true, "width": 3.0, "color": "[Black]", "tint": 0.5, "columnWidth": false, "offset": 4.0, "leftIndent": 6.0, "rightIndent": 2.0});
         s.execute("style.paragraph.add", &json!({"name": "Ruled", "para": {"ruleBelow": rule}})).unwrap();
         let r = s
             .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 328}, "content": "text", "text": "One\nTwo"}))
@@ -1657,11 +1657,11 @@ mod rule_tests {
         assert_eq!(attrs["para"]["ruleBelow"], want);
         assert_eq!(attrs["para"]["ruleAbove"]["on"], false, "the other rule is untouched");
         // Style: only the weight changes.
-        s.execute("style.paragraph.edit", &json!({"name": "Ruled", "para": {"ruleBelow": {"weight": 1.5}}})).unwrap();
+        s.execute("style.paragraph.edit", &json!({"name": "Ruled", "para": {"ruleBelow": {"width": 1.5}}})).unwrap();
         let st = s.doc().unwrap().doc.styles.para("Ruled").cloned().unwrap();
         let below = serde_json::to_value(st.para.rule_below.unwrap()).unwrap();
         let mut want = rule.clone();
-        want["weight"] = json!(1.5);
+        want["width"] = json!(1.5);
         assert_eq!(below, want);
         assert!(s.execute("text.para", &json!({"attrs": {"ruleBelow": {"thickness": 2}}})).is_err(), "unknown rule field");
     }
@@ -1958,8 +1958,11 @@ mod tcy_tests {
         let sid = r["story"].as_u64().unwrap();
         let n = "注釈".len();
         s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": n})).unwrap();
-        s.execute("text.warichu", &json!({"lines": 2, "size": 40, "align": "left", "lineSpacing": 1, "charsBeforeBreak": 2, "charsAfterBreak": 2}))
-            .unwrap();
+        s.execute(
+            "text.warichu",
+            &json!({"lines": 2, "relativeSize": 0.4, "align": "left", "lineSpacing": 1, "charsBeforeBreak": 2, "charsAfterBreak": 2}),
+        )
+        .unwrap();
         let f = |s: &Session| s.doc().unwrap().doc.stories[&kition_layout_doc::StoryId(sid)].char_format_at(1).over.clone();
         let a = f(&s);
         assert_eq!(a.warichu, Some(true));

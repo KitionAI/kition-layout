@@ -61,7 +61,7 @@ impl Fixture {
             frames.push(id);
         }
         for name in ["A", "B"] {
-            doc.execute("style.character.add", json!({"name":name,"chars":{"size":12}})).unwrap();
+            doc.execute("style.character.add", json!({"name":name,"chars":{"fontSize":12}})).unwrap();
         }
         for name in ["L1", "L2", "L3"] {
             doc.execute("layer.new", json!({"name":name})).unwrap();
@@ -224,7 +224,7 @@ async fn name_swaps_and_rename_away_are_refused() {
             ]);
         }
         f.colleague(&steps);
-        conflict(&f.write(basis, "style.character.edit", json!({"name":"A","chars":{"size":18}})).await.unwrap_err(), "relocated");
+        conflict(&f.write(basis, "style.character.edit", json!({"name":"A","chars":{"fontSize":18}})).await.unwrap_err(), "relocated");
         f.close().await;
     }
 }
@@ -325,7 +325,7 @@ fn change(f: &Fixture, kind: usize, round: usize) -> (&'static str, Value) {
 fn write(f: &Fixture, form: usize) -> (&'static str, Value) {
     match form {
         0 => ("object.rename", json!({"id":f.a,"name":"Mine"})),
-        1 => ("style.character.edit", json!({"name":"A","chars":{"size":18}})),
+        1 => ("style.character.edit", json!({"name":"A","chars":{"fontSize":18}})),
         2 => ("gap.move", json!({"at":[80,40],"delta":2})),
         3 => ("arrange.group", json!({"ids":[f.a,f.b]})),
         4 => ("layout.pageSize", json!({"pages":[3],"width":400})),

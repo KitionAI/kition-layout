@@ -31,7 +31,7 @@ export type ObjectStyleParts = {
   fillTint: number | null
   stroke: string | null
   strokeTint: number | null
-  strokeWeight: number | null
+  strokeWidth: number | null
   paragraphStyle: string | null
   textFrame: { columns: number; gutter: number; inset: number[]; verticalJustification: string } | null
 }
@@ -64,7 +64,7 @@ export const STYLE_SECTIONS: readonly StyleSection[] = [
     fields: [
       { key: 'fontFamily', part: 'chars', kind: 'font' },
       { key: 'fontStyle', part: 'chars', kind: 'text' },
-      num('size', 'chars', 'pt'),
+      num('fontSize', 'chars', 'pt'),
       num('leading', 'chars', 'pt'),
       num('tracking', 'chars'),
       { key: 'capitalization', part: 'chars', kind: 'choice', options: ['normal', 'allCaps', 'smallCaps'] },
@@ -96,7 +96,7 @@ export const STYLE_SECTIONS: readonly StyleSection[] = [
   {
     id: 'characterColor',
     kinds: both,
-    fields: [{ key: 'fill', part: 'chars', kind: 'swatch' }, num('fillTint', 'chars', '%', 100), { key: 'stroke', part: 'chars', kind: 'swatch' }, num('strokeWeight', 'chars', 'pt')],
+    fields: [{ key: 'fill', part: 'chars', kind: 'swatch' }, num('fillTint', 'chars', '%', 100), { key: 'stroke', part: 'chars', kind: 'swatch' }, num('strokeWidth', 'chars', 'pt')],
   },
 ]
 

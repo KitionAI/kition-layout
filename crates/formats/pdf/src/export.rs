@@ -620,7 +620,7 @@ impl Exporter<'_> {
         let Some(sp) = doc.spreads.get(si) else { return };
         let first = doc.first_page_of_spread(si);
         for layer in doc.layers.iter().rev() {
-            if !layer.visible || !layer.printable {
+            if layer.hidden || !layer.printable {
                 continue;
             }
             for (pi, page) in sp.pages.iter().enumerate() {
@@ -1082,14 +1082,14 @@ impl Exporter<'_> {
         };
         let kind = self.doc.stroke_kind(&st.kind);
         // Stripes, wavy and hash strokes: a filled outline (gap colour under it).
-        if let Some(o) = kind.outline(bp, st.weight, 0.05)
+        if let Some(o) = kind.outline(bp, st.width, 0.05)
             && let Some(op) = to_path(&o)
         {
             s.set_stroke(None);
             if let Some(g) = self.swatch_color(&st.gap_swatch, st.gap_tint)
                 && st.gap_swatch != kition_layout_color::swatch::NONE
             {
-                s.set_stroke(Some(Stroke { paint: g.into(), width: st.weight as f32, opacity: NormalizedF32::ONE, ..Default::default() }));
+                s.set_stroke(Some(Stroke { paint: g.into(), width: st.width as f32, opacity: NormalizedF32::ONE, ..Default::default() }));
                 s.set_fill(None);
                 s.draw_path(path);
                 s.set_stroke(None);
@@ -1109,7 +1109,7 @@ impl Exporter<'_> {
             }
             StrokeType::Dotted => {
                 cap = krilla::paint::LineCap::Round;
-                Some(StrokeDash { array: vec![0.0, (st.weight * 2.0) as f32], offset: 0.0 })
+                Some(StrokeDash { array: vec![0.0, (st.width * 2.0) as f32], offset: 0.0 })
             }
             _ => None,
         };
@@ -1117,7 +1117,7 @@ impl Exporter<'_> {
         let trimmed = arrows.as_ref().and_then(|a| to_path(&a.0));
         let path = trimmed.as_ref().unwrap_or(path);
         let aligned = closed && st.align != StrokeAlign::Center;
-        let width = if aligned { st.weight * 2.0 } else { st.weight };
+        let width = if aligned { st.width * 2.0 } else { st.width };
         let mut pushes = 0;
         match st.align {
             StrokeAlign::Inside if closed => {

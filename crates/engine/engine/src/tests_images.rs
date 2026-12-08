@@ -164,7 +164,7 @@ fn the_eyedropper_samples_an_image_and_picks_up_text_formatting() {
         .as_u64()
         .unwrap();
     s.execute("select.set", &json!({"ids": [src]})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"size": 30, "underline": true}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"fontSize": 30, "underline": true}})).unwrap();
     s.execute("text.para", &json!({"attrs": {"align": "center"}})).unwrap();
     let dst =
         s.execute("frame.add", &json!({"frame": {"x": 36, "y": 500, "width": 264, "height": 60}, "content": "text", "text": "Target"})).unwrap();
@@ -173,7 +173,7 @@ fn the_eyedropper_samples_an_image_and_picks_up_text_formatting() {
     s.execute("object.matchAttributes", &json!({"from": src, "point": [40, 420]})).unwrap();
     let a = s.execute("text.selectionAttrs", &json!({})).unwrap();
     assert_eq!(
-        (a["chars"]["size"].as_f64(), a["chars"]["underline"].as_bool(), a["para"]["align"].as_str()),
+        (a["chars"]["fontSize"].as_f64(), a["chars"]["underline"].as_bool(), a["para"]["align"].as_str()),
         (Some(30.0), Some(true), Some("center")),
         "{a}"
     );

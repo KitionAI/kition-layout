@@ -160,7 +160,7 @@ export function LayersSection({ info, spread }: { info: DocumentInfo; spread: Sp
   const eyeAndLock = (row: Row) =>
     readOnly ? null : row.kind === 'layer' ? (
       <>
-        <IconButton icon={row.layer.visible ? Eye : EyeOff} label={row.layer.visible ? t('hideLayer') : t('showLayer')} pressed={!row.layer.visible} disabled={readOnly} onClick={() => void run('layer.set', { id: row.layer.id, visible: !row.layer.visible })} data-testid={`layout-layer-visibility-${row.layer.id}`} />
+        <IconButton icon={row.layer.hidden ? EyeOff : Eye} label={row.layer.hidden ? t('showLayer') : t('hideLayer')} pressed={Boolean(row.layer.hidden)} disabled={readOnly} onClick={() => void run('layer.set', { id: row.layer.id, hidden: !row.layer.hidden })} data-testid={`layout-layer-visibility-${row.layer.id}`} />
         <IconButton icon={row.layer.locked ? Lock : LockOpen} label={row.layer.locked ? t('unlockLayer') : t('lockLayer')} pressed={row.layer.locked} disabled={readOnly} onClick={() => void run('layer.set', { id: row.layer.id, locked: !row.layer.locked })} data-testid={`layout-layer-lock-${row.layer.id}`} />
       </>
     ) : (

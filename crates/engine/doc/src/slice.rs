@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn copy_paste_keeps_formatting_and_notes() {
         let mut a = Story::with_text(StoryId(1), "Alpha beta\nGamma delta", ParaFormat::default());
-        a.format_chars(0..5, |f| f.over.size = Some(20.0));
+        a.format_chars(0..5, |f| f.over.font_size = Some(20.0));
         a.format_paras(11..11, |p| p.style = "Head".into());
         a.insert_note(8, "A note.", ParaFormat::default());
         a.check().unwrap();
@@ -156,7 +156,7 @@ mod tests {
         let end = b.insert_story(7, &slice);
         b.check().unwrap();
         assert_eq!(&b.text[7..end], slice.text.as_str());
-        assert_eq!(b.char_format_at(8).over.size, Some(20.0));
+        assert_eq!(b.char_format_at(8).over.font_size, Some(20.0));
         assert_eq!(b.paras[1].style, "Head");
         assert_eq!(b.notes.len(), 1);
         assert_eq!(b.notes[0].text.text, "A note.");

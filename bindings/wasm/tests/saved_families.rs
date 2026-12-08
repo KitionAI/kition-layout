@@ -44,7 +44,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     let b = doc.execute("frame.add", json!({"frame":{"x": 220, "y": 20, "width": 180, "height": 160},"content":"unassigned"})).unwrap();
     let layer = doc.execute("layer.new", json!({"name":"Saved review"})).unwrap()["id"].clone();
     doc.execute("style.paragraph.add", json!({"name":"Saved para"})).unwrap();
-    doc.execute("style.paragraph.add", json!({"name":"Saved applied para","chars":{"size":19}})).unwrap();
+    doc.execute("style.paragraph.add", json!({"name":"Saved applied para","chars":{"fontSize":19}})).unwrap();
     doc.execute("style.character.add", json!({"name":"Saved char"})).unwrap();
     doc.execute("style.object.add", json!({"name":"Saved object","fromSelection":false,"fill":"Black"})).unwrap();
     doc.execute("style.cell.add", json!({"name":"Saved cell","fill":"Black"})).unwrap();
@@ -98,25 +98,25 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
     let mut scenarios = vec![
         ("object.rename", json!({"id":a["id"],"name":"Saved name"})),
         ("object.opacity", json!({"ids":[a["id"]],"opacity":0.123456789})),
-        ("object.stroke", json!({"ids":[a["id"]],"weight":1.23456789})),
+        ("object.stroke", json!({"ids":[a["id"]],"width":1.23456789})),
         ("transform.move", json!({"ids":[a["id"]],"dx":0.123456789,"dy":-2.3456789})),
         ("arrange.group", json!({"ids":[a["id"],b["id"]]})),
         ("edit.delete", json!({"ids":[b["id"]]})),
         ("transform.move", json!({"ids":[a["id"]],"dx":10,"copy":true})),
         ("edit.stepAndRepeat", json!({"ids":[a["id"]],"count":2,"dx":15})),
         ("story.replaceRange", json!({"story":a["story"],"start":1,"end":3,"text":"Saved"})),
-        ("text.char", json!({"attrs":{"size":18.123456789}})),
+        ("text.char", json!({"attrs":{"fontSize":18.123456789}})),
         ("text.para", json!({"attrs":{"leftIndent":1.23456789}})),
         ("style.paragraph.apply", json!({"name":"Saved applied para"})),
         ("style.character.apply", json!({"name":"Saved char"})),
         ("style.object.apply", json!({"ids":[a["id"]],"name":"Saved object"})),
-        ("style.paragraph.edit", json!({"name":"Saved para","chars":{"size":20}})),
-        ("style.character.edit", json!({"name":"Saved char","chars":{"size":20}})),
+        ("style.paragraph.edit", json!({"name":"Saved para","chars":{"fontSize":20}})),
+        ("style.character.edit", json!({"name":"Saved char","chars":{"fontSize":20}})),
         ("style.cell.edit", json!({"name":"Saved cell","tint":0.42})),
         ("style.table.edit", json!({"name":"Saved table","spaceBefore":4})),
         ("swatch.add", json!({"name":"Saved colour","color":"#123456"})),
         ("object.gradient", json!({"ids":[b["id"]],"angle":31})),
-        ("layer.set", json!({"id":layer,"visible":false})),
+        ("layer.set", json!({"id":layer,"hidden": true})),
         ("layer.move", json!({"id":layer,"to":1})),
         ("layout.pages.insert", json!({"count":1})),
         ("layout.pages.duplicateSpread", json!({"spread":0})),
@@ -205,7 +205,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("story.unlink", json!({"story":linked["story"]})),
         ("anchored.insert", json!({"ids":[b["id"]],"story":a["story"],"pos":0})),
         ("variable.insert", json!({"name":"Saved variable"})),
-        ("condition.options", json!({"name":"Saved condition","visible":false})),
+        ("condition.options", json!({"name":"Saved condition","hidden": true})),
         ("condition.delete", json!({"name":"Saved condition"})),
         ("variable.delete", json!({"name":"Saved variable"})),
         ("spelling.setWords", json!({"words":["savedword"]})),
@@ -239,7 +239,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         table_write("table.moveRow", json!({"from":0,"to":2})),
         table_write("table.moveColumn", json!({"from":0,"to":2})),
         table_write("table.options", json!({"repeatHeader":false})),
-        table_write("table.setCell", json!({"row":0,"column":0,"stroke":{"weight":3,"color":"Black"}})),
+        table_write("table.setCell", json!({"row":0,"column":0,"stroke":{"width":3,"color":"Black"}})),
     ]);
     scenarios
 }

@@ -513,7 +513,7 @@ pub fn specs() -> Vec<CommandSpec> {
                         id,
                         name,
                         color: LAYER_COLORS[n % LAYER_COLORS.len()].1,
-                        visible: true,
+                        hidden: false,
                         locked: false,
                         printable: true,
                         show_guides: true,
@@ -525,7 +525,7 @@ pub fn specs() -> Vec<CommandSpec> {
             s.doc_mut()?.active_layer = r;
             Ok(json!({"id": r.0}))
         }),
-        cmd!("layer.set", "Layer Options…", [], None, "{id, name?, visible?, locked?, printable?, color?: [r,g,b]}", has_doc, |s, p| {
+        cmd!("layer.set", "Layer Options…", [], None, "{id, name?, hidden?, locked?, printable?, color?: [r,g,b]}", has_doc, |s, p| {
             let id = LayerId(p.get("id").and_then(Value::as_u64).unwrap_or(0));
             let p = p.clone();
             s.edit(|d, _| {
@@ -533,8 +533,8 @@ pub fn specs() -> Vec<CommandSpec> {
                 if let Some(v) = p.get("name").and_then(Value::as_str) {
                     l.name = v.into();
                 }
-                if let Some(v) = p.get("visible").and_then(Value::as_bool) {
-                    l.visible = v;
+                if let Some(v) = p.get("hidden").and_then(Value::as_bool) {
+                    l.hidden = v;
                 }
                 if let Some(v) = p.get("locked").and_then(Value::as_bool) {
                     l.locked = v;
@@ -626,14 +626,14 @@ pub fn specs() -> Vec<CommandSpec> {
                 s.edit(|d, _| {
                     for l in &mut d.layers {
                         if show {
-                            l.visible = true;
+                            l.hidden = false;
                         }
                         if unlock {
                             l.locked = false;
                         }
                         if l.id != id {
                             if hide {
-                                l.visible = false;
+                                l.hidden = true;
                             }
                             if lock {
                                 l.locked = true;
@@ -1059,9 +1059,9 @@ mod layer_tests {
         let f = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].as_u64().unwrap();
         s.execute("layer.others", &json!({"id": l2, "hide": true, "lock": true})).unwrap();
         let d = s.doc().unwrap().doc.clone();
-        assert!(d.layers.iter().all(|l| (l.id.0 == l2) == l.visible && (l.id.0 != l2) == l.locked));
+        assert!(d.layers.iter().all(|l| (l.id.0 == l2) == !l.hidden && (l.id.0 != l2) == l.locked));
         s.execute("layer.others", &json!({"id": l2, "show": true, "unlock": true})).unwrap();
-        assert!(s.doc().unwrap().doc.layers.iter().all(|l| l.visible && !l.locked));
+        assert!(s.doc().unwrap().doc.layers.iter().all(|l| !l.hidden && !l.locked));
         let r = s.execute("layer.deleteUnused", &json!({})).unwrap();
         assert_eq!(r["deleted"], 2, "the empty default layer and Empty");
         let _ = (l1, l3);

@@ -35,7 +35,7 @@ fn conforms(replica: &Replica) -> (bool, String) {
 
 /// A stroke for a cell edge or a table border.
 fn cell_stroke() -> Value {
-    json!({ "weight": 1, "color": "Brand", "tint": 1, "kind": { "kind": "dashed", "pattern": [3, 1] } })
+    json!({ "width": 1, "color": "Brand", "tint": 1, "kind": { "kind": "dashed", "pattern": [3, 1] } })
 }
 
 /// Every character attribute, set.
@@ -45,8 +45,8 @@ fn every_char_attr() -> Value {
         "kerning": { "kind": "manual", "value": -20 }, "tracking": 25, "leadingAki": 0.25, "trailingAki": 0.25, "tsume": 0.1,
         "jidori": 3, "characterAlignment": "emCenter", "leadingModel": "akiBelow", "kentenCharacter": "*", "hScale": 0.9,
         "vScale": 1.1, "baselineShift": 1.5, "skew": 10, "fill": "Brand", "fillTint": 0.8, "stroke": "Brand 30", "strokeTint": 0.5,
-        "strokeWeight": 0.25, "capitalization": "smallCaps", "position": "superscript", "underline": true, "strikethrough": true,
-        "underlineWeight": 1, "underlineOffset": 2, "underlineColor": "Brand", "underlineTint": 1, "strikethroughWeight": 0.5,
+        "strokeWidth": 0.25, "capitalization": "smallCaps", "position": "superscript", "underline": true, "strikethrough": true,
+        "underlineStrokeWidth": 1, "underlineOffset": 2, "underlineColor": "Brand", "underlineTint": 1, "strikethroughStrokeWidth": 0.5,
         "strikethroughOffset": 3, "strikethroughColor": "Brand", "strikethroughTint": 0.5, "glyphForm": "jis04", "ligatures": false,
         "noBreak": true, "tateChuYoko": true, "tateChuYokoXOffset": 1, "tateChuYokoYOffset": -1, "ruby": "kana", "kenten": true,
         "warichu": true, "warichuLines": 3, "warichuSize": 0.4, "warichuLineSpacing": 1, "warichuAlignment": "center",
@@ -59,7 +59,7 @@ fn every_char_attr() -> Value {
 
 /// Every paragraph attribute, set.
 fn every_para_attr() -> Value {
-    let rule = json!({ "on": true, "weight": 1, "color": "Brand", "tint": 1, "columnWidth": false, "offset": 2, "leftIndent": 1, "rightIndent": 1 });
+    let rule = json!({ "on": true, "width": 1, "color": "Brand", "tint": 1, "columnWidth": false, "offset": 2, "leftIndent": 1, "rightIndent": 1 });
     json!({
         "align": "towardsSpine", "direction": "rightToLeft", "leftIndent": 12, "rightIndent": 6, "firstLineIndent": -6,
         "lastLineIndent": 3, "spaceBefore": 4, "spaceAfter": 8, "dropCapLines": 2, "dropCapChars": 1,
@@ -92,7 +92,7 @@ fn every_frame_option() -> Value {
     json!({
         "columns": 2, "columnsKind": "flexibleWidth", "gutter": 12, "columnWidth": 100, "balanceColumns": true, "inset": [4, 4, 4, 4],
         "verticalJustification": "justify", "vjParagraphSpacingLimit": 10, "firstBaseline": "capHeight", "firstBaselineMin": 2,
-        "ignoreWrap": true, "autoSize": "heightOnly", "autoSizeRef": 1, "columnRule": true, "columnRuleWeight": 0.5,
+        "ignoreWrap": true, "autoSize": "heightOnly", "autoSizeRef": 1, "columnRule": true, "columnRuleStrokeWidth": 0.5,
         "columnRuleColor": "Brand", "columnRuleTint": 1, "columnRuleOffset": 0, "columnRuleTopInset": 2, "columnRuleBottomInset": 2,
         "baselineGrid": [0, 12], "path": { "start": 5, "flip": true, "align": "center" }
     })
@@ -109,7 +109,7 @@ fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value
         "xf": [1, 0, 0, 1, 50, 600],
         "fill": { "swatch": "Sunset", "tint": 0.8, "gradientAngle": 45, "gradientVector": [0, 0, 100, 100], "overprint": true },
         "stroke": {
-            "swatch": "Brand", "tint": 1, "weight": 2, "type": { "kind": "stripes", "bands": [[0, 0.3], [0.6, 1]] }, "align": "inside",
+            "swatch": "Brand", "tint": 1, "width": 2, "type": { "kind": "stripes", "bands": [[0, 0.3], [0.6, 1]] }, "align": "inside",
             "cap": "round", "join": "bevel", "miterLimit": 4, "start": "triangle", "end": "circleSolid", "gapSwatch": "Paper",
             "gapTint": 0.5, "overprint": false, "gapOverprint": true
         },
@@ -210,7 +210,7 @@ fn every_stored_value() -> Document {
     // Styles: every family with every attribute.
     let styles = &mut v["styles"];
     styles["compositeFonts"] = json!([{ "name": "CJK Mix", "entries": [{
-        "name": "Kanji", "characters": "kanji", "family": "Noto Serif CJK JP", "style": "Regular", "relativeSize": 1,
+        "name": "Kanji", "characters": "kanji", "fontFamily": "Noto Serif CJK JP", "fontStyle": "Regular", "relativeSize": 1,
         "horizontalScale": 1, "verticalScale": 1, "baselineShift": 0, "scaleOption": false
     }] }]);
     styles["mojikumiTables"] = json!([{ "name": "Tight", "basedOn": "", "overrides": [{
@@ -225,21 +225,21 @@ fn every_stored_value() -> Document {
         .unwrap()
         .push(json!({ "name": "Every character", "basedOn": "Gone", "chars": every_char_attr(), "shortcut": "Ctrl+2" }));
     styles["object"].as_array_mut().unwrap().push(json!({
-        "name": "Every object", "fill": { "swatch": "Brand", "tint": 1, "overprint": false }, "stroke": { "swatch": "Brand", "weight": 1 },
+        "name": "Every object", "fill": { "swatch": "Brand", "tint": 1, "overprint": false }, "stroke": { "swatch": "Brand", "width": 1 },
         "paragraphStyle": "Every", "textFrame": every_frame_option()
     }));
     styles["table"].as_array_mut().unwrap().push(json!({
         "name": "Every table", "headerSameAsBody": false, "footerSameAsBody": true, "leftColumnSameAsBody": true, "rightColumnSameAsBody": false,
         "header": "Every cell", "body": "Every cell", "footer": "Every cell", "leftColumn": "Every cell", "rightColumn": "Every cell",
-        "border": cell_stroke(), "borders": [{ "weight": 2 }, {}, { "color": "Brand" }, { "kind": { "kind": "dotted" } }],
+        "border": cell_stroke(), "borders": [{ "width": 2 }, {}, { "color": "Brand" }, { "kind": { "kind": "dotted" } }],
         "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 1, "skipLast": 0 },
         "rowFills": { "first": 2, "firstColor": "Brand" }, "columnFills": { "next": 1 },
-        "rowStrokes": { "first": 1, "firstStroke": { "weight": 1 } }, "columnStrokes": { "next": 1, "nextStroke": { "tint": 0.5 } },
+        "rowStrokes": { "first": 1, "firstStroke": { "width": 1 } }, "columnStrokes": { "next": 1, "nextStroke": { "tint": 0.5 } },
         "spaceBefore": 3, "spaceAfter": 3
     }));
     styles["cell"].as_array_mut().unwrap().push(json!({
         "name": "Every cell", "fill": "Brand", "fillTint": 0.3, "insets": [2, 2, 2, 2], "insetOverrides": { "top": 1, "right": 5 },
-        "vj": "center", "stroke": cell_stroke(), "strokes": [{ "weight": 1 }, {}, {}, { "color": "Brand" }], "paragraphStyle": "Every"
+        "vj": "center", "stroke": cell_stroke(), "strokes": [{ "width": 1 }, {}, {}, { "color": "Brand" }], "paragraphStyle": "Every"
     }));
 
     // Swatches: a gradient, a spot colour and a grey.
@@ -271,7 +271,7 @@ fn every_stored_value() -> Document {
     // A page, a layer, a section.
     let page = &mut v["spreads"][0]["pages"][0];
     page["liquid"] = json!("scale");
-    page["transition"] = json!({ "kind": "wipe", "durationMs": 1500, "horizontal": true });
+    page["transition"] = json!({ "kind": "wipe", "duration": 1500, "horizontal": true });
     page["guides"] = json!([{ "orientation": "vertical", "position": 100, "spread": false, "locked": true, "layer": layer.0, "liquid": true }]);
     page["columns"] = json!({ "count": 2, "gutter": 12, "positions": [0, 200, 212, 400] });
     v["layers"][0]["showGuides"] = json!(false);
@@ -447,7 +447,7 @@ fn stored_values_take_the_forms_of_the_value_rules() {
     assert_eq!(layout["setup"]["globalLight"].as_f64(), Some(-120.0), "the default light, 120° counter-clockwise, stored clockwise");
     assert!(of("Layer").all(|layer| layer["color"].as_str().is_some_and(|c| c.len() == 7 && c.starts_with('#'))));
     let page = of("Page").find(|p| p["props"]["transition"].is_object()).unwrap();
-    assert_eq!(page["props"]["transition"]["durationMs"], json!(1500));
+    assert_eq!(page["props"]["transition"]["duration"], json!(1500));
     let spot = of("Swatch").find(|w| w["name"] == "Spot Red").unwrap();
     assert_eq!(spot["value"]["colorType"], json!("spot"));
     let variable = of("TextVariable").find(|v| v["name"] == "Last page").unwrap();

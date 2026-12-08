@@ -21,15 +21,15 @@ const body = {
   basedOn: null,
   nextStyle: null,
   para: { spaceAfter: 4 },
-  chars: { size: 11 },
+  chars: { fontSize: 11 },
   resolvedPara: { align: 'left', leftIndent: 0, spaceAfter: 4, hyphenate: true, dropCapLines: 0 },
-  resolvedChars: { fontFamily: 'Source Serif 4', size: 11, leading: { kind: 'auto' }, hScale: 1, underline: false, fill: '[Black]', fillTint: 1 },
+  resolvedChars: { fontFamily: 'Source Serif 4', fontSize: 11, leading: { kind: 'auto' }, hScale: 1, underline: false, fill: '[Black]', fillTint: 1 },
   uses: 3,
 }
 
 test('the style options open with the style\'s own values and edit only what changed', () => {
   const draft = styleDraft('paragraph', body)
-  assert.equal(draft.size, '11')
+  assert.equal(draft.fontSize, '11')
   assert.equal(draft.spaceAfter, '4')
   assert.equal(draft.leading, 'auto')
   assert.equal(draft.hScale, '100', 'a fraction shows as a percentage')
@@ -38,27 +38,27 @@ test('the style options open with the style\'s own values and edit only what cha
   const general = styleGeneral(body, 'Body')
   const opened = { general, draft }
   assert.equal(styleEdit('paragraph', 'Body', opened, opened), null, 'nothing changed')
-  const edit = styleEdit('paragraph', 'Body', opened, { general: { ...general, basedOn: 'Head', name: 'Text' }, draft: { ...draft, size: '20', hScale: '90', leading: '14', align: 'center', hyphenate: 'false' } })
-  assert.deepEqual(edit, { name: 'Body', para: { align: 'center', hyphenate: false }, chars: { size: 20, hScale: 0.9, leading: { kind: 'points', value: 14 } }, rename: 'Text', basedOn: 'Head' })
-  assert.equal(styleEdit('paragraph', 'Body', opened, { general, draft: { ...draft, size: 'big' } }), null, 'not a number yet')
+  const edit = styleEdit('paragraph', 'Body', opened, { general: { ...general, basedOn: 'Head', name: 'Text' }, draft: { ...draft, fontSize: '20', hScale: '90', leading: '14', align: 'center', hyphenate: 'false' } })
+  assert.deepEqual(edit, { name: 'Body', para: { align: 'center', hyphenate: false }, chars: { fontSize: 20, hScale: 0.9, leading: { kind: 'points', value: 14 } }, rename: 'Text', basedOn: 'Head' })
+  assert.equal(styleEdit('paragraph', 'Body', opened, { general, draft: { ...draft, fontSize: 'big' } }), null, 'not a number yet')
   assert.deepEqual(styleEdit('paragraph', 'Body', opened, { general, draft: { ...draft, leading: 'Auto' } }), null, 'auto was auto')
   // A character style leaves what it does not set to the text: '' unsets.
   const em = { name: 'Em', chars: { fontStyle: 'Italic' }, resolvedChars: { fontStyle: 'Italic', tracking: 20 } }
   const emDraft = styleDraft('character', em)
-  assert.equal(emDraft.size, '')
+  assert.equal(emDraft.fontSize, '')
   assert.equal(emDraft.tracking, '20')
-  assert.deepEqual(styleEdit('character', 'Em', { general: styleGeneral(em, 'Em'), draft: emDraft }, { general: styleGeneral(em, 'Em'), draft: { ...emDraft, tracking: '', size: '9' } }), { name: 'Em', chars: { tracking: null, size: 9 } })
+  assert.deepEqual(styleEdit('character', 'Em', { general: styleGeneral(em, 'Em'), draft: emDraft }, { general: styleGeneral(em, 'Em'), draft: { ...emDraft, tracking: '', fontSize: '9' } }), { name: 'Em', chars: { tracking: null, fontSize: 9 } })
   // Character styles have no paragraph sections.
   assert.deepEqual(sectionsOf('character').map((section) => section.id), ['general', 'basicCharacter', 'advancedCharacter', 'characterColor'])
   assert.ok(sectionsOf('paragraph').some((section) => section.id === 'indentsSpacing'))
-  assert.deepEqual(styleAttrs('character', { ...emDraft, size: '9' }).chars, { fontStyle: 'Italic', tracking: 20, size: 9 })
+  assert.deepEqual(styleAttrs('character', { ...emDraft, fontSize: '9' }).chars, { fontStyle: 'Italic', tracking: 20, fontSize: 9 })
   assert.equal(shownValue({ key: 'fillTint', part: 'chars', kind: 'number', scale: 100 }, 0.5), '50')
   assert.deepEqual(engineValue({ key: 'fillTint', part: 'chars', kind: 'number', scale: 100 }, '25'), 0.25)
 })
 
 test('a duplicated style copies what it sets; a deleted one\'s text may take any other', () => {
   assert.equal(copyName('Body', ['Body', 'Body copy']), 'Body copy 2')
-  assert.deepEqual(duplicateParams('paragraph', { ...body, basedOn: 'Base', nextStyle: 'Next' }, ['Body']), { name: 'Body copy', chars: { size: 11 }, basedOn: 'Base', para: { spaceAfter: 4 }, nextStyle: 'Next' })
+  assert.deepEqual(duplicateParams('paragraph', { ...body, basedOn: 'Base', nextStyle: 'Next' }, ['Body']), { name: 'Body copy', chars: { fontSize: 11 }, basedOn: 'Base', para: { spaceAfter: 4 }, nextStyle: 'Next' })
   assert.deepEqual(replacementChoices('paragraph', ['[No Paragraph Style]', '[Basic Paragraph]', 'Body', 'Head'], 'Body'), ['[Basic Paragraph]', 'Head'])
   assert.deepEqual(replacementChoices('character', ['[None]', 'Em', 'Strong'], 'Em'), ['[None]', 'Strong'])
 })
@@ -114,7 +114,7 @@ test('a dragged page, layer or object goes where it is dropped', () => {
   assert.equal(reorderIndex([17, 11, 9, 7], [17], 9), 1)
   assert.equal(reorderIndex([17, 11, 9, 7], [17], null), 0)
   assert.equal(reorderIndex([11, 9, 7], [11], 7), 1, 'the moved object is not counted')
-  const layer = { name: 'Layer 1', color: [43, 155, 255], visible: true, locked: false, printable: true }
+  const layer = { name: 'Layer 1', color: [43, 155, 255], hidden: false, locked: false, printable: true }
   assert.equal(layerEdit(1, layer, layer), null)
   assert.deepEqual(layerEdit(1, layer, { ...layer, name: 'Body', color: [255, 0, 0], printable: false }), { id: 1, name: 'Body', color: [255, 0, 0], printable: false })
   assert.equal(LAYER_COLORS.length, 16)
@@ -157,7 +157,7 @@ test('the engine takes every edit the dialogs make and reads it back', { skip },
   const inspected = () => JSON.parse(doc.inspect())
   // Every style field the options set, read back as the dialog opens with it.
   run('style.paragraph.add', { name: 'Body' })
-  const values = { fontStyle: 'Bold', size: '13', leading: '16', tracking: '25', capitalization: 'smallCaps', position: 'superscript', underline: 'true', strikethrough: 'true', hScale: '90', vScale: '110', baselineShift: '2', skew: '8', align: 'center', leftIndent: '12', rightIndent: '6', firstLineIndent: '18', lastLineIndent: '3', spaceBefore: '10', spaceAfter: '4', dropCapLines: '2', dropCapChars: '1', hyphenate: 'false', fill: '[Paper]', fillTint: '50', stroke: '[Black]', strokeWeight: '2' }
+  const values = { fontStyle: 'Bold', fontSize: '13', leading: '16', tracking: '25', capitalization: 'smallCaps', position: 'superscript', underline: 'true', strikethrough: 'true', hScale: '90', vScale: '110', baselineShift: '2', skew: '8', align: 'center', leftIndent: '12', rightIndent: '6', firstLineIndent: '18', lastLineIndent: '3', spaceBefore: '10', spaceAfter: '4', dropCapLines: '2', dropCapChars: '1', hyphenate: 'false', fill: '[Paper]', fillTint: '50', stroke: '[Black]', strokeWidth: '2' }
   const def = () => inspected().styleDefs.paragraph.find((style) => style.name === 'Body')
   const opened = { general: styleGeneral(def(), 'Body'), draft: styleDraft('paragraph', def()) }
   const edit = styleEdit('paragraph', 'Body', opened, { general: { ...opened.general, nextStyle: '[Basic Paragraph]' }, draft: { ...opened.draft, ...values } })

@@ -17,7 +17,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Composite Font",
             [],
             None,
-            "{name, entries: [{name?, characters?, family, style?, relativeSize?, horizontalScale?, verticalScale?, baselineShift?, scaleOption?}]} — replaces a composite font definition; empty characters selects the base entry",
+            "{name, entries: [{name?, characters?, fontFamily, fontStyle?, relativeSize?, horizontalScale?, verticalScale?, baselineShift?, scaleOption?}]} — replaces a composite font definition; empty characters selects the base entry",
             has_doc,
             |s, p| {
                 let f: kition_layout_doc::cjk::CompositeFont =
@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     || f.entries.len() > 1024
                     || !f.entries.iter().any(|e| e.characters.is_empty())
                     || f.entries.iter().any(|e| {
-                        e.family.trim().is_empty()
+                        e.font_family.trim().is_empty()
                             || ![e.relative_size, e.horizontal_scale, e.vertical_scale].iter().all(|v| v.is_finite() && *v > 0.0 && *v <= 100.0)
                             || !e.baseline_shift.is_finite()
                             || e.baseline_shift.abs() > 100.0
@@ -144,7 +144,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Object Style Options…",
             [],
             None,
-            "{name, rename?, basedOn?: style | null, fill?: swatch | null (left out of the style), fillTint?: 0..1, stroke?: swatch | null, strokeWeight?, strokeTint?: 0..1, paragraphStyle?: style | null, textFrame?: {columns?, gutter?, inset?: [top, left, bottom, right], verticalJustification?: top|center|bottom|justify} | null, fromSelection?: bool (Redefine Style: the style takes the first selected object's fill, stroke and text frame options)} — objects using the style (or one based on it) follow, except where they override it; renaming updates every use",
+            "{name, rename?, basedOn?: style | null, fill?: swatch | null (left out of the style), fillTint?: 0..1, stroke?: swatch | null, strokeWidth?, strokeTint?: 0..1, paragraphStyle?: style | null, textFrame?: {columns?, gutter?, inset?: [top, left, bottom, right], verticalJustification?: top|center|bottom|justify} | null, fromSelection?: bool (Redefine Style: the style takes the first selected object's fill, stroke and text frame options)} — objects using the style (or one based on it) follow, except where they override it; renaming updates every use",
             has_doc,
             edit_object
         ),
@@ -1260,9 +1260,11 @@ fn edit_object(s: &mut Session, p: &Value) -> Result<Value> {
         }
     };
     let (fill_tint, stroke_tint) = (unit("fillTint")?, unit("strokeTint")?);
-    let weight = match p.get("strokeWeight") {
+    let weight = match p.get("strokeWidth") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(v.as_f64().filter(|w| w.is_finite() && (0.0..=1000.0).contains(w)).ok_or_else(|| bad(ID, "strokeWeight is from 0 to 1000"))?),
+        Some(v) => Some(
+            v.as_f64().filter(|w| w.is_finite() && (0.0..=1000.0).contains(w)).ok_or_else(|| bad(ID, "`strokeWidth` is from 0 to 1000 points"))?,
+        ),
     };
     let para = match p.get("paragraphStyle") {
         None => None,
@@ -1328,7 +1330,7 @@ fn edit_object(s: &mut Session, p: &Value) -> Result<Value> {
                 o.stroke.get_or_insert_with(Stroke::default).tint = t;
             }
             if let Some(w) = weight {
-                o.stroke.get_or_insert_with(Stroke::default).weight = w;
+                o.stroke.get_or_insert_with(Stroke::default).width = w;
             }
             if let Some(ps) = &para {
                 o.paragraph_style = ps.clone();
@@ -1782,7 +1784,7 @@ mod color_tests {
         s.execute("file.new", &json!({})).unwrap();
         s.execute("style.character.add", &json!({"name": "Base", "chars": {"fontStyle": "Bold"}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Emphasis", "basedOn": "Base", "chars": {"fontStyle": "Italic"}})).unwrap();
-        s.execute("style.character.add", &json!({"name": "Loud", "basedOn": "Emphasis", "chars": {"size": 20}})).unwrap();
+        s.execute("style.character.add", &json!({"name": "Loud", "basedOn": "Emphasis", "chars": {"fontSize": 20}})).unwrap();
         s.execute("style.paragraph.add", &json!({"name": "Lead", "para": {"grepStyles": [{"style": "Emphasis", "pattern": "\\d+"}]}})).unwrap();
         let r = s
             .execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Hi there"}))
@@ -1837,7 +1839,7 @@ mod color_tests {
 
         s.execute(
             "style.character.edit",
-            &json!({"name": "Emphasis", "rename": "Strong", "basedOn": "Base", "chars": {"size": 14, "fill": "[Paper]", "fontStyle": null}}),
+            &json!({"name": "Emphasis", "rename": "Strong", "basedOn": "Base", "chars": {"fontSize": 14, "fill": "[Paper]", "fontStyle": null}}),
         )
         .unwrap();
         let d = s.doc().unwrap().doc.clone();
@@ -1845,7 +1847,7 @@ mod color_tests {
         let st = d.styles.char_style("Strong").unwrap();
         assert_eq!(st.based_on.as_deref(), Some("Base"));
         // Exactly the attributes set: `null` unset the font style, the rest stayed unset.
-        assert_eq!(st.chars, CharAttrs { size: Some(14.0), fill: Some("[Paper]".into()), tracking: Some(20.0), ..Default::default() });
+        assert_eq!(st.chars, CharAttrs { font_size: Some(14.0), fill: Some("[Paper]".into()), tracking: Some(20.0), ..Default::default() });
         let story = d.story(kition_layout_doc::StoryId(sid)).unwrap();
         assert!(story.chars.iter().any(|r| r.format.style == "Strong"));
         assert!(story.chars.iter().all(|r| r.format.style != "Emphasis"));
@@ -1868,7 +1870,7 @@ mod color_tests {
         assert!(s.execute("style.character.edit", &json!({"name": "Strong", "basedOn": "Nope"})).is_err());
         assert!(s.execute("style.character.edit", &json!({"name": "Strong", "rename": "Base"})).is_err());
         assert!(s.execute("style.character.edit", &json!({"name": "Strong", "rename": "  "})).is_err());
-        assert!(s.execute("style.character.edit", &json!({"name": "[None]", "chars": {"size": 9}})).is_err());
+        assert!(s.execute("style.character.edit", &json!({"name": "[None]", "chars": {"fontSize": 9}})).is_err());
         assert!(s.doc().unwrap().doc.styles.char_style("[None]").unwrap().chars.is_empty());
     }
 
@@ -1877,9 +1879,9 @@ mod color_tests {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
         assert!(s.execute("style.character.add", &json!({"name": "Orphan", "basedOn": "Nope"})).is_err());
-        s.execute("style.character.add", &json!({"name": "Plain", "basedOn": "[None]", "chars": {"size": 9}})).unwrap();
+        s.execute("style.character.add", &json!({"name": "Plain", "basedOn": "[None]", "chars": {"fontSize": 9}})).unwrap();
         let st = s.doc().unwrap().doc.styles.char_style("Plain").cloned().unwrap();
-        assert_eq!((st.based_on, st.chars), (None, CharAttrs { size: Some(9.0), ..Default::default() }));
+        assert_eq!((st.based_on, st.chars), (None, CharAttrs { font_size: Some(9.0), ..Default::default() }));
     }
 
     #[test]
@@ -2025,7 +2027,7 @@ mod export_tag_tests {
     fn export_tagging_shapes_epub_markup() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("style.paragraph.add", &json!({"name": "Chapter Title", "chars": {"size": 24}})).unwrap();
+        s.execute("style.paragraph.add", &json!({"name": "Chapter Title", "chars": {"fontSize": 24}})).unwrap();
         s.execute("style.character.add", &json!({"name": "Key Term", "chars": {"fontStyle": "Bold"}})).unwrap();
         s.execute("style.exportTag", &json!({"style": "Chapter Title", "tag": "h1", "class": "chapter"})).unwrap();
         s.execute("style.exportTag", &json!({"style": "Key Term", "character": true, "tag": "strong"})).unwrap();
@@ -2061,7 +2063,7 @@ mod cjk_tests {
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 300, "height": 150}, "content": "text", "text": "AB"})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
-        let definition = |scale| json!({"name": "Mixed", "entries": [{"family": "Source Serif 4", "relativeSize": scale}]});
+        let definition = |scale| json!({"name": "Mixed", "entries": [{"fontFamily": "Source Serif 4", "relativeSize": scale}]});
         s.execute("style.compositeFont.set", &definition(1.0)).unwrap();
         s.execute("text.select", &json!({"story": sid.0, "anchor": 0, "focus": 2})).unwrap();
         s.execute("text.char", &json!({"fontFamily": "Mixed", "leadingAki": 0.25, "jidori": 4})).unwrap();

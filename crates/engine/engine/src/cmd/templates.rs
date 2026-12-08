@@ -128,7 +128,7 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
     }
     run("liquid.pageRule", json!({"rule": "objectBased"}))?;
     for (name, style) in &t.paragraph_styles {
-        let mut chars = json!({"fontFamily": style.font, "fontStyle": style.font_style, "size": style.size, "leading": {"kind": "points", "value": style.leading}});
+        let mut chars = json!({"fontFamily": style.font, "fontStyle": style.font_style, "fontSize": style.size, "leading": {"kind": "points", "value": style.leading}});
         if let Some(fill) = &style.fill {
             chars["fill"] = json!(fill);
         }
@@ -136,16 +136,14 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
     }
     for item in &t.items {
         let [x, y, w, h] = item.rect;
-        let rect = [x, y, x + w, y + h];
         let made = match item.kind.as_str() {
             "text" => run(
                 "frame.add",
-                json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "content": "text", "text": item.text.clone().unwrap_or_default(), "caret": false}),
+                json!({"frame": {"x": x, "y": y, "width": w, "height": h}, "content": "text", "text": item.text.clone().unwrap_or_default(), "caret": false}),
             )?,
-            "rectangle" | "ellipse" => run(
-                "frame.add",
-                json!({"frame": {"x": rect[0], "y": rect[1], "width": rect[2] - rect[0], "height": rect[3] - rect[1]}, "shape": item.kind, "content": "unassigned"}),
-            )?,
+            "rectangle" | "ellipse" => {
+                run("frame.add", json!({"frame": {"x": x, "y": y, "width": w, "height": h}, "shape": item.kind, "content": "unassigned"}))?
+            }
             other => return Err(bad("file.applyTemplate", format!("unknown item type `{other}`"))),
         };
         let id = made.get("id").and_then(Value::as_u64).ok_or_else(|| bad("file.applyTemplate", "a frame was not made"))?;
@@ -157,8 +155,8 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
         if item.kind != "text" {
             run("object.fill", json!({"swatch": item.fill.as_deref().unwrap_or("[None]"), "ids": ids}))?;
             match (&item.stroke, item.stroke_weight) {
-                (Some(stroke), Some(weight)) => run("object.stroke", json!({"swatch": stroke, "weight": weight, "ids": ids}))?,
-                _ => run("object.stroke", json!({"swatch": "[None]", "weight": 0, "ids": ids}))?,
+                (Some(stroke), Some(weight)) => run("object.stroke", json!({"swatch": stroke, "width": weight, "ids": ids}))?,
+                _ => run("object.stroke", json!({"swatch": "[None]", "width": 0, "ids": ids}))?,
             };
             if let Some(radius) = item.radius {
                 run("object.cornerOptions", json!({"shape": "rounded", "size": radius, "ids": ids}))?;

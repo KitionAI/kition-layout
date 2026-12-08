@@ -338,7 +338,7 @@ impl<'a> Ex<'a> {
                     .attr("IndicatorColor", format!("{} {} {}", c.color[0], c.color[1], c.color[2]))
                     .attr("IndicatorMethod", "UseUnderline")
                     .attr("UnderlineIndicatorAppearance", "Solid")
-                    .attr("Visible", bool_s(c.visible)),
+                    .attr("Visible", bool_s(!c.hidden)),
             );
         }
         // Variables the cross-reference page/chapter blocks rely on.
@@ -361,7 +361,7 @@ impl<'a> Ex<'a> {
             let el = El::new("Layer")
                 .attr("Self", uid(l.id.0))
                 .attr("Name", &l.name)
-                .attr("Visible", bool_s(l.visible))
+                .attr("Visible", bool_s(!l.hidden))
                 .attr("Locked", bool_s(l.locked))
                 .attr("IgnoreWrap", bool_s(l.suppress_wrap_when_hidden))
                 .attr("ShowGuides", bool_s(l.show_guides))
@@ -666,19 +666,19 @@ impl<'a> Ex<'a> {
         for f in &self.d.styles.composite_fonts {
             let mut el = El::new("CompositeFont").attr("Self", format!("CompositeFont/{}", escape_id(&f.name))).attr("Name", &f.name);
             for (i, e) in f.entries.iter().enumerate() {
-                self.note_font(&e.family, &e.style);
+                self.note_font(&e.font_family, &e.font_style);
                 el.push(
                     El::new("CompositeFontEntry")
                         .attr("Self", format!("dcComposite{}_{i}", escape_id(&f.name)))
                         .attr("Name", &e.name)
                         .attr("CustomCharacters", &e.characters)
-                        .attr("FontStyle", &e.style)
+                        .attr("FontStyle", &e.font_style)
                         .attr("RelativeSize", num(e.relative_size * 100.0))
                         .attr("HorizontalScale", num(e.horizontal_scale * 100.0))
                         .attr("VerticalScale", num(e.vertical_scale * 100.0))
                         .attr("BaselineShift", num(e.baseline_shift * 100.0))
                         .attr("ScaleOption", bool_s(e.scale_option))
-                        .child(El::new("Properties").child(p("AppliedFont", "string", &e.family))),
+                        .child(El::new("Properties").child(p("AppliedFont", "string", &e.font_family))),
                 );
             }
             root.push(el);
@@ -1072,7 +1072,7 @@ impl<'a> Ex<'a> {
         if let Some(v) = &a.font_style {
             el.set("FontStyle", v);
         }
-        if let Some(v) = a.size {
+        if let Some(v) = a.font_size {
             el.set("PointSize", num(v));
         }
         if let Some(l) = a.leading {
@@ -1114,7 +1114,7 @@ impl<'a> Ex<'a> {
         if let Some(v) = a.stroke_tint {
             el.set("StrokeTint", pct(v as f64));
         }
-        if let Some(v) = a.stroke_weight {
+        if let Some(v) = a.stroke_width {
             el.set("StrokeWeight", num(v));
         }
         if let Some(v) = a.capitalization {
@@ -1133,8 +1133,8 @@ impl<'a> Ex<'a> {
             el.set("Ligatures", bool_s(v));
         }
         for (k, w, o, c, t) in [
-            ("Underline", a.underline_weight, a.underline_offset, &a.underline_color, a.underline_tint),
-            ("StrikeThru", a.strikethrough_weight, a.strikethrough_offset, &a.strikethrough_color, a.strikethrough_tint),
+            ("Underline", a.underline_stroke_width, a.underline_offset, &a.underline_color, a.underline_tint),
+            ("StrikeThru", a.strikethrough_stroke_width, a.strikethrough_offset, &a.strikethrough_color, a.strikethrough_tint),
         ] {
             if let Some(w) = w {
                 el.set(&format!("{k}Weight"), num(w.unwrap_or(-9999.0)));
@@ -1515,7 +1515,7 @@ impl<'a> Ex<'a> {
 
     fn rule(&mut self, el: &mut El, props: &mut Vec<El>, k: &str, r: &Rule) {
         el.set(k, bool_s(r.on));
-        el.set(&format!("{k}LineWeight"), num(r.weight));
+        el.set(&format!("{k}LineWeight"), num(r.width));
         el.set(&format!("{k}Tint"), pct(r.tint as f64));
         el.set(&format!("{k}Width"), if r.column_width { "ColumnWidth" } else { "TextWidth" });
         el.set(&format!("{k}Offset"), num(r.offset));
@@ -1526,7 +1526,7 @@ impl<'a> Ex<'a> {
 
     fn stroke_attrs(&self, el: &mut El, s: &kition_layout_doc::Stroke) {
         el.set("StrokeColor", self.sw(&s.swatch));
-        el.set("StrokeWeight", num(if s.is_none() { 0.0 } else { s.weight }));
+        el.set("StrokeWeight", num(if s.is_none() { 0.0 } else { s.width }));
         el.set("StrokeTint", pct(s.tint as f64));
         el.set("StrokeType", names::stroke_type_out(&s.kind));
         el.set("StrokeAlignment", names::stroke_align_out(s.align));
@@ -1867,7 +1867,7 @@ impl<'a> Ex<'a> {
             .attr("FootnoteMinimumFirstBaselineOffset", num(o.first_baseline_min))
             .attr("EnableStraddling", bool_s(o.span_columns))
             .attr("RuleOn", bool_s(o.rule.on))
-            .attr("RuleLineWeight", num(o.rule.weight))
+            .attr("RuleLineWeight", num(o.rule.stroke_width))
             .attr("RuleTint", num(o.rule.tint as f64 * 100.0))
             .attr("RuleLeftIndent", num(o.rule.left_indent))
             .attr("RuleWidth", num(o.rule.width))
@@ -2188,14 +2188,14 @@ impl<'a> Ex<'a> {
     }
 
     fn cell_stroke_attrs(&self, el: &mut El, prefix: &str, s: &kition_layout_doc::CellStroke) {
-        el.set(&format!("{prefix}StrokeWeight"), num(s.weight));
+        el.set(&format!("{prefix}StrokeWeight"), num(s.width));
         el.set(&format!("{prefix}StrokeColor"), self.sw(&s.color));
         el.set(&format!("{prefix}StrokeTint"), pct(s.tint as f64));
         el.set(&format!("{prefix}StrokeType"), names::stroke_type_out(&s.kind));
     }
 
     fn partial_cell_stroke_attrs(&self, el: &mut El, prefix: &str, attrs: &kition_layout_doc::CellStrokeAttrs) {
-        if let Some(value) = attrs.weight {
+        if let Some(value) = attrs.width {
             el.set(&format!("{prefix}StrokeWeight"), num(value));
         }
         if let Some(value) = &attrs.color {
@@ -2348,7 +2348,7 @@ impl<'a> Ex<'a> {
                     .attr("Self", format!("{id}i{}", r * t.ncols() + c))
                     .attr("Name", format!("{c}:{r}"))
                     .attr("RowSpan", cell.row_span)
-                    .attr("ColumnSpan", cell.col_span)
+                    .attr("ColumnSpan", cell.column_span)
                     .attr(
                         "AppliedCellStyle",
                         names::style_self(
@@ -2489,7 +2489,7 @@ fn text_frame_pref(o: &TextFrameOptions, rule_color: &str) -> El {
     let el = if o.column_width > 0.0 { el.attr("TextColumnFixedWidth", num(o.column_width)) } else { el };
     let d = TextFrameOptions::default();
     let rule_set = o.column_rule
-        || o.column_rule_weight != d.column_rule_weight
+        || o.column_rule_stroke_width != d.column_rule_stroke_width
         || o.column_rule_color != d.column_rule_color
         || o.column_rule_tint != d.column_rule_tint
         || o.column_rule_offset != d.column_rule_offset
@@ -2497,7 +2497,7 @@ fn text_frame_pref(o: &TextFrameOptions, rule_color: &str) -> El {
         || o.column_rule_bottom_inset != d.column_rule_bottom_inset;
     let el = if rule_set {
         el.attr("ColumnRuleOverride", bool_s(o.column_rule))
-            .attr("ColumnRuleStrokeWidth", num(o.column_rule_weight))
+            .attr("ColumnRuleStrokeWidth", num(o.column_rule_stroke_width))
             .attr("ColumnRuleStrokeColor", rule_color)
             .attr("ColumnRuleStrokeTint", num(f64::from(o.column_rule_tint) * 100.0))
             .attr("ColumnRuleOffset", num(o.column_rule_offset))

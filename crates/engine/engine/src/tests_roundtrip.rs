@@ -93,7 +93,7 @@ fn paragraph_and_character_styles_survive_save_and_reopen() {
     let f = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 364, "height": 264}, "content": "text"})).unwrap();
     let story = f["story"].as_u64().unwrap();
     s.execute("text.insert", &json!({"text": "Heading\nBody text with emphasis"})).unwrap();
-    s.execute("style.paragraph.add", &json!({"name": "Head", "chars": {"size": 24}})).unwrap();
+    s.execute("style.paragraph.add", &json!({"name": "Head", "chars": {"fontSize": 24}})).unwrap();
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 7})).unwrap();
     s.execute("style.paragraph.apply", &json!({"name": "Head"})).unwrap();
     s.execute("style.character.add", &json!({"name": "Emphasis", "chars": {"fontStyle": "Italic"}})).unwrap();
@@ -121,7 +121,7 @@ fn paths_fills_strokes_and_effects_survive_save_and_reopen() {
         .unwrap();
     let frame = s.execute("frame.add", &json!({"frame": {"x": 320, "y": 320, "width": 160, "height": 160}, "content": "graphic"})).unwrap();
     s.execute("object.fill", &json!({"ids": [id(&shape)], "swatch": "Brand Teal"})).unwrap();
-    s.execute("object.stroke", &json!({"ids": [id(&shape)], "weight": 4, "swatch": "[Black]"})).unwrap();
+    s.execute("object.stroke", &json!({"ids": [id(&shape)], "width": 4, "swatch": "[Black]"})).unwrap();
     s.execute("object.opacity", &json!({"ids": [id(&frame)], "opacity": 0.5})).unwrap();
     s.execute("object.dropShadow", &json!({"on": true, "angle": 45, "ids": [id(&frame)]})).unwrap();
     s.execute("select.set", &json!({"ids": [id(&frame)]})).unwrap();
@@ -130,7 +130,7 @@ fn paths_fills_strokes_and_effects_survive_save_and_reopen() {
     let (path, framed) = (&d["spreads"][0]["items"][0], &d["spreads"][0]["items"][1]);
     assert_eq!(path["shape"], "path");
     assert_eq!(path["path"]["subpaths"][0]["anchors"][1]["out"], json!([340, 140]));
-    assert_eq!((path["fill"]["swatch"].clone(), path["stroke"]["weight"].clone()), (json!("Brand Teal"), json!(4)));
+    assert_eq!((path["fill"]["swatch"].clone(), path["stroke"]["width"].clone()), (json!("Brand Teal"), json!(4)));
     assert_eq!((framed["opacity"].clone(), framed["effects"]["dropShadow"]["on"].clone()), (json!(0.5), json!(true)));
     survives_save_and_reopen(&mut s, "paths-and-effects");
 }
@@ -189,6 +189,6 @@ fn tables_survive_save_and_reopen() {
     let cells = table["cells"].as_array().unwrap();
     let texts: Vec<&str> = cells.iter().map(|c| c["text"]["text"].as_str().unwrap()).collect();
     assert!(["Name", "Alpha", "Beta", "12"].iter().all(|t| texts.contains(t)), "{texts:?}");
-    assert!(cells.iter().any(|c| c["colSpan"] == 2), "the merged cell");
+    assert!(cells.iter().any(|c| c["columnSpan"] == 2), "the merged cell");
     survives_save_and_reopen(&mut s, "tables");
 }

@@ -72,7 +72,7 @@ fn list(d: &Document) -> Vec<Value> {
                     let text = st.text.get(rr.start.max(r.start)..rr.end.min(r.end).max(rr.start.max(r.start))).unwrap_or("");
                     for c in text.chars() {
                         if let Some(e) = f.entry(c) {
-                            *used.entry((e.family.clone(), e.style.clone())).or_default() += 1;
+                            *used.entry((e.font_family.clone(), e.font_style.clone())).or_default() += 1;
                         }
                     }
                 } else {
@@ -134,10 +134,10 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value> {
             }
             for f in &mut st.composite_fonts {
                 for e in &mut f.entries {
-                    if e.family.eq_ignore_ascii_case(&family) && style.as_ref().is_none_or(|s| e.style.eq_ignore_ascii_case(s)) {
-                        e.family.clone_from(&to_family);
+                    if e.font_family.eq_ignore_ascii_case(&family) && style.as_ref().is_none_or(|s| e.font_style.eq_ignore_ascii_case(s)) {
+                        e.font_family.clone_from(&to_family);
                         if let Some(s) = &to_style {
-                            e.style.clone_from(s);
+                            e.font_style.clone_from(s);
                         }
                         changed += 1;
                     }

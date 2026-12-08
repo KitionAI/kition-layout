@@ -393,7 +393,7 @@ pub fn frame_specs(doc: &Document, sid: StoryId) -> Vec<FrameSpec> {
                 if other.id == item.id || other.wrap.mode == WrapMode::None || other.hidden {
                     continue;
                 }
-                if doc.layer(other.layer).is_some_and(|l| !l.visible) {
+                if doc.layer(other.layer).is_some_and(|l| l.hidden) {
                     continue;
                 }
                 let o = other.wrap.offsets;
@@ -411,7 +411,7 @@ pub fn frame_specs(doc: &Document, sid: StoryId) -> Vec<FrameSpec> {
             && let Some(pi) = spread.and_then(|sp| sp.page_at_x(item.bounds().center().x))
         {
             for (other, dx) in parent_wraps(doc, si, pi) {
-                if doc.layer(other.layer).is_some_and(|l| !l.visible) {
+                if doc.layer(other.layer).is_some_and(|l| l.hidden) {
                     continue;
                 }
                 let o = other.wrap.offsets;
@@ -455,7 +455,7 @@ pub fn frame_specs(doc: &Document, sid: StoryId) -> Vec<FrameSpec> {
                     .paras
                     .first()
                     .map(|p| doc.styles.resolve_para(p).1)
-                    .map(|base| st.runs().map(|(_, f)| doc.styles.resolve_char(&base, f).size).fold(base.size, f64::max))
+                    .map(|base| st.runs().map(|(_, f)| doc.styles.resolve_char(&base, f).font_size).fold(base.font_size, f64::max))
                     .unwrap_or(12.0);
                 let opts = TextFrameOptions {
                     columns: 1,
@@ -777,7 +777,7 @@ fn compose_traced(
             page_name: opts.page_name.clone().or_else(|| cur_frame.and_then(|f| f.page_name.clone())),
             section_marker: None,
             vars: var_values,
-            hidden_conditions: doc.conditions.iter().filter(|c| !c.visible).map(|c| c.name.clone()).collect(),
+            hidden_conditions: doc.conditions.iter().filter(|c| c.hidden).map(|c| c.name.clone()).collect(),
             vertical: cur_frame.is_some_and(|f| f.vertical),
             ..Default::default()
         };
@@ -830,7 +830,7 @@ fn compose_traced(
             let cols_here = &cols[cur.fi];
             let col = span_rect(cols_here, cols_here[cur.col.min(cols_here.len() - 1)], pp.span_columns);
             let col = SplitCfg::of(&pp).map_or(col, |c| c.sub_rect(col, 0));
-            let spacing = spacing_for(&pp, base_chars.size);
+            let spacing = spacing_for(&pp, base_chars.font_size);
             let mut lines: Vec<(std::ops::Range<usize>, String)> = Vec::new();
             for _ in 0..3 {
                 let width = |j: usize| (col.width() - pp.left_indent - pp.right_indent - if j == 0 { pp.first_line_indent } else { 0.0 }).max(1.0);
@@ -920,7 +920,7 @@ fn compose_traced(
         bidi::resolve_mirroring(&mut glyphs, &bidi_info);
         apply_desired_spacing(&mut glyphs, &pp);
         let hyph_after = hyphenation_points(&story.text, &glyphs, &pp, &hyph_exceptions, &foreign_ranges(doc, story, prange.clone(), &base_chars));
-        let base_size = base_chars.size;
+        let base_size = base_chars.font_size;
         let base_leading = match base_chars.leading {
             kition_layout_doc::Leading::Auto => base_size * pp.auto_leading,
             kition_layout_doc::Leading::Points(v) => v,
@@ -1059,9 +1059,10 @@ fn compose_traced(
             let col = if spanning { span_rect(&cols[cur.fi], Rect::new(col.x0, col.y0, col.x1, base.y1), pp.span_columns) } else { col };
             let col = cur.split_rect(col);
             // Estimate slots for the breaker with the paragraph's base leading.
-            let est_first = cur.next_baseline(f, col, base_leading, base_chars.size * 0.75, &pp);
+            let est_first = cur.next_baseline(f, col, base_leading, base_chars.font_size * 0.75, &pp);
             let hint = slot_hint.filter(|hint| hint.0 == g0);
-            let mut slots = estimate_slots(f, col, hint.map_or(est_first, |hint| hint.1), base_leading, base_chars.size, &glyphs[g0..], &pp, line_no);
+            let mut slots =
+                estimate_slots(f, col, hint.map_or(est_first, |hint| hint.1), base_leading, base_chars.font_size, &glyphs[g0..], &pp, line_no);
             if let (Some((_, _, x0, x1)), Some(first)) = (hint, slots.first_mut()) {
                 *first = (x0, x1);
             }
@@ -1089,7 +1090,7 @@ fn compose_traced(
             for (k, b) in breaks.iter().enumerate() {
                 let (s, e) = (g0 + b.start, g0 + b.end);
                 let line_glyphs = &glyphs[s..e.max(s)];
-                let (asc, desc, lead) = line_metrics(line_glyphs, &glyphs, s, base_leading, base_chars.size, db, &base_chars);
+                let (asc, desc, lead) = line_metrics(line_glyphs, &glyphs, s, base_leading, base_chars.font_size, db, &base_chars);
                 let reference = cjk_line_reference(line_glyphs);
                 let mut baseline = cur.next_baseline(f, col, lead, asc, &pp);
                 if cur.last_baseline.is_some() {
@@ -1288,7 +1289,7 @@ fn compose_traced(
                     let ft = &mut out.frames[cur.fi];
                     let li = ft.lines.len() - 1;
                     let text_ascent = line_glyphs.iter().filter(|g| g.ch != kition_layout_doc::OBJECT_MARK).map(|g| g.ascent).fold(0.0, f64::max);
-                    let text_ascent = if text_ascent > 0.0 { text_ascent } else { base_chars.size * 0.75 };
+                    let text_ascent = if text_ascent > 0.0 { text_ascent } else { base_chars.font_size * 0.75 };
                     for g in ft.lines[li].glyphs.iter().filter(|g| g.len > 0) {
                         if let Some(o) = sub_objects.get(&g.byte) {
                             ft.objects.push(PlacedObject { index: o.index, origin: Point::ZERO, size: (o.w, o.h), line: li, x: g.x, text_ascent });
@@ -1357,7 +1358,7 @@ fn compose_traced(
                     .map(|l| if r.column_width { (l.x0, l.x1) } else { (l.x0, l.end_x) })
                     .unwrap_or((0.0, 0.0));
                 ft.decos.push(Deco {
-                    rect: Rect::new(col.0 + r.left_indent, y - r.weight, col.1 - r.right_indent, y),
+                    rect: Rect::new(col.0 + r.left_indent, y - r.width, col.1 - r.right_indent, y),
                     color: r.color.clone(),
                     tint: r.tint,
                 });
@@ -1371,7 +1372,7 @@ fn compose_traced(
             let r = &pp.rule_below;
             let y = l.baseline + r.offset;
             let (x0, x1) = if r.column_width { (l.x0, l.x1) } else { (l.x0, l.end_x) };
-            ft.decos.push(Deco { rect: Rect::new(x0 + r.left_indent, y, x1 - r.right_indent, y + r.weight), color: r.color.clone(), tint: r.tint });
+            ft.decos.push(Deco { rect: Rect::new(x0 + r.left_indent, y, x1 - r.right_indent, y + r.width), color: r.color.clone(), tint: r.tint });
         }
         // The end of a split block: text after it continues below its deepest sub-column, which
         // are balanced first. A block that ends the story fills its sub-columns in turn.
@@ -1653,7 +1654,7 @@ const MAX_COLUMN_RULE_WEIGHT: f64 = 1000.0;
 /// and resumes below its last line. Nothing is drawn for a single column or a weight that is not a
 /// positive finite number.
 pub fn column_rule_rects(columns: &[Rect], lines: &[Line], opts: &TextFrameOptions) -> Vec<Rect> {
-    let weight = opts.column_rule_weight;
+    let weight = opts.column_rule_stroke_width;
     if !weight.is_finite() || weight <= 0.0 || columns.len() < 2 {
         return Vec::new();
     }

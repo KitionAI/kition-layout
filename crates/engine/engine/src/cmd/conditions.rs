@@ -13,37 +13,43 @@ const COLORS: [[u8; 3]; 6] = [[79, 153, 255], [255, 79, 79], [79, 255, 79], [255
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "condition.list", "Conditions", [], None, "{} → [{name, color, visible}]", has_doc, |s, _| {
+        cmd!(query "condition.list", "Conditions", [], None, "{} → [{name, color, hidden?}]", has_doc, |s, _| {
             // Each colour as `[r, g, b]`, as `condition.add` takes it (the file stores `#RRGGBB`).
-            Ok(Value::Array(s.doc()?.doc.conditions.iter().map(|c| serde_json::json!({"name": c.name, "color": c.color, "visible": c.visible})).collect()))
+            Ok(Value::Array(s.doc()?.doc.conditions.iter().map(|c| {
+                let mut v = serde_json::json!({"name": c.name, "color": c.color});
+                if c.hidden {
+                    v["hidden"] = serde_json::json!(true);
+                }
+                v
+            }).collect()))
         }),
         cmd!(
             "condition.new",
             "New Condition…",
             ["Window", "Type & Tables", "Conditional Text"],
             None,
-            "{name, color?: [r, g, b], visible?} → {name}",
+            "{name, color?: [r, g, b], hidden?: bool} → {name}",
             has_doc,
             |s, p| {
                 let name =
                     str_param(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad("condition.new", "`name` required"))?.to_string();
                 let color = color_param(p);
-                let visible = p.get("visible").and_then(Value::as_bool).unwrap_or(true);
+                let hidden = p.get("hidden").and_then(Value::as_bool).unwrap_or(false);
                 s.edit(|d, _| {
                     if d.conditions.iter().any(|c| c.name == name) {
                         return Err(bad("condition.new", format!("a condition named `{name}` exists")));
                     }
                     let color = color.unwrap_or(COLORS[d.conditions.len() % COLORS.len()]);
-                    d.conditions.push(Condition { name: name.clone(), color, visible });
+                    d.conditions.push(Condition { name: name.clone(), color, hidden });
                     Ok(json!({"name": name}))
                 })
             }
         ),
-        cmd!("condition.options", "Condition Options…", [], None, "{name, to?: new name, color?: [r, g, b], visible?: bool}", has_doc, |s, p| {
+        cmd!("condition.options", "Condition Options…", [], None, "{name, to?: new name, color?: [r, g, b], hidden?: bool}", has_doc, |s, p| {
             let name = str_param(p, "name").unwrap_or("").to_string();
             let to = str_param(p, "to").map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
             let color = color_param(p);
-            let visible = p.get("visible").and_then(Value::as_bool);
+            let hidden = p.get("hidden").and_then(Value::as_bool);
             s.edit(|d, _| {
                 if let Some(t) = &to
                     && *t != name
@@ -55,8 +61,8 @@ pub fn specs() -> Vec<CommandSpec> {
                 if let Some(v) = color {
                     c.color = v;
                 }
-                if let Some(v) = visible {
-                    c.visible = v;
+                if let Some(v) = hidden {
+                    c.hidden = v;
                 }
                 if let Some(t) = to.filter(|t| *t != name) {
                     c.name = t.clone();
@@ -172,7 +178,7 @@ mod tests {
         s.execute("condition.apply", &json!({"name": "EU"})).unwrap();
         let end_x = |s: &Session| s.cache.get(&s.doc().unwrap().doc, sid, None).frames[0].lines[0].end_x;
         let shown = end_x(&s);
-        s.execute("condition.options", &json!({"name": "EU", "visible": false})).unwrap();
+        s.execute("condition.options", &json!({"name": "EU", "hidden": true})).unwrap();
         let hidden = end_x(&s);
         assert!(hidden < shown - 5.0, "{shown} → {hidden}");
         // Every byte still has a glyph (caret positions survive).

@@ -122,7 +122,7 @@ async fn text_offset_unlocatable_changes_refuse() {
         if case == "long-text-after" {
             f.colleague(&[("story.replaceRange", json!({"story":f.story,"start":100,"end":100,"text":"Late"}))]);
         } else {
-            f.colleague(&[("text.select", json!({"story":f.story,"anchor":8,"focus":10})), ("text.char", json!({"attrs":{"size":20}}))]);
+            f.colleague(&[("text.select", json!({"story":f.story,"anchor":8,"focus":10})), ("text.char", json!({"attrs":{"fontSize":20}}))]);
         }
         let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
         if case == "long-text-after" {

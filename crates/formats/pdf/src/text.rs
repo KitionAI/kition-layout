@@ -221,7 +221,7 @@ impl Exporter<'_> {
                         (krilla::paint::LineCap::Butt, Some(krilla::paint::StrokeDash { array: pat, offset: 0.0 }))
                     }
                     kition_layout_doc::StrokeType::Dotted => {
-                        (krilla::paint::LineCap::Round, Some(krilla::paint::StrokeDash { array: vec![0.0, (st.weight * 2.0) as f32], offset: 0.0 }))
+                        (krilla::paint::LineCap::Round, Some(krilla::paint::StrokeDash { array: vec![0.0, (st.width * 2.0) as f32], offset: 0.0 }))
                     }
                     _ => (krilla::paint::LineCap::Square, None),
                 };
@@ -230,7 +230,7 @@ impl Exporter<'_> {
                 bp.line_to(seg.b);
                 let Some(p) = to_path(&bp) else { continue };
                 s.set_fill(None);
-                s.set_stroke(Some(Stroke { paint: col.into(), width: st.weight as f32, line_cap: cap, dash, ..Default::default() }));
+                s.set_stroke(Some(Stroke { paint: col.into(), width: st.width as f32, line_cap: cap, dash, ..Default::default() }));
                 s.draw_path(&p);
                 s.set_stroke(None);
             }

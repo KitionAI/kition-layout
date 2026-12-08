@@ -49,20 +49,20 @@ macro_rules! attr_set {
                 $( if self.$field.is_some() { v.push(attr_key(stringify!($field))); } )*
                 v
             }
-            /// Set one field from JSON by camelCase or snake_case name.
+            /// Set one field from JSON by its stored (camelCase) name, in the stored form: what
+            /// the document holds and reads give, so a value read is written back unchanged.
+            /// `null` clears it.
             pub fn set_json(&mut self, key: &str, value: &serde_json::Value) -> Result<(), String> {
-                let k: String = key.chars().filter(|c| *c != '_').collect::<String>().to_ascii_lowercase();
                 $(
-                    if k == stringify!($field).replace('_', "") {
-                        if value.is_null() {
-                            self.$field = None;
-                        } else {
-                            self.$field = Some(serde_json::from_value(value.clone()).map_err(|e| format!("{key}: {e}"))?);
-                        }
+                    if key == camel_key(stringify!($field)) {
+                        let mut one = serde_json::Map::new();
+                        one.insert(key.to_owned(), value.clone());
+                        let parsed: $attrs = serde_json::from_value(serde_json::Value::Object(one)).map_err(|e| format!("{key}: {e}"))?;
+                        self.$field = parsed.$field;
                         return Ok(());
                     }
                 )*
-                Err(format!("unknown attribute `{key}`"))
+                Err(format!("unknown attribute `{key}`: attributes are named as the document stores them (fontFamily, fontSize, leading, ...)"))
             }
             /// Fields where `self` differs from `base`'s resolved value (used for "clear overrides").
             pub fn diff_from(&self, base: &$props) -> $attrs {
@@ -102,6 +102,23 @@ macro_rules! attr_set {
 
 fn attr_key(snake: &'static str) -> &'static str {
     snake
+}
+
+/// The stored (camelCase) name of a field: `font_size` is `fontSize`.
+fn camel_key(snake: &str) -> String {
+    let mut out = String::with_capacity(snake.len());
+    let mut up = false;
+    for c in snake.chars() {
+        if c == '_' {
+            up = true;
+        } else if up {
+            out.extend(c.to_uppercase());
+            up = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 // ---------- value types ----------
@@ -535,7 +552,7 @@ pub struct TabStop {
 #[serde(default, rename_all = "camelCase")]
 pub struct Rule {
     pub on: bool,
-    pub weight: f64,
+    pub width: f64,
     pub color: String,
     pub tint: f32,
     /// Width: column (true) or text (false).
@@ -547,7 +564,7 @@ pub struct Rule {
 
 impl Default for Rule {
     fn default() -> Self {
-        Rule { on: false, weight: 1.0, color: "[Black]".into(), tint: 1.0, column_width: true, offset: 0.0, left_indent: 0.0, right_indent: 0.0 }
+        Rule { on: false, width: 1.0, color: "[Black]".into(), tint: 1.0, column_width: true, offset: 0.0, left_indent: 0.0, right_indent: 0.0 }
     }
 }
 
@@ -708,7 +725,7 @@ attr_set! {
         font_family: String = "Source Serif 4".into(),
         font_style: String = "Regular".into(),
         /// Point size.
-        size: f64 = 12.0,
+        font_size: f64 = 12.0,
         leading: Leading = Leading::Auto,
         kerning: Kerning = Kerning::Metrics,
         /// Tracking in 1/1000 em.
@@ -734,19 +751,19 @@ attr_set! {
         fill_tint: f32 = 1.0,
         stroke: String = "[None]".into(),
         stroke_tint: f32 = 1.0,
-        stroke_weight: f64 = 1.0,
+        stroke_width: f64 = 1.0,
         capitalization: Capitalization = Capitalization::Normal,
         position: Position = Position::Normal,
         underline: bool = false,
         strikethrough: bool = false,
         /// Underline Options: weight and offset below the baseline (`None` = from the size),
         /// colour (empty = the text colour) and tint.
-        underline_weight: Option<f64> = None,
+        underline_stroke_width: Option<f64> = None,
         underline_offset: Option<f64> = None,
         underline_color: String = String::new(),
         underline_tint: f32 = 1.0,
         /// Strikethrough Options: offset above the baseline.
-        strikethrough_weight: Option<f64> = None,
+        strikethrough_stroke_width: Option<f64> = None,
         strikethrough_offset: Option<f64> = None,
         strikethrough_color: String = String::new(),
         strikethrough_tint: f32 = 1.0,
@@ -950,7 +967,7 @@ mod tests {
     #[test]
     fn a_partial_rule_keeps_the_other_fields() {
         let current = ParaProps {
-            rule_below: Rule { on: true, weight: 3.0, color: "Red".into(), offset: 4.0, column_width: false, ..Rule::default() },
+            rule_below: Rule { on: true, width: 3.0, color: "Red".into(), offset: 4.0, column_width: false, ..Rule::default() },
             ..ParaProps::default()
         };
         let mut a = ParaAttrs::default();
@@ -1072,13 +1089,13 @@ mod tests {
 
     #[test]
     fn merge_and_resolve() {
-        let mut a = CharAttrs { size: Some(10.0), ..Default::default() };
-        a.merge(&CharAttrs { tracking: Some(20.0), size: Some(11.0), ..Default::default() });
-        assert_eq!(a.size, Some(11.0));
+        let mut a = CharAttrs { font_size: Some(10.0), ..Default::default() };
+        a.merge(&CharAttrs { tracking: Some(20.0), font_size: Some(11.0), ..Default::default() });
+        assert_eq!(a.font_size, Some(11.0));
         assert_eq!(a.count(), 2);
         let mut p = CharProps::default();
         p.apply(&a);
-        assert_eq!(p.size, 11.0);
+        assert_eq!(p.font_size, 11.0);
         assert_eq!(p.tracking, 20.0);
         assert_eq!(p.font_family, "Source Serif 4");
     }
@@ -1088,7 +1105,7 @@ mod tests {
         let mut a = ParaAttrs::default();
         a.set_json("spaceBefore", &serde_json::json!(6.0)).unwrap();
         a.set_json("align", &serde_json::json!("center")).unwrap();
-        a.set_json("left_indent", &serde_json::json!(12)).unwrap();
+        a.set_json("leftIndent", &serde_json::json!(12)).unwrap();
         assert_eq!(a.space_before, Some(6.0));
         assert_eq!(a.align, Some(Align::Center));
         assert_eq!(a.left_indent, Some(12.0));
@@ -1101,18 +1118,18 @@ mod tests {
     fn delta_and_common() {
         let a = CharProps::default();
         let mut b = a.clone();
-        b.size = 18.0;
+        b.font_size = 18.0;
         let d = a.delta(&b);
         assert_eq!(d.count(), 1);
         let c = CharProps::common([&a, &b]);
-        assert_eq!(c.size, None);
+        assert_eq!(c.font_size, None);
         assert_eq!(c.font_family.as_deref(), Some("Source Serif 4"));
     }
 
     #[test]
     fn serde_skips_unset() {
-        let a = CharAttrs { size: Some(9.0), ..Default::default() };
-        assert_eq!(serde_json::to_string(&a).unwrap(), r#"{"size":9.0}"#);
+        let a = CharAttrs { font_size: Some(9.0), ..Default::default() };
+        assert_eq!(serde_json::to_string(&a).unwrap(), r#"{"fontSize":9.0}"#);
         let p: ParaProps = serde_json::from_str(r#"{"align":"center"}"#).unwrap();
         assert_eq!(p.align, Align::Center);
         assert_eq!(p.word_space_max, 1.33);

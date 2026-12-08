@@ -147,13 +147,13 @@ fn build() -> kition_layout_doc::Result<Document> {
     let serif = |style: &str, size: f64| CharAttrs {
         font_family: Some("Source Serif 4".into()),
         font_style: Some(style.into()),
-        size: Some(size),
+        font_size: Some(size),
         ..Default::default()
     };
     let sans = |style: &str, size: f64| CharAttrs {
         font_family: Some("Source Sans 3".into()),
         font_style: Some(style.into()),
-        size: Some(size),
+        font_size: Some(size),
         ..Default::default()
     };
     {
@@ -203,7 +203,7 @@ fn build() -> kition_layout_doc::Result<Document> {
             None,
             ParaAttrs {
                 space_after: Some(6.0),
-                rule_below: Some(Rule { on: true, weight: 1.5, color: "Sunset".into(), offset: 5.0, column_width: false, ..Default::default() }),
+                rule_below: Some(Rule { on: true, width: 1.5, color: "Sunset".into(), offset: 5.0, column_width: false, ..Default::default() }),
                 ..Default::default()
             },
             CharAttrs {
@@ -278,7 +278,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         for x in [42.0, w + 42.0] {
             let id = ItemId(d.alloc());
             let mut l = Item::new(id, lid, Shape::GraphicLine, shapes::line((x, 742.0).into(), (x + w - 96.0, 742.0).into()));
-            l.stroke = Stroke { weight: 0.5, swatch: "[Black]".into(), tint: 0.4, ..Stroke::default() };
+            l.stroke = Stroke { width: 0.5, swatch: "[Black]".into(), tint: 0.4, ..Stroke::default() };
             d.insert_item(pa, l, None)?;
         }
     }
@@ -392,7 +392,7 @@ fn build() -> kition_layout_doc::Result<Document> {
     if let Some(sid) = d.item(t4).and_then(|i| i.text_frame()).map(|t| t.story)
         && let Some(st) = d.story_mut(sid)
     {
-        st.format_chars(0..st.len(), |f| f.over.size = Some(64.0));
+        st.format_chars(0..st.len(), |f| f.over.font_size = Some(64.0));
         st.format_chars(0..st.len(), |f| f.over.leading = Some(Leading::Points(64.0)));
     }
     for (i, sw) in ["Ink Plum", "Sunset", "C=100 M=0 Y=0 K=0", "Paper Warm"].iter().enumerate() {
@@ -401,7 +401,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         let mut c = Item::new(id, lid, Shape::Oval, shapes::ellipse(Rect::new(x, 440.0, x + 116.0, 556.0)));
         c.fill = Fill::swatch(sw);
         if *sw == "Paper Warm" {
-            c.stroke = Stroke { weight: 0.5, ..Stroke::default() };
+            c.stroke = Stroke { width: 0.5, ..Stroke::default() };
         }
         d.insert_item(s2, c, None)?;
         text(&mut d, s2, Rect::new(x, 566.0, x + 116.0, 580.0), sw, "Caption")?;
@@ -432,14 +432,14 @@ fn build() -> kition_layout_doc::Result<Document> {
                 *cell = kition_layout_doc::Cell::with_text(txt, ParaFormat { style: style.into(), ..Default::default() });
                 cell.insets = [4.0, 6.0, 4.0, 6.0];
                 cell.vj = VerticalJustification::Center;
-                let thin = kition_layout_doc::CellStroke { weight: 0.5, color: "Ink Plum".into(), tint: 0.35, ..Default::default() };
+                let thin = kition_layout_doc::CellStroke { width: 0.5, color: "Ink Plum".into(), tint: 0.35, ..Default::default() };
                 cell.strokes = [thin.clone(), kition_layout_doc::CellStroke::none(), thin, kition_layout_doc::CellStroke::none()];
                 if r == 0 {
                     cell.fill = "Ink Plum".into();
                 }
             }
         }
-        t.options.border = kition_layout_doc::CellStroke { weight: 1.0, color: "Ink Plum".into(), ..Default::default() };
+        t.options.border = kition_layout_doc::CellStroke { width: 1.0, color: "Ink Plum".into(), ..Default::default() };
         t.options.space_before = 0.0;
         t.options.alt_rows = Some(kition_layout_doc::AltFills {
             first: 1,

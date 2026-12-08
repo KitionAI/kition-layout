@@ -159,7 +159,7 @@ fn ensure_styles(d: &mut Document) {
             based_on: Some(kition_layout_doc::story::BASIC_PARAGRAPH.into()),
             next_style: None,
             para,
-            chars: kition_layout_doc::CharAttrs { size, ..Default::default() },
+            chars: kition_layout_doc::CharAttrs { font_size: size, ..Default::default() },
             shortcut: String::new(),
         });
     }

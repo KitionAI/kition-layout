@@ -14,8 +14,8 @@ pub struct CompositeFontEntry {
     pub name: String,
     /// Empty character set is the base entry, independent of its localized name.
     pub characters: String,
-    pub family: String,
-    pub style: String,
+    pub font_family: String,
+    pub font_style: String,
     pub relative_size: f64,
     pub horizontal_scale: f64,
     pub vertical_scale: f64,
@@ -28,8 +28,8 @@ impl Default for CompositeFontEntry {
         Self {
             name: String::new(),
             characters: String::new(),
-            family: String::new(),
-            style: "Regular".into(),
+            font_family: String::new(),
+            font_style: "Regular".into(),
             relative_size: 1.0,
             horizontal_scale: 1.0,
             vertical_scale: 1.0,

@@ -156,7 +156,7 @@ pub const NO_TABLE_STYLE: &str = "[No table style]";
 #[serde(rename_all = "camelCase", default)]
 pub struct CellStrokeAttrs {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub weight: Option<f64>,
+    pub width: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -167,12 +167,12 @@ pub struct CellStrokeAttrs {
 
 impl CellStrokeAttrs {
     pub fn is_empty(&self) -> bool {
-        self.weight.is_none() && self.color.is_none() && self.tint.is_none() && self.kind.is_none()
+        self.width.is_none() && self.color.is_none() && self.tint.is_none() && self.kind.is_none()
     }
 
     pub fn apply_to(&self, stroke: &mut crate::table::CellStroke) {
-        if let Some(v) = self.weight {
-            stroke.weight = v;
+        if let Some(v) = self.width {
+            stroke.width = v;
         }
         if let Some(v) = &self.color {
             stroke.color = v.clone();
@@ -186,8 +186,8 @@ impl CellStrokeAttrs {
     }
 
     fn merge(&mut self, other: &Self) {
-        if other.weight.is_some() {
-            self.weight = other.weight;
+        if other.width.is_some() {
+            self.width = other.width;
         }
         if other.color.is_some() {
             self.color = other.color.clone();
@@ -201,7 +201,7 @@ impl CellStrokeAttrs {
     }
 
     fn from_stroke(stroke: &crate::table::CellStroke) -> Self {
-        Self { weight: Some(stroke.weight), color: Some(stroke.color.clone()), tint: Some(stroke.tint), kind: Some(stroke.kind.clone()) }
+        Self { width: Some(stroke.width), color: Some(stroke.color.clone()), tint: Some(stroke.tint), kind: Some(stroke.kind.clone()) }
     }
 }
 
@@ -829,7 +829,7 @@ mod tests {
             based_on: Some(BASIC_PARAGRAPH.into()),
             next_style: None,
             para: ParaAttrs { space_after: Some(6.0), ..Default::default() },
-            chars: CharAttrs { size: Some(10.0), ..Default::default() },
+            chars: CharAttrs { font_size: Some(10.0), ..Default::default() },
             shortcut: String::new(),
         });
         st.paragraph.push(ParagraphStyle {
@@ -837,15 +837,15 @@ mod tests {
             based_on: Some("Body".into()),
             next_style: Some("Body".into()),
             para: ParaAttrs { first_line_indent: Some(0.0), ..Default::default() },
-            chars: CharAttrs { size: Some(11.0), ..Default::default() },
+            chars: CharAttrs { font_size: Some(11.0), ..Default::default() },
             shortcut: String::new(),
         });
         let (pp, cp) = st.resolve_para_style("Body First");
         assert_eq!(pp.space_after, 6.0);
-        assert_eq!(cp.size, 11.0);
+        assert_eq!(cp.font_size, 11.0);
         let f = CharFormat { style: NO_CHAR_STYLE.into(), over: CharAttrs { tracking: Some(10.0), ..Default::default() } };
         let r = st.resolve_char(&cp, &f);
-        assert_eq!((r.size, r.tracking), (11.0, 10.0));
+        assert_eq!((r.font_size, r.tracking), (11.0, 10.0));
     }
 
     #[test]
@@ -869,7 +869,7 @@ mod tests {
     #[test]
     fn legacy_cell_and_table_style_json_keep_uniform_values() {
         let cell: CellStyle =
-            serde_json::from_str(r#"{"name":"Legacy","insets":[1,2,3,4],"stroke":{"weight":2,"color":"Brand","tint":0.5,"kind":{"kind":"solid"}}}"#)
+            serde_json::from_str(r#"{"name":"Legacy","insets":[1,2,3,4],"stroke":{"width":2,"color":"Brand","tint":0.5,"kind":{"kind":"solid"}}}"#)
                 .unwrap();
         assert!(cell.based_on.is_none());
         assert!(no_edge_attrs(&cell.strokes));
@@ -878,19 +878,19 @@ mod tests {
         let mut target = crate::table::Cell::default();
         resolved.apply_to(&mut target);
         assert_eq!(target.insets, [1.0, 2.0, 3.0, 4.0]);
-        assert!(target.strokes.iter().all(|s| s.weight == 2.0 && s.color == "Brand" && s.tint == 0.5));
+        assert!(target.strokes.iter().all(|s| s.width == 2.0 && s.color == "Brand" && s.tint == 0.5));
         let json = serde_json::to_value(&cell).unwrap();
         assert!(json.get("strokes").is_none());
         assert_eq!(serde_json::from_value::<CellStyle>(json).unwrap(), cell);
 
         let table: TableStyle =
-            serde_json::from_str(r#"{"name":"Legacy","body":"Legacy","border":{"weight":3},"altRows":{"first":2,"firstColor":"Brand"}}"#).unwrap();
+            serde_json::from_str(r#"{"name":"Legacy","body":"Legacy","border":{"width":3},"altRows":{"first":2,"firstColor":"Brand"}}"#).unwrap();
         let styles = Styles { cell: vec![cell], table: vec![table.clone()], ..Styles::default() };
         let mut target = crate::table::Table::new(1, 1, 2, 0, 0, 100.0);
         styles.resolve_table_style("Legacy").apply_to(&mut target, &styles.cell);
-        assert_eq!(target.options.border_for(3).weight, 3.0);
+        assert_eq!(target.options.border_for(3).width, 3.0);
         assert_eq!(target.options.alt_rows.as_ref().unwrap().first, 2);
-        assert_eq!(target.cell(0, 0).unwrap().strokes[0].weight, 2.0);
+        assert_eq!(target.cell(0, 0).unwrap().strokes[0].width, 2.0);
         assert_eq!(serde_json::from_str::<TableStyle>(&serde_json::to_string(&table).unwrap()).unwrap(), table);
     }
 
@@ -973,10 +973,10 @@ mod tests {
             chars,
             shortcut: String::new(),
         };
-        st.character.push(cs("Base", None, CharAttrs { font_style: Some("Bold".into()), size: Some(9.0), ..Default::default() }));
-        st.character.push(cs("Strong", Some("Base"), CharAttrs { size: Some(14.0), ..Default::default() }));
+        st.character.push(cs("Base", None, CharAttrs { font_style: Some("Bold".into()), font_size: Some(9.0), ..Default::default() }));
+        st.character.push(cs("Strong", Some("Base"), CharAttrs { font_size: Some(14.0), ..Default::default() }));
         st.character.push(cs("Loop", Some("Loop"), CharAttrs { tracking: Some(5.0), ..Default::default() }));
-        assert_eq!(st.char_style_attrs("Strong"), CharAttrs { font_style: Some("Bold".into()), size: Some(14.0), ..Default::default() });
+        assert_eq!(st.char_style_attrs("Strong"), CharAttrs { font_style: Some("Bold".into()), font_size: Some(14.0), ..Default::default() });
         assert_eq!(st.char_style_attrs("Loop"), CharAttrs { tracking: Some(5.0), ..Default::default() });
         assert!(st.char_style_attrs(NO_CHAR_STYLE).is_empty());
         assert!(st.char_style_attrs("Missing").is_empty());

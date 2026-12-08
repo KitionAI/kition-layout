@@ -117,7 +117,7 @@ fn an_incremental_composition_is_the_composition_from_scratch() {
     // Character and paragraph formats.
     let at = para_start(&mut s, sid, 10);
     s.execute("text.select", &json!({"story": sid, "anchor": at + 4, "focus": at + 40})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"fontStyle": "Bold", "size": 14}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"fontStyle": "Bold", "fontSize": 14}})).unwrap();
     check(&mut s, "made a range bold");
     s.execute("text.para", &json!({"attrs": {"leftIndent": 24, "spaceBefore": 6}})).unwrap();
     check(&mut s, "indented a paragraph");

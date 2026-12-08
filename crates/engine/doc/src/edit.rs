@@ -347,7 +347,7 @@ impl Document {
         items.sort_by_key(|i| self.layer_rank(i.layer));
         for it in items.into_iter().rev() {
             let layer = self.layer(it.layer);
-            if it.hidden || layer.is_some_and(|l| !l.visible || l.locked) {
+            if it.hidden || layer.is_some_and(|l| l.hidden || l.locked) {
                 continue;
             }
             if item_hit(it, p, tol) {
@@ -421,5 +421,5 @@ pub fn item_hit(it: &Item, p: Point, tol: f64) -> bool {
     if area && it.path.is_closed() && kition_layout_geom::hit::fill_contains(&bp, kition_layout_geom::FillRule::NonZero, inner) {
         return true;
     }
-    kition_layout_geom::hit::stroke_contains(&bp, it.stroke.weight.max(1.0), tol, inner)
+    kition_layout_geom::hit::stroke_contains(&bp, it.stroke.width.max(1.0), tol, inner)
 }

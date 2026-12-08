@@ -1699,7 +1699,7 @@ mod tests {
             .unwrap();
         doc.execute(
             "object.stroke",
-            json!({ "ids": [frame], "weight": 2, "cap": "round", "join": "bevel", "align": "inside", "end": "triangle", "type": {"kind": "dotted"} }),
+            json!({ "ids": [frame], "width": 2, "cap": "round", "join": "bevel", "align": "inside", "end": "triangle", "type": {"kind": "dotted"} }),
         )
         .unwrap();
         doc.execute("object.textFrameOptions", json!({ "ids": [frame], "gutter": 18, "inset": [1, 2, 3, 4], "verticalJustification": "center" }))
@@ -2222,7 +2222,7 @@ mod tests {
     #[test]
     fn the_panels_read_back_styles_swatches_and_effects() {
         let mut doc = LayoutDocument::create("Panels.klayout", 612, 792).unwrap();
-        doc.execute("style.paragraph.add", json!({ "name": "Head", "chars": { "size": 24 }, "para": { "spaceAfter": 9 } })).unwrap();
+        doc.execute("style.paragraph.add", json!({ "name": "Head", "chars": { "fontSize": 24 }, "para": { "spaceAfter": 9 } })).unwrap();
         doc.execute("style.paragraph.add", json!({ "name": "Sub", "basedOn": "Head", "chars": { "tracking": 20 } })).unwrap();
         doc.execute("style.character.add", json!({ "name": "Em", "chars": { "fontStyle": "Italic" } })).unwrap();
         doc.execute("swatch.add", json!({ "name": "Spot Red", "color": { "c": 0, "m": 100, "y": 100, "k": 0 }, "spot": true })).unwrap();
@@ -2236,8 +2236,8 @@ mod tests {
         let sub = inspected["styleDefs"]["paragraph"].as_array().unwrap().iter().find(|style| style["name"] == "Sub").unwrap().clone();
         assert_eq!(sub["basedOn"], "Head");
         assert_eq!(sub["chars"]["tracking"], 20.0, "what it sets itself");
-        assert!(sub["chars"].get("size").is_none());
-        assert_eq!(sub["resolvedChars"]["size"], 24.0, "with its Based On chain");
+        assert!(sub["chars"].get("fontSize").is_none());
+        assert_eq!(sub["resolvedChars"]["fontSize"], 24.0, "with its Based On chain");
         assert_eq!(sub["resolvedPara"]["spaceAfter"], 9.0);
         let em = inspected["styleDefs"]["character"].as_array().unwrap().iter().find(|style| style["name"] == "Em").unwrap().clone();
         assert_eq!(em["chars"]["fontStyle"], "Italic");

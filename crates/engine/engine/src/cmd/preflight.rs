@@ -145,7 +145,8 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
             }
             for fam in fams {
                 let composite = d.styles.composite_fonts.iter().find(|f| f.name == fam.trim_start_matches("CompositeFont/"));
-                let families: Vec<&str> = composite.map_or_else(|| vec![fam.as_str()], |f| f.entries.iter().map(|e| e.family.as_str()).collect());
+                let families: Vec<&str> =
+                    composite.map_or_else(|| vec![fam.as_str()], |f| f.entries.iter().map(|e| e.font_family.as_str()).collect());
                 for family in families {
                     if !db.has_family(family) && !missing_fonts.iter().any(|f| f == family) {
                         missing_fonts.push(family.to_string());

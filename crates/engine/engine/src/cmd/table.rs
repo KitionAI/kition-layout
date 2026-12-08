@@ -29,7 +29,7 @@ fn style_specs() -> Vec<CommandSpec> {
             "New Cell Style…",
             [],
             None,
-            "{name, fromSelection?: bool (the target cell's look), fill?, tint?, insets?: n|[t,l,b,r], vj?: top|center|bottom|justify, stroke?: {weight, color, tint?}, paragraphStyle?} → {name}",
+            "{name, fromSelection?: bool (the target cell's look), fill?, tint?, insets?: n|[t,l,b,r], vj?: top|center|bottom|justify, stroke?: {width, color, tint?}, paragraphStyle?} → {name}",
             has_doc,
             |s, p| cell_style_create(s, p)
         ),
@@ -56,7 +56,7 @@ fn style_specs() -> Vec<CommandSpec> {
             "New Table Style…",
             [],
             None,
-            "{name, header?, body?, footer?, leftColumn?, rightColumn?: cell style names, border?: {weight, color}, altRows?: {first, firstColor, next, nextColor}, spaceBefore?, spaceAfter?} → {name}",
+            "{name, header?, body?, footer?, leftColumn?, rightColumn?: cell style names, border?: {width, color}, altRows?: {first, firstColor, next, nextColor}, spaceBefore?, spaceAfter?} → {name}",
             has_doc,
             table_style_create
         ),
@@ -196,7 +196,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Cell Options",
             [],
             None,
-            "{fill?: swatch, tint?, insets?: n | [t,l,b,r], vj?: top|center|bottom|justify, text?, stroke?: {weight?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}}",
+            "{fill?: swatch, tint?, insets?: n | [t,l,b,r], vj?: top|center|bottom|justify, text?, stroke?: {width?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}}",
             in_table,
             set_cell
         ),
@@ -226,7 +226,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Table Options",
             [],
             None,
-            "{direction?: leftToRight|rightToLeft, border?: {weight?, color?, tint?, type?}, spaceBefore?, spaceAfter?, headerRows?, footerRows?, repeatHeader?, repeatFooter?, altRows?: {first, firstColor, firstTint, next, nextColor, nextTint, skipFirst, skipLast} | null, altCols?: … | null}",
+            "{direction?: leftToRight|rightToLeft, border?: {width?, color?, tint?, type?}, spaceBefore?, spaceAfter?, headerRows?, footerRows?, repeatHeader?, repeatFooter?, altRows?: {first, firstColor, firstTint, next, nextColor, nextTint, skipFirst, skipLast} | null, altCols?: … | null}",
             in_table,
             options
         ),
@@ -630,8 +630,8 @@ fn unmerge(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn parse_stroke(v: &Value, mut base: CellStroke) -> CellStroke {
-    if let Some(w) = v.get("weight").and_then(Value::as_f64) {
-        base.weight = w.max(0.0);
+    if let Some(w) = v.get("width").and_then(Value::as_f64) {
+        base.width = w.max(0.0);
     }
     if let Some(c) = color_param(v, "color") {
         base.color = c;
@@ -640,7 +640,7 @@ fn parse_stroke(v: &Value, mut base: CellStroke) -> CellStroke {
         base.tint = t.clamp(0.0, 1.0) as f32;
     }
     match str_param(v, "type") {
-        Some("dashed") => base.kind = StrokeType::Dashed { pattern: vec![base.weight.max(1.0) * 3.0, base.weight.max(1.0) * 2.0] },
+        Some("dashed") => base.kind = StrokeType::Dashed { pattern: vec![base.width.max(1.0) * 3.0, base.width.max(1.0) * 2.0] },
         Some("dotted") => base.kind = StrokeType::Dotted,
         Some("solid") => base.kind = StrokeType::Solid,
         _ => {}
@@ -704,7 +704,7 @@ fn set_cell(s: &mut Session, p: &Value) -> Result<Value> {
                 if let Some(sv) = &stroke {
                     let edges = str_param(sv, "edges").unwrap_or("all");
                     let at_bottom = r.saturating_add(cell.row_span.max(1) as usize);
-                    let at_right = c.saturating_add(cell.col_span.max(1) as usize);
+                    let at_right = c.saturating_add(cell.column_span.max(1) as usize);
                     let perimeter = [r == 0, if rtl { at_right == nc } else { c == 0 }, at_bottom == nr, if rtl { c == 0 } else { at_right == nc }];
                     for (i, on) in [
                         ("top", r == rg.r0),
@@ -793,7 +793,7 @@ fn mirror_cell_edge(t: &mut Table, owners: &[(usize, usize)], from: (usize, usiz
     // A merged cell's edge may border several separately editable cells. Mirroring
     // a segment onto that whole edge would change unselected neighbors; priorities
     // instead resolve each segment without altering the merged cell's formatting.
-    let merged = |cell: &kition_layout_doc::Cell| cell.row_span > 1 || cell.col_span > 1;
+    let merged = |cell: &kition_layout_doc::Cell| cell.row_span > 1 || cell.column_span > 1;
     if t.cell(from.0, from.1).is_some_and(merged) || t.cell(to.0, to.1).is_some_and(merged) {
         return;
     }
@@ -1156,7 +1156,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .filter(|&(r, c)| owners[r * t.ncols() + c] == (r, c))
         .filter_map(|(r, c)| {
             let cell = t.cell(r, c)?;
-            Some(json!({"row": r, "column": c, "rowSpan": cell.row_span, "colSpan": cell.col_span, "text": cell.text.text, "fill": cell.fill,
+            Some(json!({"row": r, "column": c, "rowSpan": cell.row_span, "columnSpan": cell.column_span, "text": cell.text.text, "fill": cell.fill,
                 "insets": cell.insets, "vj": cell.vj, "style": cell.style}))
         })
         .collect();
@@ -1172,8 +1172,8 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
 fn stroke_param(v: Option<&Value>) -> Option<kition_layout_doc::CellStroke> {
     let o = v?.as_object()?;
     let mut st = kition_layout_doc::CellStroke::default();
-    if let Some(w) = o.get("weight").and_then(Value::as_f64) {
-        st.weight = w.max(0.0);
+    if let Some(w) = o.get("width").and_then(Value::as_f64) {
+        st.width = w.max(0.0);
     }
     if let Some(c) = o.get("color").and_then(Value::as_str) {
         st.color = c.to_string();
@@ -1435,7 +1435,7 @@ mod style_tests {
         s.execute("style.paragraph.add", &json!({"name": "Cell Head"})).unwrap();
         s.execute("style.cell.add", &json!({"name": "Head", "fill": "Black", "paragraphStyle": "Cell Head", "insets": 6})).unwrap();
         s.execute("style.cell.add", &json!({"name": "Body", "fill": "[Paper]"})).unwrap();
-        s.execute("style.table.add", &json!({"name": "Data", "header": "Head", "body": "Body", "border": {"weight": 2, "color": "Black"}})).unwrap();
+        s.execute("style.table.add", &json!({"name": "Data", "header": "Head", "body": "Body", "border": {"width": 2, "color": "Black"}})).unwrap();
         s.execute("style.table.apply", &json!({"name": "Data"})).unwrap();
         let t = |s: &Session| -> kition_layout_doc::Table {
             let d = &s.doc().unwrap().doc;
@@ -1443,7 +1443,7 @@ mod style_tests {
         };
         let tb = t(&s);
         assert_eq!(tb.style, "Data");
-        assert_eq!(tb.options.border.weight, 2.0);
+        assert_eq!(tb.options.border.width, 2.0);
         let head = tb.cell(0, 0).unwrap();
         assert_eq!((head.fill.as_str(), head.style.as_str(), head.insets), ("Black", "Head", [6.0; 4]));
         assert_eq!(head.text.paras[0].style, "Cell Head");
@@ -1452,8 +1452,8 @@ mod style_tests {
         s.execute("style.cell.edit", &json!({"name": "Head", "fill": "C=100 M=0 Y=0 K=0"})).unwrap();
         assert_eq!(t(&s).cell(0, 1).unwrap().fill, "C=100 M=0 Y=0 K=0");
         // Editing the table style re-applies it.
-        s.execute("style.table.edit", &json!({"name": "Data", "border": {"weight": 4}})).unwrap();
-        assert_eq!(t(&s).options.border.weight, 4.0);
+        s.execute("style.table.edit", &json!({"name": "Data", "border": {"width": 4}})).unwrap();
+        assert_eq!(t(&s).options.border.width, 4.0);
         assert!(s.execute("style.cell.apply", &json!({"name": "Nope"})).is_err());
     }
 }
@@ -1554,7 +1554,7 @@ fn place_graphic(s: &mut Session, p: &Value) -> Result<Value> {
         let t = st.table_mut(g.table).ok_or_else(|| bad(ID, "no table"))?;
         let (r, c) = t.owner(g.range.r0, g.range.c0);
         let cell = t.cell(r, c).ok_or_else(|| bad(ID, "no cell"))?;
-        let (rs, cs) = (cell.row_span.max(1) as usize, cell.col_span.max(1) as usize);
+        let (rs, cs) = (cell.row_span.max(1) as usize, cell.column_span.max(1) as usize);
         let w: f64 = t.columns[c..(c + cs).min(t.ncols())].iter().map(|x| x.width).sum();
         let h: f64 = t.rows[r..(r + rs).min(t.nrows())].iter().map(|x| x.height).sum();
         let ins = cell.insets;
@@ -1703,7 +1703,7 @@ mod sort_tests {
         let caret = s.doc().unwrap().selection.text;
         let result = s.execute("table.distributeRows", &json!({"rows": [2, 1]})).unwrap();
         assert_eq!(result["height"], 60.0);
-        assert_eq!(table(&s).cell(1, 0).unwrap().col_span, 2);
+        assert_eq!(table(&s).cell(1, 0).unwrap().column_span, 2);
         assert_eq!(table(&s).cells, before.cells);
         assert_eq!(s.doc().unwrap().selection.text, caret);
     }

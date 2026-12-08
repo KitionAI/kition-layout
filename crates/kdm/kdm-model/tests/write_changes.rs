@@ -234,10 +234,10 @@ fn swatches_styles_layers_and_settings() {
         h.name = "Heading".into();
         h.para.set_json("spaceBefore", &serde_json::json!(12)).unwrap();
         styles.paragraph.push(h);
-        styles.paragraph[0].chars.size = Some(11.0);
+        styles.paragraph[0].chars.font_size = Some(11.0);
     });
     check("a layer hidden and a layer added", |d| {
-        d.layers[0].visible = false;
+        d.layers[0].hidden = true;
         let mut l = d.layers[0].clone();
         l.id = kition_layout_doc::LayerId(d.alloc());
         l.name = "Notes".into();
@@ -292,7 +292,7 @@ fn hyperlinks_placeholders_and_named_definitions() {
         d.data_merge.placeholders.remove(1);
     });
     check_from(linked(), "a condition, a variable and a format added", |d| {
-        d.conditions.push(kition_layout_doc::Condition { name: "Review".into(), color: [0, 0, 255], visible: false });
+        d.conditions.push(kition_layout_doc::Condition { name: "Review".into(), color: [0, 0, 255], hidden: true });
         d.text_variables.push(TextVariable::new("Year", VarKind::Custom { text: "2026".into() }));
         d.xref_formats.push(kition_layout_doc::XrefFormat { name: "Title".into(), definition: "<paraText />".into() });
     });

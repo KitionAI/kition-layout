@@ -472,7 +472,7 @@ fn stroked_move_aligns_visible_edges() {
     // A geometric move would land the path on 71. The visible edge must land there instead.
     let mut doc = Document::new(&NewDocument::default());
     let layer = doc.default_layer();
-    let stroke = Stroke { weight: 2.0, ..Stroke::default() };
+    let stroke = Stroke { width: 2.0, ..Stroke::default() };
     let make = |doc: &mut Document, rect: Rect| {
         let id = ItemId(doc.alloc());
         let mut item = Item::new(id, layer, Shape::Rectangle, shapes::rectangle(rect));

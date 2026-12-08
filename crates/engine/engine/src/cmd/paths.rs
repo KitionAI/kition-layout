@@ -285,7 +285,7 @@ fn create_outlines(s: &mut Session, p: &Value) -> Result<Value> {
                 o.stroke = if stroke == kition_layout_color::swatch::NONE {
                     Stroke::none()
                 } else {
-                    Stroke { swatch: stroke, tint: stt, weight: sw, ..Stroke::default() }
+                    Stroke { swatch: stroke, tint: stt, width: sw, ..Stroke::default() }
                 };
                 o
             };

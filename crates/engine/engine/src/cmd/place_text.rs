@@ -515,8 +515,8 @@ mod pdf_page_tests {
         let b64 = crate::cmd::base64_encode(&word_file());
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("style.paragraph.add", &json!({"name": "Body", "chars": {"size": 9}})).unwrap();
-        s.execute("style.paragraph.add", &json!({"name": "Headline", "chars": {"size": 30}})).unwrap();
+        s.execute("style.paragraph.add", &json!({"name": "Body", "chars": {"fontSize": 9}})).unwrap();
+        s.execute("style.paragraph.add", &json!({"name": "Headline", "chars": {"fontSize": 30}})).unwrap();
         let info = s.execute("place.styles", &json!({"base64": b64, "name": "a.docx"})).unwrap();
         assert_eq!(info["conflicts"], json!(["Body"]));
         // Title → the document's Headline; Body clashes → imported as Body_wrd_1.
@@ -527,13 +527,13 @@ mod pdf_page_tests {
         let st = d.story(kition_layout_doc::StoryId(r["story"].as_u64().unwrap())).unwrap();
         assert_eq!(st.paras.iter().map(|p| p.style.as_str()).collect::<Vec<_>>(), ["Headline", "Body_wrd_1"]);
         assert!(d.styles.para("Title").is_none(), "mapped styles aren't imported");
-        assert_eq!(d.styles.para("Body").unwrap().chars.size, Some(9.0), "the document's Body is untouched");
+        assert_eq!(d.styles.para("Body").unwrap().chars.font_size, Some(9.0), "the document's Body is untouched");
         // Redefine: the imported definition replaces the document's.
         s.execute(
             "file.place",
             &json!({"base64": b64, "name": "a.docx", "styleConflicts": "redefine", "frame": {"x": 72, "y": 400, "width": 228, "height": 100}}),
         )
         .unwrap();
-        assert_eq!(s.doc().unwrap().doc.styles.para("Body").unwrap().chars.size, Some(10.0));
+        assert_eq!(s.doc().unwrap().doc.styles.para("Body").unwrap().chars.font_size, Some(10.0));
     }
 }

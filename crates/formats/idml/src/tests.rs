@@ -277,7 +277,7 @@ fn imports_hand_written_fixture() {
     // Styles.
     let body = d.styles.para("Text/Body").expect("grouped style");
     assert_eq!(body.based_on.as_deref(), Some(st::BASIC_PARAGRAPH));
-    assert_eq!(body.chars.size, Some(10.0));
+    assert_eq!(body.chars.font_size, Some(10.0));
     assert_eq!(body.chars.leading, Some(kition_layout_doc::Leading::Points(13.0)));
     assert_eq!(body.para.align, Some(kition_layout_doc::Align::LeftJustified));
     assert_eq!(d.styles.char_style("Strong").unwrap().chars.font_style.as_deref(), Some("Bold"));
@@ -290,7 +290,7 @@ fn imports_hand_written_fixture() {
     assert_eq!(story.paras[1].para.align, Some(kition_layout_doc::Align::Center));
     let bold = story.runs().find(|(r, _)| story.text[r.clone()].starts_with("bold")).unwrap().1;
     assert_eq!(bold.style, "Strong");
-    assert_eq!(bold.over.size, Some(14.0));
+    assert_eq!(bold.over.font_size, Some(14.0));
     assert_eq!(story.frames.len(), 2);
     let f1 = d.item(story.frames[0]).unwrap();
     assert_eq!(f1.bounds(), Rect::new(50.0, 50.0, 350.0, 250.0));
@@ -303,7 +303,7 @@ fn imports_hand_written_fixture() {
     assert_eq!(g.bounds(), Rect::new(510.0, 370.0, 560.0, 420.0));
     let oval = &g.children()[0];
     assert_eq!(oval.fill.swatch, "Fade");
-    assert_eq!((oval.stroke.swatch.as_str(), oval.stroke.weight), ("Brand", 2.0));
+    assert_eq!((oval.stroke.swatch.as_str(), oval.stroke.width), ("Brand", 2.0));
     // Linked image with a missing file: link recorded, no data; stroke from the object style.
     let img = sp.items.iter().find(|i| i.graphic().is_some()).unwrap();
     assert_eq!(img.stroke.swatch, "[Black]");
@@ -449,7 +449,7 @@ fn small_doc() -> Document {
     let (f2, _) = d.add_text_frame(SpreadRef::Doc(1), Rect::new(700.0, 40.0, 900.0, 200.0), lid, "", ParaFormat::default()).unwrap();
     d.thread(f1, f2).unwrap();
     if let Some(s) = d.story_mut(sid) {
-        s.format_chars(0..3, |f| f.over = CharAttrs { size: Some(20.0), fill: Some("Brand".into()), ..Default::default() });
+        s.format_chars(0..3, |f| f.over = CharAttrs { font_size: Some(20.0), fill: Some("Brand".into()), ..Default::default() });
         let end = s.len();
         s.insert(end, &format!(" {}\n", st::COLUMN_BREAK));
     }
@@ -489,7 +489,7 @@ fn round_trips_small_document() {
     assert_eq!(sa, sb);
     let s = back.stories.values().next().unwrap();
     assert_eq!(s.frames.len(), 2);
-    assert_eq!(s.runs().next().unwrap().1.over.size, Some(20.0));
+    assert_eq!(s.runs().next().unwrap().1.over.font_size, Some(20.0));
     assert_eq!(s.runs().next().unwrap().1.over.fill.as_deref(), Some("Brand"));
     let oval = back.spreads[1].items.iter().find(|i| i.shape == Shape::Oval).unwrap();
     assert_eq!(oval.fill.swatch, "Brand 30");
@@ -534,7 +534,7 @@ fn round_trips_tables() {
     assert_eq!(bt.cell(0, 0).unwrap().fill, "Brand");
     assert_eq!(bt.cell(1, 2).unwrap().text.text, "Body\nTwo");
     assert_eq!(bt.cell(2, 1).unwrap().vj, kition_layout_doc::VerticalJustification::Center);
-    assert_eq!((bt.cell(2, 1).unwrap().row_span, bt.cell(2, 1).unwrap().col_span), (2, 2));
+    assert_eq!((bt.cell(2, 1).unwrap().row_span, bt.cell(2, 1).unwrap().column_span), (2, 2));
     assert_eq!(bt.rows[2].mode, kition_layout_doc::RowHeightMode::Exactly);
     assert!((bt.rows[2].height - 30.0).abs() < 1e-6);
     assert!((bt.columns[0].width - 50.0).abs() < 1e-6);
@@ -564,8 +564,8 @@ fn imports_and_round_trips_explicit_cell_border_overrides() {
     assert_eq!(cell.border_overrides, [true, true, false, false]);
     assert!(!cell.strokes[0].is_visible(), "explicit None is retained");
     assert_eq!(cell.strokes[1].color, "Brand");
-    assert_eq!(cell.strokes[1].weight, 3.0);
-    assert_eq!(table.options.border.weight, 2.0);
+    assert_eq!(cell.strokes[1].width, 3.0);
+    assert_eq!(table.options.border.width, 2.0);
     assert_eq!(table.cell(0, 1).unwrap().border_overrides, [false; 4]);
 
     let back = import_idml(&export_idml(&d)).unwrap();
@@ -853,8 +853,8 @@ fn cjk_composite_fonts_and_custom_kinsoku_are_document_resources() {
     ]);
     let d = import_idml(&bytes).unwrap();
     let f = &d.styles.composite_fonts[0];
-    assert_eq!(f.entry('1').unwrap().family, "Source Sans 3");
-    assert_eq!(f.entry('甲').unwrap().family, "Source Serif 4");
+    assert_eq!(f.entry('1').unwrap().font_family, "Source Sans 3");
+    assert_eq!(f.entry('甲').unwrap().font_family, "Source Serif 4");
     assert_eq!(f.entry('1').unwrap().relative_size, 0.8);
     let back = import_idml(&export_idml(&d)).unwrap();
     assert_eq!(back.styles.composite_fonts, d.styles.composite_fonts);
@@ -1000,7 +1000,7 @@ fn table_style_cascade_preserves_sparse_edges_and_local_overrides() {
     assert_eq!((table.nrows(), table.ncols()), (2, 3));
     assert_eq!(table.style, "Table");
     assert_eq!(table.options.space_before, 19.0);
-    assert_eq!(std::array::from_fn::<_, 4, _>(|i| table.options.border_for(i).weight), [7.0, 8.0, 9.0, 10.0]);
+    assert_eq!(std::array::from_fn::<_, 4, _>(|i| table.options.border_for(i).width), [7.0, 8.0, 9.0, 10.0]);
     assert_eq!(table.options.border_for(3).color, "Brand");
     let fills = table.options.alt_rows.as_ref().unwrap();
     assert_eq!((fills.first, fills.next, fills.first_tint), (1, 1, 0.2));
@@ -1011,10 +1011,10 @@ fn table_style_cascade_preserves_sparse_edges_and_local_overrides() {
     assert_eq!(header.insets, [2.0, 3.0, 4.0, 5.0]);
     assert_eq!(header.vj, kition_layout_doc::VerticalJustification::Center);
     assert_eq!(header.text.paras[0].style, "CellParagraph");
-    assert_eq!(header.strokes[0].weight, 2.0);
+    assert_eq!(header.strokes[0].width, 2.0);
     assert_eq!(header.strokes[0].tint, 0.4);
     assert_ne!(header.strokes[0].kind, kition_layout_doc::StrokeType::Solid);
-    assert_eq!(header.strokes[2].weight, 6.0);
+    assert_eq!(header.strokes[2].width, 6.0);
     assert_eq!(header.border_overrides, [true; 4]);
     assert_eq!(header.stroke_defined, [true; 4]);
     assert_eq!(header.stroke_priorities, [0; 4]);
@@ -1022,21 +1022,21 @@ fn table_style_cascade_preserves_sparse_edges_and_local_overrides() {
     assert_eq!(explicit.fill, "Brand");
     assert_eq!(explicit.fill_tint, 0.75);
     assert_eq!(explicit.insets, [0.0, 3.0, 4.0, 5.0]);
-    assert_eq!(explicit.strokes[0].weight, 2.0, "color-only override inherits weight");
+    assert_eq!(explicit.strokes[0].width, 2.0, "color-only override inherits weight");
     assert_eq!(explicit.strokes[0].color, kition_layout_color::swatch::NONE);
-    assert_eq!(explicit.strokes[3].weight, 5.0);
+    assert_eq!(explicit.strokes[3].width, 5.0);
     assert_eq!(explicit.strokes[3].tint, 0.3);
     let local = table.cell(0, 2).unwrap();
     assert_eq!(local.fill, kition_layout_color::swatch::NONE);
     assert_eq!(local.fill_tint, 0.0);
     assert_eq!(local.insets[1], 0.0);
     assert_eq!(local.vj, kition_layout_doc::VerticalJustification::Bottom);
-    assert_eq!(local.strokes[0].weight, 0.0);
+    assert_eq!(local.strokes[0].width, 0.0);
     assert_eq!(local.strokes[3].color, kition_layout_color::swatch::NONE);
     assert_eq!(local.stroke_priorities, [0, 0, 0, 7]);
     assert_eq!(local.text.paras[0].style, st::BASIC_PARAGRAPH, "explicit paragraph style wins");
     assert_eq!(table.cell(1, 0).unwrap().fill, kition_layout_color::swatch::BLACK);
-    assert_eq!(table.cell(1, 0).unwrap().strokes[1].weight, 0.0);
+    assert_eq!(table.cell(1, 0).unwrap().strokes[1].width, 0.0);
     assert_eq!(table.cell(1, 1).unwrap().fill_tint, 0.5);
     assert_eq!(table.cell(1, 2).unwrap().fill, "Brand");
 
@@ -1054,7 +1054,7 @@ fn table_style_cascade_preserves_sparse_edges_and_local_overrides() {
         assert_eq!(roundtrip.options.border_for(i), table.options.border_for(i));
     }
     let style = back.styles.cell.iter().find(|s| s.name == "Explicit").unwrap();
-    assert_eq!(style.strokes[0].weight, None, "style export keeps absence distinct from zero");
+    assert_eq!(style.strokes[0].width, None, "style export keeps absence distinct from zero");
     assert_eq!(style.strokes[0].color.as_deref(), Some(kition_layout_color::swatch::NONE));
     assert_eq!(back.styles.table.iter().find(|s| s.name == "Table").unwrap().based_on.as_deref(), Some("BaseTable"));
 }
@@ -1071,9 +1071,9 @@ fn table_style_same_as_body_flags_and_editable_basic_table_are_inherited() {
     assert!(table.style.is_empty());
     assert_eq!(table.options.space_after, 17.0);
     assert_eq!(table.cell(0, 0).unwrap().fill, "Brand");
-    assert_eq!(table.cell(0, 0).unwrap().strokes[2].weight, 4.0);
+    assert_eq!(table.cell(0, 0).unwrap().strokes[2].width, 4.0);
     assert_eq!(table.cell(1, 0).unwrap().fill, "Brand");
-    assert_eq!(table.cell(1, 0).unwrap().strokes[1].weight, 3.0);
+    assert_eq!(table.cell(1, 0).unwrap().strokes[1].width, 3.0);
 }
 
 #[test]
@@ -1090,7 +1090,7 @@ fn table_style_cycles_and_missing_bases_terminate_without_losing_nearest_values(
     let d = import_idml(&fixture_with_table_styles(styles, CASCADE_STORY)).unwrap();
     let table = d.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
     assert_eq!(table.options.space_after, 20.0);
-    assert_eq!(table.cell(1, 1).unwrap().strokes[0].weight, 0.0);
+    assert_eq!(table.cell(1, 1).unwrap().strokes[0].width, 0.0);
     assert_eq!(table.cell(1, 1).unwrap().strokes[0].color, "Brand");
     let missing = kition_layout_doc::resolve_cell_style(&d.styles.cell, "Missing");
     assert_eq!(missing.inset_overrides[1], Some(0.0));
@@ -1143,8 +1143,8 @@ fn multiline_table_and_cell_style_bases_resolve() {
     let styles = CASCADE_STYLES.replace(">cs-base</BasedOn>", ">\n  cs-base \n</BasedOn>").replace(">ts-base</BasedOn>", ">\n ts-base \n</BasedOn>");
     let document = import_idml(&fixture_with_table_styles(&styles, CASCADE_STORY)).unwrap();
     let table = document.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
-    assert_eq!(table.cell(1, 1).unwrap().strokes[0].weight, 2.0);
-    assert_eq!(table.options.border_for(0).weight, 7.0);
+    assert_eq!(table.cell(1, 1).unwrap().strokes[0].width, 2.0);
+    assert_eq!(table.options.border_for(0).width, 7.0);
 }
 
 #[test]
@@ -1169,7 +1169,7 @@ fn hostile_table_spans_are_clamped_before_arithmetic() {
     document.check().unwrap();
     let table = document.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
     assert_eq!(table.cell(1, 1).unwrap().row_span, 1);
-    assert_eq!(table.cell(1, 1).unwrap().col_span, 2);
+    assert_eq!(table.cell(1, 1).unwrap().column_span, 2);
 }
 
 #[test]
@@ -1204,13 +1204,13 @@ fn alternating_table_strokes_inherit_and_roundtrip_without_flattening_cell_edges
     assert_eq!((column.first, column.next, column.skip_first), (2, 1, 1));
     assert_eq!(column.next_stroke.kind, kition_layout_doc::StrokeType::Dotted);
     assert!(column.uniform_stroke().is_none(), "nonuniform/skipped patterns are preserved without guessing their phase");
-    assert_eq!(before.cell(0, 0).unwrap().strokes[2].weight, 6.0, "cell styles remain higher-precedence edges");
+    assert_eq!(before.cell(0, 0).unwrap().strokes[2].width, 6.0, "cell styles remain higher-precedence edges");
     let back = import_idml(&export_idml(&document)).unwrap();
     let after = back.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
     assert_eq!(after.options.row_strokes, before.options.row_strokes);
     assert_eq!(after.options.column_strokes, before.options.column_strokes);
     let style = back.styles.table.iter().find(|s| s.name == "Table").unwrap();
-    assert_eq!(style.row_strokes.first_stroke.weight, None);
+    assert_eq!(style.row_strokes.first_stroke.width, None);
     assert_eq!(style.row_strokes.first_stroke.tint, Some(0.25));
 }
 
@@ -1232,7 +1232,7 @@ fn alternating_table_strokes_local_off_overrides_named_style_on_roundtrip() {
         assert_eq!((row.first, row.next, column.first, column.next), (0, 0, 0, 0));
         assert!(row.uniform_stroke().is_none());
         assert!(column.uniform_stroke().is_none());
-        assert_eq!(row.first_stroke.weight, 4.0);
+        assert_eq!(row.first_stroke.width, 4.0);
         assert_eq!(row.next_stroke.color, "Brand");
         assert_eq!(column.skip_first, 3);
         assert_eq!(column.next_stroke.kind, kition_layout_doc::StrokeType::Dotted);
@@ -1242,7 +1242,7 @@ fn alternating_table_strokes_local_off_overrides_named_style_on_roundtrip() {
 #[test]
 fn complete_uniform_native_style_fields_keep_legacy_identity_on_idml_roundtrip() {
     let mut document = import_idml(&fixture()).unwrap();
-    let stroke = kition_layout_doc::CellStroke { weight: 3.0, tint: 0.5, ..Default::default() };
+    let stroke = kition_layout_doc::CellStroke { width: 3.0, tint: 0.5, ..Default::default() };
     document.styles_mut().cell.push(kition_layout_doc::CellStyle {
         name: "Uniform".into(),
         insets: Some([5.0; 4]),
@@ -1272,7 +1272,7 @@ fn imports_column_rules_from_frames_and_object_styles() {
     let style = d.styles.object.iter().find(|s| s.name == "Padded").unwrap().text_frame.clone().unwrap();
     for o in [d.spreads[0].items[0].text_frame().unwrap().options.clone(), style] {
         assert!(o.column_rule, "{o:?}");
-        assert_eq!(o.column_rule_weight, 2.5);
+        assert_eq!(o.column_rule_stroke_width, 2.5);
         assert_eq!(o.column_rule_color, kition_layout_color::swatch::BLACK);
         assert!((o.column_rule_tint - 0.4).abs() < 1e-6);
         assert_eq!((o.column_rule_offset, o.column_rule_top_inset, o.column_rule_bottom_inset), (-3.0, 6.0, 9.0));
@@ -1289,7 +1289,7 @@ fn column_rules_round_trip() {
     let o = &mut d.item_mut(fid).unwrap().text_frame_mut().unwrap().options;
     o.columns = 2;
     o.column_rule = true;
-    o.column_rule_weight = 0.75;
+    o.column_rule_stroke_width = 0.75;
     o.column_rule_color = "Brand".into();
     o.column_rule_tint = 0.5;
     o.column_rule_offset = 1.5;

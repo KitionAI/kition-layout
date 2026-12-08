@@ -41,7 +41,7 @@ pub const RANGE_MARKS: [&str; 2] = [HYPERLINK, PLACEHOLDER];
 pub const CHAR_KEYS: &[&str] = &[
     "fontFamily",
     "fontStyle",
-    "size",
+    "fontSize",
     "leading",
     "kerning",
     "tracking",
@@ -60,16 +60,16 @@ pub const CHAR_KEYS: &[&str] = &[
     "fillTint",
     "stroke",
     "strokeTint",
-    "strokeWeight",
+    "strokeWidth",
     "capitalization",
     "position",
     "underline",
     "strikethrough",
-    "underlineWeight",
+    "underlineStrokeWidth",
     "underlineOffset",
     "underlineColor",
     "underlineTint",
-    "strikethroughWeight",
+    "strikethroughStrokeWidth",
     "strikethroughOffset",
     "strikethroughColor",
     "strikethroughTint",
@@ -319,12 +319,12 @@ mod tests {
     fn attributes_round_trip_through_marks() {
         let mut c = CharAttrs::default();
         c.set_json("fontFamily", &serde_json::json!("Inter")).unwrap();
-        c.set_json("size", &serde_json::json!(14.5)).unwrap();
+        c.set_json("fontSize", &serde_json::json!(14.5)).unwrap();
         c.set_json("otfFeatures", &serde_json::json!(["ss01"])).unwrap();
-        c.underline_weight = Some(None);
+        c.underline_stroke_width = Some(None);
         let marks: BTreeMap<String, Value> = char_marks(&c).unwrap().into_iter().collect();
         assert_eq!(marks.len(), 3, "no null mark value");
-        c.underline_weight = None;
+        c.underline_stroke_width = None;
         assert_eq!(char_attrs(&marks).ok(), Some(c));
 
         let mut p = ParaAttrs::default();

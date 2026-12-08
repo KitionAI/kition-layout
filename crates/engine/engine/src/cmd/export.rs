@@ -185,7 +185,7 @@ pub(crate) fn options(p: &Value, page_count: usize) -> Result<PdfOptions> {
                 crop: b("crop"),
                 bleed: b("bleed"),
                 page_info: b("pageInfo"),
-                weight: m.get("weight").and_then(Value::as_f64).unwrap_or(0.25),
+                weight: m.get("strokeWidth").and_then(Value::as_f64).unwrap_or(0.25),
                 offset: m.get("offset").and_then(Value::as_f64).unwrap_or(6.0),
             }
         }
@@ -259,7 +259,7 @@ fn flatten(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cache
             fit_align: 4,
             crop: [0.0; 4],
         });
-        it.stroke.weight = 0.0;
+        it.stroke.width = 0.0;
         it
     };
     for (si, sp) in d.spreads.iter().enumerate() {
@@ -428,7 +428,7 @@ fn rasterize_where(
             fit_align: 4,
             crop: [0.0; 4],
         });
-        img_item.stroke.weight = 0.0;
+        img_item.stroke.width = 0.0;
         img_item.alt_text = it.alt_text.clone();
         img_item.export_options = it.export_options.clone();
         // Same place in the stacking order.

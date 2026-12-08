@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn an_empty_story_keeps_its_one_paragraph_and_format() {
         let mut s = Story::new(StoryId(1));
-        s.chars[0].format.over.set_json("size", &json!(30)).unwrap();
+        s.chars[0].format.over.set_json("fontSize", &json!(30)).unwrap();
         s.paras[0].style = "Title".into();
         let runs = story_runs(&s, &names(), &Anchors { table: &nested_table, inlines: None, ranges: &[] }).unwrap();
         assert_eq!(runs.len(), 1);

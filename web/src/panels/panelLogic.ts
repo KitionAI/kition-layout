@@ -83,7 +83,7 @@ export const LANGUAGES = [
   'Hebrew',
 ] as const
 
-type LayerLike = { id: number; visible: boolean; locked: boolean }
+type LayerLike = { id: number; hidden?: boolean; locked: boolean }
 
 /**
  * The layer new objects should go on: the layer of the selected objects
@@ -93,7 +93,7 @@ type LayerLike = { id: number; visible: boolean; locked: boolean }
  * the objects on each layer.
  */
 export function layerToActivate(layers: readonly LayerLike[], counts: ReadonlyMap<number, number>, active: number | null, selectedLayers: readonly number[]): number | null {
-  const takes = (layer: LayerLike | undefined) => layer != null && layer.visible && !layer.locked
+  const takes = (layer: LayerLike | undefined) => layer != null && !layer.hidden && !layer.locked
   if (selectedLayers.length) {
     const first = selectedLayers[0]
     if (selectedLayers.some((layer) => layer !== first) || first === active) return null
@@ -104,7 +104,7 @@ export function layerToActivate(layers: readonly LayerLike[], counts: ReadonlyMa
   return filled && filled.id !== active ? filled.id : null
 }
 
-type Painted = { id: number; fill: string; fillTint?: number; stroke: { swatch: string; weight: number }; strokeDetail?: { tint?: number } }
+type Painted = { id: number; fill: string; fillTint?: number; stroke: { swatch: string; width: number }; strokeDetail?: { tint?: number } }
 
 /**
  * X (Swap Fill and Stroke; the engine has no command for it): each object's fill takes
@@ -128,7 +128,7 @@ export function swapFillStroke(items: readonly Painted[]): Array<[string, Record
 export function defaultFillStroke(ids: readonly number[]): Array<[string, Record<string, unknown>]> {
   return [
     ['object.fill', { swatch: '[None]', ids: [...ids] }],
-    ['object.stroke', { swatch: '[Black]', tint: 1, weight: 1, ids: [...ids] }],
+    ['object.stroke', { swatch: '[Black]', tint: 1, width: 1, ids: [...ids] }],
   ]
 }
 

@@ -14,14 +14,14 @@ fn placed_pdf(s: &Session, id: kition_layout_doc::ItemId) -> Option<std::sync::A
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "object.pdfLayers", "Object Layers", [], None, "{id?} → [{name, visible, default}] — the layers of the selected placed PDF", has_selection, |s, p| {
+        cmd!(query "object.pdfLayers", "Object Layers", [], None, "{id?} → [{name, hidden, default}] — the layers of the selected placed PDF", has_selection, |s, p| {
             let id = super::id_param(p, "id").or_else(|| s.active().and_then(|d| d.selection.items.first().copied())).ok_or_else(|| bad("object.pdfLayers", "no selection"))?;
             let data = placed_pdf(s, id).ok_or_else(|| bad("object.pdfLayers", "not a placed PDF"))?;
             let hidden = s.doc()?.doc.item(id).map(|i| i.pdf_hidden_layers.clone()).unwrap_or_default();
             Ok(Value::Array(
                 kition_layout_render::pdf_layers(&data)
                     .into_iter()
-                    .map(|(name, on)| json!({"visible": if hidden.is_empty() { on } else { !hidden.contains(&name) }, "name": name, "default": on}))
+                    .map(|(name, on)| json!({"hidden": if hidden.is_empty() { !on } else { hidden.contains(&name) }, "name": name, "default": on}))
                     .collect(),
             ))
         }),
@@ -111,7 +111,7 @@ pub(crate) mod tests {
         let right = px(&s, 175);
         assert!(right[0] > 200 && right[1] > 200 && right[2] > 200, "the red layer is hidden: {right:?}");
         assert!(px(&s, 125)[2] > 200, "blue still shows");
-        assert_eq!(s.execute("object.pdfLayers", &json!({"id": id})).unwrap()[1]["visible"], false);
+        assert_eq!(s.execute("object.pdfLayers", &json!({"id": id})).unwrap()[1]["hidden"], true);
         // PDF export carries the choice (the graphic goes out as an image).
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("layer")), "{r}");

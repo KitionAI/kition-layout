@@ -49,7 +49,7 @@ export const LAYER_COLORS: ReadonlyArray<readonly [string, readonly [number, num
 ]
 
 /** Layer Options' values. */
-export type LayerDraft = { name: string; color: readonly number[]; visible: boolean; locked: boolean; printable: boolean }
+export type LayerDraft = { name: string; color: readonly number[]; hidden: boolean; locked: boolean; printable: boolean }
 
 /** The `layer.set` parameters for what changed (null: nothing did). */
 export function layerEdit(id: number, from: LayerDraft, to: LayerDraft): Record<string, unknown> | null {
@@ -57,6 +57,6 @@ export function layerEdit(id: number, from: LayerDraft, to: LayerDraft): Record<
   const name = to.name.trim()
   if (name && name !== from.name) params.name = name
   if (to.color.join(',') !== from.color.join(',')) params.color = [...to.color]
-  for (const key of ['visible', 'locked', 'printable'] as const) if (to[key] !== from[key]) params[key] = to[key]
+  for (const key of ['hidden', 'locked', 'printable'] as const) if (to[key] !== from[key]) params[key] = to[key]
   return Object.keys(params).length > 1 ? params : null
 }

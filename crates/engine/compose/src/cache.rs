@@ -107,7 +107,7 @@ impl Cache {
         }
         // Hidden conditions take their text out of the layout.
         for (i, c) in doc.conditions.iter().enumerate() {
-            if !c.visible {
+            if c.hidden {
                 sig.push(usize::MAX - i);
             }
         }

@@ -34,9 +34,9 @@ fn smart_quotes_and_formatting() {
     let sid = t["stories"][0]["id"].as_u64().unwrap();
     assert_eq!(s.execute("story.get", &json!({"story": sid})).unwrap()["text"], "\u{201C}hi\u{201D} it\u{2019}s");
     s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 4})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"size": 24, "fontStyle": "Bold"}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"fontSize": 24, "fontStyle": "Bold"}})).unwrap();
     let a = s.execute("text.selectionAttrs", &json!({})).unwrap();
-    assert_eq!(a["chars"]["size"], 24.0);
+    assert_eq!(a["chars"]["fontSize"], 24.0);
     s.execute("text.para", &json!({"attrs": {"align": "center"}})).unwrap();
     assert_eq!(s.execute("text.selectionAttrs", &json!({})).unwrap()["para"]["align"], "center");
 }
@@ -128,7 +128,7 @@ fn cmd_resize_still_snaps_to_a_guide() {
     assert!((b.x1 - 250.0).abs() < 1e-6, "cmd resize did not snap the moving edge: {b:?}");
     assert!((b.x0 - b0.x0).abs() < 1e-6 && (b.y0 - b0.y0).abs() < 1e-6 && (b.y1 - b0.y1).abs() < 1e-6, "{b:?}");
     let expect = (b.x1 - b.x0).abs() / b0.width() * (b.y1 - b.y0).abs() / b0.height();
-    assert!((it.stroke.weight - expect.sqrt()).abs() < 1e-6, "content scale weight {} want {}", it.stroke.weight, expect.sqrt());
+    assert!((it.stroke.width - expect.sqrt()).abs() < 1e-6, "content scale weight {} want {}", it.stroke.width, expect.sqrt());
 }
 
 #[test]
@@ -433,7 +433,7 @@ fn object_styles_create_and_apply() {
         .as_u64()
         .unwrap();
     s.execute("object.fill", &json!({"swatch": "C=0 M=100 Y=0 K=0"})).unwrap();
-    s.execute("object.stroke", &json!({"weight": 4.0})).unwrap();
+    s.execute("object.stroke", &json!({"width": 4.0})).unwrap();
     s.execute("style.object.add", &json!({"name": "Magenta Box"})).unwrap();
     let b = s.execute("frame.add", &json!({"frame": {"x": 200, "y": 36, "width": 100, "height": 100}, "content": "unassigned"})).unwrap()["id"]
         .as_u64()
@@ -442,7 +442,7 @@ fn object_styles_create_and_apply() {
     let d = &s.doc().unwrap().doc;
     let (ia, ib) = (d.item(kition_layout_doc::ItemId(a)).unwrap(), d.item(kition_layout_doc::ItemId(b)).unwrap());
     assert_eq!(ia.fill, ib.fill);
-    assert_eq!(ib.stroke.weight, 4.0);
+    assert_eq!(ib.stroke.width, 4.0);
     assert_eq!(ib.object_style, "Magenta Box");
 }
 

@@ -126,7 +126,7 @@ fn ensure_styles(d: &mut Document, levels: u8, width: f64) {
     }
     let st = d.styles_mut();
     for (name, para, size) in missing {
-        let chars = kition_layout_doc::CharAttrs { size, ..Default::default() };
+        let chars = kition_layout_doc::CharAttrs { font_size: size, ..Default::default() };
         st.paragraph.push(ParagraphStyle {
             name,
             based_on: Some(kition_layout_doc::story::BASIC_PARAGRAPH.into()),

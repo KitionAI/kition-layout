@@ -50,7 +50,7 @@ pub fn rich() -> Document {
     d.thread(f1, f2).unwrap();
     {
         let s = d.story_mut(sid).unwrap();
-        s.format_chars(0..5, |f| f.over = CharAttrs { size: Some(20.0), fill: Some("Brand".into()), ..Default::default() });
+        s.format_chars(0..5, |f| f.over = CharAttrs { font_size: Some(20.0), fill: Some("Brand".into()), ..Default::default() });
         s.format_chars(7..12, |f| f.style = "Emphasis".into());
         s.format_paras(0..1, |p| {
             p.para.set_json("leftIndent", &serde_json::json!(18)).unwrap();
@@ -150,7 +150,7 @@ pub fn rich() -> Document {
 /// cross-reference format, and nested PDF bookmarks.
 pub fn linked() -> Document {
     let mut d = rich();
-    d.conditions.push(Condition { name: "Draft".into(), color: [255, 0, 0], visible: true });
+    d.conditions.push(Condition { name: "Draft".into(), color: [255, 0, 0], hidden: false });
     d.xref_formats.push(XrefFormat { name: "Short".into(), definition: "<pageNum />".into() });
     d.text_variables.push(TextVariable::new("Client", VarKind::Custom { text: "Acme".into() }));
     let client = var_char(d.text_variables.len() - 1).unwrap();

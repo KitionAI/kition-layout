@@ -14,7 +14,7 @@ import { nameChoice } from '../../strings'
 export type CharAttrs = {
   fontFamily?: string
   fontStyle?: string
-  size?: number
+  fontSize?: number
   leading?: { kind: string; value?: number }
   kerning?: { kind: string; value?: number }
   tracking?: number
@@ -24,7 +24,7 @@ export type CharAttrs = {
   skew?: number
   fill?: string
   stroke?: string
-  strokeWeight?: number
+  strokeWidth?: number
   capitalization?: string
   position?: string
   underline?: boolean
@@ -87,7 +87,7 @@ export function CharacterGroup({ info, chars }: { info: DocumentInfo; chars: Cha
         </span>
         <Choice label={t('fontStyle')} value={chars.fontStyle ?? 'Regular'} choices={styleChoices(styles?.fontStyles ?? [], chars.fontStyle)} onChange={(fontStyle) => char({ fontStyle })} testId="layout-font-style" />
         <div className="layout-grid layout-grid-tight">
-          <NumberField scrubSnap={false} label={t('fontSize')} value={round(chars.size ?? 12)} min={0.1} max={1296} step={0.5} unit="pt" onChange={(size, final) => final && char({ size })} testId="layout-font-size" />
+          <NumberField scrubSnap={false} label={t('fontSize')} value={round(chars.fontSize ?? 12)} min={0.1} max={1296} step={0.5} unit="pt" onChange={(fontSize, final) => final && char({ fontSize })} testId="layout-font-size" />
           <NumberField
             scrubSnap={false}
             label={t('leading')}

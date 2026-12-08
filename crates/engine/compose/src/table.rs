@@ -191,7 +191,7 @@ pub(crate) fn place_table(
                 continue;
             }
             let cell = &table.cells[r * nc + c];
-            let cs = (cell.col_span.max(1) as usize).min(nc - c);
+            let cs = (cell.column_span.max(1) as usize).min(nc - c);
             let w = colx[c + cs] - colx[c] - cell.insets[1] - cell.insets[3];
             layouts.push(Some(compose_cell(doc, cell, w, opts, left_page)));
         }
@@ -357,7 +357,7 @@ fn emit(
                 continue;
             }
             let cell = &table.cells[r * nc + c];
-            let cs = (cell.col_span.max(1) as usize).min(nc - c);
+            let cs = (cell.column_span.max(1) as usize).min(nc - c);
             let rs = (cell.row_span.max(1) as usize).min(table.nrows() - r);
             let last_row = r + rs - 1;
             let y1 = ry(last_row).map_or(y + heights[r], |ly| ly + heights[last_row]);
@@ -655,7 +655,7 @@ mod height_tests {
         cell.text.format_chars(0..cell.text.len(), |f| {
             f.over.font_family = Some("Source Sans 3".into());
             f.over.font_style = Some("Regular".into());
-            f.over.size = Some(11.0);
+            f.over.font_size = Some(11.0);
         });
         cell
     }
@@ -937,23 +937,23 @@ mod border_tests {
     #[test]
     fn explicit_cell_edges_override_table_border_without_changing_native_defaults() {
         let mut table = Table::new(77, 1, 1, 0, 0, 100.0);
-        table.options.border.weight = 2.0;
+        table.options.border.width = 2.0;
         table.cell_mut(0, 0).unwrap().strokes = std::array::from_fn(|_| CellStroke::none());
         let native = compose_table(table.clone());
         let strokes = &native.frames[0].tables[0].strokes;
         assert_eq!(strokes.len(), 4, "default cells still use all four table borders");
-        assert!(strokes.iter().all(|s| s.stroke.weight == 2.0));
+        assert!(strokes.iter().all(|s| s.stroke.width == 2.0));
 
         let cell = table.cell_mut(0, 0).unwrap();
         cell.border_overrides = [true, true, true, false];
-        cell.strokes[2] = CellStroke { weight: 3.0, ..Default::default() };
+        cell.strokes[2] = CellStroke { width: 3.0, ..Default::default() };
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2, "top and left None overrides suppress borders");
         let bottom = fragment.strokes.iter().find(|s| s.a.y == fragment.rect.y1 && s.b.y == fragment.rect.y1).unwrap();
-        assert_eq!(bottom.stroke.weight, 3.0);
+        assert_eq!(bottom.stroke.width, 3.0);
         let right = fragment.strokes.iter().find(|s| s.a.x == fragment.rect.x1 && s.b.x == fragment.rect.x1).unwrap();
-        assert_eq!(right.stroke.weight, 2.0, "unoverridden right edge keeps the table border");
+        assert_eq!(right.stroke.width, 2.0, "unoverridden right edge keeps the table border");
     }
 
     #[test]
@@ -985,7 +985,7 @@ mod border_tests {
 
     fn set_rule(table: &mut Table, row: usize, col: usize, side: usize, weight: f64, priority: i32) {
         let cell = table.cell_mut(row, col).unwrap();
-        cell.strokes[side] = CellStroke { weight, ..Default::default() };
+        cell.strokes[side] = CellStroke { width: weight, ..Default::default() };
         cell.stroke_defined[side] = true;
         cell.stroke_priorities[side] = priority;
     }
@@ -1016,7 +1016,7 @@ mod border_tests {
         let fragment = &composed.frames[0].tables[0];
         let y = fragment.cell(0, 0).unwrap().rect.y1;
         assert_eq!(fragment.strokes.len(), 3);
-        assert!(fragment.strokes.iter().all(|s| s.a.y == y && s.b.y == y && s.stroke.weight == 1.0));
+        assert!(fragment.strokes.iter().all(|s| s.a.y == y && s.b.y == y && s.stroke.width == 1.0));
         assert_eq!(fragment.strokes.iter().map(|s| s.b.x - s.a.x).sum::<f64>(), 100.0);
         assert_no_overlapping_rules(fragment);
     }
@@ -1033,10 +1033,10 @@ mod border_tests {
         assert_eq!(fragment.strokes.len(), 2);
         let horizontal = &fragment.strokes[0];
         assert_eq!(horizontal.a.y, horizontal.b.y);
-        assert_eq!(horizontal.stroke.weight, 3.0);
+        assert_eq!(horizontal.stroke.width, 3.0);
         let vertical = &fragment.strokes[1];
         assert_eq!(vertical.a.x, vertical.b.x);
-        assert_eq!(vertical.stroke.weight, 2.0, "higher priority draws last at a crossing");
+        assert_eq!(vertical.stroke.width, 2.0, "higher priority draws last at a crossing");
         assert_no_overlapping_rules(fragment);
     }
 
@@ -1050,9 +1050,9 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2);
-        assert_eq!(fragment.strokes[0].stroke.weight, 4.0, "priority -2 draws before -1");
+        assert_eq!(fragment.strokes[0].stroke.width, 4.0, "priority -2 draws before -1");
         assert_eq!(fragment.strokes[0].a.x, fragment.strokes[0].b.x);
-        assert_eq!(fragment.strokes[1].stroke.weight, 3.0, "priority -1 wins over -2");
+        assert_eq!(fragment.strokes[1].stroke.width, 3.0, "priority -1 wins over -2");
         assert_eq!(fragment.strokes[1].a.y, fragment.strokes[1].b.y);
         assert_no_overlapping_rules(fragment);
     }
@@ -1068,7 +1068,7 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 1);
-        assert_eq!(fragment.strokes[0].stroke.weight, 1.0, "the priority-zero native rule wins over priority -1");
+        assert_eq!(fragment.strokes[0].stroke.width, 1.0, "the priority-zero native rule wins over priority -1");
     }
 
     #[test]
@@ -1105,7 +1105,7 @@ mod border_tests {
         for direction in [kition_layout_doc::TextDirection::LeftToRight, kition_layout_doc::TextDirection::RightToLeft] {
             let mut table = rule_table(1, 1, 0, 0);
             table.options.direction = direction;
-            table.options.borders = std::array::from_fn(|i| Some(CellStroke { weight: (i + 1) as f64, ..Default::default() }));
+            table.options.borders = std::array::from_fn(|i| Some(CellStroke { width: (i + 1) as f64, ..Default::default() }));
             table.cell_mut(0, 0).unwrap().stroke_defined = [true; 4];
             let composed = compose_table(table);
             let fragment = &composed.frames[0].tables[0];
@@ -1118,14 +1118,14 @@ mod border_tests {
                 } else {
                     4.0
                 };
-                assert_eq!(rule.stroke.weight, expected, "priority-zero cell values do not override perimeter formatting");
+                assert_eq!(rule.stroke.width, expected, "priority-zero cell values do not override perimeter formatting");
             }
             assert_no_overlapping_rules(fragment);
         }
     }
 
     fn uniform_pattern(weight: f64) -> kition_layout_doc::AltStrokes {
-        let stroke = CellStroke { weight, ..Default::default() };
+        let stroke = CellStroke { width: weight, ..Default::default() };
         kition_layout_doc::AltStrokes { first: 1, next: 1, first_stroke: stroke.clone(), next_stroke: stroke, skip_first: 0, skip_last: 0 }
     }
 
@@ -1134,12 +1134,12 @@ mod border_tests {
         let mut table = Table::new(77, 2, 2, 0, 0, 100.0);
         table.options.row_strokes = Some(uniform_pattern(0.0));
         table.options.column_strokes = Some(uniform_pattern(0.0));
-        table.options.border.weight = 2.0;
+        table.options.border.width = 2.0;
         let composed = compose_table(table.clone());
         let fragment = &composed.frames[0].tables[0];
         assert!(!fragment.strokes.is_empty(), "table perimeter remains visible");
         assert!(fragment.strokes.iter().all(|s| {
-            s.stroke.weight == 2.0
+            s.stroke.width == 2.0
                 && ((s.a.x == s.b.x && (s.a.x == fragment.rect.x0 || s.a.x == fragment.rect.x1))
                     || (s.a.y == s.b.y && (s.a.y == fragment.rect.y0 || s.a.y == fragment.rect.y1)))
         }));
@@ -1150,8 +1150,8 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2, "supplied cell strokes override the table patterns");
-        assert!(fragment.strokes.iter().any(|s| s.stroke.weight == 3.0));
-        assert!(fragment.strokes.iter().any(|s| s.stroke.weight == 4.0));
+        assert!(fragment.strokes.iter().any(|s| s.stroke.width == 3.0));
+        assert!(fragment.strokes.iter().any(|s| s.stroke.width == 4.0));
         assert_no_overlapping_rules(fragment);
     }
 
@@ -1164,8 +1164,8 @@ mod border_tests {
         let composed = compose_table(table.clone());
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2, "a table pattern stays continuous across cell boundaries");
-        assert!(fragment.strokes.iter().any(|s| s.stroke.weight == 2.0 && s.b.x - s.a.x == 100.0));
-        assert!(fragment.strokes.iter().any(|s| s.stroke.weight == 3.0 && s.b.y - s.a.y == fragment.rect.height()));
+        assert!(fragment.strokes.iter().any(|s| s.stroke.width == 2.0 && s.b.x - s.a.x == 100.0));
+        assert!(fragment.strokes.iter().any(|s| s.stroke.width == 3.0 && s.b.y - s.a.y == fragment.rect.height()));
         for cell in &mut table.cells {
             cell.strokes = std::array::from_fn(|_| CellStroke::none());
             cell.stroke_defined = [true; 4];
@@ -1201,14 +1201,14 @@ mod border_tests {
             if skipped {
                 pattern.skip_first = 1;
             } else {
-                pattern.next_stroke.weight = 3.0;
+                pattern.next_stroke.width = 3.0;
             }
             table.options.row_strokes = Some(pattern.clone());
             table.options.column_strokes = Some(pattern);
             let composed = compose_table(table);
             let fragment = &composed.frames[0].tables[0];
             assert_eq!(fragment.strokes.len(), 4);
-            assert!(fragment.strokes.iter().all(|s| s.stroke.weight == 1.0));
+            assert!(fragment.strokes.iter().all(|s| s.stroke.width == 1.0));
         }
     }
 
@@ -1244,8 +1244,8 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2);
-        assert_eq!(fragment.strokes[0].stroke.weight, 2.0);
-        assert_eq!(fragment.strokes[1].stroke.weight, 3.0);
+        assert_eq!(fragment.strokes[0].stroke.width, 2.0);
+        assert_eq!(fragment.strokes[1].stroke.width, 3.0);
         assert_no_overlapping_rules(fragment);
     }
 
@@ -1259,8 +1259,8 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2);
-        let upper = fragment.strokes.iter().find(|s| s.stroke.weight == 2.0).unwrap();
-        let lower = fragment.strokes.iter().find(|s| s.stroke.weight == 1.0).unwrap();
+        let upper = fragment.strokes.iter().find(|s| s.stroke.width == 2.0).unwrap();
+        let lower = fragment.strokes.iter().find(|s| s.stroke.width == 1.0).unwrap();
         assert_eq!(upper.a, Point::new(50.0, fragment.rect.y0));
         assert_eq!(upper.b, lower.a);
         assert_eq!(lower.b, Point::new(50.0, fragment.rect.y1));
@@ -1277,8 +1277,8 @@ mod border_tests {
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 2);
-        let left = fragment.strokes.iter().find(|s| s.stroke.weight == 2.0).unwrap();
-        let right = fragment.strokes.iter().find(|s| s.stroke.weight == 1.0).unwrap();
+        let left = fragment.strokes.iter().find(|s| s.stroke.width == 2.0).unwrap();
+        let right = fragment.strokes.iter().find(|s| s.stroke.width == 1.0).unwrap();
         let y = fragment.cell(0, 0).unwrap().rect.y1;
         assert_eq!(left.a, Point::new(fragment.rect.x0, y));
         assert_eq!(left.b, right.a);
@@ -1308,7 +1308,7 @@ mod border_tests {
     fn merged_perimeter_keeps_four_continuous_strokes() {
         let mut table = rule_table(2, 2, 0, 0);
         table.merge(CellRange::new(0, 0, 1, 1)).unwrap();
-        table.options.border.weight = 2.0;
+        table.options.border.width = 2.0;
         let composed = compose_table(table);
         let fragment = &composed.frames[0].tables[0];
         assert_eq!(fragment.strokes.len(), 4);
@@ -1334,7 +1334,7 @@ mod border_tests {
         assert_eq!(fragment.strokes.len(), 3);
         for (x, weight) in [(0.0, 6.0), (70.0, 2.0), (100.0, 5.0)] {
             let rule = fragment.strokes.iter().find(|s| s.a.x == x && s.b.x == x).unwrap();
-            assert_eq!(rule.stroke.weight, weight);
+            assert_eq!(rule.stroke.width, weight);
         }
         assert_no_overlapping_rules(fragment);
     }
@@ -1374,9 +1374,9 @@ mod border_tests {
             let header_rules: Vec<_> = fragment.strokes.iter().filter(|s| s.a.y == header.rect.y1 && s.b.y == header.rect.y1).collect();
             let footer_rules: Vec<_> = fragment.strokes.iter().filter(|s| s.a.y == footer.rect.y0 && s.b.y == footer.rect.y0).collect();
             assert_eq!(header_rules.len(), 1);
-            assert!(header_rules.iter().all(|s| s.stroke.weight == 1.0));
+            assert!(header_rules.iter().all(|s| s.stroke.width == 1.0));
             assert_eq!(footer_rules.len(), 1);
-            assert!(footer_rules.iter().all(|s| s.stroke.weight == 2.0));
+            assert!(footer_rules.iter().all(|s| s.stroke.width == 2.0));
             assert_no_overlapping_rules(fragment);
         }
         assert!(composed.frames[0].tables[0].cell(1, 0).is_some());
@@ -1395,10 +1395,10 @@ mod border_tests {
         let first = &composed.frames[0].tables[0];
         let second = &composed.frames[1].tables[0];
         assert_eq!(first.strokes.len(), 1);
-        assert_eq!(first.strokes[0].stroke.weight, 3.0);
+        assert_eq!(first.strokes[0].stroke.width, 3.0);
         assert_eq!(first.strokes[0].a.y, first.rect.y1);
         assert_eq!(second.strokes.len(), 1);
-        assert_eq!(second.strokes[0].stroke.weight, 4.0);
+        assert_eq!(second.strokes[0].stroke.width, 4.0);
         assert_eq!(second.strokes[0].a.y, second.rect.y0);
     }
 }

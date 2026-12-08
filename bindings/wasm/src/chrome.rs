@@ -351,7 +351,7 @@ fn ruler_guides(
 /// Frame edges: frames without a stroke show their edge; empty graphic frames their X.
 fn frame_edges(doc: &Document, layout: &CanvasLayout, out: &mut Vec<ToolOverlay>) {
     fn edges(doc: &Document, it: &Item, a: Affine, out: &mut Vec<ToolOverlay>) {
-        if it.hidden || doc.layer(it.layer).is_some_and(|l| !l.visible) {
+        if it.hidden || doc.layer(it.layer).is_some_and(|l| l.hidden) {
             return;
         }
         let color = rgba(layer_color(doc, it), FRAME_EDGE_ALPHA);
@@ -417,7 +417,7 @@ fn overset_marks(session: &Session, doc: &Document, layout: &CanvasLayout, px: f
             continue;
         }
         let (Some(it), Some(a)) = (doc.item(last), item_xf(doc, layout, last)) else { continue };
-        if it.hidden || doc.layer(it.layer).is_some_and(|l| !l.visible) {
+        if it.hidden || doc.layer(it.layer).is_some_and(|l| l.hidden) {
             continue;
         }
         let [_, port] = kition_layout_tools::thread::port_points(it, a, 1.0 / px);
@@ -437,7 +437,7 @@ fn hidden_characters(session: &Session, doc: &Document, layout: &CanvasLayout, o
         let cs = session.cache.get(doc, story.id, None);
         for ft in &cs.frames {
             let (Some(a), Some(it)) = (item_xf(doc, layout, ft.frame), doc.item(ft.frame)) else { continue };
-            if it.hidden || doc.layer(it.layer).is_some_and(|l| !l.visible) {
+            if it.hidden || doc.layer(it.layer).is_some_and(|l| l.hidden) {
                 continue;
             }
             let m = a * doc.text_xf(it);

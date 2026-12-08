@@ -244,7 +244,7 @@ fn narrow_worst(para: ParaAttrs) -> f64 {
     let (_, sid) = d
         .add_text_frame(SpreadRef::Doc(0), Rect::new(0.0, 0.0, 170.67, 2000.0), lid, SWATCH_TEXT, ParaFormat { para, ..Default::default() })
         .unwrap();
-    d.story_mut(sid).unwrap().format_chars(0..SWATCH_TEXT.len(), |f| f.over.size = Some(9.75));
+    d.story_mut(sid).unwrap().format_chars(0..SWATCH_TEXT.len(), |f| f.over.font_size = Some(9.75));
     let cs = compose_story(&d, sid, &ComposeOptions::default());
     let mut worst = 0.0f64;
     for l in all_lines(&cs) {
@@ -471,7 +471,7 @@ fn balance_ragged_lines_evens_a_headline() {
     let widths = |balance: bool| {
         let para = ParaAttrs { balance_ragged: Some(balance), hyphenate: Some(false), ..Default::default() };
         let (mut d, sid, _) = doc_with(text, Rect::new(0.0, 0.0, 300.0, 500.0), para);
-        d.story_mut(sid).unwrap().format_chars(0..text.len(), |f| f.over.size = Some(18.0));
+        d.story_mut(sid).unwrap().format_chars(0..text.len(), |f| f.over.font_size = Some(18.0));
         let cs = compose_story(&d, sid, &ComposeOptions::default());
         all_lines(&cs).iter().map(|l| l.end_x - l.x0).collect::<Vec<_>>()
     };
@@ -531,7 +531,7 @@ fn corpus_stats(align: Align, measure: f64, size: f64) -> CorpusStats {
     let lid = d.default_layer();
     let (_, sid) =
         d.add_text_frame(SpreadRef::Doc(0), Rect::new(0.0, 0.0, measure, 100_000.0), lid, &text, ParaFormat { para, ..Default::default() }).unwrap();
-    d.story_mut(sid).unwrap().format_chars(0..text.len(), |f| f.over.size = Some(size));
+    d.story_mut(sid).unwrap().format_chars(0..text.len(), |f| f.over.font_size = Some(size));
     let cs = compose_story(&d, sid, &ComposeOptions::default());
     assert!(!cs.is_overset());
     let mut st = CorpusStats::default();
@@ -1485,8 +1485,8 @@ fn cjk_composite_font_selects_entries_before_shaping() {
     std::sync::Arc::make_mut(&mut d.styles).composite_fonts.push(CompositeFont {
         name: "Mixed".into(),
         entries: vec![
-            CompositeFontEntry { family: "Source Serif 4".into(), ..Default::default() },
-            CompositeFontEntry { characters: "0123456789".into(), family: "Source Sans 3".into(), relative_size: 0.5, ..Default::default() },
+            CompositeFontEntry { font_family: "Source Serif 4".into(), ..Default::default() },
+            CompositeFontEntry { characters: "0123456789".into(), font_family: "Source Sans 3".into(), relative_size: 0.5, ..Default::default() },
         ],
     });
     d.story_mut(sid).unwrap().format_chars(0..3, |f| f.over.font_family = Some("CompositeFont/Mixed".into()));
@@ -1521,7 +1521,7 @@ fn cjk_custom_kinsoku_disables_selected_breaks() {
             ..Default::default()
         },
     );
-    d.story_mut(sid).unwrap().format_chars(0.."甲乙丙丁".len(), |f| f.over.size = Some(12.0));
+    d.story_mut(sid).unwrap().format_chars(0.."甲乙丙丁".len(), |f| f.over.font_size = Some(12.0));
     let cs = compose_story(&d, sid, &ComposeOptions::default());
     assert_eq!(all_lines(&cs).len(), 1);
 }
@@ -1533,7 +1533,7 @@ fn cjk_center_leading_measures_em_centers_across_different_sizes() {
         f.over.leading = Some(kition_layout_doc::Leading::Points(30.0));
         f.over.leading_model = Some(kition_layout_doc::cjk::LeadingModel::Center);
     });
-    d.story_mut(sid).unwrap().format_chars(0..1, |f| f.over.size = Some(24.0));
+    d.story_mut(sid).unwrap().format_chars(0..1, |f| f.over.font_size = Some(24.0));
     let cs = compose_story(&d, sid, &ComposeOptions::default());
     let lines = all_lines(&cs);
     assert_eq!(lines.len(), 2);
@@ -1549,7 +1549,7 @@ fn cjk_center_leading_measures_em_centers_across_different_sizes() {
 #[test]
 fn cjk_em_center_alignment_moves_small_characters() {
     let (mut d, sid, _) = doc_with("AB", Rect::new(0.0, 0.0, 300.0, 100.0), ParaAttrs::default());
-    d.story_mut(sid).unwrap().format_chars(0..1, |f| f.over.size = Some(24.0));
+    d.story_mut(sid).unwrap().format_chars(0..1, |f| f.over.font_size = Some(24.0));
     d.story_mut(sid).unwrap().format_chars(1..2, |f| f.over.character_alignment = Some(kition_layout_doc::cjk::CharacterAlignment::EmCenter));
     let cs = compose_story(&d, sid, &ComposeOptions::default());
     let line = &cs.frames[0].lines[0];
@@ -1965,8 +1965,8 @@ fn composite_fonts_draw_from_the_documents_fonts() {
     std::sync::Arc::make_mut(&mut d.styles).composite_fonts.push(CompositeFont {
         name: "Mixed".into(),
         entries: vec![
-            CompositeFontEntry { family: kition_layout_fonts::DEFAULT_FAMILY.into(), ..Default::default() },
-            CompositeFontEntry { characters: "0123456789".into(), family: FAMILY.into(), ..Default::default() },
+            CompositeFontEntry { font_family: kition_layout_fonts::DEFAULT_FAMILY.into(), ..Default::default() },
+            CompositeFontEntry { characters: "0123456789".into(), font_family: FAMILY.into(), ..Default::default() },
         ],
     });
     d.story_mut(sid).unwrap().format_chars(0..3, |f| f.over.font_family = Some("CompositeFont/Mixed".into()));
@@ -2126,7 +2126,7 @@ fn vertical_line(family: &str, text: &str, over: impl Fn(&mut kition_layout_doc:
     d.story_mut(sid).unwrap().vertical = true;
     d.story_mut(sid).unwrap().format_chars(0..text.len(), |f| {
         f.over.font_family = Some(family.into());
-        f.over.size = Some(20.0);
+        f.over.font_size = Some(20.0);
         over(f);
     });
     let cs = compose_story(&d, sid, &ComposeOptions::default());
@@ -2394,7 +2394,7 @@ fn ruled(text: &str, rect: Rect, columns: u32, edit: impl FnOnce(&mut Document, 
         o.gutter = 12.0;
         o.inset = [10.0, 6.0, 20.0, 6.0];
         o.column_rule = true;
-        o.column_rule_weight = 2.0;
+        o.column_rule_stroke_width = 2.0;
         o.column_rule_color = "[Black]".into();
     }
     edit(&mut d, sid);
@@ -2432,7 +2432,7 @@ fn column_rules_sit_in_the_gutters_inside_the_insets() {
 #[test]
 fn column_rules_centre_on_unequal_gutters_and_ignore_bad_weights() {
     let cols = [Rect::new(200.0, 0.0, 300.0, 50.0), Rect::new(0.0, 0.0, 100.0, 50.0), Rect::new(110.0, 0.0, 180.0, 50.0)];
-    let weight = |w: f64| TextFrameOptions { column_rule_weight: w, ..Default::default() };
+    let weight = |w: f64| TextFrameOptions { column_rule_stroke_width: w, ..Default::default() };
     let rules = column_rule_rects(&cols, &[], &weight(1.0));
     let centres: Vec<f64> = rules.iter().map(|r| r.center().x).collect();
     assert_eq!(centres, [105.0, 190.0]);

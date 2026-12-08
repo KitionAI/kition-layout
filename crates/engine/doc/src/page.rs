@@ -71,11 +71,11 @@ pub struct Guide {
 impl Guide {
     /// Shown when its layer is visible with Show Guides on.
     pub fn visible_in(&self, d: &crate::Document) -> bool {
-        self.layer.is_none_or(|l| d.layer(l).is_none_or(|l| l.visible && l.show_guides))
+        self.layer.is_none_or(|l| d.layer(l).is_none_or(|l| !l.hidden && l.show_guides))
     }
     /// Can be dragged: neither it nor its layer is locked.
     pub fn editable_in(&self, d: &crate::Document) -> bool {
-        !self.locked && self.layer.is_none_or(|l| d.layer(l).is_none_or(|l| !l.locked && l.visible && l.show_guides))
+        !self.locked && self.layer.is_none_or(|l| d.layer(l).is_none_or(|l| !l.locked && !l.hidden && l.show_guides))
     }
 }
 
@@ -132,8 +132,8 @@ fn is_zero_u8(v: &u8) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct PageTransition {
     pub kind: TransitionKind,
-    /// Seconds (stored as whole milliseconds, `durationMs`).
-    #[serde(rename = "durationMs", default = "one_second", with = "crate::stored::millis")]
+    /// Seconds (stored as whole milliseconds).
+    #[serde(default = "one_second", with = "crate::stored::millis")]
     pub duration: f64,
     /// Horizontal (else vertical) for blinds, split; inward (else outward) for box, split.
     #[serde(default)]

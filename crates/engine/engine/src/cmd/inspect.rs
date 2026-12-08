@@ -33,7 +33,7 @@ fn item_json(it: &Item) -> Value {
     let b = it.bounds();
     let mut v = json!({
         "id": it.id.0, "kind": it.kind(), "layer": it.layer.0,
-        "area": super::frame_json(b), "fill": it.fill.swatch, "stroke": {"swatch": it.stroke.swatch, "weight": it.stroke.weight},
+        "area": super::frame_json(b), "fill": it.fill.swatch, "stroke": {"swatch": it.stroke.swatch, "width": it.stroke.width},
         "locked": it.locked, "hidden": it.hidden,
         // For the Properties panel: fill tint, opacity, and the top-left corner's shape and size.
         "fillTint": super::short(it.fill.tint), "opacity": super::short(it.opacity),
@@ -59,7 +59,7 @@ fn item_json(it: &Item) -> Value {
             v["columns"] = json!(t.options.columns);
             v["columnRule"] = json!(t.options.column_rule);
             if t.options.column_rule {
-                v["columnRuleWeight"] = json!(t.options.column_rule_weight);
+                v["columnRuleStrokeWidth"] = json!(t.options.column_rule_stroke_width);
                 v["columnRuleColor"] = json!(t.options.column_rule_color);
                 v["columnRuleTint"] = json!(t.options.column_rule_tint);
                 v["columnRuleOffset"] = json!(t.options.column_rule_offset);

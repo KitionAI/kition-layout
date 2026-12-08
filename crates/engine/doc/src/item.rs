@@ -209,7 +209,7 @@ impl Arrowhead {
 pub struct Stroke {
     pub swatch: String,
     pub tint: f32,
-    pub weight: f64,
+    pub width: f64,
     #[serde(rename = "type")]
     pub kind: StrokeType,
     pub align: StrokeAlign,
@@ -233,7 +233,7 @@ impl Default for Stroke {
         Stroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
             tint: 1.0,
-            weight: 1.0,
+            width: 1.0,
             kind: StrokeType::Solid,
             align: StrokeAlign::Center,
             cap: Cap::Butt,
@@ -252,14 +252,14 @@ impl Default for Stroke {
 impl Stroke {
     /// How far the painted stroke can reach beyond the path (arrowheads reach further).
     pub fn extent(&self) -> f64 {
-        if self.start == Arrowhead::None && self.end == Arrowhead::None { self.weight } else { self.weight.max(0.5) * 5.5 }
+        if self.start == Arrowhead::None && self.end == Arrowhead::None { self.width } else { self.width.max(0.5) * 5.5 }
     }
 
     pub fn none() -> Self {
         Stroke { swatch: kition_layout_color::swatch::NONE.into(), ..Stroke::default() }
     }
     pub fn is_none(&self) -> bool {
-        self.swatch == kition_layout_color::swatch::NONE || self.weight <= 0.0
+        self.swatch == kition_layout_color::swatch::NONE || self.width <= 0.0
     }
 }
 
@@ -325,7 +325,7 @@ pub struct TextFrameOptions {
     /// Reference point (0..9) that stays fixed when auto-sizing.
     pub auto_size_ref: u8,
     pub column_rule: bool,
-    pub column_rule_weight: f64,
+    pub column_rule_stroke_width: f64,
     pub column_rule_color: String,
     /// 0..1.
     pub column_rule_tint: f32,
@@ -381,7 +381,7 @@ impl Default for TextFrameOptions {
             auto_size: AutoSize::Off,
             auto_size_ref: 1,
             column_rule: false,
-            column_rule_weight: 1.0,
+            column_rule_stroke_width: 1.0,
             column_rule_color: kition_layout_color::swatch::BLACK.into(),
             column_rule_tint: 1.0,
             column_rule_offset: 0.0,
@@ -1161,12 +1161,12 @@ impl Item {
             return b;
         }
         let w = match self.stroke.align {
-            StrokeAlign::Center => self.stroke.weight / 2.0,
+            StrokeAlign::Center => self.stroke.width / 2.0,
             StrokeAlign::Inside => 0.0,
-            StrokeAlign::Outside => self.stroke.weight,
+            StrokeAlign::Outside => self.stroke.width,
         };
         // Arrowheads on open paths.
-        let w = if self.path.is_closed() { w } else { w.max(self.stroke.extent() - self.stroke.weight) };
+        let w = if self.path.is_closed() { w } else { w.max(self.stroke.extent() - self.stroke.width) };
         b.inflate(w, w)
     }
 
@@ -1236,7 +1236,7 @@ mod tests {
         assert_eq!(it.bounds(), Rect::new(10.0, 20.0, 110.0, 70.0));
         it.content = Content::Text(TextFrame { story: StoryId(2), options: TextFrameOptions { inset: [5.0, 6.0, 7.0, 8.0], ..Default::default() } });
         assert_eq!(it.text_area(), Rect::new(6.0, 5.0, 92.0, 43.0));
-        it.stroke = Stroke { weight: 4.0, ..Stroke::default() };
+        it.stroke = Stroke { width: 4.0, ..Stroke::default() };
         assert_eq!(it.visible_bounds(), Rect::new(8.0, 18.0, 112.0, 72.0));
     }
 

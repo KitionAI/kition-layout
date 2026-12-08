@@ -226,7 +226,7 @@ impl Fixture {
         tokens.insert("$OTHER_LAYER".to_owned(), member(&other, "id")?);
         doc.execute("swatch.add", json!({"name":"Ink","color":"#108080"}))?;
         doc.execute("style.paragraph.add", json!({"name":"Body"}))?;
-        doc.execute("style.character.add", json!({"name":"Em","chars":{"size":14}}))?;
+        doc.execute("style.character.add", json!({"name":"Em","chars":{"fontSize":14}}))?;
         let table_frame = doc.execute(
             "frame.add",
             json!({"frame":{"x": 10, "y": 350, "width": 390, "height": 300},"content":"text","text":"Table source","caret":false}),
@@ -903,7 +903,7 @@ impl<'a> Guard<'a> {
         }
         if matches!(command, "guide.move" | "guide.delete")
             && ty.as_deref() == Some("Layer")
-            && matches!(field, "locked" | "visible" | "props.showGuides")
+            && matches!(field, "locked" | "hidden" | "props.showGuides")
             && self.has_field(id, "~guideEditable")
         {
             return Held::Equivalent("guide protection is the effective ~guideEditable predicate".to_owned());

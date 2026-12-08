@@ -113,11 +113,11 @@ pub fn apply(bp: &BezPath, st: &Stroke, closed: bool) -> Option<(BezPath, Vec<Ar
     let mut heads = Vec::new();
     let last = segs.len() - 1;
     for (kind, at_start) in [(st.start, true), (st.end, false)] {
-        let Some((shape, outlined, pull)) = local(kind, st.weight) else { continue };
+        let Some((shape, outlined, pull)) = local(kind, st.width) else { continue };
         let i = if at_start { 0 } else { last };
         let (tip, dir) = end_of(&segs[i], at_start);
         let xf = Affine::translate(tip.to_vec2()) * Affine::rotate(dir.y.atan2(dir.x));
-        heads.push(ArrowShape { path: xf * shape, outline: outlined.then_some(st.weight.max(0.5) * 0.9) });
+        heads.push(ArrowShape { path: xf * shape, outline: outlined.then_some(st.width.max(0.5) * 0.9) });
         segs[i] = trim(segs[i], pull, at_start);
     }
     let mut out = BezPath::new();
@@ -144,7 +144,7 @@ mod tests {
         let mut bp = BezPath::new();
         bp.move_to((0.0, 0.0));
         bp.line_to((100.0, 0.0));
-        let st = Stroke { weight: 2.0, start: Arrowhead::Circle, end: Arrowhead::Triangle, ..Stroke::default() };
+        let st = Stroke { width: 2.0, start: Arrowhead::Circle, end: Arrowhead::Triangle, ..Stroke::default() };
         let (line, heads) = apply(&bp, &st, false).unwrap();
         assert_eq!(heads.len(), 2);
         // The triangle's tip is the path end; its body lies before it.
@@ -167,7 +167,7 @@ mod tests {
         let mut bp = BezPath::new();
         bp.move_to((0.0, 0.0));
         bp.curve_to((50.0, 0.0), (100.0, 50.0), (100.0, 100.0));
-        let st = Stroke { weight: 1.0, end: Arrowhead::Bar, ..Stroke::default() };
+        let st = Stroke { width: 1.0, end: Arrowhead::Bar, ..Stroke::default() };
         let (_, heads) = apply(&bp, &st, false).unwrap();
         // Ends heading straight down: the bar lies across, horizontally.
         let b = kurbo::Shape::bounding_box(&heads[0].path);

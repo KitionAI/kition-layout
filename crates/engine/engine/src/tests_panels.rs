@@ -147,7 +147,7 @@ fn a_tint_swatch_changes_its_tint() {
 /// A text frame with two paragraphs, both in `style`: (session, story).
 fn styled_text(style: &str) -> (Session, u64) {
     let mut s = session();
-    s.execute("style.paragraph.add", &json!({"name": style, "chars": {"size": 12}, "para": {"spaceAfter": 6}})).unwrap();
+    s.execute("style.paragraph.add", &json!({"name": style, "chars": {"fontSize": 12}, "para": {"spaceAfter": 6}})).unwrap();
     let r = s
         .execute(
             "frame.add",
@@ -165,7 +165,7 @@ fn redefine_paragraph_style_takes_the_selected_texts_look() {
     let (mut s, story) = styled_text("Body");
     // The first paragraph is changed by hand: bigger, centred, more space after.
     s.execute("text.select", &json!({"story": story, "anchor": 0, "focus": 15})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"size": 18}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"fontSize": 18}})).unwrap();
     s.execute("text.para", &json!({"attrs": {"align": "center", "spaceAfter": 12}})).unwrap();
     let at = s.execute("text.selectionAttrs", &json!({})).unwrap();
     assert!(at["paraOverrides"].as_u64().unwrap() > 0 && at["charOverrides"].as_u64().unwrap() > 0);
@@ -173,7 +173,7 @@ fn redefine_paragraph_style_takes_the_selected_texts_look() {
     s.execute("style.paragraph.edit", &json!({"name": "Body", "fromSelection": true})).unwrap();
     assert_eq!(s.doc().unwrap().undo_steps(), steps + 1);
     let st = s.doc().unwrap().doc.styles.para("Body").unwrap().clone();
-    assert_eq!(st.chars.size, Some(18.0));
+    assert_eq!(st.chars.font_size, Some(18.0));
     assert_eq!(st.para.space_after, Some(12.0));
     assert_eq!(serde_json::to_value(st.para.align).unwrap(), json!("center"));
     // The first paragraph's overrides say what the style says now: no "+".
@@ -182,7 +182,7 @@ fn redefine_paragraph_style_takes_the_selected_texts_look() {
     // The second paragraph follows the style.
     s.execute("text.select", &json!({"story": story, "anchor": 20, "focus": 21})).unwrap();
     let second = s.execute("text.selectionAttrs", &json!({})).unwrap();
-    assert_eq!(second["chars"]["size"], 18.0);
+    assert_eq!(second["chars"]["fontSize"], 18.0);
     assert_eq!(second["para"]["align"], "center");
     // With nothing selected there is no look to take.
     s.execute("select.set", &json!({"ids": []})).unwrap();
@@ -200,7 +200,7 @@ fn redefine_character_style_takes_the_selected_texts_look() {
     let st = s.doc().unwrap().doc.styles.char_style("Strong").unwrap().clone();
     assert_eq!(st.chars.tracking, Some(50.0), "where the text differs from its paragraph");
     assert_eq!(st.chars.font_style.as_deref(), Some("Bold"), "what the style set stays");
-    assert_eq!(st.chars.size, None, "what the text shares with its paragraph is not set");
+    assert_eq!(st.chars.font_size, None, "what the text shares with its paragraph is not set");
 }
 
 #[test]

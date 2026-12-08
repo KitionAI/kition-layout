@@ -437,7 +437,7 @@ fn column_rules_are_drawn() {
         o.gutter = 12.0;
         o.inset = [0.0; 4];
         o.column_rule = on;
-        o.column_rule_weight = 2.0;
+        o.column_rule_stroke_width = 2.0;
         let (_, paths) = drawn(&export_pdf(&d, &Cache::new(), &PdfOptions::default()).unwrap());
         paths.into_iter().filter(|r| (r.width() - 2.0).abs() < 0.01 && (r.height() - 264.0).abs() < 0.01).map(|r| r.center().x).collect::<Vec<_>>()
     };

@@ -140,12 +140,12 @@ pub fn rtf(doc: &Document, story: &Story) -> String {
         );
         if runs.is_empty() {
             let f = fonts.iter().position(|x| *x == base.font_family).unwrap_or(0);
-            let _ = write!(out, "\\plain\\f{f}\\fs{} ", (base.size * 2.0).round() as i64);
+            let _ = write!(out, "\\plain\\f{f}\\fs{} ", (base.font_size * 2.0).round() as i64);
         }
         for (r, cp) in runs {
             let f = fonts.iter().position(|x| *x == cp.font_family).unwrap_or(0);
             let st = cp.font_style.to_ascii_lowercase();
-            let _ = write!(out, "{{\\plain\\f{f}\\fs{}", (cp.size * 2.0).round() as i64);
+            let _ = write!(out, "{{\\plain\\f{f}\\fs{}", (cp.font_size * 2.0).round() as i64);
             if st.contains("bold") || st.contains("black") || st.contains("heavy") || st.contains("semibold") {
                 out.push_str("\\b");
             }

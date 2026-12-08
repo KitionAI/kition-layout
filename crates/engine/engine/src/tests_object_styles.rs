@@ -35,13 +35,13 @@ fn style_options_reach_the_objects_that_do_not_override_them() {
     // B overrides the fill.
     s.execute("object.fill", &json!({"ids": [b], "swatch": "Rust"})).unwrap();
     let steps = s.doc().unwrap().undo_steps();
-    s.execute("style.object.edit", &json!({"name": "Box", "fill": "[Black]", "fillTint": 0.5, "stroke": "Rust", "strokeWeight": 3})).unwrap();
+    s.execute("style.object.edit", &json!({"name": "Box", "fill": "[Black]", "fillTint": 0.5, "stroke": "Rust", "strokeWidth": 3})).unwrap();
     assert_eq!(s.doc().unwrap().undo_steps(), steps + 1, "one undo step");
     let (ia, ib) = (item(&mut s, a), item(&mut s, b));
     assert_eq!((ia.fill.swatch.as_str(), ia.fill.tint), ("[Black]", 0.5));
-    assert_eq!((ia.stroke.swatch.as_str(), ia.stroke.weight), ("Rust", 3.0));
+    assert_eq!((ia.stroke.swatch.as_str(), ia.stroke.width), ("Rust", 3.0));
     assert_eq!(ib.fill.swatch, "Rust", "an override stays");
-    assert_eq!((ib.stroke.swatch.as_str(), ib.stroke.weight), ("Rust", 3.0), "the part it does not override follows");
+    assert_eq!((ib.stroke.swatch.as_str(), ib.stroke.width), ("Rust", 3.0), "the part it does not override follows");
     // Leaving the fill out of the style leaves the objects' fills as they are.
     s.execute("style.object.edit", &json!({"name": "Box", "fill": null})).unwrap();
     assert!(s.doc().unwrap().doc.styles.object_style("Box").unwrap().fill.is_none());

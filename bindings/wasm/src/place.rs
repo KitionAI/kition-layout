@@ -92,7 +92,7 @@ fn property(command: &str, params: &Value) -> Option<Vec<String>> {
         }
         "layer.set" => {
             return Some(
-                ["name", "visible", "locked", "printable", "color"]
+                ["name", "hidden", "locked", "printable", "color"]
                     .into_iter()
                     .filter(|field| params.get(field).is_some())
                     .map(str::to_owned)
@@ -190,28 +190,15 @@ impl LayoutDocument {
                             .positions(["xf", "items", "spread"]),
                     );
                     if let Some(item) = id.as_u64().and_then(|id| state.doc.item(ItemId(id))) {
-                        under.premises.push(Premise::on(item.layer.0).fields(["visible", "locked"]).positions(Vec::<String>::new()));
+                        under.premises.push(Premise::on(item.layer.0).fields(["hidden", "locked"]).positions(Vec::<String>::new()));
                     }
                 }
             }
             under.covers = Some(Covers {
-                fields: [
-                    "~boundsX0",
-                    "~boundsY0",
-                    "~boundsX1",
-                    "~boundsY1",
-                    "~placeSpread",
-                    "hidden",
-                    "locked",
-                    "layer",
-                    "spread",
-                    "visible",
-                    "size",
-                    "x",
-                ]
-                .into_iter()
-                .map(str::to_owned)
-                .collect(),
+                fields: ["~boundsX0", "~boundsY0", "~boundsX1", "~boundsY1", "~placeSpread", "hidden", "locked", "layer", "spread", "size", "x"]
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect(),
             });
             return Ok(Some(under));
         }
@@ -334,7 +321,7 @@ impl LayoutDocument {
         let mut items: std::collections::BTreeMap<u64, (Rect, bool, bool, u64)> =
             spread.items.iter().map(|item| (item.id.0, (item.bounds(), item.hidden, item.locked, item.layer.0))).collect();
         let mut layers: std::collections::BTreeMap<u64, (bool, bool)> =
-            state.doc.layers.iter().map(|layer| (layer.id.0, (layer.visible, layer.locked))).collect();
+            state.doc.layers.iter().map(|layer| (layer.id.0, (!layer.hidden, layer.locked))).collect();
         let mut uncertain = false;
         // Apply every substitution before picking. An unsupported historical structural fact
         // answers unknown; it must never be guessed from the current hierarchy.
@@ -369,8 +356,8 @@ impl LayoutDocument {
                     continue;
                 }
                 if let Some(layer) = layers.get_mut(&id) {
-                    if let Some(value) = ask.before.get("visible").and_then(Value::as_bool) {
-                        layer.0 = value;
+                    if let Some(value) = ask.before.get("hidden").and_then(Value::as_bool) {
+                        layer.0 = !value;
                     }
                     if let Some(value) = ask.before.get("locked").and_then(Value::as_bool) {
                         layer.1 = value;
@@ -518,7 +505,7 @@ impl LayoutDocument {
                     found.insert("layerItems".to_owned(), json!(items));
                 }
                 if wants("guideEditable") {
-                    found.insert("guideEditable".to_owned(), json!(!layer.locked && layer.visible && layer.show_guides));
+                    found.insert("guideEditable".to_owned(), json!(!layer.locked && !layer.hidden && layer.show_guides));
                 }
                 values.push(DerivedValues { id: given.clone(), values: found.into_iter().collect() });
                 continue;

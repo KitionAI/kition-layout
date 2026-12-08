@@ -137,23 +137,23 @@ impl StyleTable<'_> {
             fill_tint: p.fill_tint,
             stroke: p.stroke.clone(),
             stroke_tint: p.stroke_tint,
-            stroke_weight: p.stroke_weight,
+            stroke_weight: p.stroke_width,
             underline: p.underline,
             strikethrough: p.strikethrough,
             underline_rule: crate::Rule {
-                offset: p.underline_offset.unwrap_or(p.size * 0.12),
-                weight: p.underline_weight.unwrap_or(p.size / 14.0),
+                offset: p.underline_offset.unwrap_or(p.font_size * 0.12),
+                weight: p.underline_stroke_width.unwrap_or(p.font_size / 14.0),
                 color: if p.underline_color.is_empty() { p.fill.clone() } else { p.underline_color.clone() },
                 tint: if p.underline_color.is_empty() { p.fill_tint } else { p.underline_tint },
             },
             strike_rule: crate::Rule {
-                offset: -p.strikethrough_offset.unwrap_or(p.size * 0.3),
-                weight: p.strikethrough_weight.unwrap_or(p.size / 14.0),
+                offset: -p.strikethrough_offset.unwrap_or(p.font_size * 0.3),
+                weight: p.strikethrough_stroke_width.unwrap_or(p.font_size / 14.0),
                 color: if p.strikethrough_color.is_empty() { p.fill.clone() } else { p.strikethrough_color.clone() },
                 tint: if p.strikethrough_color.is_empty() { p.fill_tint } else { p.strikethrough_tint },
             },
             skew: p.skew,
-            size: p.size,
+            size: p.font_size,
             missing_font: *self.missing.entry(p.font_family.clone()).or_insert_with(|| !p.font_family.is_empty() && !db.has_family(&p.font_family)),
             custom_tracking: p.tracking.abs() > 1e-9 || matches!(p.kerning, kition_layout_doc::Kerning::Manual(_)),
             condition: p.conditions.first().cloned(),
@@ -413,17 +413,17 @@ fn is_mark(c: char) -> bool {
 fn composite_props(db: &ScopedFonts<'_>, base: &CharProps, entry: Option<&kition_layout_doc::cjk::CompositeFontEntry>) -> CharProps {
     let mut p = base.clone();
     if let Some(e) = entry {
-        p.font_family.clone_from(&e.family);
-        p.font_style.clone_from(&e.style);
-        p.size *= e.relative_size.clamp(0.01, 100.0);
+        p.font_family.clone_from(&e.font_family);
+        p.font_style.clone_from(&e.font_style);
+        p.font_size *= e.relative_size.clamp(0.01, 100.0);
         p.h_scale *= e.horizontal_scale.clamp(0.01, 100.0);
         p.v_scale *= e.vertical_scale.clamp(0.01, 100.0);
-        p.baseline_shift += base.size * e.baseline_shift;
+        p.baseline_shift += base.font_size * e.baseline_shift;
         if e.scale_option {
             let face = db.face(&p.font_family, &p.font_style);
             let (asc, desc) = face.vertical_metrics();
             let center = (asc - desc) / (2.0 * (asc + desc).max(1e-9));
-            p.baseline_shift += (base.size * base.v_scale - p.size * p.v_scale) * center;
+            p.baseline_shift += (base.font_size * base.v_scale - p.font_size * p.v_scale) * center;
         }
     }
     p
@@ -443,7 +443,7 @@ fn shape_run(
     let start = out.len();
     shape_run_raw(db, text, range, p, env, style, sub, out);
     let run = &mut out[start..];
-    let em = p.size * p.h_scale;
+    let em = p.font_size * p.h_scale;
     for g in run.iter_mut().filter(|g| g.adv > 0.0 && !g.ch.is_control()) {
         let (mut left, mut right) = (0.0, 0.0);
         if p.tsume > 0.0 && !g.ch.is_whitespace() {
@@ -732,7 +732,7 @@ fn metrics(face: &FontFace, p: &CharProps, auto_leading: TypeEnv) -> (f64, f64, 
     let k = size / face.upem;
     let vs = p.v_scale;
     let leading = match p.leading {
-        Leading::Auto => p.size * auto_leading.auto_leading,
+        Leading::Auto => p.font_size * auto_leading.auto_leading,
         Leading::Points(v) => v,
     };
     (size, k, face.ascent * k * vs, face.descent * k * vs, leading, face.cap_height * k * vs, face.x_height * k * vs, shift)
@@ -750,9 +750,9 @@ pub struct TypeEnv {
 /// Synthesised super/subscript: size and shift from Advanced Type (percent of the font size).
 fn effective_size(p: &CharProps, adv: &kition_layout_doc::AdvancedType) -> (f64, f64) {
     match p.position {
-        Position::Superscript => (p.size * adv.superscript_size / 100.0, p.baseline_shift + p.size * adv.superscript_position / 100.0),
-        Position::Subscript => (p.size * adv.subscript_size / 100.0, p.baseline_shift - p.size * adv.subscript_position / 100.0),
-        _ => (p.size, p.baseline_shift),
+        Position::Superscript => (p.font_size * adv.superscript_size / 100.0, p.baseline_shift + p.font_size * adv.superscript_position / 100.0),
+        Position::Subscript => (p.font_size * adv.subscript_size / 100.0, p.baseline_shift - p.font_size * adv.subscript_position / 100.0),
+        _ => (p.font_size, p.baseline_shift),
     }
 }
 
@@ -815,8 +815,8 @@ fn shape_segment(
     let _ = db;
     let (size, k, ascent, descent, leading, cap, xh, shift) = metrics(face, p, auto_leading);
     let hs = p.h_scale;
-    let tracking = p.tracking / 1000.0 * p.size;
-    let manual = if let Kerning::Manual(v) = p.kerning { v / 1000.0 * p.size } else { 0.0 };
+    let tracking = p.tracking / 1000.0 * p.font_size;
+    let manual = if let Kerning::Manual(v) = p.kerning { v / 1000.0 * p.font_size } else { 0.0 };
     let src = replacement.unwrap_or(&text[range.clone()]);
     let caps = p.capitalization == Capitalization::AllCaps;
     let feats = features_for(p);
@@ -874,8 +874,8 @@ fn shape_segment(
         // Only the first glyph of a cluster owns the bytes (so ranges partition the text).
         let first_in_cluster = gi == 0 || shaped[gi - 1].cluster != sg.cluster;
         let mark = face.glyph_is_mark(sg.gid);
-        let mark_x = if mark { p.diacritic_x_offset.clamp(-1000.0, 1000.0) / 1000.0 * p.size * hs } else { 0.0 };
-        let mark_y = if mark { p.diacritic_y_offset.clamp(-1000.0, 1000.0) / 1000.0 * p.size * p.v_scale } else { 0.0 };
+        let mark_x = if mark { p.diacritic_x_offset.clamp(-1000.0, 1000.0) / 1000.0 * p.font_size * hs } else { 0.0 };
+        let mark_y = if mark { p.diacritic_y_offset.clamp(-1000.0, 1000.0) / 1000.0 * p.font_size * p.v_scale } else { 0.0 };
         out.push(Glyph {
             face: fref,
             gid: sg.gid,

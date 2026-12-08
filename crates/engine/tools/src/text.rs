@@ -101,7 +101,8 @@ fn hit_border(cs: &compose::ComposedStory, fi: usize, story: &kition_layout_doc:
         }
         let mirrored = table.options.direction == kition_layout_doc::TextDirection::RightToLeft;
         for c in &frag.cells {
-            let (col_span, row_span) = table.cell(c.row, c.col).map_or((1, 1), |cell| (cell.col_span.max(1) as usize, cell.row_span.max(1) as usize));
+            let (col_span, row_span) =
+                table.cell(c.row, c.col).map_or((1, 1), |cell| (cell.column_span.max(1) as usize, cell.row_span.max(1) as usize));
             // The column border after this cell: its right edge (its left in a right-to-left table).
             let x = if mirrored { c.rect.x0 } else { c.rect.x1 };
             let dx = (p.x - x).abs();

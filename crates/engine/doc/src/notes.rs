@@ -61,7 +61,7 @@ pub enum AffixIn {
 #[serde(rename_all = "camelCase", default)]
 pub struct NoteRule {
     pub on: bool,
-    pub weight: f64,
+    pub stroke_width: f64,
     pub color: String,
     pub tint: f32,
     /// Rule length.
@@ -73,7 +73,15 @@ pub struct NoteRule {
 
 impl Default for NoteRule {
     fn default() -> Self {
-        NoteRule { on: true, weight: 1.0, color: kition_layout_color::swatch::BLACK.into(), tint: 1.0, width: 72.0, offset: 0.0, left_indent: 0.0 }
+        NoteRule {
+            on: true,
+            stroke_width: 1.0,
+            color: kition_layout_color::swatch::BLACK.into(),
+            tint: 1.0,
+            width: 72.0,
+            offset: 0.0,
+            left_indent: 0.0,
+        }
     }
 }
 

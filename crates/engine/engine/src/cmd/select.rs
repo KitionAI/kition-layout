@@ -44,7 +44,7 @@ fn stacking(d: &Document, r: SpreadRef) -> Vec<ItemId> {
     let Some(sp) = d.spread(r) else { return vec![] };
     let mut v = Vec::new();
     for layer in d.layers.iter().rev() {
-        if !layer.visible || layer.locked {
+        if layer.hidden || layer.locked {
             continue;
         }
         v.extend(sp.items.iter().filter(|it| it.layer == layer.id && !it.hidden && !it.locked).map(|it| it.id));

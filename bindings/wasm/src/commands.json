@@ -785,7 +785,7 @@
        "suppressWrapWhenHidden": {
         "type": "boolean"
        },
-       "visible": {
+       "hidden": {
         "type": "boolean"
        }
       },
@@ -967,7 +967,7 @@
             "swatch": {
              "type": "string"
             },
-            "weight": {
+            "width": {
              "type": "number"
             }
            },
@@ -2108,8 +2108,9 @@
    "stroke": {
     "type": "string"
    },
-   "strokeWeight": {
-    "type": "number"
+   "strokeWidth": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -3961,7 +3962,7 @@
      "name": {
       "type": "string"
      },
-     "visible": {
+     "hidden": {
       "type": "boolean"
      }
     },
@@ -4175,10 +4176,6 @@
     "description": "points",
     "type": "number"
    },
-   "columnRuleWeight": {
-    "description": "points",
-    "type": "number"
-   },
    "firstBaseline": {
     "type": "string"
    },
@@ -4203,6 +4200,10 @@
       "type": "array"
      }
     ]
+   },
+   "columnRuleStrokeWidth": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -5161,10 +5162,6 @@
     "description": "0 to 1",
     "type": "number"
    },
-   "strokeWeight": {
-    "description": "points",
-    "type": "number"
-   },
    "paragraphStyle": {
     "description": "a paragraph style name; null for none",
     "oneOf": [
@@ -5191,6 +5188,10 @@
    "fromSelection": {
     "description": "Redefine Style: the style takes the first selected object's fill, stroke and text frame options",
     "type": "boolean"
+   },
+   "strokeWidth": {
+    "type": "number",
+    "unit": "pt"
    }
   }
  },
@@ -6330,7 +6331,7 @@
       "ruby": {
        "type": "string"
       },
-      "size": {
+      "fontSize": {
        "type": "number"
       },
       "skew": {
@@ -6348,7 +6349,7 @@
       "strikethroughTint": {
        "type": "number"
       },
-      "strikethroughWeight": {
+      "strikethroughStrokeWidth": {
        "type": "json"
       },
       "stroke": {
@@ -6357,7 +6358,7 @@
       "strokeTint": {
        "type": "number"
       },
-      "strokeWeight": {
+      "strokeWidth": {
        "type": "number"
       },
       "tateChuYoko": {
@@ -6390,7 +6391,7 @@
       "underlineTint": {
        "type": "number"
       },
-      "underlineWeight": {
+      "underlineStrokeWidth": {
        "type": "json"
       },
       "vScale": {
@@ -6630,7 +6631,7 @@
         "tint": {
          "type": "number"
         },
-        "weight": {
+        "width": {
          "type": "number"
         }
        },
@@ -6660,7 +6661,7 @@
         "tint": {
          "type": "number"
         },
-        "weight": {
+        "width": {
          "type": "number"
         }
        },

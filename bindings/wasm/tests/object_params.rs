@@ -71,7 +71,7 @@ fn model_addresses_are_command_addresses() {
 #[test]
 fn character_export_tagging_resolves_the_character_family() {
     let mut doc = LayoutDocument::create("Styles.klayout", 612, 792).unwrap();
-    doc.execute("style.character.add", serde_json::json!({"name":"Mark","chars":{"size":14}})).unwrap();
+    doc.execute("style.character.add", serde_json::json!({"name":"Mark","chars":{"fontSize":14}})).unwrap();
     let mut exchange = Exchange::new();
     let root = exchange.batch(&mut doc, &serde_json::json!({"ops":[],"load":[{"target":"layout","fields":["characterStyles"]}]}), true).unwrap();
     let loads: Vec<_> = root["loaded"][0]["fields"]["characterStyles"]

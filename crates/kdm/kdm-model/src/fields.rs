@@ -303,10 +303,10 @@ pub(crate) fn layer_fields(layer: &Layer) -> KdmResult<Fields> {
     map.remove("id");
     let name = take(&mut map, "name");
     let color = take(&mut map, "color");
-    let visible = take(&mut map, "visible");
+    let hidden = take(&mut map, "hidden");
     let locked = take(&mut map, "locked");
     let printable = take(&mut map, "printable");
-    Ok(vec![("name", name), ("color", color), ("visible", visible), ("locked", locked), ("printable", printable), ("props", json_or_null(map))])
+    Ok(vec![("name", name), ("color", color), ("hidden", hidden), ("locked", locked), ("printable", printable), ("props", json_or_null(map))])
 }
 
 pub(crate) fn layer_from(id: u64, get: &dyn Fn(&str) -> Value) -> KdmResult<Layer> {
@@ -315,7 +315,7 @@ pub(crate) fn layer_from(id: u64, get: &dyn Fn(&str) -> Value) -> KdmResult<Laye
         _ => Map::new(),
     };
     map.insert("id".into(), Value::from(id));
-    for key in ["name", "color", "visible", "locked", "printable"] {
+    for key in ["name", "color", "hidden", "locked", "printable"] {
         let v = get(key);
         if !v.is_null() {
             map.insert(key.into(), v);
@@ -853,9 +853,10 @@ pub(crate) fn cell_fields(cell: &Cell, out: &Out<'_>) -> KdmResult<Option<(Field
         return Ok(None);
     }
     let mut map = to_map(cell)?;
-    let span = if cell.row_span == 1 && cell.col_span == 1 { Value::Null } else { json!({ "rowSpan": cell.row_span, "colSpan": cell.col_span }) };
+    let span =
+        if cell.row_span == 1 && cell.column_span == 1 { Value::Null } else { json!({ "rowSpan": cell.row_span, "columnSpan": cell.column_span }) };
     map.remove("rowSpan");
-    map.remove("colSpan");
+    map.remove("columnSpan");
     map.remove("text");
     map.remove("style");
     let style = if cell.style.is_empty() {
@@ -900,7 +901,7 @@ pub(crate) fn cell_from(get: &dyn Fn(&str) -> Value, runs: &[TextRun], inn: &In)
     }
     let span = get("span");
     map.insert("rowSpan".into(), span.get("rowSpan").cloned().unwrap_or(json!(1)));
-    map.insert("colSpan".into(), span.get("colSpan").cloned().unwrap_or(json!(1)));
+    map.insert("columnSpan".into(), span.get("columnSpan").cloned().unwrap_or(json!(1)));
     if let Some(Value::Object(graphic)) = map.get_mut("graphic") {
         let mapped = graphic.get("asset").and_then(|asset| inn.asset(asset)).unwrap_or(Value::from(0));
         graphic.insert("asset".into(), mapped);

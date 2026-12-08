@@ -165,7 +165,9 @@ pub struct Condition {
     pub name: String,
     #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
-    pub visible: bool,
+    /// Text with the condition is hidden.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 impl Document {
@@ -209,7 +211,7 @@ impl Document {
     /// Is text with these conditions hidden? (Conditioned text shows while any of its conditions
     /// is visible.)
     pub fn conditions_hide(&self, conds: &[String]) -> bool {
-        !conds.is_empty() && conds.iter().all(|c| self.conditions.iter().any(|x| x.name == *c && !x.visible))
+        !conds.is_empty() && conds.iter().all(|c| self.conditions.iter().any(|x| x.name == *c && x.hidden))
     }
 }
 
@@ -410,8 +412,9 @@ pub struct Layer {
     /// Selection / frame-edge colour.
     #[serde(with = "crate::stored::rgb")]
     pub color: [u8; 3],
-    #[serde(default = "yes")]
-    pub visible: bool,
+    /// Hidden: its objects are not shown or printed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(default)]
     pub locked: bool,
     #[serde(default = "yes")]

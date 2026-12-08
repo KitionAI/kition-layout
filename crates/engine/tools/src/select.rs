@@ -114,7 +114,7 @@ fn anchors_in(cx: &ToolContext, r: Rect) -> Vec<(ItemId, usize, usize)> {
             return;
         }
         for it in items {
-            let locked = it.locked || cx.doc.layer(it.layer).is_some_and(|l| l.locked || !l.visible);
+            let locked = it.locked || cx.doc.layer(it.layer).is_some_and(|l| l.locked || l.hidden);
             if locked || it.hidden {
                 continue;
             }
@@ -1116,7 +1116,7 @@ impl Tool for SelectionTool {
                             let Some(sp) = cx.doc.spread(slot.spread) else { continue };
                             for it in &sp.items {
                                 let b = slot.xf.transform_rect_bbox(it.bounds());
-                                let locked = it.locked || cx.doc.layer(it.layer).is_some_and(|l| l.locked || !l.visible);
+                                let locked = it.locked || cx.doc.layer(it.layer).is_some_and(|l| l.locked || l.hidden);
                                 if !locked && !it.hidden && b.x0 < r.x1 && b.x1 > r.x0 && b.y0 < r.y1 && b.y1 > r.y0 {
                                     ids.push(Value::from(it.id.0));
                                 }

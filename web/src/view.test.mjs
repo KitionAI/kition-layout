@@ -30,7 +30,7 @@ const info = {
   ],
   pageCount: 3,
   selection: [7, 8],
-  layers: [{ id: 1, name: 'Layer 1', visible: true, locked: false, color: [0, 0, 255] }],
+  layers: [{ id: 1, name: 'Layer 1', hidden: false, locked: false, color: [0, 0, 255] }],
 }
 
 test('a page and the selection are measured in document pixels', () => {

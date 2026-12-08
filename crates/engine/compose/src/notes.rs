@@ -162,11 +162,11 @@ impl Notes {
             let total: f64 = here.iter().map(|p| p.h).sum::<f64>() + o.space_between * (here.len() - 1) as f64;
             let top = col.y1 - total;
             let ft = &mut out.frames[fi];
-            if o.rule.on && o.rule.weight > 0.0 {
+            if o.rule.on && o.rule.stroke_width > 0.0 {
                 let x0 = col.x0 + o.rule.left_indent;
-                let y = top + o.rule.offset - o.rule.weight;
+                let y = top + o.rule.offset - o.rule.stroke_width;
                 ft.decos.push(Deco {
-                    rect: Rect::new(x0, y, (x0 + o.rule.width).min(col.x1), y + o.rule.weight),
+                    rect: Rect::new(x0, y, (x0 + o.rule.width).min(col.x1), y + o.rule.stroke_width),
                     color: o.rule.color.clone(),
                     tint: o.rule.tint,
                 });

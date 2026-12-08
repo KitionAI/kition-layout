@@ -1,14 +1,14 @@
 use super::*;
 
-pub(super) const QUERY_FIELDS: [&str; 6] = ["queryFill", "queryStroke", "queryWeight", "queryKind", "queryLayer", "queryLabel"];
+pub(super) const QUERY_FIELDS: [&str; 6] = ["queryFill", "queryStroke", "queryStrokeWidth", "queryKind", "queryLayer", "queryLabel"];
 
 impl LayoutDocument {
     pub(super) fn query_premises(&self, params: &Value, under: &mut Under) -> Result<(), String> {
         let doc = &self.active()?.doc;
-        let fields = ["fill", "stroke", "strokeWeight", "opacity"]
+        let fields = ["fill", "stroke", "strokeWidth", "opacity"]
             .into_iter()
             .filter(|key| params.get("change").and_then(|v| v.get(*key)).is_some())
-            .map(|key| if key == "strokeWeight" { "stroke.weight" } else { key })
+            .map(|key| if key == "strokeWidth" { "stroke.width" } else { key })
             .collect::<Vec<_>>();
         under.objects = kition_layout_engine::cmd::find_objects(doc, params).iter().map(|id| json!(id.0)).collect();
         for id in &under.objects {

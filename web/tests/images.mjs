@@ -185,7 +185,7 @@ try {
   const source = await one('frame.add', { frame: { x: x0, y: y0 + 150, width: 260, height: 50 }, content: 'text', text: 'Source', caret: false })
   await agent([
     { command: 'text.select', params: { story: source.story, anchor: 0, focus: 6 } },
-    { command: 'text.char', params: { attrs: { size: 30, underline: true } } },
+    { command: 'text.char', params: { attrs: { fontSize: 30, underline: true } } },
   ])
   const target = await one('frame.add', { frame: { x: x0, y: y0 + 220, width: 260, height: 40 }, content: 'text', text: 'Target', caret: false })
   await tool('type')
@@ -196,7 +196,7 @@ try {
   const inSource = await toScreen(x0 + 10, y0 + 170)
   await page.mouse.click(inSource.x, inSource.y)
   const targetAttrs = async () => (await agent([{ command: 'text.select', params: { story: target.story, anchor: 0, focus: 6 } }, { command: 'text.selectionAttrs', params: {} }])).completed[1]?.result
-  step('the Eyedropper puts a text\'s formatting on the selected text', await until(async () => (await targetAttrs())?.chars?.size === 30 && (await targetAttrs())?.chars?.underline === true), JSON.stringify((await targetAttrs())?.chars ?? {}).slice(0, 120))
+  step('the Eyedropper puts a text\'s formatting on the selected text', await until(async () => (await targetAttrs())?.chars?.fontSize === 30 && (await targetAttrs())?.chars?.underline === true), JSON.stringify((await targetAttrs())?.chars ?? {}).slice(0, 120))
 
   // X swaps fill and stroke in one undo step.
   await tool('selection')

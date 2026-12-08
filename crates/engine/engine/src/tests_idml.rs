@@ -163,8 +163,11 @@ fn underline_options_render_and_round_trip() {
         .unwrap();
     let sid = r["story"].as_u64().unwrap();
     s.execute("text.select", &json!({"story": sid, "anchor": 0, "focus": 10})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"underline": true, "underlineWeight": 3, "underlineOffset": 4, "underlineColor": "C=100 M=0 Y=0 K=0"}}))
-        .unwrap();
+    s.execute(
+        "text.char",
+        &json!({"attrs": {"underline": true, "underlineStrokeWidth": 3, "underlineOffset": 4, "underlineColor": "C=100 M=0 Y=0 K=0"}}),
+    )
+    .unwrap();
     let d = s.doc().unwrap().doc.clone();
     let cs = kition_layout_compose::compose_story(&d, kition_layout_doc::StoryId(sid), &Default::default());
     let st = cs.styles.iter().find(|st| st.underline).unwrap();
@@ -181,7 +184,7 @@ fn underline_options_render_and_round_trip() {
     let back = kition_layout_idml::import_idml(&kition_layout_idml::export_idml(&d)).unwrap();
     let story = back.stories.values().find(|x| x.text.starts_with("Underlined")).unwrap();
     let f = story.format_after(0);
-    assert_eq!(f.over.underline_weight, Some(Some(3.0)));
+    assert_eq!(f.over.underline_stroke_width, Some(Some(3.0)));
     assert_eq!(f.over.underline_offset, Some(Some(4.0)));
     assert_eq!(f.over.underline_color.as_deref(), Some("C=100 M=0 Y=0 K=0"));
 }
@@ -205,7 +208,7 @@ fn newer_features_round_trip_through_idml() {
     s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
     s.execute("table.insert", &json!({"rows": 2, "columns": 2, "headerRows": 1})).unwrap();
     s.execute("style.cell.add", &json!({"name": "Head", "fill": "[Black]", "insets": 5, "paragraphStyle": "Intro"})).unwrap();
-    s.execute("style.table.add", &json!({"name": "Grid", "header": "Head", "border": {"weight": 3, "color": "[Black]"}})).unwrap();
+    s.execute("style.table.add", &json!({"name": "Grid", "header": "Head", "border": {"width": 3, "color": "[Black]"}})).unwrap();
     s.execute("style.table.apply", &json!({"name": "Grid"})).unwrap();
     // Type on a path.
     let line = s.execute("line.add", &json!({"a": [100, 500], "b": [400, 500]})).unwrap()["id"].as_u64().unwrap();
@@ -222,7 +225,7 @@ fn newer_features_round_trip_through_idml() {
     assert_eq!((head.fill.as_deref(), head.insets, head.paragraph_style.as_deref()), (Some("[Black]"), Some([5.0; 4]), Some("Intro")));
     let grid = back.styles.table.iter().find(|t| t.name == "Grid").unwrap();
     assert_eq!(grid.header.as_deref(), Some("Head"));
-    assert_eq!(grid.border.as_ref().unwrap().weight, 3.0);
+    assert_eq!(grid.border.as_ref().unwrap().width, 3.0);
     let t = back.stories.values().flat_map(|st| st.tables.values()).next().unwrap();
     assert_eq!(t.style, "Grid");
     assert_eq!(t.cell(0, 0).unwrap().style, "Head");

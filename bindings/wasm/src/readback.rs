@@ -136,7 +136,7 @@ fn object_style_json(style: &kition_layout_doc::ObjectStyle) -> Value {
         "fillTint": style.fill.as_ref().map(|f| f.tint),
         "stroke": style.stroke.as_ref().map(|k| k.swatch.clone()),
         "strokeTint": style.stroke.as_ref().map(|k| k.tint),
-        "strokeWeight": style.stroke.as_ref().map(|k| k.weight),
+        "strokeWidth": style.stroke.as_ref().map(|k| k.width),
         "paragraphStyle": style.paragraph_style,
         "textFrame": style.text_frame.as_ref().map(|t| json!({
             "columns": t.columns,

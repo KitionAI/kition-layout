@@ -108,7 +108,7 @@ try {
   await page.waitForTimeout(300)
 
   // ---- Paragraph Style Options: its own values, live, Cancel, OK. ----
-  await one('style.paragraph.add', { name: 'Body Test', chars: { size: 11 }, para: { spaceAfter: 4 } })
+  await one('style.paragraph.add', { name: 'Body Test', chars: { fontSize: 11 }, para: { spaceAfter: 4 } })
   await select(7)
   await tab('styles')
   await kit.getByTestId('layout-paragraph-style-Body Test').click()
@@ -134,7 +134,7 @@ try {
   await kit.getByTestId('layout-style-ok').click()
   await until(async () => (await kit.getByTestId('layout-style-dialog').count()) === 0)
   step('OK keeps the style as one step', await until(async () => (await styleDef('Body Test'))?.resolvedChars?.size === 20 && (await history()) === before + 1), `${(await styleDef('Body Test'))?.resolvedChars?.size} ${await history()} vs ${before}`)
-  step('… and its text follows', (await attrsOf(7))?.chars?.size === 20 && (await attrsOf(7))?.para?.leftIndent === 6)
+  step('… and its text follows', (await attrsOf(7))?.chars?.fontSize === 20 && (await attrsOf(7))?.para?.leftIndent === 6)
 
   // ---- Overrides and Redefine Style. ----
   await select(7)

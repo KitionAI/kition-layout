@@ -43,8 +43,8 @@ test('Parent Page Options set only what changed; no parent is based on one based
 const box = {
   name: 'Box',
   basedOn: null,
-  own: { fill: 'Ink', fillTint: 1, stroke: null, strokeTint: null, strokeWeight: null, paragraphStyle: null, textFrame: null },
-  resolved: { fill: 'Ink', fillTint: 1, stroke: null, strokeTint: null, strokeWeight: null, paragraphStyle: null, textFrame: null },
+  own: { fill: 'Ink', fillTint: 1, stroke: null, strokeTint: null, strokeWidth: null, paragraphStyle: null, textFrame: null },
+  resolved: { fill: 'Ink', fillTint: 1, stroke: null, strokeTint: null, strokeWidth: null, paragraphStyle: null, textFrame: null },
   uses: 2,
 }
 
@@ -53,7 +53,7 @@ test('Object Style Options open with what the style includes and edit only what 
   assert.deepEqual([from.fill.on, from.fill.swatch, from.fill.tint, from.stroke.on, from.frame.on], [true, 'Ink', '100', false, false])
   assert.equal(objectStyleEdit('Box', from, from), null)
   const to = { ...from, fill: { ...from.fill, tint: '50' }, stroke: { ...from.stroke, on: true, swatch: '[Black]', weight: '2' } }
-  assert.deepEqual(objectStyleEdit('Box', from, to), { name: 'Box', fillTint: 0.5, stroke: '[Black]', strokeWeight: 2, strokeTint: 1 })
+  assert.deepEqual(objectStyleEdit('Box', from, to), { name: 'Box', fillTint: 0.5, stroke: '[Black]', strokeWidth: 2, strokeTint: 1 })
   assert.deepEqual(objectStyleEdit('Box', from, { ...from, fill: { ...from.fill, on: false } }), { name: 'Box', fill: null })
   const frame = { ...from, frame: { on: true, columns: '2', gutter: '12', inset: ['6', '6', '6', '6'], vj: 'center' } }
   assert.deepEqual(objectStyleEdit('Box', from, frame).textFrame, { columns: 2, gutter: 12, inset: [6, 6, 6, 6], verticalJustification: 'center' })
@@ -176,7 +176,7 @@ test('the engine takes what the new dialogs send and reads it back', { skip }, (
   const item = () => inspected().spreads.flatMap((spread) => spread.items).find((one) => one.id === frame.id)
   const opened = objectStyleDraft(def(), 'Box')
   run('style.object.edit', objectStyleEdit('Box', opened, { ...opened, stroke: { ...opened.stroke, on: true, swatch: 'Ink', weight: '3' } }))
-  assert.deepEqual([def().own.stroke, def().own.strokeWeight, def().uses], ['Ink', 3, 1])
+  assert.deepEqual([def().own.stroke, def().own.strokeWidth, def().uses], ['Ink', 3, 1])
   assert.deepEqual([item().objectStyle, item().styleOverride, item().stroke.swatch], ['Box', false, 'Ink'])
   run('object.fill', { ids: [frame.id], swatch: '[Paper]' })
   assert.equal(item().styleOverride, true, 'the "+"')

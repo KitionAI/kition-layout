@@ -167,7 +167,7 @@ fn run_attrs(rpr: Option<&El>) -> CharAttrs {
         a.strikethrough = Some(s);
     }
     if let Some(sz) = r.val("sz").and_then(|v| v.parse::<f64>().ok()) {
-        a.size = Some(sz / 2.0);
+        a.font_size = Some(sz / 2.0);
     }
     if let Some(f) = r.child("rFonts").and_then(|f| f.attr("ascii").or(f.attr("hAnsi"))) {
         a.font_family = Some(f.to_string());
@@ -469,7 +469,7 @@ mod tests {
         assert_eq!(st.tables.len(), 1);
         let names: Vec<&str> = i.para_styles.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["heading 1"], "unused styles are skipped");
-        assert_eq!(i.para_styles[0].chars.size, Some(16.0));
+        assert_eq!(i.para_styles[0].chars.font_size, Some(16.0));
         assert_eq!(i.para_styles[0].para.space_before, Some(12.0));
         assert_eq!(i.char_styles[0].chars.font_style.as_deref(), Some("Italic"));
     }

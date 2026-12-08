@@ -1019,11 +1019,11 @@ fn stroke_outset(item: &Item) -> f64 {
         return 0.0;
     }
     let w = match item.stroke.align {
-        StrokeAlign::Center => item.stroke.weight / 2.0,
+        StrokeAlign::Center => item.stroke.width / 2.0,
         StrokeAlign::Inside => 0.0,
-        StrokeAlign::Outside => item.stroke.weight,
+        StrokeAlign::Outside => item.stroke.width,
     };
-    if item.path.is_closed() { w } else { w.max(item.stroke.extent() - item.stroke.weight) }
+    if item.path.is_closed() { w } else { w.max(item.stroke.extent() - item.stroke.width) }
 }
 
 fn push_parent_lengths(out: &mut Vec<f64>, cx: &ToolContext, req: &SnapRequest<'_>, seen_items: &mut HashSet<ItemId>) {
@@ -1622,7 +1622,7 @@ mod tests {
     fn hidden_layer_guide_is_not_a_target() {
         let (mut doc, moving, _) = doc_with_items(Rect::new(80.0, 100.0, 102.0, 140.0), Rect::new(300.0, 100.0, 340.0, 140.0), 104.0);
         let layer = doc.default_layer();
-        doc.layers.iter_mut().find(|l| l.id == layer).unwrap().visible = false;
+        doc.layers.iter_mut().find(|l| l.id == layer).unwrap().hidden = true;
         Arc::make_mut(&mut doc.spreads[0]).pages[0].guides[0].layer = Some(layer);
         let cache = Cache::new();
         let layout = CanvasLayout::new(&doc, false);
@@ -2021,7 +2021,7 @@ mod tests {
         let mut doc = Document::new(&NewDocument::default());
         let layer = doc.default_layer();
         let mut child_a = Item::new(ItemId(doc.alloc()), layer, Shape::Rectangle, shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)));
-        child_a.stroke = Stroke { weight: 2.0, ..Stroke::default() };
+        child_a.stroke = Stroke { width: 2.0, ..Stroke::default() };
         let child_b = Item::new(ItemId(doc.alloc()), layer, Shape::Rectangle, shapes::rectangle(Rect::new(40.0, 30.0, 50.0, 40.0)));
         let mut group = Item::new(ItemId(doc.alloc()), layer, Shape::Group, kition_layout_geom::PathData::default());
         let xf = Affine::translate((300.0, 400.0)) * Affine::rotate((-45.0_f64).to_radians());

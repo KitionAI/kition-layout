@@ -257,7 +257,7 @@ fn char_css(doc: &Document, c: &CharProps, base_size: f64, out: &mut String) {
     if st.contains("italic") {
         out.push_str("font-style: italic; ");
     }
-    let _ = write!(out, "font-size: {:.3}em; ", c.size / base_size);
+    let _ = write!(out, "font-size: {:.3}em; ", c.font_size / base_size);
     if c.tracking != 0.0 {
         let _ = write!(out, "letter-spacing: {:.3}em; ", c.tracking / 1000.0);
     }
@@ -305,7 +305,7 @@ fn para_css(p: &ParaProps, base_size: f64, line_px: f64, out: &mut String) {
 pub fn stylesheet(doc: &Document) -> String {
     let st: &Styles = &doc.styles;
     let (_, basic) = st.resolve_para_style(story::BASIC_PARAGRAPH);
-    let base = basic.size.max(1.0);
+    let base = basic.font_size.max(1.0);
     let mut css = String::from(
         "body { margin: 0 5%; font-size: 1em; }\nfigure { margin: 1em 0; text-align: center; }\nfigure img { max-width: 100%; }\nh1, h2, h3 { font-size: inherit; margin: 0; }\n",
     );
@@ -317,7 +317,7 @@ pub fn stylesheet(doc: &Document) -> String {
         let (pp, cp) = st.resolve_para_style(&ps.name);
         let lead = match cp.leading {
             kition_layout_doc::Leading::Auto => pp.auto_leading,
-            kition_layout_doc::Leading::Points(v) => v / cp.size.max(1.0),
+            kition_layout_doc::Leading::Points(v) => v / cp.font_size.max(1.0),
         };
         let mut rule = String::new();
         para_css(&pp, base, lead, &mut rule);
@@ -344,7 +344,7 @@ pub fn stylesheet(doc: &Document) -> String {
         {
             let _ = write!(rule, "color: {h}; ");
         }
-        if let Some(sz) = c.size {
+        if let Some(sz) = c.font_size {
             let _ = write!(rule, "font-size: {:.3}em; ", sz / base);
         }
         let _ = writeln!(css, "span.{} {{ {rule}}}", cc[cs.name.as_str()]);
@@ -768,7 +768,7 @@ mod tests {
                 based_on: None,
                 next_style: None,
                 para: Default::default(),
-                chars: CharAttrs { size: Some(size), ..Default::default() },
+                chars: CharAttrs { font_size: Some(size), ..Default::default() },
                 shortcut: String::new(),
             });
         }

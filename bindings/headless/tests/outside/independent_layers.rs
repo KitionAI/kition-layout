@@ -28,7 +28,7 @@ async fn independent_layers_others_hold_affected_flags_and_leave_other_fields_fr
     for mode in ["hide", "lock", "show", "unlock"] {
         for change in ["affected-flag", "excluded-flag", "excluded-name", "other-property", "new-layer", "layer-order", "unrelated-item"] {
             let f = Fixture::new(Guard::Premise);
-            let field = if matches!(mode, "hide" | "show") { "visible" } else { "locked" };
+            let field = if matches!(mode, "hide" | "show") { "hidden" } else { "locked" };
             let initial = matches!(mode, "hide" | "unlock");
             for layer in &f.layers {
                 let mut params = json!({"id":layer});
@@ -72,7 +72,7 @@ async fn independent_layers_new_holds_the_count_used_for_name_and_color() {
             f.colleague(&[match change {
                 "new-layer" => ("layer.new", json!({"name":"Colleague"})),
                 "layer-name" => ("layer.set", json!({"id":f.layers[1],"name":"Colleague"})),
-                "layer-flags" => ("layer.set", json!({"id":f.layers[1],"visible":false,"locked":true})),
+                "layer-flags" => ("layer.set", json!({"id":f.layers[1],"hidden": true,"locked":true})),
                 "layer-order" => ("layer.move", json!({"id":f.layers[1],"to":3})),
                 _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
             }]);
@@ -145,21 +145,21 @@ async fn independent_layers_delete_unused_keeps_the_observed_first_layer_when_em
 #[tokio::test]
 async fn independent_layers_guides_hold_layer_protection_only() {
     for command in ["guide.move", "guide.delete"] {
-        for change in ["locked", "visible", "showGuides", "layer-name", "other-layer", "unrelated-item"] {
+        for change in ["locked", "hidden", "showGuides", "layer-name", "other-layer", "unrelated-item"] {
             let f = Fixture::new(Guard::Premise);
             prepare(&f, &[("layer.activate", json!({"id":f.layers[0]})), ("guide.add", json!({"orientation":"vertical","position":100}))]);
             let basis = f.basis().await;
             match change {
                 "locked" => f.colleague(&[("layer.set", json!({"id":f.layers[0],"locked":true}))]),
-                "visible" => f.colleague(&[("layer.set", json!({"id":f.layers[0],"visible":false}))]),
+                "hidden" => f.colleague(&[("layer.set", json!({"id":f.layers[0],"hidden": true}))]),
                 "showGuides" => colleague_field(&f, &f.layers[0], "showGuides", json!(false)),
                 "layer-name" => f.colleague(&[("layer.set", json!({"id":f.layers[0],"name":"Colleague"}))]),
-                "other-layer" => f.colleague(&[("layer.set", json!({"id":f.layers[1],"locked":true,"visible":false}))]),
+                "other-layer" => f.colleague(&[("layer.set", json!({"id":f.layers[1],"locked":true,"hidden": true}))]),
                 _ => f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]),
             }
             let params = if command == "guide.move" { json!({"page":0,"index":0,"position":200}) } else { json!({"page":0,"index":0}) };
             let answer = f.write(basis, command, params).await;
-            let needed = matches!(change, "locked" | "visible" | "showGuides");
+            let needed = matches!(change, "locked" | "hidden" | "showGuides");
             assert_eq!(reasons(&answer).is_some(), needed, "{command} {change}: {answer:?}");
             if !needed {
                 assert!(answer.is_ok(), "{command} {change}: {answer:?}");

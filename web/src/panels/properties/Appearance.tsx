@@ -17,7 +17,7 @@ export type InspectedItem = Item & {
   opacity?: number
   corner?: { shape: string; size: number }
   corners?: Array<{ shape: string; size: number }>
-  strokeDetail?: { swatch: string; tint: number; weight: number; type?: { kind: string }; align?: string; cap?: string; join?: string; miterLimit?: number; start?: string; end?: string; gapSwatch?: string }
+  strokeDetail?: { swatch: string; tint: number; width: number; type?: { kind: string }; align?: string; cap?: string; join?: string; miterLimit?: number; start?: string; end?: string; gapSwatch?: string }
   textFrame?: { columns: number; gutter: number; inset: [number, number, number, number]; verticalJustification: string; autoSize?: string }
   wrap?: { mode: string; offsets?: [number, number, number, number] }
   /** The blend mode and every effect (the Effects dialog). */
@@ -57,7 +57,7 @@ export function AppearanceGroup({ info, item }: { info: DocumentInfo; item: Insp
   const addSwatch = useAddSwatch()
   const ids = info.selection
   const stroke = item.strokeDetail
-  const weight = stroke?.weight ?? item.stroke.weight
+  const weight = stroke?.width ?? item.stroke.width
   const corner = item.corner ?? { shape: 'none', size: 0 }
   const strokeParams = (params: Record<string, unknown>) => void run('object.stroke', { ...params, ids })
   const well = (target: 'fill' | 'stroke', name: string) => (
@@ -82,7 +82,7 @@ export function AppearanceGroup({ info, item }: { info: DocumentInfo; item: Insp
           {well('stroke', item.stroke.swatch)}
         </span>
         <div className="layout-grid layout-grid-tight">
-          <NumberField scrubSnap={false} label={t('strokeWeight')} value={round(weight)} min={0} max={1000} step={0.5} unit="pt" onChange={(value, final) => final && strokeParams({ weight: value })} testId="layout-stroke-weight" />
+          <NumberField scrubSnap={false} label={t('strokeWeight')} value={round(weight)} min={0} max={1000} step={0.5} unit="pt" onChange={(value, final) => final && strokeParams({ width: value })} testId="layout-stroke-weight" />
           <Choice label={t('props.strokeType')} value={stroke?.type?.kind ?? 'solid'} choices={STROKE_TYPES.map((kind) => [kind, t(`stroke.${kind}`)] as const)} onChange={(kind) => strokeParams({ type: strokeType(kind, weight) })} testId="layout-stroke-type" />
         </div>
         <Segmented label={t('props.strokeAlign')} value={stroke?.align ?? 'center'} segments={(['center', 'inside', 'outside'] as const).map((value) => ({ value, label: t(`strokeAlign.${value}`) }))} onChange={(align) => strokeParams({ align })} testId="layout-stroke-align" />

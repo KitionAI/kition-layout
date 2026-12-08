@@ -38,7 +38,7 @@ fn render_with(path: PathData, fill: bool, stroke: Stroke, xf: Affine, threads: 
 }
 
 fn stroke(align: StrokeAlign) -> Stroke {
-    Stroke { swatch: "Red".into(), weight: 6.0, align, ..Default::default() }
+    Stroke { swatch: "Red".into(), width: 6.0, align, ..Default::default() }
 }
 
 fn rectangle() -> PathData {

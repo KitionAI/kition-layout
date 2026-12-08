@@ -168,7 +168,7 @@ impl LayoutDocument {
                 for layer in &doc.layers {
                     let mut fields = Vec::new();
                     if show || hide && layer.id.0 != excluded {
-                        fields.push("visible");
+                        fields.push("hidden");
                     }
                     if unlock || lock && layer.id.0 != excluded {
                         fields.push("locked");

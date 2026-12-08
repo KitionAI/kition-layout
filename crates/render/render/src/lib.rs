@@ -411,7 +411,7 @@ impl Renderer {
         }
         // Layers back to front; within each layer parent items first (document spreads only).
         for layer in doc.layers.iter().rev() {
-            if !layer.visible || f.opts.printing_only && !layer.printable {
+            if layer.hidden || f.opts.printing_only && !layer.printable {
                 continue;
             }
             // A page shows its parent's items, and those of the parents that one is based on
@@ -642,7 +642,7 @@ impl Renderer {
     fn draw_stroke(&mut self, ctx: &mut RenderContext, f: &Frame, it: &Item, bp: &BezPath, xf: Affine) {
         let st = &it.stroke;
         let Some(c) = f.doc.resolve_color(&st.swatch, st.tint) else { return };
-        let mut stroke = kurbo::Stroke::new(st.weight)
+        let mut stroke = kurbo::Stroke::new(st.width)
             .with_caps(match st.cap {
                 kition_layout_doc::Cap::Butt => kurbo::Cap::Butt,
                 kition_layout_doc::Cap::Round => kurbo::Cap::Round,
@@ -657,7 +657,7 @@ impl Renderer {
         let kind = f.doc.stroke_kind(&st.kind);
         match &kind {
             StrokeType::Dashed { pattern } if !pattern.is_empty() => stroke = stroke.with_dashes(0.0, pattern.iter().copied()),
-            StrokeType::Dotted => stroke = stroke.with_dashes(0.0, [0.0, st.weight * 2.0]).with_caps(kurbo::Cap::Round),
+            StrokeType::Dotted => stroke = stroke.with_dashes(0.0, [0.0, st.width * 2.0]).with_caps(kurbo::Cap::Round),
             _ => {}
         }
         ctx.set_transform(f.view * xf);
@@ -691,7 +691,7 @@ impl Renderer {
             set_stroke_paint(ctx, f.doc, st, &c, bp.bounding_box());
         }
         // Stripes, wavy and hash strokes are fills (along the path's centre line).
-        if let Some(o) = kind.outline(bp, st.weight, 0.05 * f.px) {
+        if let Some(o) = kind.outline(bp, st.width, 0.05 * f.px) {
             ctx.fill_path(&o);
             for h in arrows.iter().flat_map(|a| &a.1) {
                 match h.outline {
@@ -708,7 +708,7 @@ impl Renderer {
             StrokeAlign::Inside if closed => {
                 // Clip a double-width stroke to the path.
                 ctx.push_clip_layer(bp);
-                ctx.set_stroke(kurbo::Stroke { width: st.weight * 2.0, ..stroke });
+                ctx.set_stroke(kurbo::Stroke { width: st.width * 2.0, ..stroke });
                 ctx.stroke_path(bp);
                 ctx.pop_layer();
             }
@@ -718,7 +718,7 @@ impl Renderer {
                 // Isolate the stroke so the subtraction leaves the item's fill/content and
                 // backdrop intact; the same nonzero fill rule also preserves compound holes.
                 ctx.push_layer(None, None, None, None, None);
-                ctx.set_stroke(kurbo::Stroke { width: st.weight * 2.0, ..stroke });
+                ctx.set_stroke(kurbo::Stroke { width: st.width * 2.0, ..stroke });
                 ctx.stroke_path(bp);
                 ctx.push_layer(None, Some(BlendMode::new(Mix::Normal, Compose::DestOut)), None, None, None);
                 ctx.fill_path(bp);
@@ -1275,7 +1275,7 @@ mod tests {
         let mut line = Item::new(id, lid, kition_layout_doc::Shape::GraphicLine, path);
         line.stroke = kition_layout_doc::Stroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
-            weight: 2.0,
+            width: 2.0,
             end: kition_layout_doc::Arrowhead::TriangleWide,
             ..Default::default()
         };
@@ -1286,7 +1286,7 @@ mod tests {
         let mut dashed = Item::new(id, lid, kition_layout_doc::Shape::GraphicLine, path);
         dashed.stroke = kition_layout_doc::Stroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
-            weight: 4.0,
+            width: 4.0,
             kind: kition_layout_doc::StrokeType::Dashed { pattern: vec![12.0, 4.0] },
             gap_swatch: "C=100 M=0 Y=0 K=0".into(),
             ..Default::default()

@@ -16,7 +16,12 @@ fn document(decoration: u8, hide_first: bool, hide_second: bool) -> Document {
             d.default_layer(),
             "HI",
             ParaFormat {
-                chars: CharAttrs { font_family: Some("Source Sans 3".into()), size: Some(72.0), fill: Some("[Black]".into()), ..Default::default() },
+                chars: CharAttrs {
+                    font_family: Some("Source Sans 3".into()),
+                    font_size: Some(72.0),
+                    fill: Some("[Black]".into()),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
@@ -35,8 +40,8 @@ fn document(decoration: u8, hide_first: bool, hide_second: bool) -> Document {
         f.over.strikethrough = Some(decoration == 2);
         f.over.underline_color = Some(if decoration == 3 { "[None]" } else { "Cyan rule" }.into());
         f.over.strikethrough_color = Some("Cyan rule".into());
-        f.over.underline_weight = Some(Some(18.0));
-        f.over.strikethrough_weight = Some(Some(18.0));
+        f.over.underline_stroke_width = Some(Some(18.0));
+        f.over.strikethrough_stroke_width = Some(Some(18.0));
         f.over.underline_offset = Some(Some(-24.0));
         // Strike offsets are positive above the baseline in the document model.
         f.over.strikethrough_offset = Some(Some(24.0));
@@ -135,7 +140,7 @@ fn decoration_offsets_are_centers_for_explicit_and_automatic_rules() {
     let sid = *d.stories.keys().next().unwrap();
     for (automatic, size) in [(false, 72.0), (true, 28.0)] {
         d.story_mut(sid).unwrap().format_chars(0..2, |f| {
-            f.over.size = Some(size);
+            f.over.font_size = Some(size);
             f.over.underline = Some(true);
             f.over.strikethrough = Some(true);
             f.over.underline_color = Some(String::new());
@@ -143,8 +148,8 @@ fn decoration_offsets_are_centers_for_explicit_and_automatic_rules() {
             f.over.fill_tint = Some(0.4);
             f.over.underline_tint = Some(0.9);
             f.over.strikethrough_tint = Some(0.8);
-            f.over.underline_weight = Some(if automatic { None } else { Some(12.0) });
-            f.over.strikethrough_weight = Some(if automatic { None } else { Some(6.0) });
+            f.over.underline_stroke_width = Some(if automatic { None } else { Some(12.0) });
+            f.over.strikethrough_stroke_width = Some(if automatic { None } else { Some(6.0) });
             f.over.underline_offset = Some(if automatic { None } else { Some(-3.0) });
             f.over.strikethrough_offset = Some(if automatic { None } else { Some(8.0) });
         });

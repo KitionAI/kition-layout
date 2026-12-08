@@ -33,7 +33,7 @@ export function objectStyleDraft(def: ObjectStyleDef | undefined, name: string):
     name,
     basedOn: def?.basedOn ?? '',
     fill: { on: own.fill != null, swatch: own.fill ?? shown.fill ?? '[None]', tint: text(own.fillTint ?? shown.fillTint ?? 1, 100) },
-    stroke: { on: own.stroke != null, swatch: own.stroke ?? shown.stroke ?? '[Black]', weight: text(own.strokeWeight ?? shown.strokeWeight ?? 1), tint: text(own.strokeTint ?? shown.strokeTint ?? 1, 100) },
+    stroke: { on: own.stroke != null, swatch: own.stroke ?? shown.stroke ?? '[Black]', weight: text(own.strokeWidth ?? shown.strokeWidth ?? 1), tint: text(own.strokeTint ?? shown.strokeTint ?? 1, 100) },
     paragraph: { on: own.paragraphStyle != null, style: own.paragraphStyle ?? shown.paragraphStyle ?? '[Basic Paragraph]' },
     frame: {
       on: own.textFrame != null,
@@ -74,7 +74,7 @@ export function objectStyleEdit(name: string, from: ObjectStyleDraft, to: Object
     const weight = number(to.stroke.weight, 0, 1000)
     if (tint == null || weight == null) return null
     if (!from.stroke.on || to.stroke.swatch !== from.stroke.swatch) params.stroke = to.stroke.swatch
-    if (!from.stroke.on || to.stroke.weight !== from.stroke.weight) params.strokeWeight = weight
+    if (!from.stroke.on || to.stroke.weight !== from.stroke.weight) params.strokeWidth = weight
     if (!from.stroke.on || to.stroke.tint !== from.stroke.tint) params.strokeTint = tint / 100
   }
   // Paragraph style.

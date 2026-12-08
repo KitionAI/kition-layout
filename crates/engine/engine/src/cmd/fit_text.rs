@@ -138,7 +138,7 @@ fn sizes(d: &Document, sid: StoryId) -> (f64, f64) {
         }
         let Some(pf) = story.paras.get(story.para_at(at)) else { continue };
         let (_, pc) = d.styles.resolve_para(pf);
-        let size = d.styles.resolve_char(&pc, &run.format).size;
+        let size = d.styles.resolve_char(&pc, &run.format).font_size;
         if size.is_finite() && size > 0.0 {
             small = small.min(size);
             large = large.max(size);
@@ -159,7 +159,7 @@ fn scale_story(d: &mut Document, sid: StoryId, k: f64) {
         let end = (r.end + 1).min(story.text.len());
         story.format_chars(r.start..end, |f| {
             let cp = styles.resolve_char(&pc, f);
-            f.over.size = Some(((cp.size * k) * 1000.0).round() / 1000.0);
+            f.over.font_size = Some(((cp.font_size * k) * 1000.0).round() / 1000.0);
             if let Leading::Points(v) = cp.leading {
                 f.over.leading = Some(Leading::Points(((v * k) * 1000.0).round() / 1000.0));
             }
@@ -221,7 +221,7 @@ mod tests {
         let d = &s.doc().unwrap().doc;
         let story = d.story(sid).unwrap();
         let (_, pc) = d.styles.resolve_para(&story.paras[0]);
-        d.styles.resolve_char(&pc, &story.chars[0].format).size
+        d.styles.resolve_char(&pc, &story.chars[0].format).font_size
     }
 
     fn overset(s: &Session, sid: StoryId) -> bool {
@@ -256,7 +256,7 @@ mod tests {
         probe.execute("file.new", &json!({"width": 1080, "height": 1440, "pages": 1, "facingPages": false})).unwrap();
         let (p, b) = frame(&mut probe, [80.0, 80.0, 1000.0, 600.0], "Make something matter");
         probe.execute("select.set", &json!({"ids": [p]})).unwrap();
-        probe.execute("text.char", &json!({"size": grown * 1.05})).unwrap();
+        probe.execute("text.char", &json!({"fontSize": grown * 1.05})).unwrap();
         let crowded =
             overset(&probe, b) || probe.execute("frame.fitText", &json!({"ids": [p]})).unwrap()["stories"][0]["scale"].as_f64().unwrap() < 1.0;
         assert!(crowded, "the fitted size is the largest that fits");
@@ -288,7 +288,7 @@ mod tests {
         assert!(st.doc.item(ItemId(f)).unwrap().bounds().width() > 0.0);
         let story = st.doc.story(sid).unwrap();
         let (_, pc) = st.doc.styles.resolve_para(&story.paras[0]);
-        assert!(st.doc.styles.resolve_char(&pc, &story.chars[0].format).size > 12.0);
+        assert!(st.doc.styles.resolve_char(&pc, &story.chars[0].format).font_size > 12.0);
     }
 
     #[test]
