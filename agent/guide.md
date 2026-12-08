@@ -233,7 +233,7 @@ Use those ids:
 layout_run {"path": "Flyer.klayout", "steps": [
   {"command": "object.fill", "params": {"swatch": "Brand", "ids": [9]}},
   {"command": "text.select", "params": {"story": 11, "anchor": 0, "focus": 24}},
-  {"command": "text.char", "params": {"attrs": {"size": 28, "fill": "Brand"}}},
+  {"command": "text.char", "params": {"attrs": {"fontSize": 28, "fill": "Brand"}}},
   {"command": "object.align", "params": {"edge": "hcenter", "to": "page", "ids": [10]}}
 ]}
 layout_check {"path": "Flyer.klayout"}
@@ -249,7 +249,7 @@ layout_check {"path": "Programme.klayout"}
 ```
 
 Over a thousand characters do not fit, so the fix would shrink the type to a couple of points
-([`frame.fitText`](/kits/layout/commands/frame.fitText/) answers `{stories: [{size: 2.0}]}`). Make
+([`frame.fitText`](/kits/layout/commands/frame.fitText/) answers `{stories: [{fontSize: 2.0}]}`). Make
 room instead, then check again:
 
 ```json
@@ -302,7 +302,7 @@ only when it is what the person asked for. Every code the kit reports is on the
 
 | Code | Severity | What to do |
 |---|---|---|
-| `layout.overset` | error | Text does not fit: enlarge the frame, thread a new frame, cut text, or `fix` [`frame.fitText`](/kits/layout/commands/frame.fitText/) `{ids}` (shrinks the type to fit: check the answered `size`) |
+| `layout.overset` | error | Text does not fit: enlarge the frame, thread a new frame, cut text, or `fix` [`frame.fitText`](/kits/layout/commands/frame.fitText/) `{ids}` (shrinks the type to fit: check the answered `fontSize`) |
 | `layout.missing-font` | error | `fix` replaces it with the bundled family ([`font.replace`](/kits/layout/commands/font.replace/) `{fontFamily, toFontFamily}`); pick another available one with [`font.families`](/kits/layout/commands/font.families/) if the person wants |
 | `layout.missing-glyphs` | error | The font lacks those characters: use a font that has them |
 | `layout.missing-link` | error | A placed graphic's file is gone or outside the workspace (never read from there): put it in the workspace and place it again ([`file.place`](/kits/layout/commands/file.place/) `{path}`), or remove the frame |

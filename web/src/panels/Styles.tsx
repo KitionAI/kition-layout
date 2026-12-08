@@ -70,7 +70,7 @@ export function StylesSection({ info, kind }: { info: DocumentInfo; kind: StyleK
       answer = await run('style.paragraph.add', { name, fromSelection: hasText })
     } else {
       const chars = at?.chars ?? {}
-      const picked = Object.fromEntries(['fontFamily', 'fontStyle', 'size', 'fill', 'tracking'].filter((key) => chars[key] != null).map((key) => [key, chars[key]]))
+      const picked = Object.fromEntries(['fontFamily', 'fontStyle', 'fontSize', 'fill', 'tracking'].filter((key) => chars[key] != null).map((key) => [key, chars[key]]))
       answer = await run('style.character.add', { name, chars: picked })
     }
     if (answer == null) return

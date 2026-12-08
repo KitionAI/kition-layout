@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Fit Text to Frame",
         ["Object", "Fitting"],
         None,
-        "{ids?: text frame ids (default: the selection, or the text being edited), min?: pt (default 1), max?: pt (default 1296)} — scales every point size (and fixed leading) of each frame's story by one factor, the largest at which the story fits its frames without breaking a word → {stories: [{story, scale, size}]}",
+        "{ids?: text frame ids (default: the selection, or the text being edited), min?: pt (default 1), max?: pt (default 1296)} — scales every point size (and fixed leading) of each frame's story by one factor, the largest at which the story fits its frames without breaking a word → {stories: [{story, scale, fontSize}]}",
         has_text_or_frames,
         fit_text
     )]
@@ -99,7 +99,8 @@ fn fit_text(s: &mut Session, p: &Value) -> Result<Value> {
     if found.is_empty() {
         return Ok(json!({ "stories": [] }));
     }
-    let report: Vec<Value> = found.iter().map(|(sid, k, size)| json!({ "story": sid.0, "scale": k, "size": (size * 10.0).floor() / 10.0 })).collect();
+    let report: Vec<Value> =
+        found.iter().map(|(sid, k, size)| json!({ "story": sid.0, "scale": k, "fontSize": (size * 10.0).floor() / 10.0 })).collect();
     s.edit(|d, _| {
         for (sid, k, _) in &found {
             scale_story(d, *sid, *k);
