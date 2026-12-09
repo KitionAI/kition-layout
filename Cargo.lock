@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "kition-headless",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-color"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kurbo",
  "moxcms",
@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-compose"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hypher",
  "kition-layout-color",
@@ -1122,7 +1122,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-doc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-layout-color",
  "kition-layout-geom",
@@ -1134,7 +1134,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "caseless",
  "hayro-cmap",
@@ -1168,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-epub"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-layout-doc",
  "zip",
@@ -1176,7 +1176,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-fonts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "harfrust",
  "kurbo",
@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-format"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-container",
  "kition-layout-doc",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-geom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flo_curves",
  "kurbo",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-idml"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-layout-color",
  "kition-layout-compose",
@@ -1225,7 +1225,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-images"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "kition-layout-color",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-kdm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-kit",
  "kition-layout-doc",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-kit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "js-sys",
@@ -1271,7 +1271,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-pdf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hayro-cmap",
  "hayro-interpret",
@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hayro",
  "image",
@@ -1310,7 +1310,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-textimport"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-layout-doc",
  "quick-xml",
@@ -1319,7 +1319,7 @@ dependencies = [
 
 [[package]]
 name = "kition-layout-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kition-layout-compose",
  "kition-layout-doc",
@@ -2871,7 +2871,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Version 0.2.0: Kition's vocabulary unification is an incompatible change, so every Kition
+  package moves from 0.1.x to 0.2.0 together. Protocol and format versions stay 1.
 - A placed file is stored as the shared asset reference (`asset`, `kition-asset:<sha256>`, with
   `mime`, `name` and `size`) beside its pixel size, page and link, in the `.klayout` file, changes
   and the engine's own snapshot; the `.klayout` file is read and written by kition-sdk's shared
