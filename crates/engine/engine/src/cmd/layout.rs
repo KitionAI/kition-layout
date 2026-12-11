@@ -1071,6 +1071,23 @@ mod layer_tests {
         assert_eq!(d.layers.len(), 1);
         assert_eq!(d.item(kition_layout_doc::ItemId(f)).unwrap().layer.0, l4);
     }
+
+    /// With no object on any layer, Delete Unused Layers keeps the first layer of the list (the
+    /// one at the top of the Layers panel), whichever that is.
+    #[test]
+    fn delete_unused_keeps_the_first_layer_when_nothing_is_used() {
+        let mut s = crate::Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        let l2 = s.execute("layer.new", &json!({"name": "Art"})).unwrap()["id"].as_u64().unwrap();
+        s.execute("layer.new", &json!({"name": "Empty"})).unwrap();
+        s.execute("layer.move", &json!({"id": l2, "to": 0})).unwrap();
+        let first = s.doc().unwrap().doc.layers[0].id.0;
+        assert_eq!(first, l2);
+        let r = s.execute("layer.deleteUnused", &json!({})).unwrap();
+        assert_eq!(r["deleted"], 2);
+        let d = &s.doc().unwrap().doc;
+        assert_eq!(d.layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), vec![first]);
+    }
 }
 
 #[cfg(test)]

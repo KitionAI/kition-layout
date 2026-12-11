@@ -1,0 +1,14 @@
+format: 1
+id: layout.agent.one-way/allow-list
+feature: layout.agent.one-way
+intent: >-
+  The kit's own check of an agent's call is an allow-list: every engine command is in exactly one of the agent's set, the tools' shared list or agent.editorOnly, and the kit itself refuses an agent every command its face does not list, including one the engine gains later, leaving the layout unchanged.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout-kit, test: agent_allow_list, filter: an_agent_reaches_only_the_commands_its_face_lists}
+  - cargo-test: {package: kition-layout-kit, filter: every_engine_command_is_in_exactly_one_list}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

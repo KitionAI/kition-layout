@@ -590,6 +590,7 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
     let mut doc = LayoutDocument::create("Held.klayout", 612, 792).unwrap();
     let a = doc.execute("frame.add", json!({"frame": {"x": 20, "y": 20, "width": 200, "height": 80}, "text": "Alpha text", "caret": false})).unwrap();
     let b = doc.execute("frame.add", json!({"frame": {"x": 20, "y": 200, "width": 200, "height": 80}, "text": "Beta text", "caret": false})).unwrap();
+    let c = doc.execute("frame.add", json!({"frame": {"x": 300, "y": 200, "width": 100, "height": 80}, "content": "unassigned"})).unwrap();
     for name in ["S1", "S2"] {
         doc.execute("swatch.add", json!({"name": name, "color": {"c": 10, "m": 20, "y": 30, "k": 0}})).unwrap();
     }
@@ -606,6 +607,7 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
     std::fs::write(&path, &bytes).unwrap();
     let read = ws.read("Held.klayout").await;
     let sa = json!(format!("shape:{}", a["id"]));
+    let master = read["masterPages"][0]["id"].clone();
     let ta = json!(format!("story:{}", a["story"]));
     let swatch = |name: &str| read["swatches"].as_array().unwrap().iter().find(|s| s["name"] == name).unwrap()["id"].clone();
     let style = |name: &str| read["styles"].as_array().unwrap().iter().find(|s| s["name"] == name).unwrap()["id"].clone();
@@ -643,6 +645,35 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
             ta.clone(),
             ("story.replaceRange", json!({"story": a["story"], "start": 1, "end": 2, "text": "L"})),
             ("story.replaceRange", json!({"story": b["story"], "start": 1, "end": 2, "text": "E"})),
+        ),
+        (
+            "text.para",
+            json!({"id": ta, "range": {"start": 0, "end": 5}, "attrs": {"spaceBefore": 6}}),
+            ta.clone(),
+            ("story.replaceRange", json!({"story": a["story"], "start": 1, "end": 2, "text": "L"})),
+            ("story.replaceRange", json!({"story": b["story"], "start": 1, "end": 2, "text": "E"})),
+        ),
+        (
+            "style.paragraph.apply",
+            json!({"id": ta, "range": {"start": 0, "end": 5}, "style": style("P1")}),
+            ta.clone(),
+            ("story.replaceRange", json!({"story": a["story"], "start": 1, "end": 2, "text": "L"})),
+            ("story.replaceRange", json!({"story": b["story"], "start": 1, "end": 2, "text": "E"})),
+        ),
+        // No premise answer: the SDK holds the targets (`ids`) whole.
+        (
+            "arrange.align",
+            json!({"ids": [sa, json!(format!("shape:{}", c["id"]))], "edge": "left"}),
+            sa.clone(),
+            ("transform.move", json!({"ids": [a["id"]], "dx": 7, "dy": 0})),
+            ("transform.move", json!({"ids": [b["id"]], "dx": 7, "dy": 0})),
+        ),
+        (
+            "masterPage.set",
+            json!({"id": master, "name": "Mine"}),
+            master.clone(),
+            ("layout.parents.set", json!({"parent": "A", "name": "Theirs"})),
+            ("object.rename", json!({"id": b["id"], "name": "Theirs"})),
         ),
         (
             "text.char",
@@ -700,7 +731,7 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
             if related {
                 let error = answer.err().unwrap_or_else(|| panic!("{command} after another's {}: must be refused", change.0)).structured();
                 assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-                assert!(error["conflicts"].to_string().contains(held.as_str().unwrap()), "{command}: the conflict names {held}: {error}");
+                assert!(error["conflicts"].to_string().contains(&held.to_string()), "{command}: the conflict names {held}: {error}");
                 assert_eq!(std::fs::read(&path).unwrap(), theirs, "{command}: the file is as the other writer left it");
             } else {
                 answer.unwrap_or_else(|error| panic!("{command} after another's unrelated {}: {}", change.0, error.structured()));

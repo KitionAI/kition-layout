@@ -94,7 +94,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [layout.agent.one-way/start-budget, layout.agent.one-way/start-example, layout.agent.one-way/written-forms, layout.agent.one-way/value-forms, layout.agent.one-way/closed-commands, layout.agent.one-way/typed-ids, layout.agent.one-way/read-write, layout.agent.one-way/basis-corpus, layout.agent.one-way/save-unchanged, layout.agent.one-way/made-from-nothing]
+    cases: [layout.agent.one-way/start-budget, layout.agent.one-way/start-example, layout.agent.one-way/written-forms, layout.agent.one-way/value-forms, layout.agent.one-way/closed-commands, layout.agent.one-way/typed-ids, layout.agent.one-way/read-write, layout.agent.one-way/basis-corpus, layout.agent.one-way/save-unchanged, layout.agent.one-way/made-from-nothing, layout.agent.one-way/held-by-typed-id, layout.agent.one-way/allow-list]
     since: "2026-12-11"
   - id: layout.agent.observe
     title: An agent reads the layout and reuses what it found

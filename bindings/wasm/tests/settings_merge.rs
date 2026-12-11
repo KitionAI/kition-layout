@@ -130,10 +130,7 @@ fn story_direction_of_the_selected_frame_beside_their_rename() {
 fn two_formats(doc: &mut LayoutDocument) {
     run(
         doc,
-        &[
-            ("xref.defineFormat", json!({"name":"Read","definition":"Original"})),
-            ("xref.defineFormat", json!({"name":"Other","definition":"Other"})),
-        ],
+        &[("xref.defineFormat", json!({"name":"Read","definition":"Original"})), ("xref.defineFormat", json!({"name":"Other","definition":"Other"}))],
     );
 }
 

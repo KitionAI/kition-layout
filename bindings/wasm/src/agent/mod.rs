@@ -195,6 +195,17 @@ impl LayoutDocument {
                 });
             }
         }
+        // A master page named by its id rests on that master and on the one it is to be based on
+        // (the editor's form names a master by its prefix, which its own premise answer reads).
+        if command == "masterPage.set"
+            && let Some(id) = params.get("id").filter(|v| v.is_string())
+        {
+            let under = all.get_or_insert_with(Under::default);
+            under.premises.push(kition_kit::Premise::on(id.clone()));
+            if let Some(based) = params.get("basedOn").filter(|v| v.is_string()) {
+                under.premises.push(kition_kit::Premise::on(based.clone()));
+            }
+        }
         Ok(all)
     }
 
