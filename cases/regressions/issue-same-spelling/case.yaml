@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-same-spelling
 feature: layout.agent.premises
-intent: A swatch in a colour group or a paragraph style given the spelling a write names, by another writer or before the observation, refuses the write by that name instead of picking one definition; an unrelated rename applies.
+intent: "An agent's write naming a swatch or a paragraph style by its name (the editor's form; an agent names them by id) is refused naming the kept way and nothing is written, whether or not another writer gave a second definition the same spelling (decision 2026-12-11)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

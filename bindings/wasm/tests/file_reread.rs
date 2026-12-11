@@ -20,7 +20,7 @@ fn frame(doc: &mut LayoutDocument, rect: [u32; 4]) -> Value {
 }
 
 fn field(doc: &mut LayoutDocument, id: &Value, name: &str) -> Value {
-    let loaded = Exchange::new().batch(doc, &json!({"ops":[],"load":[{"target":id.to_string(),"fields":[name]}]}), true).unwrap();
+    let loaded = Exchange::new().batch(doc, &json!({"ops":[],"load":[{"target":format!("shape:{id}"),"fields":[name]}]}), true).unwrap();
     loaded["loaded"][0]["fields"][name].clone()
 }
 

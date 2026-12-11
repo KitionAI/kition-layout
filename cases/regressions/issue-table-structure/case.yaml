@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-table-structure
 feature: layout.agent.premises
-intent: Structural table edits hold their addressed cells, copied formatting and merged regions, while anchor replacement holds surrounding story text and unrelated cells can change.
+intent: "Structural table edits by the table's id hold their addressed cells, copied formatting and merged regions, while table deletion holds surrounding story text and unrelated cells can change; an agent's conversion of a table to text (the editor's) is refused naming the kept way, the file unchanged (decision 2026-12-11; the premises are asserted on the editor's path (declarations_independent.rs))."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

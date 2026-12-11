@@ -15,6 +15,7 @@ use std::cell::RefCell;
 use std::sync::Mutex;
 
 mod addresses;
+pub mod agent;
 pub mod check;
 mod chrome;
 mod collab;
@@ -132,6 +133,59 @@ impl LayoutDocument {
         static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
         let schemas = SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params))
+    }
+
+    /// Every command as the person's editor has it, with the editor's own premise declarations
+    /// (the agent's face is built over these; its premise answers read them).
+    pub(crate) fn editor_commands(&self) -> Vec<KitCommand> {
+        let mut commands: Vec<kition_kit::KitCommand> = {
+            kition_layout_engine::cmd::command_specs()
+                .iter()
+                .map(|spec| {
+                    KitCommand {
+                        id: spec.id.to_owned(),
+                        title: spec.label.trim_end_matches('…').to_owned(),
+                        menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
+                        shortcut: spec.shortcut.map(str::to_owned),
+                        params: Some(spec.params.to_owned()),
+                        mutates: spec.journal,
+                        enabled: spec.info(&self.session).enabled,
+                        ..Default::default()
+                    }
+                    .with_kit_schema()
+                })
+                .collect()
+        };
+        commands.push(render::command());
+        if files::served() {
+            commands.retain(|command| !files::AGENT_EXCLUDED.contains(&command.id.as_str()));
+        } else if cfg!(target_arch = "wasm32") {
+            commands.retain(|command| command.id != "file.printers");
+        }
+        kition_kit::files::declare(&mut commands, files::FILES);
+        describe::describe(&mut commands);
+        for command in &mut commands {
+            if let Some(schema) = command.schema.as_mut() {
+                params::complete(&command.id, schema);
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(print) = commands.iter_mut().find(|command| command.id == "file.print") {
+            print.description = "Returns the selected pages as PDF for the host to print.".into();
+            print.params = Some("{pages?: a page range} → {format, data, bytes, pages}".into());
+            print.schema = Some(json!({"pages": {"type": "string", "description": "Page range, for example 1-3,5. Omit for all pages."}}));
+            print.output_schema = Some(json!({"type": "object"}));
+            print.mutates = false;
+        }
+        addresses::declare(&mut commands);
+        // Journaled for editor-state dependencies, but none of these changes the document: Copy and
+        // the selection commands (a viewer selects too; the selection is the person's, not the file's).
+        for command in &mut commands {
+            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") || command.id.starts_with("select.") {
+                command.mutates = false;
+            }
+        }
+        commands
     }
 
     fn from_session(session: Session) -> Self {
@@ -524,20 +578,53 @@ impl KitDocument for LayoutDocument {
         }
     }
 
+    /// To the guard of an agent's calls (the agent's face), objects are named by their typed tool
+    /// ids (`shape:12`), and by their numbers in the editor's premise code: each answer is typed on
+    /// its way out, each id untyped on its way in.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        self.under_call(command, params)
+        if !agent::face() {
+            return self.under_call(command, params);
+        }
+        let under = self.agent_under(command, params)?;
+        let doc = &self.active()?.doc;
+        Ok(under.map(|under| agent::typed_under(doc, &self.named(), under)))
     }
 
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if agent::face() {
+            return self.agent_covered(command, params, objects);
+        }
         self.covered_call(command, params, objects)
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        self.derived_values(ids, names)
+        if !agent::face() {
+            return self.derived_values(ids, names);
+        }
+        let ids: Vec<Value> = ids.iter().map(agent::untype_value).collect();
+        let mut values = self.derived_values(&ids, names)?;
+        let doc = &self.active()?.doc;
+        values.iter_mut().for_each(|v| agent::type_value(doc, &self.named(), &mut v.id));
+        Ok(values)
     }
 
     fn carried(&self, ids: &[Value], changes: &[Value]) -> Result<Vec<kition_kit::Carried>, String> {
-        self.carried_values(ids, changes)
+        if !agent::face() {
+            return self.carried_values(ids, changes);
+        }
+        let ids: Vec<Value> = ids.iter().map(agent::untype_value).collect();
+        let changes: Vec<Value> = changes
+            .iter()
+            .map(|change| {
+                let mut change = change.clone();
+                change["id"] = agent::untype_value(&change["id"]);
+                change
+            })
+            .collect();
+        let mut carried = self.carried_values(&ids, &changes)?;
+        let doc = &self.active()?.doc;
+        carried.iter_mut().for_each(|v| agent::type_value(doc, &self.named(), &mut v.id));
+        Ok(carried)
     }
     fn editor_state(&self) -> Value {
         let mut state = serde_json::to_value(self.session.editor_snapshot()).unwrap_or_else(|error| json!({"snapshotError":error.to_string()}));
@@ -591,6 +678,9 @@ impl KitDocument for LayoutDocument {
     }
 
     fn set_context(&mut self, context: &kition_kit::CallContext) -> Result<(), String> {
+        if agent::face() && (!context.on.is_empty() || context.part.is_some() || context.time.is_some()) {
+            return Err("invalid-params: a step names what it acts on in its command's own parameters (`ids`, `id`, `spread`, a story's `id` and `range`), not in `on` or `target`".to_owned());
+        }
         if context.part.is_some() || context.time.is_some() {
             return Err("invalid-params: Layout has no current page or time; give a command's explicit spread/page parameters".to_owned());
         }
@@ -616,7 +706,13 @@ impl KitDocument for LayoutDocument {
     }
     /// What is wrong with the document (KHP A21): its live preflight, see [`check`].
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        check::check(&self.session)
+        let mut found = check::check(&self.session);
+        if agent::face()
+            && let Ok(state) = self.active()
+        {
+            agent::typed_diagnostics(&state.doc, &mut found);
+        }
+        found
     }
 
     /// Opens a `.klayout` file (its content: the document's identity and object ids travel with
@@ -703,6 +799,10 @@ impl KitDocument for LayoutDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        // The agent's face (the headless kit): an offered command runs in its one form.
+        if agent::face() && agent::catalog::is_kept(command) {
+            return self.agent_execute(command, &params, None);
+        }
         self.refuse_unknown(command, &params)?;
         if command == render::ID {
             return render::run(self, &params);
@@ -790,56 +890,17 @@ impl KitDocument for LayoutDocument {
                 .collect();
             object.insert("placeQueue".into(), Value::Array(queue));
         }
+        if agent::face() {
+            return self.agent_inspect(&inspected);
+        }
         Ok(inspected)
     }
 
+    /// The commands, as the agent's face offers them when this process serves agents.
     fn commands(&self) -> Vec<KitCommand> {
-        let mut commands: Vec<kition_kit::KitCommand> = {
-            kition_layout_engine::cmd::command_specs()
-                .iter()
-                .map(|spec| {
-                    KitCommand {
-                        id: spec.id.to_owned(),
-                        title: spec.label.trim_end_matches('…').to_owned(),
-                        menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
-                        shortcut: spec.shortcut.map(str::to_owned),
-                        params: Some(spec.params.to_owned()),
-                        mutates: spec.journal,
-                        enabled: spec.info(&self.session).enabled,
-                        ..Default::default()
-                    }
-                    .with_kit_schema()
-                })
-                .collect()
-        };
-        commands.push(render::command());
-        if files::served() {
-            commands.retain(|command| !files::AGENT_EXCLUDED.contains(&command.id.as_str()));
-        } else if cfg!(target_arch = "wasm32") {
-            commands.retain(|command| command.id != "file.printers");
-        }
-        kition_kit::files::declare(&mut commands, files::FILES);
-        describe::describe(&mut commands);
-        for command in &mut commands {
-            if let Some(schema) = command.schema.as_mut() {
-                params::complete(&command.id, schema);
-            }
-        }
-        #[cfg(target_arch = "wasm32")]
-        if let Some(print) = commands.iter_mut().find(|command| command.id == "file.print") {
-            print.description = "Returns the selected pages as PDF for the host to print.".into();
-            print.params = Some("{pages?: a page range} → {format, data, bytes, pages}".into());
-            print.schema = Some(json!({"pages": {"type": "string", "description": "Page range, for example 1-3,5. Omit for all pages."}}));
-            print.output_schema = Some(json!({"type": "object"}));
-            print.mutates = false;
-        }
-        addresses::declare(&mut commands);
-        // Journaled for editor-state dependencies, but none of these changes the document: Copy and
-        // the selection commands (a viewer selects too; the selection is the person's, not the file's).
-        for command in &mut commands {
-            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") || command.id.starts_with("select.") {
-                command.mutates = false;
-            }
+        let mut commands = self.editor_commands();
+        if agent::face() {
+            agent::agent_commands(&mut commands);
         }
         commands
     }

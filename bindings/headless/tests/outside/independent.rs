@@ -2,17 +2,17 @@
 use super::*;
 
 #[tokio::test]
-async fn independent_root_settings_global_light() {
+async fn global_light_is_refused_to_an_agent_naming_the_kept_way() {
     root_setting("object.globalLight").await;
 }
 
 #[tokio::test]
-async fn independent_root_settings_primary_story() {
+async fn primary_text_frame_is_refused_to_an_agent_naming_the_kept_way() {
     root_setting("object.primaryTextFrame").await;
 }
 
 #[tokio::test]
-async fn independent_editor_selection_context_follows_the_selected_story() {
+async fn story_direction_through_on_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let inspected = f.disk().inspect().unwrap();
@@ -30,20 +30,16 @@ async fn independent_editor_selection_context_follows_the_selected_story() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{
-                    "command":"story.setDirection","on":[frame],"params":{"direction":"leftToRight"}
-                }]}),
-            )
-            .await;
-        if needed {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            answer.unwrap();
-            assert_eq!(f.disk().execute("story.get", json!({"story":f.story})).unwrap()["direction"], "leftToRight");
-        }
+        // The editor's own path (the selected frame's story, beside another program's save):
+        // bindings/wasm/tests/settings_merge.rs::story_direction_of_the_selected_frame_beside_their_rename.
+        refused_to_agents(
+            &f,
+            basis,
+            json!([{
+                "command":"story.setDirection","on":[frame],"params":{"direction":"leftToRight"}
+            }]),
+        )
+        .await;
         f.close().await;
     }
 }
@@ -68,18 +64,10 @@ async fn root_setting(command: &str) {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         };
         f.colleague(&[colleague]);
-        let answer = f.write(basis, command, params).await;
-        if needed {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            let receipt = answer.unwrap();
-            let result = &receipt["completed"][0]["result"];
-            if command == "object.globalLight" {
-                assert_eq!(result["angle"], 80.0);
-            } else {
-                assert_eq!(result["primary"], true);
-            }
-            assert_eq!(f.disk().execute("object.findByLabel", json!({"label":"unmatched"})).unwrap(), json!({"ids":[]}));
+        // The editor's own path (the session takes the other save and writes its own; the file
+        // holds both): bindings/wasm/tests/settings_merge.rs.
+        refused_step(&f, basis, command, params).await;
+        if !needed {
             let saved = f.disk().inspect().unwrap();
             assert!(
                 saved["spreads"]

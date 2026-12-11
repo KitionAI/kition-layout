@@ -36,6 +36,6 @@ expected:
       details.spreads.0.items: { any: { kind: rectangle, area: { x: 72, y: 200, width: 468, height: 60 } } }
 solution:
   - tool: layout_run
-    args: { path: poster.klayout, steps: [{ command: story.setText, params: { story: 8, text: Spring concert 2026 } }] }
+    args: { path: poster.klayout, steps: [{ command: story.replaceRange, params: { id: "story:8", range: { start: 0, end: 14 }, text: Spring concert 2026 } }] }
 since: "2026-11-17"
 timeout_s: 600

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-scanner
 feature: layout.agent.premises
-intent: Every integer-accepting command parameter, at any depth, is classified as an id, a declared positional place or a plain quantity; a button's target page and a creation's spread hold their counted prefix across an outside rewrite and permit an unrelated edit.
+intent: "Every integer-accepting command parameter, at any depth, is classified as an id, a declared positional place or a plain quantity. An agent's writes by counted page or spread, and its buttons, page rules and backgrounds (the editor's), are refused naming the id form or the kept way, the file unchanged (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

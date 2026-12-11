@@ -18,13 +18,15 @@ fn inconsistent_content_conversion_refuses_and_rolls_back() {
             &mut doc,
             &json!({"ops":[
                 {"op":"set","target":"layout","field":"title","value":"Must roll back"},
-                {"op":"set","target":frame["id"].to_string(),"field":"content","value":content}
+                {"op":"set","target":format!("shape:{}", frame["id"]),"field":"content","value":content}
             ]}),
             false,
         );
         assert!(result.is_err(), "inconsistent {content} conversion was accepted: {result:?}");
         assert_eq!(before, doc.inspect().unwrap(), "failed conversion changed the document");
-        exchange.batch(&mut doc, &json!({"ops":[{"op":"set","target":frame["id"].to_string(),"field":"opacity","value":0.5}]}), false).unwrap();
+        exchange
+            .batch(&mut doc, &json!({"ops":[{"op":"set","target":format!("shape:{}", frame["id"]),"field":"opacity","value":0.5}]}), false)
+            .unwrap();
         let reopened = LayoutDocument::open("Review.klayout", &doc.save(None).unwrap()).unwrap();
         assert_eq!(document_content(doc.inspect().unwrap(), &["/selection"]), document_content(reopened.inspect().unwrap(), &["/selection"]));
     }

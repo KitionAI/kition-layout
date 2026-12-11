@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/start-budget
+feature: layout.agent.one-way
+intent: >-
+  The guide's agent-start section stays within 3,500 characters, names the typed ids, the frame, the range and `as`, and the guide teaches no selection, caret, layout_batch or `item:` path.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: the_start_section_stays_within_its_budget}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

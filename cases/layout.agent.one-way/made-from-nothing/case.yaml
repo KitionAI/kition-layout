@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/made-from-nothing
+feature: layout.agent.one-way
+intent: >-
+  An agent makes a layout from nothing through the kits' tools: facing pages, a master page with a folio, a swatch fill, paragraph and character styles, text threaded across two pages, a placed picture, a table, a preview and a PDF export, every step by typed ids.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: a_layout_made_from_nothing}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

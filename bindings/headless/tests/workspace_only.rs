@@ -380,6 +380,14 @@ fn act(root: &Path) -> Vec<String> {
     let mut agent = Agent { kit: kition_layout::backend(&kit), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
     agent.kit.set_host(agent.folder.host());
     let id = agent.open("basic.klayout");
+    // Where a new frame goes: the first spread, by its id as the agent reads it.
+    let spread = LayoutDocument::open("basic.klayout", &std::fs::read(workspace.join("basic.klayout")).unwrap()).unwrap().inspect().unwrap()["spreads"][0]["id"].clone();
+    let box_at = |x: usize, y: usize, width: usize| json!({ "spread": spread, "frame": { "x": x, "y": y, "width": width, "height": width } });
+    let place = |path: &str, at: Value| {
+        let mut params = at;
+        params["path"] = json!(path);
+        params
+    };
 
     // Pictures by path: outside the workspace every way it can be named (none is placed), and a
     // picture inside it, through the host (placed and shown).
@@ -394,13 +402,13 @@ fn act(root: &Path) -> Vec<String> {
     ];
     for (n, path) in hostile_paths.iter().enumerate() {
         let _ = agent.run(&id, "edit.deselectAll", json!({}));
-        let placed = agent.run(&id, "file.place", json!({ "path": path, "x": 36 + 70 * n, "y": 500, "width": 60 }));
+        let placed = agent.run(&id, "file.place", place(path, box_at(36 + 70 * n, 500, 60)));
         if placed.is_ok() {
             wrong.push(format!("file.place placed {path}: {placed:?}"));
         }
     }
     let _ = agent.run(&id, "edit.deselectAll", json!({}));
-    let inside = agent.run(&id, "file.place", json!({ "path": "inside.png", "x": 300, "y": 600, "width": 100 }));
+    let inside = agent.run(&id, "file.place", place("inside.png", box_at(300, 600, 100)));
     if let Err(error) = &inside {
         wrong.push(format!("file.place of a picture in the workspace failed: {error}"));
     }
@@ -414,10 +422,13 @@ fn act(root: &Path) -> Vec<String> {
         at(&outside, "secret.png"),
         at(&outside, "secret2.png")
     );
+    // An agent places files of the workspace by path: the SVG is one.
+    std::fs::write(workspace.join("outside.svg"), &svg).unwrap();
     let _ = agent.run(&id, "edit.deselectAll", json!({}));
-    let _ = agent.run(&id, "file.place", json!({ "base64": encode(svg.as_bytes()), "name": "outside.svg", "x": 400, "y": 72, "width": 150 }));
+    let _ = agent.run(&id, "file.place", place("outside.svg", box_at(400, 72, 150)));
+    std::fs::remove_file(workspace.join("outside.svg")).unwrap();
     let linked = std::fs::read(workspace.join("linked.idml")).unwrap();
-    let _ = agent.run(&id, "file.place", json!({ "base64": encode(&linked), "name": "linked.idml", "x": 36, "y": 36 }));
+    let _ = agent.run(&id, "file.place", place("linked.idml", box_at(36, 36, 150)));
     let shown = agent.picture(&id);
     if !shows(&shown, INSIDE_RGB) {
         wrong.push("the picture placed from the workspace is not shown".to_owned());
@@ -492,7 +503,16 @@ fn act(root: &Path) -> Vec<String> {
 
     // Every command that names a file or folder, with that parameter outside the workspace, every
     // way the agent reaches it.
-    let asset = inside.as_ref().ok().and_then(|placed| placed.get("asset")).cloned().unwrap_or(Value::Null);
+    // The placed picture's asset, as the agent reads the frame the place answered.
+    let asset = inside
+        .as_ref()
+        .ok()
+        .and_then(|placed| {
+            let read = Value::Object(agent.kit.describe(&id).ok()?.state);
+            let items = read["spreads"].as_array()?.iter().flat_map(|s| s["items"].as_array().cloned().unwrap_or_default()).collect::<Vec<_>>();
+            items.into_iter().find(|item| item["id"] == placed["id"])?.get("asset").cloned()
+        })
+        .unwrap_or(Value::Null);
     let commands = LayoutDocument::create("sweep.klayout", 64, 64).unwrap().commands();
     for command in &commands {
         let Some(schema) = command.schema.as_ref().and_then(Value::as_object) else { continue };

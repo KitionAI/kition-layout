@@ -88,6 +88,14 @@ features:
       - regressions/issue-named-settings
     gap: "All 395 journaled commands have blind projections. Over all 395: 165 commands differ, 1 holding less (file.importXml, agent-blocked: a list-field premise holds its members in the SDK) and 165 more (79 hold probed-free fields, 120 declare an editor axis, mostly mode, that the reading does not name). Selections made by an earlier step of the same run are held as of the call start (step tracking within a run is not adopted). Conditional paths and translation review remain; the SDK pin still misses a list insertion after deletion before its gap."
     since: "2026-11-17"
+  - id: layout.agent.one-way
+    title: An agent has one way to do each thing, by typed ids and one form of each value
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [layout.agent.one-way/start-budget, layout.agent.one-way/start-example, layout.agent.one-way/written-forms, layout.agent.one-way/value-forms, layout.agent.one-way/closed-commands, layout.agent.one-way/typed-ids, layout.agent.one-way/read-write, layout.agent.one-way/basis-corpus, layout.agent.one-way/save-unchanged, layout.agent.one-way/made-from-nothing]
+    since: "2026-12-11"
   - id: layout.agent.observe
     title: An agent reads the layout and reuses what it found
     dimension: [ai]

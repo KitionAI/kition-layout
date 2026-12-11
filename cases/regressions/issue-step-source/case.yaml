@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-step-source
 feature: layout.agent.premises
-intent: Pins the SDK's missed source premise when a preceding run step selects the source cell; both the changed-source and unrelated outside writes currently apply. The needed-change path must refuse after the SDK supports preceding steps' editor contexts.
+intent: An agent's run that selects a table cell and makes a cell style from it is refused naming the kept way (selection and cell styles are the editor's), and the file is as the outside writer left it. The selected source's premise is asserted on the editor's path (bindings/wasm/tests/cell_style_source.rs).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
 input: []
 steps:
-  - cargo-test: {package: kition-layout, test: outside, filter: cell_sources::waiting_for_sdk_selection_step_source_premises}
+  - cargo-test: {package: kition-layout, test: outside, filter: cell_sources::cell_style_from_a_selected_cell_is_refused_to_an_agent_naming_the_kept_way}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

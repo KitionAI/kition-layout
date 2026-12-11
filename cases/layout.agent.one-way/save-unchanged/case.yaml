@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/save-unchanged
+feature: layout.agent.one-way
+intent: >-
+  A layout the kit wrote (the repository holds no file another program made) opens and saves with the same items and ids, and saving again writes the same bytes.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: a_layout_saves_unchanged_and_keeps_its_ids}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-xml-tag
 feature: layout.agent.premises
-intent: Deleting an XML tag holds the set of items tagged with it, refusing after another writer tagged another item or created a tagged one and applying after a tag of another name or an unrelated change.
+intent: "An agent's deletion of an XML tag (tags are the editor's) is refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); that it holds every tagged item is asserted on the editor's path (declarations_independent.rs) and what it does by the engine (cmd/xml.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/written-forms
+feature: layout.agent.one-way
+intent: >-
+  Every command the kit has is either offered to an agent or kept for a person; each offered command lists exactly the parameters it takes, and an unlisted one is refused by name.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: each_command_offered_lists_exactly_the_members_it_takes}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

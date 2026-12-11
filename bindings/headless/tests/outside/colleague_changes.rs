@@ -30,10 +30,14 @@ fn xml_tag(f: &Fixture, id: &Value) -> String {
 }
 
 #[tokio::test]
-async fn xml_delete_tag_holds_the_tagged_items() {
-    // `xml.deleteTag` untags every item carrying the tag when it runs. An item another writer
-    // tagged after the observation must refuse the write, not be untagged silently.
-    for outside in [true, false] {
+async fn xml_delete_tag_is_refused_to_an_agent_naming_the_kept_way() {
+    // XML tags are the editor's: the agent's `xml.deleteTag` is refused naming the kept way and the
+    // file is as the colleague left it (a second agent on this server cannot tag either, so the
+    // colleague is the outside writer). That it holds every item's tag is asserted on the editor's
+    // path (declarations_independent.rs, row xml.deleteTag: `$A`, `$B` props.xmlTag); what it
+    // does, by the engine (cmd/xml.rs delete_tag_untags_every_item_carrying_it_and_no_other).
+    {
+        let outside = true;
         for change in ["tags-another-item", "creates-a-tagged-item", "tags-with-another-name", "unrelated"] {
             let f = Fixture::new(Guard::Premise);
             prepare(&f, &[("xml.tag", json!({"tag":"story","ids":[f.a]})), ("xml.newTag", json!({"name":"other"}))]);
@@ -54,14 +58,8 @@ async fn xml_delete_tag_holds_the_tagged_items() {
                 "tags-with-another-name" => colleague_by(&f, outside, &[("xml.tag", json!({"tag":"other","ids":[f.c]}))]).await,
                 _ => colleague_by(&f, outside, &[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]).await,
             }
-            let answer = f.write(basis, "xml.deleteTag", json!({"name":"story"})).await;
-            let needed = matches!(change, "tags-another-item" | "creates-a-tagged-item");
-            assert_eq!(reasons(&answer).is_some(), needed, "outside={outside} {change}: {answer:?}");
-            if needed {
-                assert_eq!(xml_tag(&f, &f.a), "story", "outside={outside} {change}: a refused write changes nothing");
-            } else {
-                assert_eq!(xml_tag(&f, &f.a), "", "outside={outside} {change}");
-            }
+            refused_step(&f, basis, "xml.deleteTag", json!({"name":"story"})).await;
+            assert_eq!(xml_tag(&f, &f.a), "story", "outside={outside} {change}: a refused write changes nothing");
             f.close().await;
         }
     }
@@ -102,9 +100,10 @@ async fn compound_and_split_hold_ancestor_transforms() {
 }
 
 #[tokio::test]
-async fn toc_generate_holds_its_style_names() {
-    // The TOC stores the paragraph style names it collects; a name another writer renamed away
-    // (even one no paragraph uses yet) must refuse; another style's rename must not.
+async fn toc_generate_is_refused_to_an_agent_naming_the_kept_way() {
+    // Tables of contents are the editor's: refused naming the kept way, the file as the colleague
+    // left it. That generating one holds the style names it collects is asserted on the editor's
+    // path (declarations_independent.rs, row toc.generate: `$BODY name`).
     for form in [json!({"styles":["Review"]}), json!({"entries":[{"style":"Review","level":1}]})] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
@@ -115,8 +114,7 @@ async fn toc_generate_holds_its_style_names() {
             } else {
                 ("style.paragraph.edit", json!({"name":"Other","rename":"Elsewhere"}))
             }]);
-            let answer = f.write(basis, "toc.generate", form.clone()).await;
-            assert_eq!(reasons(&answer).is_some(), needed, "{form} needed={needed}: {answer:?}");
+            refused_step(&f, basis, "toc.generate", form.clone()).await;
             f.close().await;
         }
     }
@@ -195,9 +193,10 @@ async fn alternate_layouts_hold_their_pages_and_sources() {
 }
 
 #[tokio::test]
-async fn page_rule_for_all_pages_holds_every_page() {
-    // Without `pages`, a page rule is written to every page there is when it runs: a page another
-    // writer added, or a rule another writer set, must refuse; an unrelated change must not.
+async fn page_rule_for_all_pages_is_refused_to_an_agent_naming_the_kept_way() {
+    // Liquid page rules are the editor's: refused naming the kept way, the file as the colleague
+    // left it. That a rule for all pages holds every page is asserted on the editor's path
+    // (declarations_independent.rs, row liquid.pageRule).
     for change in ["page-added", "rule-set", "unrelated"] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -206,16 +205,16 @@ async fn page_rule_for_all_pages_holds_every_page() {
             "rule-set" => ("liquid.pageRule", json!({"rule":"reCenter","pages":[3]})),
             _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
         }]);
-        let answer = f.write(basis, "liquid.pageRule", json!({"rule":"scale"})).await;
-        assert_eq!(reasons(&answer).is_some(), change != "unrelated", "{change}: {answer:?}");
+        refused_step(&f, basis, "liquid.pageRule", json!({"rule":"scale"})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn data_merge_writes_hold_the_source() {
-    // Removing the data source or inserting a field from it reads the source the agent saw:
-    // another writer selecting another source must refuse; an unrelated change must not.
+async fn data_merge_writes_are_refused_to_an_agent_naming_the_kept_way() {
+    // Data merge is the editor's: refused naming the kept way, the file as the colleague left it.
+    // That its writes hold the source is asserted on the editor's path (declarations_independent.rs,
+    // rows data.source.remove, data.placeholder.add: `$ROOT settings.dataMerge.sources`).
     for (command, needed) in
         [("data.source.remove", true), ("data.source.remove", false), ("data.placeholder.add", true), ("data.placeholder.add", false)]
     {
@@ -228,8 +227,7 @@ async fn data_merge_writes_hold_the_source() {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
         let params = if command == "data.source.remove" { json!({}) } else { json!({"field":"Name","story":f.story}) };
-        let answer = f.write(basis, command, params).await;
-        assert_eq!(reasons(&answer).is_some(), needed, "{command} needed={needed}: {answer:?}");
+        refused_step(&f, basis, command, params).await;
         f.close().await;
     }
 }
@@ -291,7 +289,8 @@ async fn long_text_offsets_hold_prefix_and_window() {
             prepare(&f, &[("story.setText", json!({"story":f.story,"text":long}))]);
             let basis = f.basis().await;
             colleague_by(&f, outside, &[("story.replaceRange", json!({"story":f.story,"start":at,"end":at,"text":"Late"}))]).await;
-            let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
+            let answer =
+                f.write(basis, "story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})).await;
             assert_eq!(reasons(&answer).is_some(), needed, "outside={outside} {change}: {answer:?}");
             if !needed {
                 let text = f.disk().execute("story.get", json!({"story":f.story})).unwrap()["text"].as_str().unwrap().to_owned();
@@ -310,7 +309,7 @@ async fn long_repeated_text_is_not_guessed_as_later() {
         prepare(&f, &[("story.setText", json!({"story":f.story,"text":"a".repeat(120)}))]);
         let basis = f.basis().await;
         colleague_by(&f, outside, &[("story.replaceRange", json!({"story":f.story,"start":0,"end":0,"text":"a"}))]).await;
-        let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
+        let answer = f.write(basis, "story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})).await;
         assert!(reasons(&answer).is_some(), "outside={outside}: {answer:?}");
         f.close().await;
     }
@@ -341,7 +340,7 @@ async fn layer_deletion_is_held_per_layer() {
                 },
             )
             .await;
-            let answer = f.write(basis, "layer.delete", json!({"id":layer})).await;
+            let answer = f.write(basis, "layer.delete", json!({"id":format!("layer:{layer}")})).await;
             let needed = !change.ends_with("other-layer");
             assert_eq!(reasons(&answer).is_some(), needed, "outside={outside} {change}: {answer:?}");
             f.close().await;
@@ -366,15 +365,18 @@ async fn waiting_for_sdk_root_composition_frames_are_compared_whole() {
         let other =
             f.disk().inspect().unwrap()["stories"].as_array().unwrap().iter().find(|story| story["id"] == f.story).unwrap()["frames"][0].clone();
         colleague_by(&f, outside, &[("transform.move", json!({"ids":[other],"dx":0,"dy":20}))]).await;
-        let answer = f.write(basis, "frame.fitText", json!({"ids":[frame["id"]]})).await;
+        let answer = f.write(basis, "frame.fitText", json!({"ids":[super::shape(&frame["id"])]})).await;
         assert!(reasons(&answer).is_some(), "waiting for the SDK: this false refusal is expected for now (outside={outside}): {answer:?}");
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn selected_placeholder_holds_the_selected_story() {
-    // A field inserted at the text selection rests on the selected story's text.
+async fn selected_placeholder_is_refused_to_an_agent_naming_the_kept_way() {
+    // Data merge and the selection are the editor's: refused naming the kept way, the file as the
+    // colleague left it. That a field inserted at the selection holds the selected story's text is
+    // asserted on the editor's path (declarations_independent.rs, row data.placeholder.add:
+    // `$STORY text`).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         prepare(&f, &[("data.source.select", json!({"bytes":PEOPLE,"name":"people.csv"}))]);
@@ -384,16 +386,15 @@ async fn selected_placeholder_holds_the_selected_story() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"text.select","params":{"story":f.story,"anchor":4,"focus":4}},
-                    {"command":"data.placeholder.add","params":{"field":"Name"}}
-                ]}),
-            )
-            .await;
-        assert_eq!(reasons(&answer).is_some(), needed, "needed={needed}: {answer:?}");
+        refused_to_agents(
+            &f,
+            basis,
+            json!([
+                {"command":"text.select","params":{"story":f.story,"anchor":4,"focus":4}},
+                {"command":"data.placeholder.add","params":{"field":"Name"}}
+            ]),
+        )
+        .await;
         f.close().await;
     }
 }

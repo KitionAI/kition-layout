@@ -40,6 +40,25 @@ pub fn command() -> KitCommand {
     .with_kit_schema()
 }
 
+/// An item's area on the canvas: its visible bounds, through the groups it is in.
+fn item_area(d: &Document, id: ItemId, on_canvas: &dyn Fn(kition_layout_doc::SpreadRef, Rect) -> Result<Rect, String>) -> Result<Rect, String> {
+    let loc = d.find(id).ok_or_else(|| format!("no object has id {} on a spread", id.0))?;
+    let spread = d.spread(loc.spread).ok_or("the object's spread is gone")?;
+    let mut xf = Affine::IDENTITY;
+    let mut items = &spread.items[..];
+    let mut item = None;
+    for (depth, index) in loc.path.iter().enumerate() {
+        let found = items.get(*index).ok_or("the object's group changed")?;
+        if depth + 1 < loc.path.len() {
+            xf *= found.xf;
+            items = found.children();
+        }
+        item = Some(found);
+    }
+    let item = item.ok_or("the object's group changed")?;
+    on_canvas(loc.spread, xf.transform_rect_bbox(item.visible_bounds()))
+}
+
 /// The part to draw, in document pixels (the canvas the editor shows, its origin at the top left
 /// of the pasteboard); `None`: the whole canvas.
 fn area(doc: &LayoutDocument, params: &Value) -> Result<Option<Rect>, String> {
@@ -73,27 +92,36 @@ fn area(doc: &LayoutDocument, params: &Value) -> Result<Option<Rect>, String> {
     };
     let number = |value: &Value, what: &str| value.as_u64().ok_or_else(|| format!("`{what}` is a whole number"));
     let rect = match kind {
+        "path" if crate::agent::face() => {
+            // An agent names what it looks at by its typed id: an item, a page or a spread.
+            let path = value.as_str().unwrap_or_default();
+            let wrong = || format!("`target.path` is {value}: give a `shape:…`, `page:…` or `spread:…` id, as layout_inspect reads it");
+            let (kind, n) = path.split_once(':').and_then(|(k, n)| Some((k, n.parse::<u64>().ok()?))).ok_or_else(wrong)?;
+            match kind {
+                "page" => {
+                    let abs = (0..d.page_count())
+                        .find(|abs| d.page_loc(*abs).and_then(|(si, pi)| d.spreads.get(si)?.pages.get(pi)).is_some_and(|p| p.id.0 == n))
+                        .ok_or_else(wrong)?;
+                    let (si, pi) = d.page_loc(abs).ok_or_else(wrong)?;
+                    let page = d.spreads.get(si).and_then(|s| s.pages.get(pi)).ok_or_else(wrong)?;
+                    on_canvas(kition_layout_doc::SpreadRef::Doc(si), page.bounds())?
+                }
+                "spread" => {
+                    let si = d.spreads.iter().position(|s| s.id.0 == n).ok_or_else(wrong)?;
+                    on_canvas(kition_layout_doc::SpreadRef::Doc(si), d.spreads[si].bounds())?
+                }
+                "shape" => item_area(d, ItemId(n), &on_canvas)?,
+                _ => return Err(wrong()),
+            }
+        }
+        _ if crate::agent::face() => return Err("`target` is {path: \"shape:…\" | \"page:…\" | \"spread:…\"}, an id layout_inspect reads".into()),
         "path" => {
             let path = value.as_str().ok_or("`target.path` is a string, `item:<id>`")?;
             let id = path
                 .strip_prefix("item:")
                 .and_then(|id| id.parse::<u64>().ok())
                 .ok_or_else(|| format!("`target.path` {path:?} names no object: give `item:<id>`, an id layout_inspect lists"))?;
-            let loc = d.find(ItemId(id)).ok_or_else(|| format!("no object has id {id} on a spread"))?;
-            let spread = d.spread(loc.spread).ok_or("the object's spread is gone")?;
-            let mut xf = Affine::IDENTITY;
-            let mut items = &spread.items[..];
-            let mut item = None;
-            for (depth, index) in loc.path.iter().enumerate() {
-                let found = items.get(*index).ok_or("the object's group changed")?;
-                if depth + 1 < loc.path.len() {
-                    xf *= found.xf;
-                    items = found.children();
-                }
-                item = Some(found);
-            }
-            let item = item.ok_or("the object's group changed")?;
-            on_canvas(loc.spread, xf.transform_rect_bbox(item.visible_bounds()))?
+            item_area(d, ItemId(id), &on_canvas)?
         }
         "page" | "slide" => {
             let n = number(value, if kind == "page" { "target.page" } else { "slide" })?;

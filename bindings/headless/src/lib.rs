@@ -31,6 +31,8 @@ pub fn kit() -> Result<KitInfo, String> {
 /// The backend the executable serves: from now on every document this process makes is hosted.
 pub fn backend(kit: &KitInfo) -> Headless<LayoutDocument> {
     kition_layout_kit::files::serve_hosted();
+    // An agent reaches the layout through this process: it serves the agent's face.
+    kition_layout_kit::agent::serve_agents();
     Headless::<LayoutDocument>::with_replica_port(kit.clone()).with_file_identity(FileIdentity::Embedded(Arc::new(LayoutFiles)))
 }
 

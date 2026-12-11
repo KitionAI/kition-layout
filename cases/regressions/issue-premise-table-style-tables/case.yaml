@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-premise-table-style-tables
 feature: layout.agent.premises
-intent: Editing a table style holds the tables it is applied to again, so an independent writer's change of such a table's options refuses, and an unrelated item rename applies.
+intent: An agent's table-style edit (closed to agents) is refused naming the kept way, and the file is as the independent writer left it. That the edit holds the tables using the style is asserted on the editor's path (declarations_independent.rs, row style.table.edit).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
 input: []
 steps:
-  - cargo-test: {package: kition-layout, test: outside, filter: blind_readings::table_style_edit_holds_the_tables_using_it}
+  - cargo-test: {package: kition-layout, test: outside, filter: blind_readings::table_style_edit_is_refused_to_an_agent_naming_the_kept_way}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

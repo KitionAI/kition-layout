@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-delegates
 feature: layout.agent.premises
-intent: Delegated text operations hold the selected story and generated contents/index operations hold source stories across independent file rewrites, while permitting unrelated opacity edits.
+intent: "On the editor's path delegated text operations hold the selected story; an agent's run of them (the selection, contents and index updates are the editor's) is refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

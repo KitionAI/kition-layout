@@ -1,5 +1,6 @@
 //! The command registry. Ids follow the command naming standard (`namespace.action`).
 
+pub mod agent;
 mod anchored;
 pub mod anchors;
 mod articles;
@@ -234,6 +235,9 @@ pub fn command_specs() -> &'static [CommandSpec] {
 }
 
 pub fn find_command(id: &str) -> Option<&'static CommandSpec> {
+    if id == agent::CALL {
+        return Some(&agent::SPEC);
+    }
     command_specs().iter().find(|c| c.id == id)
 }
 

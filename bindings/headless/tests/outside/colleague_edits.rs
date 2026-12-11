@@ -9,7 +9,9 @@ fn prepare(f: &Fixture, steps: &[(&str, Value)]) -> Vec<Value> {
 }
 
 #[tokio::test]
-async fn delegated_text_consumers_hold_selected_story() {
+async fn delegated_text_consumers_hold_selected_story_and_are_refused_to_an_agent() {
+    // On the editor's path each command holds the selected story (asserted below with `under`);
+    // an agent's run that selects text is refused naming the kept way, the file unchanged.
     for (command, params) in [
         ("condition.apply", json!({"name":"Review"})),
         ("variable.insert", json!({"name":"Review"})),
@@ -29,27 +31,25 @@ async fn delegated_text_consumers_hold_selected_story() {
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
-            let answer = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[
-                        {"command":"text.select","params":{"story":f.story,"anchor":4,"focus":6}},
-                        {"command":command,"params":params}
-                    ]}),
-                )
-                .await;
-            if needed {
-                assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
-            } else {
-                answer.unwrap();
-            }
+            // The agent's run of the same steps: the selection is the editor's.
+            refused_to_agents(
+                &f,
+                basis,
+                json!([
+                    {"command":"text.select","params":{"story":f.story,"anchor":4,"focus":6}},
+                    {"command":command,"params":params}
+                ]),
+            )
+            .await;
             f.close().await;
         }
     }
 }
 
 #[tokio::test]
-async fn generated_text_holds_source_content() {
+async fn generated_text_updates_are_refused_to_an_agent_naming_the_kept_way() {
+    // Tables of contents and indexes are the editor's; that their update holds the source content
+    // is asserted on the editor's path (declarations_independent.rs, rows toc.update, index.update).
     for command in ["toc.update", "index.update"] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
@@ -70,7 +70,7 @@ async fn generated_text_holds_source_content() {
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
-            expect_conflict_or_apply(&f, basis, command, json!({}), needed).await;
+            refused_step(&f, basis, command, json!({})).await;
             f.close().await;
         }
     }
@@ -80,13 +80,15 @@ async fn generated_text_holds_source_content() {
 async fn page_deletion_holds_removed_story() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
+        // The first page, by its id as the agent reads it.
+        let first_page = f.read().await["spreads"][0]["pages"][0]["id"].clone();
         let basis = f.basis().await;
         f.colleague(&[if needed {
             ("story.replaceRange", json!({"story":f.story,"start":0,"end":0,"text":"Colleague"}))
         } else {
             ("layer.set", json!({"id":f.layers[1],"name":"Unrelated"}))
         }]);
-        expect_conflict_or_apply(&f, basis, "layout.pages.delete", json!({"pages":[0]}), needed).await;
+        expect_conflict_or_apply(&f, basis, "page.delete", json!({"ids":[first_page]}), needed).await;
         f.close().await;
     }
 }
@@ -99,13 +101,15 @@ async fn page_deletion_holds_items_arriving_on_the_page() {
         let f = Fixture::new(Guard::Premise);
         let elsewhere =
             prepare(&f, &[("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":3}))]).remove(0);
+        // The first page, by its id as the agent reads it.
+        let first_page = f.read().await["spreads"][0]["pages"][0]["id"].clone();
         let basis = f.basis().await;
         f.colleague(&[match change {
             "created-on-page" => ("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"})),
             "moved-onto-page" => ("transform.move", json!({"ids":[elsewhere["id"]],"dx":0,"dy":0,"toSpread":{"kind":"doc","index":0}})),
             _ => ("frame.add", json!({"frame":{"x": 100, "y": 100, "width": 40, "height": 40},"content":"unassigned","spread":4})),
         }]);
-        expect_conflict_or_apply(&f, basis, "layout.pages.delete", json!({"pages":[0]}), change != "created-elsewhere").await;
+        expect_conflict_or_apply(&f, basis, "page.delete", json!({"ids":[first_page]}), change != "created-elsewhere").await;
         f.close().await;
     }
 }
@@ -116,9 +120,11 @@ async fn page_size_holds_items_arriving_on_the_page() {
     // and its liquid rule), so it holds them. A premise on an object others created
     // after `basis` refuses `relocated`: the write would move an item the agent never observed.
     let f = Fixture::new(Guard::Premise);
+    // The first page, by its id as the agent reads it.
+    let first_page = f.read().await["spreads"][0]["pages"][0]["id"].clone();
     let basis = f.basis().await;
     f.colleague(&[("frame.add", json!({"frame":{"x": 400, "y": 400, "width": 40, "height": 40},"content":"unassigned"}))]);
-    let answer = f.write(basis, "layout.pageSize", json!({"pages":[1],"width":500})).await;
+    let answer = f.write(basis, "page.set", json!({"ids":[first_page],"size":{"width":500,"height":792}})).await;
     conflict(&answer.unwrap_err(), "relocated");
     f.close().await;
 }
@@ -136,7 +142,7 @@ async fn layer_deletion_holds_the_items_it_deletes() {
             "item-moved-onto-layer" => ("object.setLayer", json!({"ids":[f.c],"layer":layer})),
             _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
         }]);
-        expect_conflict_or_apply(&f, basis, "layer.delete", json!({"id":layer}), change != "unrelated").await;
+        expect_conflict_or_apply(&f, basis, "layer.delete", json!({"id":format!("layer:{layer}")}), change != "unrelated").await;
         f.close().await;
     }
 }
@@ -148,13 +154,14 @@ async fn layer_assignment_ignores_items_arriving_on_the_layer() {
     let layer = f.layers[1].clone();
     let basis = f.basis().await;
     f.colleague(&[("object.setLayer", json!({"ids":[f.c],"layer":layer}))]);
-    expect_conflict_or_apply(&f, basis, "object.setLayer", json!({"ids":[f.a],"layer":layer}), false).await;
+    expect_conflict_or_apply(&f, basis, "object.set", json!({"ids":[super::shape(&f.a)],"layer":format!("layer:{layer}")}), false).await;
     f.close().await;
 }
 
 #[tokio::test]
-async fn guide_index_tracks_earlier_guides() {
-    // A guide's index on its page is a positional address: deleting an earlier guide shifts it.
+async fn guide_edits_by_index_are_refused_to_an_agent_naming_the_kept_way() {
+    // Guides are the editor's this round. That a guide's index on its page tracks earlier guides is
+    // asserted on the editor's path (declarations_independent.rs, rows guide.delete, guide.move).
     for command in ["guide.delete", "guide.move"] {
         for change in ["earlier-deleted", "addressed-moved", "unrelated"] {
             let f = Fixture::new(Guard::Premise);
@@ -168,7 +175,7 @@ async fn guide_index_tracks_earlier_guides() {
                 _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
             }]);
             let params = if command == "guide.move" { json!({"page":0,"index":1,"position":220}) } else { json!({"page":0,"index":1}) };
-            expect_conflict_or_apply(&f, basis, command, params, change != "unrelated").await;
+            refused_step(&f, basis, command, params).await;
             f.close().await;
         }
     }
@@ -186,7 +193,10 @@ async fn list_move_after_deletion_before_its_indices_refuses() {
 }
 
 #[tokio::test]
-async fn settings_written_fields_hold_old_values() {
+async fn settings_written_fields_are_refused_to_an_agent_naming_the_kept_way() {
+    // Preferences, the blend space, the spelling words and tracking are the editor's; that each
+    // write holds the old value is asserted on the editor's path (declarations_independent.rs,
+    // rows file.preferences, edit.transparencyBlendSpace, spelling.setWords, change.track).
     for (command, theirs, mine) in [
         ("file.preferences", json!({"keyboardIncrement":2}), json!({"keyboardIncrement":3})),
         ("edit.transparencyBlendSpace", json!({"space":"rgb"}), json!({"space":"cmyk"})),
@@ -197,7 +207,7 @@ async fn settings_written_fields_hold_old_values() {
             let f = Fixture::new(Guard::Premise);
             let basis = f.basis().await;
             f.colleague(&[if needed { (command, theirs.clone()) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
-            expect_conflict_or_apply(&f, basis, command, mine.clone(), needed).await;
+            refused_step(&f, basis, command, mine.clone()).await;
             f.close().await;
         }
     }
@@ -222,7 +232,7 @@ async fn reflow_holds_wrap_geometry() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "frame.fitText", json!({"ids":[frame["id"]]}), needed).await;
+        expect_conflict_or_apply(&f, basis, "frame.fitText", json!({"ids":[super::shape(&frame["id"])]}), needed).await;
         f.close().await;
     }
 }
@@ -235,7 +245,7 @@ async fn idml_is_view_only_and_write_refusal_preserves_bytes() {
     let answer = tools::call_as(
         &f.kits,
         "layout_run",
-        &json!({"path":"View.idml","steps":[{"command":"object.rename","params":{"id":f.a,"name":"Must refuse"}}]}),
+        &json!({"path":"View.idml","steps":[{"command":"object.set","params":{"ids":[super::shape(&f.a)],"name":"Must refuse"}}]}),
         f.options,
         "c8-agent",
     )
@@ -260,7 +270,10 @@ async fn expect_conflict_or_apply(f: &Fixture, basis: Value, command: &str, para
 }
 
 #[tokio::test]
-async fn parent_application_holds_prefix_resolution() {
+async fn parent_application_by_prefix_is_refused_to_an_agent_naming_the_kept_way() {
+    // An agent applies a master page by its id (page.set {ids, masterPage}); the editor's
+    // application by counted page and prefix holds the prefix resolution on the editor's path
+    // (declarations_independent.rs, row layout.pages.applyParent).
     for change in ["prefix", "definition", "other"] {
         let f = Fixture::new(Guard::Premise);
         let parent = f.disk().inspect().unwrap()["parents"][0]["id"].clone();
@@ -273,7 +286,7 @@ async fn parent_application_holds_prefix_resolution() {
                 .batch(
                     &mut doc,
                     &json!({"ops":[{
-                        "op":"set","target":parent.to_string(),"field":if change == "prefix" {"prefix"} else {"allowShuffle"},
+                        "op":"set","target":format!("spread:{parent}"),"field":if change == "prefix" {"prefix"} else {"allowShuffle"},
                         "value":if change == "prefix" {json!("Gone")} else {json!(false)}
                     }]}),
                     false,
@@ -281,13 +294,15 @@ async fn parent_application_holds_prefix_resolution() {
                 .unwrap();
             std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
         }
-        expect_conflict_or_apply(&f, basis, "layout.pages.applyParent", json!({"pages":[1],"parent":"A"}), change == "prefix").await;
+        refused_step(&f, basis, "layout.pages.applyParent", json!({"pages":[1],"parent":"A"})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn find_change_holds_query_membership_and_target_fields() {
+async fn find_change_is_refused_to_an_agent_naming_the_kept_way() {
+    // Find/change of objects is the editor's; that it holds the query's membership and the target
+    // fields is asserted on the editor's path (declarations_independent.rs, row edit.replaceObjects).
     for change in ["target", "membership", "other"] {
         let f = Fixture::new(Guard::Premise);
         prepare(&f, &[("object.label", json!({"ids":[f.a],"label":"Review"}))]);
@@ -297,19 +312,21 @@ async fn find_change_holds_query_membership_and_target_fields() {
             "membership" => ("object.label", json!({"ids":[f.b],"label":"Review"})),
             _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
         }]);
-        expect_conflict_or_apply(&f, basis, "edit.replaceObjects", json!({"label":"Review","change":{"opacity":0.75}}), change != "other").await;
+        refused_step(&f, basis, "edit.replaceObjects", json!({"label":"Review","change":{"opacity":0.75}})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn places_page_number_tracks_preceding_deletion() {
+async fn places_page_size_by_counted_page_is_refused_to_an_agent() {
+    // An agent names a page by its id (page.set {ids, size}); the editor's counted page tracks a
+    // preceding deletion on the editor's path (declarations_independent.rs, row layout.pageSize).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         prepare(&f, &[("layout.pages.insert", json!({"count":5}))]);
         let basis = f.basis().await;
         f.colleague(&[if needed { ("layout.pages.delete", json!({"pages":[0]})) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
-        expect_conflict_or_apply(&f, basis, "layout.pageSize", json!({"pages":[3],"width":400}), needed).await;
+        refused_step(&f, basis, "layout.pageSize", json!({"pages":[3],"width":400})).await;
         f.close().await;
     }
 }
@@ -331,11 +348,19 @@ async fn joined_fit_and_caret_keep_story_text() {
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
-            let answer = if command == "text.placeCaret" {
-                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"id":frame["id"],"point":[25,205]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
-            } else {
-                f.write(basis, command, json!({"ids":[frame["id"]]})).await
-            };
+            if command == "text.placeCaret" {
+                // The caret is the editor's: the agent's typing at a point is refused, the file
+                // unchanged (its premise: declarations_independent.rs, row text.placeCaret).
+                refused_to_agents(
+                    &f,
+                    basis,
+                    json!([{"command":command,"params":{"id":frame["id"],"point":[25,205]}},{"command":"text.insert","params":{"text":"Mine"}}]),
+                )
+                .await;
+                f.close().await;
+                continue;
+            }
+            let answer = f.write(basis, command, json!({"ids":[super::shape(&frame["id"])]})).await;
             if needed {
                 assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{command}: {answer:?}");
             } else {
@@ -348,22 +373,28 @@ async fn joined_fit_and_caret_keep_story_text() {
 
 #[tokio::test]
 async fn joined_page_prefix_keeps_earlier_page_content() {
-    // pages [1,3] hold page 1 entirely; page 3's counted prefix must not narrow it again.
+    // A write on the first and third pages holds the first entirely; the third's premise must
+    // not narrow it again.
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
+        let read = f.read().await;
+        let pages: Vec<Value> =
+            read["spreads"].as_array().unwrap().iter().flat_map(|s| s["pages"].as_array().unwrap().clone()).map(|p| p["id"].clone()).collect();
         let basis = f.basis().await;
         f.colleague(&[if needed {
             ("layout.pageSize", json!({"pages":[1],"width":500}))
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "layout.pageSize", json!({"pages":[1,3],"width":400}), needed).await;
+        expect_conflict_or_apply(&f, basis, "page.set", json!({"ids":[pages[0], pages[2]],"size":{"width":400,"height":792}}), needed).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn places_note_identity_and_content() {
+async fn places_note_conversion_is_refused_to_an_agent_naming_the_kept_way() {
+    // Notes are the editor's; that converting one holds its identity and content is asserted on
+    // the editor's path (declarations_independent.rs, row note.convertToText).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let frame =
@@ -375,7 +406,7 @@ async fn places_note_identity_and_content() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "note.convertToText", json!({"story":note["story"],"id":note["id"]}), needed).await;
+        refused_step(&f, basis, "note.convertToText", json!({"story":note["story"],"id":note["id"]})).await;
         f.close().await;
     }
 }
@@ -393,8 +424,9 @@ async fn places_frame_formatting_holds_story_text() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"text.char","on":[frame["id"]],"params":{"attrs":{"fontSize":18}}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"text.char","params":{"id":super::shape(&frame["id"]),"attrs":{"fontSize":18}}}]}))
+            .await;
         if needed {
             assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{answer:?}");
         } else {
@@ -420,12 +452,17 @@ async fn sources_copies_and_outlines_hold_story_content() {
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
-            let params = match command {
-                "transform.move" => json!({"ids":[frame["id"]],"dx":10,"dy":0,"copy":true}),
-                "edit.stepAndRepeat" => json!({"ids":[frame["id"]],"count":1,"dx":10}),
-                _ => json!({"ids":[frame["id"]]}),
-            };
-            expect_conflict_or_apply(&f, basis, command, params, needed).await;
+            match command {
+                // An agent copies with edit.duplicate {ids, offset}.
+                "transform.move" => {
+                    let params = json!({"ids":[super::shape(&frame["id"])],"offset":[10,0]});
+                    expect_conflict_or_apply(&f, basis, "edit.duplicate", params, needed).await;
+                }
+                // Closed to agents: refused naming the kept way, the file unchanged (their premises:
+                // declarations_independent.rs, rows edit.stepAndRepeat, text.convertToOutlines).
+                "edit.stepAndRepeat" => refused_step(&f, basis, command, json!({"ids":[frame["id"]],"count":1,"dx":10})).await,
+                _ => refused_step(&f, basis, command, json!({"ids":[frame["id"]]})).await,
+            }
             f.close().await;
         }
     }
@@ -447,7 +484,7 @@ async fn sources_destructive_groups_hold_descendant_stories() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "edit.delete", json!({"ids":[group]}), needed).await;
+        expect_conflict_or_apply(&f, basis, "edit.delete", json!({"ids":[super::shape(&group)]}), needed).await;
         f.close().await;
     }
 }
@@ -469,7 +506,9 @@ async fn consumers_font_replacement() {
 }
 
 #[tokio::test]
-async fn consumers_path_text_removal() {
+async fn consumers_path_text_removal_is_refused_to_an_agent_naming_the_kept_way() {
+    // Text on a path is the editor's; that removing it holds the story is asserted on the editor's
+    // path (declarations_independent.rs, row text.pathOptions).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let frame = prepare(&f, &[("line.add", json!({"a":[20,200],"b":[400,200]}))]).remove(0);
@@ -480,17 +519,19 @@ async fn consumers_path_text_removal() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "text.pathOptions", json!({"id":frame["id"],"delete":true}), needed).await;
+        refused_step(&f, basis, "text.pathOptions", json!({"id":frame["id"],"delete":true})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn consumers_document_replacement() {
+async fn consumers_document_replacement_is_refused_to_an_agent_naming_the_kept_way() {
+    // Templates are the editor's; that applying one holds the whole document is asserted on the
+    // editor's path (declarations_independent.rs, row file.applyTemplate).
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]);
-    expect_conflict_or_apply(&f, basis, "file.applyTemplate", json!({"template":"event"}), true).await;
+    refused_step(&f, basis, "file.applyTemplate", json!({"template":"event"})).await;
     f.close().await;
 }
 
@@ -516,9 +557,9 @@ async fn sources_threading_holds_both_stories() {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
             let (command, params) = if side == "unthread" {
-                ("frame.unthread", json!({"id":frames[0]["id"]}))
+                ("frame.unthread", json!({"id":super::shape(&frames[0]["id"])}))
             } else {
-                ("frame.thread", json!({"from":frames[0]["id"],"to":frames[1]["id"]}))
+                ("frame.thread", json!({"from":super::shape(&frames[0]["id"]),"to":super::shape(&frames[1]["id"])}))
             };
             expect_conflict_or_apply(&f, basis, command, params, needed).await;
             f.close().await;
@@ -547,14 +588,22 @@ async fn reflow_holds_used_style_based_on_definitions() {
             );
             let basis = f.basis().await;
             f.colleague(&[("style.paragraph.edit", json!({"name":if needed {"Composition base"} else {"Unused"},"chars":{"fontSize":24}}))]);
-            expect_conflict_or_apply(&f, basis, command, json!({"ids":[frame["id"]]}), needed).await;
+            if command == "frame.fitText" {
+                expect_conflict_or_apply(&f, basis, command, json!({"ids":[super::shape(&frame["id"])]}), needed).await;
+            } else {
+                // Closed to agents: refused naming the kept way, the file unchanged (its premise:
+                // declarations_independent.rs, row text.convertToOutlines).
+                refused_step(&f, basis, command, json!({"ids":[frame["id"]]})).await;
+            }
             f.close().await;
         }
     }
 }
 
 #[tokio::test]
-async fn settings_hyperlink_content_is_held() {
+async fn settings_hyperlink_edit_is_refused_to_an_agent_naming_the_kept_way() {
+    // Hyperlinks are the editor's; that editing one holds its content is asserted on the editor's
+    // path (declarations_independent.rs, row link.edit).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let link = prepare(&f, &[("link.add", json!({"ids":[f.a],"url":"https://one.example"}))]).remove(0)["ids"][0].clone();
@@ -564,13 +613,17 @@ async fn settings_hyperlink_content_is_held() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "link.edit", json!({"id":link,"url":"https://mine.example"}), needed).await;
+        refused_step(&f, basis, "link.edit", json!({"id":link,"url":"https://mine.example"})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn names_style_application_holds_resolution_not_definition() {
+async fn names_style_application_by_name_and_on_is_refused_to_an_agent() {
+    // An agent applies a style by its id to a story's range (style.paragraph.apply {id, range,
+    // style}); names and `on` no longer address anything (D1, D17). That the editor's application
+    // by name holds the name resolution, not the definition, is asserted on the editor's path
+    // (declarations_independent.rs, row style.paragraph.apply).
     for change in ["rename", "redefine", "other-family", "other"] {
         let f = Fixture::new(Guard::Premise);
         let frame = prepare(
@@ -588,19 +641,16 @@ async fn names_style_application_holds_resolution_not_definition() {
             "other-family" => ("style.character.edit", json!({"name":"A","rename":"Other"})),
             _ => ("object.opacity", json!({"ids":[f.c],"opacity":0.25})),
         }]);
-        let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"style.paragraph.apply","on":[frame["id"]],"params":{"name":"A"}}]})).await;
-        if change == "rename" {
-            assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{answer:?}");
-        } else {
-            answer.unwrap_or_else(|e| panic!("{change}: {e}"));
-        }
+        refused_form(&f, basis, json!([{"command":"style.paragraph.apply","on":[frame["id"]],"params":{"name":"A"}}]), "has no parameter `name`")
+            .await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn settings_bookmark_index_holds_prefix() {
+async fn settings_bookmark_rename_is_refused_to_an_agent_naming_the_kept_way() {
+    // Bookmarks are the editor's; that renaming one by index holds the earlier bookmarks is asserted
+    // on the editor's path (declarations_independent.rs, row bookmark.rename).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         prepare(
@@ -609,7 +659,7 @@ async fn settings_bookmark_index_holds_prefix() {
         );
         let basis = f.basis().await;
         f.colleague(&[if needed { ("bookmark.delete", json!({"index":0})) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
-        expect_conflict_or_apply(&f, basis, "bookmark.rename", json!({"index":1,"name":"Mine"}), needed).await;
+        refused_step(&f, basis, "bookmark.rename", json!({"index":1,"name":"Mine"})).await;
         f.close().await;
     }
 }
@@ -621,13 +671,15 @@ async fn sources_master_override_holds_copied_story() {
         let source =
             prepare(&f, &[("frame.add", json!({"spread":{"kind":"parent","index":0},"frame":{"x": 20, "y": 20, "width": 280, "height": 180},"content":"text","text":"Master text"}))])
                 .remove(0);
+        // The first page, by its id as the agent reads it.
+        let first_page = f.read().await["spreads"][0]["pages"][0]["id"].clone();
         let basis = f.basis().await;
         f.colleague(&[if needed {
             ("story.setText", json!({"story":source["story"],"text":"Colleague master"}))
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "layout.overrideParentItems", json!({"page":0}), needed).await;
+        expect_conflict_or_apply(&f, basis, "page.overrideMasterItems", json!({"id":first_page}), needed).await;
         f.close().await;
     }
 }
@@ -647,7 +699,7 @@ async fn tables_addressed_cells_and_windows() {
         )
         .remove(1);
         let address = json!({"story":frame["story"],"table":table["table"]});
-        let mut theirs = address.clone();
+        let mut theirs = address;
         let command = match change {
             "row-before" | "row-after" => {
                 theirs["row"] = json!(if change == "row-before" { 0 } else { 3 });
@@ -668,10 +720,8 @@ async fn tables_addressed_cells_and_windows() {
         };
         let basis = f.basis().await;
         f.colleague(&[(command, theirs)]);
-        let mut mine = address;
-        mine["row"] = json!(1);
-        mine["column"] = json!(1);
-        mine["text"] = json!("Mine");
+        // The agent names the table by its id and the cell as a range of one.
+        let mine = json!({"id":format!("table:{}", table["table"]),"cells":{"from":{"row":1,"column":1},"to":{"row":1,"column":1}},"text":"Mine"});
         expect_conflict_or_apply(&f, basis, "table.setCell", mine, matches!(change, "target" | "row-before" | "merged")).await;
         f.close().await;
     }
@@ -698,6 +748,18 @@ async fn tables_structural_scopes_and_story_anchor() {
             .remove(0);
             let table = prepare(&f, &[("text.select", json!({"story":frame["story"],"anchor":7})), ("table.insert", json!({"rows":4,"columns":4}))])
                 .remove(1);
+            // The agent names the table by its id and its cells, rows and columns from 0 (the
+            // editor's insertion below a row or a column is the agent's insertion at the next one).
+            let id = json!(format!("table:{}", table["table"]));
+            let agent = match command {
+                "table.merge" => Some(json!({"id":id,"cells":{"from":{"row":0,"column":0},"to":{"row":1,"column":1}}})),
+                "table.unmerge" => Some(json!({"id":id,"cell":{"row":0,"column":0}})),
+                "table.insertRow" | "table.insertColumn" => Some(json!({"id":id,"at":1})),
+                "table.deleteRow" => Some(json!({"id":id,"row":0})),
+                "table.deleteColumn" => Some(json!({"id":id,"column":0})),
+                "table.delete" => Some(json!({"id":id})),
+                _ => None,
+            };
             let mut mine = params.clone();
             mine["story"] = frame["story"].clone();
             mine["table"] = table["table"].clone();
@@ -718,7 +780,12 @@ async fn tables_structural_scopes_and_story_anchor() {
             };
             let basis = f.basis().await;
             f.colleague(&[edit]);
-            expect_conflict_or_apply(&f, basis, command, mine, needed).await;
+            match agent {
+                Some(params) => expect_conflict_or_apply(&f, basis, command, params, needed).await,
+                // table.convertToText is closed to agents: refused naming the kept way, the file
+                // unchanged (its premise: declarations_independent.rs, row table.convertToText).
+                None => refused_step(&f, basis, command, mine).await,
+            }
             f.close().await;
         }
     }
@@ -736,7 +803,8 @@ async fn receipt_all_offsets_are_stated() {
         );
     }
     std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
-    let receipt = f.write(f.basis().await, "transform.move", json!({"ids":ids,"dx":0.123456789,"dy":0})).await.unwrap();
+    let ids: Vec<Value> = ids.iter().map(super::shape).collect();
+    let receipt = f.write(f.basis().await, "object.transform", json!({"ids":ids,"dx":0.123456789,"dy":0})).await.unwrap();
     let changes = &receipt["changes"];
     assert!(changes.get("truncated").is_none(), "all 200 offsets must be stated: {changes}");
     let stated = changes["changed"].as_array().unwrap().len()
@@ -758,7 +826,10 @@ async fn receipt_all_offsets_are_stated() {
 }
 
 #[tokio::test]
-async fn names_cell_and_table_edits_hold_definition_content() {
+async fn names_cell_and_table_style_edits_are_refused_to_an_agent_naming_the_kept_way() {
+    // Cell and table styles are the editor's this round; that editing one by name holds its
+    // definition is asserted on the editor's path (declarations_independent.rs, rows
+    // style.cell.edit, style.table.edit).
     for family in ["cell", "table"] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
@@ -769,14 +840,16 @@ async fn names_cell_and_table_edits_hold_definition_content() {
             let fields = if family == "cell" { json!({"name":"Review","fill":"Black"}) } else { json!({"name":"Review","border":{"width":3}}) };
             f.colleague(&[if needed { (&edit, fields) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
             let mine = if family == "cell" { json!({"name":"Review","fill":"Paper"}) } else { json!({"name":"Review","border":{"width":5}}) };
-            expect_conflict_or_apply(&f, basis, &edit, mine, needed).await;
+            refused_step(&f, basis, &edit, mine).await;
             f.close().await;
         }
     }
 }
 
 #[tokio::test]
-async fn settings_condition_definition_is_a_premise() {
+async fn settings_condition_options_are_refused_to_an_agent_naming_the_kept_way() {
+    // Conditions are the editor's; that a condition's options hold its definition is asserted on
+    // the editor's path (declarations_independent.rs, row condition.options).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         prepare(&f, &[("condition.new", json!({"name":"Review"}))]);
@@ -786,14 +859,16 @@ async fn settings_condition_definition_is_a_premise() {
         } else {
             ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
         }]);
-        expect_conflict_or_apply(&f, basis, "condition.options", json!({"name":"Review","hidden": false}), needed).await;
+        refused_step(&f, basis, "condition.options", json!({"name":"Review","hidden": false})).await;
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn settings_named_registers_and_document_options() {
-    let mut failures = Vec::new();
+async fn settings_named_registers_and_document_options_are_refused_to_an_agent() {
+    // Variables, lists, stroke styles and note options are the editor's; that each write holds the
+    // old definition is asserted on the editor's path (declarations_independent.rs, rows
+    // variable.define, list.define, strokeStyle.new, footnote.options, endnote.options).
     for (command, initial, theirs, mine) in [
         (
             "variable.define",
@@ -821,14 +896,10 @@ async fn settings_named_registers_and_document_options() {
             prepare(&f, &[(command, initial.clone())]);
             let basis = f.basis().await;
             f.colleague(&[if needed { (command, theirs.clone()) } else { ("object.opacity", json!({"ids":[f.c],"opacity":0.25})) }]);
-            let answer = f.write(basis, command, mine.clone()).await;
-            if needed != answer.as_ref().err().is_some_and(|e| e["error"]["code"] == "conflict") || !needed && answer.is_err() {
-                failures.push(format!("{command} needed={needed}: {answer:?}"));
-            }
+            refused_step(&f, basis, command, mine.clone()).await;
             f.close().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test]
@@ -853,11 +924,22 @@ async fn reflow_point_and_outlines_hold_earlier_thread_geometry() {
             } else {
                 ("object.opacity", json!({"ids":[f.c],"opacity":0.25}))
             }]);
-            let answer = if command == "text.placeCaret" {
-                f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"id":frames[1]["id"],"point":[25,315]}},{"command":"text.insert","params":{"text":"Mine"}}]})).await
-            } else {
-                f.write(basis, command, json!({"ids":[frames[1]["id"]]})).await
-            };
+            // The caret and outlines are the editor's: refused naming the kept way, the file
+            // unchanged (their premises: declarations_independent.rs, rows text.placeCaret,
+            // text.convertToOutlines). frame.fitText is the agent's.
+            if command == "text.placeCaret" {
+                let steps =
+                    json!([{"command":command,"params":{"id":frames[1]["id"],"point":[25,315]}},{"command":"text.insert","params":{"text":"Mine"}}]);
+                refused_to_agents(&f, basis, steps).await;
+                f.close().await;
+                continue;
+            }
+            if command == "text.convertToOutlines" {
+                refused_step(&f, basis, command, json!({"ids":[frames[1]["id"]]})).await;
+                f.close().await;
+                continue;
+            }
+            let answer = f.write(basis, command, json!({"ids":[super::shape(&frames[1]["id"])]})).await;
             if needed {
                 assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{command}: {answer:?}");
             } else {

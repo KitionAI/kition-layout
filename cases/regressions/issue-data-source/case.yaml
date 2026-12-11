@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-data-source
 feature: layout.agent.premises
-intent: "Removing the data source or inserting one of its fields holds the data sources: another writer selecting another source refuses, an unrelated change does not."
+intent: "An agent's data-merge writes (the editor's) are refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

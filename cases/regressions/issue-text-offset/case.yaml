@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-text-offset
 feature: layout.agent.premises
-intent: A write by byte offsets refuses after another writer's edit before or inside its range, by an outside rewrite or another agent on the same server, and applies after an edit later in the story; a change whose place cannot be told refuses.
+intent: "A write by character offsets refuses after another writer's edit before or inside its range, by an outside rewrite or another agent on the same server, and applies after an edit later in the story; a change whose place cannot be told refuses. An agent's spelling change (the editor's) is refused naming the kept way, the file unchanged (decision 2026-12-11)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

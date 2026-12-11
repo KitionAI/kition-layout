@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/start-example
+feature: layout.agent.one-way
+intent: >-
+  Every example in the agent guide runs as written from a new layout through the kits' tools: every step of each run completes and layout_check answers what the guide says.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: every_example_in_the_guide_runs_as_written}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

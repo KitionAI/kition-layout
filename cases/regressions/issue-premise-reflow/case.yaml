@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-reflow
 feature: layout.agent.premises
-intent: Point-to-caret writes, outlines and fitting text hold earlier threaded frame geometry and permit unrelated changes.
+intent: "Fitting text, by the frame's typed id, holds earlier threaded frame geometry and permits unrelated changes; an agent's caret placement or outlines (the editor's) are refused naming the kept way, the file unchanged (decision 2026-12-11; the premises are asserted on the editor's path (declarations_independent.rs))."
 layer: gate
 source: {kind: synthetic, from: a code review, license: Apache-2.0}
 input: []

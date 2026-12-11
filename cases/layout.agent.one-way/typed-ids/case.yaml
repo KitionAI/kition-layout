@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/typed-ids
+feature: layout.agent.one-way
+intent: >-
+  Every object layout_inspect reads has a typed id (shape:, story:, page:, spread:, layer:, swatch:, style:); a bare number, a number as text, an id of another kind or an unknown id is refused naming the form, a step's `on` names nothing, and a diagnostic and its fix name items as the commands take them.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: ids_are_typed_everywhere_and_nothing_else_names_an_object}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

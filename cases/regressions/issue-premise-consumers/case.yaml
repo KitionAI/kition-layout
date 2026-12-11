@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-consumers
 feature: layout.agent.premises
-intent: Global font replacement, document replacement and destructive path-text removal cannot silently consume independently rewritten definitions or text.
+intent: "Global font replacement holds the font uses of the whole layout for an agent as for the editor (an outside change of a style using the font refuses, an unrelated edit applies); an agent's document replacement and path-text removal (the editor's) are refused naming the kept way, the file unchanged (decision 2026-12-11; the premises are asserted on the editor's path (declarations_independent.rs))."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

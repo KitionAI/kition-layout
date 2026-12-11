@@ -66,7 +66,7 @@ fn moves_to_a_spread_hold_the_destination_index() {
     let loaded = kition_kit::session::model::Exchange::new()
         .batch(&mut doc, &json!({"ops":[],"load":[{"target":"layout","fields":["spreads"]}]}), true)
         .unwrap();
-    let destination = json!(loaded["loaded"][0]["fields"]["spreads"][1].as_str().unwrap().parse::<u64>().unwrap());
+    let destination = json!(loaded["loaded"][0]["fields"]["spreads"][1].as_str().unwrap().trim_start_matches("spread:").parse::<u64>().unwrap());
     let under = doc.under("transform.move", &json!({"ids":[a],"dx":2,"dy":0,"toSpread":{"kind":"doc","index":1}})).unwrap().unwrap();
     assert!(under.premises.iter().any(|premise| premise.id == destination), "destination existence and placement matter: {under:?}");
     assert!(

@@ -48,16 +48,8 @@ fn colleague_batch(f: &Fixture, ops: Value) {
     std::fs::File::options().write(true).open(path).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
 }
 
-fn refused(answer: &Result<Value, Value>, needed: bool, context: &str) {
-    if needed {
-        assert_eq!(answer.as_ref().err().map(|error| &error["error"]["code"]), Some(&json!("conflict")), "{context}: {answer:?}");
-    } else {
-        assert!(answer.is_ok(), "{context}: {answer:?}");
-    }
-}
-
 #[tokio::test]
-async fn independent_settings_xref_definition_holds_only_its_named_record() {
+async fn xref_definition_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         prepare(
@@ -69,17 +61,17 @@ async fn independent_settings_xref_definition_holds_only_its_named_record() {
         );
         let basis = f.basis().await;
         f.colleague(&[("xref.defineFormat", json!({"name":if needed {"Read"} else {"Other"},"definition":"Colleague"}))]);
-        let answer = f.write(basis, "xref.defineFormat", json!({"name":"Read","definition":"Mine"})).await;
-        refused(&answer, needed, "xref.defineFormat");
+        // The editor's own path: bindings/wasm/tests/settings_merge.rs::xref_format_definition_beside_their_other_format.
+        refused_step(&f, basis, "xref.defineFormat", json!({"name":"Read","definition":"Mine"})).await;
         let records = f.disk().execute("xref.formats", json!({})).unwrap();
         let own = records.as_array().unwrap().iter().find(|record| record["name"] == "Read").unwrap();
-        assert_eq!(own["definition"], if needed { "Colleague" } else { "Mine" });
+        assert_eq!(own["definition"], if needed { "Colleague" } else { "Original" });
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn independent_settings_composite_font_holds_only_its_named_record() {
+async fn composite_font_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         prepare(
@@ -94,11 +86,13 @@ async fn independent_settings_composite_font_holds_only_its_named_record() {
             "style.compositeFont.set",
             json!({"name":if needed {"Read"} else {"Other"},"entries":[{"fontFamily":"Inter","relativeSize":1.25}]}),
         )]);
-        let answer = f.write(basis, "style.compositeFont.set", json!({"name":"Read","entries":[{"fontFamily":"Inter","relativeSize":1.5}]})).await;
-        refused(&answer, needed, "style.compositeFont.set");
+        // The editor's own path: bindings/wasm/tests/settings_merge.rs::composite_font_beside_their_other_font.
+        refused_step(&f, basis, "style.compositeFont.set", json!({"name":"Read","entries":[{"fontFamily":"Inter","relativeSize":1.5}]})).await;
         let records = f.disk().execute("style.compositeFont.list", json!({})).unwrap();
         let own = records.as_array().unwrap().iter().find(|record| record["name"] == "Read").unwrap();
-        assert_eq!(own["entries"][0]["relativeSize"], if needed { 1.25 } else { 1.5 });
+        if needed {
+            assert_eq!(own["entries"][0]["relativeSize"], 1.25);
+        }
         f.close().await;
     }
 }
@@ -129,42 +123,33 @@ async fn xref_format_reference(command: &str, default: bool) {
         if !default {
             params["format"] = json!(format);
         }
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"text.select","params":{"story":f.story,"anchor":8}},
-                    {"command":command,"params":params}
-                ]}),
-            )
-            .await;
-        refused(&answer, change == "renamed", &format!("{command} default={default} {change}"));
+        // The agent's write itself (an agent has no caret to place first); the editor's own path,
+        // beside another program's changed definition: bindings/wasm/tests/settings_merge.rs
+        // (xref_insert_with_a_format_…, xref_insert_with_the_default_format_…, xref_set_format_…).
+        refused_step(&f, basis, command, params).await;
         let refs = f.disk().execute("xref.list", json!({})).unwrap();
-        assert_eq!(refs.as_array().unwrap().len(), if command == "xref.insert" && change != "renamed" { 2 } else { 1 });
-        if command == "xref.setFormat" && change != "renamed" {
-            assert_eq!(refs[0]["format"], format);
-        }
+        assert_eq!(refs.as_array().unwrap().len(), 1, "{command} default={default} {change}");
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn independent_settings_xref_insert_holds_format_existence() {
+async fn xref_insert_with_a_format_is_refused_to_an_agent_naming_the_kept_way() {
     xref_format_reference("xref.insert", false).await;
 }
 
 #[tokio::test]
-async fn independent_settings_xref_insert_holds_default_format_existence() {
+async fn xref_insert_with_the_default_format_is_refused_to_an_agent_naming_the_kept_way() {
     xref_format_reference("xref.insert", true).await;
 }
 
 #[tokio::test]
-async fn independent_settings_xref_set_format_holds_format_existence() {
+async fn xref_set_format_is_refused_to_an_agent_naming_the_kept_way() {
     xref_format_reference("xref.setFormat", false).await;
 }
 
 #[tokio::test]
-async fn independent_settings_ink_global_option_holds_only_the_written_property() {
+async fn ink_options_are_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -173,9 +158,9 @@ async fn independent_settings_ink_global_option_holds_only_the_written_property(
         } else {
             colleague_setting(&f, "inks", json!({"allToProcess":false,"toProcess":["Unrelated"],"aliases":[]}));
         }
-        let answer = f.write(basis, "ink.options", json!({"allToProcess":true})).await;
-        refused(&answer, needed, "ink.options allToProcess");
-        assert_eq!(setting(&f, "inks")["allToProcess"], true);
+        // The editor's own path: bindings/wasm/tests/settings_merge.rs::ink_all_to_process_beside_their_ink_list.
+        refused_step(&f, basis, "ink.options", json!({"allToProcess":true})).await;
+        assert_eq!(setting(&f, "inks")["allToProcess"], needed);
         if !needed {
             assert_eq!(setting(&f, "inks")["toProcess"], json!(["Unrelated"]));
         }
@@ -184,7 +169,7 @@ async fn independent_settings_ink_global_option_holds_only_the_written_property(
 }
 
 #[tokio::test]
-async fn independent_settings_ungroup_holds_only_the_named_group_and_its_members() {
+async fn ungroup_color_group_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         prepare(
@@ -197,15 +182,15 @@ async fn independent_settings_ungroup_holds_only_the_named_group_and_its_members
         );
         let basis = f.basis().await;
         f.colleague(&[("swatch.moveToGroup", json!({"group":if needed {"Read"} else {"Other"},"swatches":["Red"]}))]);
-        let answer = f.write(basis, "swatch.ungroupColorGroup", json!({"name":"Read"})).await;
-        refused(&answer, needed, "swatch.ungroupColorGroup");
-        assert_eq!(setting(&f, "colorGroups").as_array().unwrap().iter().any(|group| group["name"] == "Read"), needed);
+        // The editor's own path: bindings/wasm/tests/settings_merge.rs::ungroup_beside_their_move_into_another_group.
+        refused_step(&f, basis, "swatch.ungroupColorGroup", json!({"name":"Read"})).await;
+        assert!(setting(&f, "colorGroups").as_array().unwrap().iter().any(|group| group["name"] == "Read"));
         f.close().await;
     }
 }
 
 #[tokio::test]
-async fn independent_settings_group_rename_holds_names_but_preserves_new_members() {
+async fn rename_color_group_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["members", "other-name", "source-name", "destination-name"] {
         let f = Fixture::new(Guard::Premise);
         prepare(
@@ -223,11 +208,11 @@ async fn independent_settings_group_rename_holds_names_but_preserves_new_members
             "source-name" => f.colleague(&[("swatch.renameColorGroup", json!({"name":"Read","to":"Gone"}))]),
             _ => f.colleague(&[("swatch.renameColorGroup", json!({"name":"Other","to":"Mine"}))]),
         }
-        let answer = f.write(basis, "swatch.renameColorGroup", json!({"name":"Read","to":"Mine"})).await;
-        refused(&answer, matches!(change, "source-name" | "destination-name"), &format!("swatch.renameColorGroup {change}"));
+        // The editor's own path: bindings/wasm/tests/settings_merge.rs::group_rename_keeps_their_new_member.
+        refused_step(&f, basis, "swatch.renameColorGroup", json!({"name":"Read","to":"Mine"})).await;
         let groups = setting(&f, "colorGroups");
         if change == "members" {
-            assert_eq!(groups.as_array().unwrap().iter().find(|group| group["name"] == "Mine").unwrap()["swatches"].as_array().unwrap().len(), 1);
+            assert_eq!(groups.as_array().unwrap().iter().find(|group| group["name"] == "Read").unwrap()["swatches"].as_array().unwrap().len(), 1);
         }
         f.close().await;
     }

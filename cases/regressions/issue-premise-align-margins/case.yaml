@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-align-margins
 feature: layout.agent.premises
-intent: Aligning to the margins holds the page under the objects, refusing after another writer changed that page's margins and applying after a change of another page's margins.
+intent: "An agent's alignment to the page's margins (the editor's; an agent aligns items with arrange.align) is refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

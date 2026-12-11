@@ -101,11 +101,23 @@ impl Fixture {
     }
     async fn call(&self, action: &str, mut input: Value) -> Result<Value, Value> {
         input["path"] = json!(FILE);
-        match tools::call_as(&self.kits, &format!("layout_{action}"), &input, self.options, "c8-agent").await {
+        let name = format!("layout_{action}");
+        // The object-model batch is not offered to agents (no `agent.batch`): the tests of the
+        // guard's insertion windows replay it as the environment does.
+        let answer = if action == "batch" {
+            tools::call_as_environment(&self.kits, &name, &input, self.options, "c8-agent").await
+        } else {
+            tools::call_as(&self.kits, &name, &input, self.options, "c8-agent").await
+        };
+        match answer {
             Some(Ok(answer)) => Ok(answer.output),
             Some(Err(error)) => Err(error.structured()),
             None => panic!("missing layout_{action}"),
         }
+    }
+    /// The layout as the agent reads it.
+    async fn read(&self) -> Value {
+        self.call("inspect", json!({})).await.unwrap()["details"].clone()
     }
     async fn basis(&self) -> Value {
         self.call("inspect", json!({})).await.unwrap()["revision"].clone()
@@ -118,6 +130,40 @@ impl Fixture {
         std::fs::remove_dir_all(self.root).unwrap();
     }
 }
+/// An item's id as an agent names it: the number the editor answers, typed.
+fn shape(id: &Value) -> Value {
+    json!(format!("shape:{id}"))
+}
+/// What `kit.json`'s `agent.editorOnly` names as the way an agent takes instead of `command`.
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("`{command}` is not closed to agents")).to_owned()
+}
+/// An agent's run of `steps` (with `basis`) whose first step the editor keeps to itself: refused
+/// before anything runs, naming the way an agent takes instead, and the file is as it was
+/// (decision 2026-12-11 on tests of commands closed to agents).
+async fn refused_to_agents(f: &Fixture, basis: Value, steps: Value) {
+    let command = steps[0]["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.root.join(FILE)).unwrap();
+    let error = f.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("a command closed to agents must not run");
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let instead = kept_way(&command);
+    assert!(error["error"]["message"].as_str().unwrap().contains(&instead), "{command}: the refusal names `{instead}`: {error}");
+    assert_eq!(std::fs::read(f.root.join(FILE)).unwrap(), before, "{command}: nothing was written");
+}
+/// [`refused_to_agents`] for one step.
+async fn refused_step(f: &Fixture, basis: Value, command: &str, params: Value) {
+    refused_to_agents(f, basis, json!([{"command":command,"params":params}])).await;
+}
+/// An agent's write in a form an agent no longer uses (a name, a counted page, a point, the
+/// selection): refused naming the form it takes (`says`), and the file is as it was.
+async fn refused_form(f: &Fixture, basis: Value, steps: Value, says: &str) {
+    let before = std::fs::read(f.root.join(FILE)).unwrap();
+    let error = f.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("a form closed to agents must not run");
+    assert_ne!(error["error"]["code"], "conflict", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap().contains(says), "the refusal says `{says}`: {error}");
+    assert_eq!(std::fs::read(f.root.join(FILE)).unwrap(), before, "nothing was written");
+}
 fn conflict(error: &Value, reason: &str) {
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == reason), "{error}");
@@ -128,10 +174,10 @@ async fn unrelated_field_applies_and_others_names_only_that_field() {
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     f.colleague(&[("object.opacity", json!({"ids":[f.a],"opacity":0.5}))]);
-    let receipt = f.write(basis, "object.rename", json!({"id":f.a,"name":"Mine"})).await.unwrap();
+    let receipt = f.write(basis, "object.set", json!({"ids":[shape(&f.a)],"name":"Mine"})).await.unwrap();
     let changed = receipt["others"]["changed"].as_array().unwrap();
     assert_eq!(changed.len(), 1, "{receipt}");
-    assert_eq!(changed[0]["id"], f.a);
+    assert_eq!(changed[0]["id"], shape(&f.a));
     assert_eq!(changed[0]["fields"], json!(["opacity"]));
     assert_eq!(f.disk().inspect().unwrap()["spreads"][0]["items"][0]["name"], "Mine");
     f.close().await;
@@ -142,7 +188,7 @@ async fn same_field_is_changed_and_deleted_target_is_deleted() {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
         f.colleague(&[if deleted { ("edit.delete", json!({"ids":[f.a]})) } else { ("object.rename", json!({"id":f.a,"name":"Theirs"})) }]);
-        let error = f.write(basis, "object.rename", json!({"id":f.a,"name":"Mine"})).await.unwrap_err();
+        let error = f.write(basis, "object.set", json!({"ids":[shape(&f.a)],"name":"Mine"})).await.unwrap_err();
         conflict(&error, if deleted { "deleted" } else { "changed" });
         f.close().await;
     }
@@ -158,7 +204,8 @@ async fn insertion_before_the_index_refuses_and_after_applies() {
             colleague.execute("layer.move", json!({"id":new,"to":4})).unwrap();
         }
         std::fs::write(f.root.join(FILE), colleague.save(None).unwrap()).unwrap();
-        let answer = f.write(basis, "layer.move", json!({"id":f.layers[2],"to":1})).await;
+        // Just behind the top layer: the place `to: 1` named.
+        let answer = f.write(basis, "layer.move", json!({"id":format!("layer:{}", f.layers[2]),"before":format!("layer:{}", f.layers[0])})).await;
         if before {
             conflict(&answer.unwrap_err(), "relocated");
         } else {
@@ -208,7 +255,7 @@ async fn moving_a_parent_refuses_a_child_move() {
     std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
     let basis = f.basis().await;
     f.colleague(&[("transform.move", json!({"ids":[group],"dx":20,"dy":0}))]);
-    conflict(&f.write(basis, "transform.move", json!({"ids":[f.a],"dx":2,"dy":0})).await.unwrap_err(), "relocated");
+    conflict(&f.write(basis, "object.transform", json!({"ids":[shape(&f.a)],"dx":2,"dy":0})).await.unwrap_err(), "relocated");
     f.close().await;
 }
 #[tokio::test]
@@ -239,7 +286,7 @@ async fn guard_modes_distinguish_unrelated_and_same_field() {
             } else {
                 ("object.opacity", json!({"ids":[f.a],"opacity":0.5}))
             }]);
-            let answer = f.write(basis, "object.rename", json!({"id":f.a,"name":"Mine"})).await;
+            let answer = f.write(basis, "object.set", json!({"ids":[shape(&f.a)],"name":"Mine"})).await;
             assert_eq!(answer.is_err(), guard == Guard::Epoch || guard == Guard::Premise && same, "{guard:?} same={same}: {answer:?}");
             f.close().await;
         }
@@ -255,7 +302,7 @@ async fn fifty_unrelated_rounds() {
         for round in 0..50 {
             let basis = f.basis().await;
             f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":(round+1) as f64/51.0}))]);
-            if f.write(basis, "object.rename", json!({"id":f.a,"name":format!("Round{round}")})).await.is_err() {
+            if f.write(basis, "object.set", json!({"ids":[shape(&f.a)],"name":format!("Round{round}")})).await.is_err() {
                 refused += 1;
             }
         }
@@ -412,10 +459,11 @@ async fn receipt_bytes_and_saved_values() {
         }
         std::fs::write(f.root.join(FILE), doc.save(None).unwrap()).unwrap();
         let basis = f.basis().await;
+        let typed: Vec<Value> = ids.iter().map(shape).collect();
         let receipt = if property {
-            f.write(basis, "object.opacity", json!({"ids":ids,"opacity":0.123456789})).await.unwrap()
+            f.write(basis, "object.set", json!({"ids":typed,"opacity":0.123456789})).await.unwrap()
         } else {
-            f.write(basis, "transform.move", json!({"ids":ids,"dx":0.123456789,"dy":0})).await.unwrap()
+            f.write(basis, "object.transform", json!({"ids":typed,"dx":0.123456789,"dy":0})).await.unwrap()
         };
         let changes = &receipt["changes"];
         assert!(changes.is_object(), "a write has a change set: {receipt}");

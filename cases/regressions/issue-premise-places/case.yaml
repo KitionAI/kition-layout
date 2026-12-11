@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-places
 feature: layout.agent.premises
-intent: Stale page positions, local notes and frame-selected story edits hold the resolved content and identity; an unrelated saved edit still applies.
+intent: "An agent's frame formatting by the frame's id holds the story text (an outside insertion refuses, an unrelated edit applies); its page size by counted page and note conversion (the editor's forms) are refused naming the kept way, the file unchanged (decision 2026-12-11; the premises are asserted on the editor's path (declarations_independent.rs))."
 layer: gate
 source:
   kind: synthetic

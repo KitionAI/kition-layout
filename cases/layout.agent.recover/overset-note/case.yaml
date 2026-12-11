@@ -30,6 +30,6 @@ expected:
       details.stories.0.preview: Spring concert
 solution:
   - tool: layout_run
-    args: { path: programme.klayout, steps: [{ command: frame.fitText, params: { ids: [10] } }] }
+    args: { path: programme.klayout, steps: [{ command: frame.fitText, params: { ids: ["shape:10"] } }] }
 since: "2026-11-17"
 timeout_s: 600

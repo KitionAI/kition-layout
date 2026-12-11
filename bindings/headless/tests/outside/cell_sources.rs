@@ -1,10 +1,14 @@
-//! The source resolver and the guard must name the same cell.
+//! Cell styles are the editor's this round (`style.cell.add` is closed to agents): an agent's
+//! creation of one is refused naming the kept way, and the file is as the colleague left it.
+//! That the source resolver and the premise name the same cell is asserted on the editor's path
+//! (bindings/wasm/tests/cell_style_source.rs).
 use super::*;
 
 #[tokio::test]
-async fn cell_style_source_holds_the_resolved_cell() {
+async fn cell_style_from_a_source_cell_is_refused_to_an_agent_naming_the_kept_way() {
+    // Premise on the editor's path: cell_style_source.rs::explicit_cell_style_source_holds_the_addressed_cell
+    // and declarations_independent.rs, row `style.cell.add` (`$CELL00 props.fill, …`).
     for change in ["source-fill", "other-cell", "source-text", "other-item"] {
-        let needed = change == "source-fill";
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
         doc.execute("text.select", json!({"story":f.story,"anchor":0})).unwrap();
@@ -20,20 +24,15 @@ async fn cell_style_source_holds_the_resolved_cell() {
         }]);
         let mut params = json!({"name":"From Cell","fromSelection":true});
         params.as_object_mut().unwrap().extend(address.as_object().unwrap().clone());
-        let answer = f.write(basis, "style.cell.add", params).await;
-        if needed {
-            assert!(answer.is_err(), "changed source must refuse: {answer:?}");
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(&f, basis, json!([{"command":"style.cell.add","params":params}])).await;
         f.close().await;
     }
 }
 
-// The name stays: `cases/regressions/issue-step-source` runs this test by it.
 #[tokio::test]
-async fn waiting_for_sdk_selection_step_source_premises() {
+async fn cell_style_from_a_selected_cell_is_refused_to_an_agent_naming_the_kept_way() {
+    // Premise on the editor's path: cell_style_source.rs::selected_cell_style_creation_declares_its_copied_source_values;
+    // the style it makes: cell_style_source.rs::cell_style_creation_accepts_explicit_source_cell_addresses.
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
@@ -46,24 +45,15 @@ async fn waiting_for_sdk_selection_step_source_premises() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"table.select","params":{"story":f.story,"table":table,"row":1,"column":1}},
-                    {"command":"style.cell.add","params":{"name":"From Cell","fromSelection":true}}
-                ]}),
-            )
-            .await;
-        // The SDK asks the second step's premises on a copy after the first step ran, so the
-        // cell it selected is the source the guard holds.
-        if needed {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "an unrelated change must apply: {answer:?}");
-            let styles = f.disk().execute("style.list", json!({})).unwrap();
-            assert!(styles["cell"].as_array().unwrap().contains(&json!("From Cell")), "the dependent command ran: {styles}");
-        }
+        refused_to_agents(
+            &f,
+            basis,
+            json!([
+                {"command":"table.select","params":{"story":f.story,"table":table,"row":1,"column":1}},
+                {"command":"style.cell.add","params":{"name":"From Cell","fromSelection":true}}
+            ]),
+        )
+        .await;
         f.close().await;
     }
 }

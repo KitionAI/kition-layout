@@ -216,7 +216,7 @@
     "Spread": {
       "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "spread:" },
       "derived": { "placeSpread": { "description": "spread identity for historical spatial evaluation" } },
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
@@ -231,7 +231,7 @@
     },
     "Page": {
       "batchOps": { "*": { "direct": true } },
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "page:" },
       "derived": {
         "placeSpread": { "description": "owning spread identity for historical spatial evaluation" },
         "pageItems": { "description": "the items deleting this page would delete" }
@@ -261,7 +261,7 @@
     "Layer": {
       "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "layer:" },
       "derived": {
         "layerItems": { "description": "the items deleting this layer would delete" },
         "guideEditable": { "description": "whether guides on this layer are visible and unlocked" }
@@ -288,7 +288,7 @@
     "Item": {
       "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "shape:" },
       "derived": {
         "queryFill": {},
         "queryStroke": {},
@@ -342,7 +342,7 @@
     "Story": {
       "batchOps": { "*": { "direct": true } },
       "label": "text",
-      "toolId": { "field": "number" },
+      "toolId": { "field": "number", "prefix": "story:" },
       "derived": { "compositionFrames": { "description": "the frame areas, options, wrap exclusions and pages its composition reads" } },
       "fields": {
         "number": { "kind": "integer", "optional": true, "readOnly": true },
@@ -561,7 +561,7 @@
     },
     "Table": {
       "batchOps": { "*": { "direct": true } },
-      "toolId": { "field": "address" },
+      "toolId": { "field": "number", "prefix": "table:" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "number": { "kind": "integer", "optional": true, "readOnly": true },
@@ -709,7 +709,7 @@
     "Style": {
       "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "toolId": { "field": "address" },
+      "toolId": { "field": "address", "prefix": "style:" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
@@ -862,7 +862,7 @@
     "Swatch": {
       "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "toolId": { "field": "address" },
+      "toolId": { "field": "address", "prefix": "swatch:" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
         "name": { "kind": "string" },

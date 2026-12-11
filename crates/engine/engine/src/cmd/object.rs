@@ -533,9 +533,14 @@ pub fn specs() -> Vec<CommandSpec> {
             "Corner Options…",
             ["Object"],
             None,
-            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, ids?}",
+            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, corners?: four {shape, size} (each corner on its own, in the path's order; instead of shape and size), ids?}",
             has_selection,
             |s, p| {
+                if let Some(corners) = p.get("corners").filter(|v| !v.is_null()) {
+                    let corners: [kition_layout_geom::corners::Corner; 4] = serde_json::from_value(corners.clone())
+                        .map_err(|_| bad("object.cornerOptions", "`corners` is four {shape, size}, in the path's order"))?;
+                    return set_flag(s, p, move |i| i.corners = kition_layout_geom::corners::CornerOptions { corners }, false);
+                }
                 let shape =
                     p.get("shape").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or(kition_layout_geom::corners::CornerShape::Rounded);
                 let size = f64_or(p, "size", 12.0);

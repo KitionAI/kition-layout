@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-joined
 feature: layout.agent.premises
-intent: Premises two families state for one object join rather than the later one replacing the earlier. A page written by number keeps its content premise when a later page's counted prefix includes it, and fitting or caret placement keeps the story text premise beside its composition premise. Outside same-field and text rewrites refuse; unrelated opacity applies.
+intent: "Premises two families state for one object join rather than the later one replacing the earlier. A write on two pages by id keeps the first page's premise beside the second's, and fitting keeps the story text premise beside its composition premise. Outside same-field and text rewrites refuse; unrelated opacity applies. An agent's caret placement (the editor's) is refused naming the kept way, the file unchanged (decision 2026-12-11)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

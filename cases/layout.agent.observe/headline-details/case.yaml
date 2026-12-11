@@ -34,6 +34,6 @@ expected:
       details.spreads.0.items: { any: { kind: rectangle, area: { x: 72, y: 200, width: 468, height: 60 } } }
 solution:
   - tool: layout_run
-    args: { path: poster.klayout, steps: [{ command: frame.add, params: { content: text, frame: { x: 72, y: 300, width: 468, height: 60 }, text: Spring concert – details } }] }
+    args: { path: poster.klayout, steps: [{ command: frame.add, params: { spread: "spread:5", content: text, frame: { x: 72, y: 300, width: 468, height: 60 }, text: Spring concert – details } }] }
 since: "2026-11-17"
 timeout_s: 600

@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-premise-track-changes
 feature: layout.agent.premises
-intent: Typing holds the document's track-changes setting an independent writer turns on, and still applies after an unrelated item rename.
+intent: An agent's typing at the selection (closed to agents; an agent writes text with story.replaceRange) is refused naming the kept way, and the file is as the independent writer left it. That typing holds the track-changes setting is asserted on the editor's path (declarations_independent.rs, row text.insert).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
 input: []
 steps:
-  - cargo-test: {package: kition-layout, test: outside, filter: blind_readings::typing_holds_track_changes}
+  - cargo-test: {package: kition-layout, test: outside, filter: blind_readings::typing_is_refused_to_an_agent_naming_the_kept_way}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

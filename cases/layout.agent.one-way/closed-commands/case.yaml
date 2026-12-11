@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/closed-commands
+feature: layout.agent.one-way
+intent: >-
+  Each command and parameter kit.json keeps for a person (agent.editorOnly) is refused for an agent naming the one way it uses instead, is not listed, and leaves the layout unchanged.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: each_command_kept_for_a_person_is_refused_naming_the_kept_way}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

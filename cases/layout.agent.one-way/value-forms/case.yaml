@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/value-forms
+feature: layout.agent.one-way
+intent: >-
+  Each kind of kdm.Color, and each member of a fill, a stroke, corners, a text wrap, text frame options, opacity, blend and page margins, is taken and reads back as written; other spellings (percent CMYK, hex strings, colour lists, side tuples, one number for four corners) are refused naming the member.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: each_member_of_a_value_is_taken_and_an_unlisted_one_refused}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

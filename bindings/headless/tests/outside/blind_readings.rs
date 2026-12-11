@@ -1,10 +1,13 @@
 //! What the blind readings name a write reads, an independent writer changes.
 use super::*;
 
-/// Typing records a tracked change only when the document tracks changes: a colleague who turns
-/// tracking on changes what the agent's insertion writes. Renaming another frame does not.
+/// Typing at the selection (`text.select` + `text.insert`) is the editor's: an agent writes text
+/// with `story.replaceRange`. Whatever a colleague changed (tracking turned on, another frame
+/// renamed), the agent's typing is refused naming the kept way and the file is as the colleague
+/// left it. That typing holds track changes is asserted on the editor's path
+/// (declarations_independent.rs, row `text.insert`: `layout setup.trackChanges`).
 #[tokio::test]
-async fn typing_holds_track_changes() {
+async fn typing_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["track", "other-item"] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -13,20 +16,15 @@ async fn typing_holds_track_changes() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"text.select","params":{"story":f.story,"anchor":2,"focus":4}},
-                    {"command":"text.insert","params":{"text":"x","raw":true}}
-                ]}),
-            )
-            .await;
-        if change == "track" {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(
+            &f,
+            basis,
+            json!([
+                {"command":"text.select","params":{"story":f.story,"anchor":2,"focus":4}},
+                {"command":"text.insert","params":{"text":"x","raw":true}}
+            ]),
+        )
+        .await;
         f.close().await;
     }
 }
@@ -37,14 +35,20 @@ async fn typing_holds_track_changes() {
 async fn new_text_frame_holds_creation_defaults() {
     for change in ["binding", "other-item"] {
         let f = Fixture::new(Guard::Premise);
+        let spread = f.read().await["spreads"][0]["id"].clone();
         let basis = f.basis().await;
         f.colleague(&[if change == "binding" {
             ("layout.documentSetup", json!({"binding":"rightToLeft"}))
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer =
-            f.write(basis, "frame.add", json!({"frame":{"x": 400, "y": 20, "width": 100, "height": 100},"content":"text","text":"New"})).await;
+        let answer = f
+            .write(
+                basis,
+                "frame.add",
+                json!({"spread":spread,"frame":{"x": 400, "y": 20, "width": 100, "height": 100},"content":"text","text":"New"}),
+            )
+            .await;
         if change == "binding" {
             conflict(&answer.unwrap_err(), "changed");
         } else {
@@ -54,10 +58,12 @@ async fn new_text_frame_holds_creation_defaults() {
     }
 }
 
-/// Editing a table style applies it again to every table using it (cmd/table.rs:1270): a
-/// colleague's change of such a table's options changes what the edit writes there.
+/// Table styles are the editor's this round (`style.table.edit` is closed to agents): the agent's
+/// edit is refused naming the kept way, whatever a colleague changed, and the file is as the
+/// colleague left it. That the edit holds the tables using the style is asserted on the editor's
+/// path (declarations_independent.rs, row `style.table.edit`: `$TABLE style, options`).
 #[tokio::test]
-async fn table_style_edit_holds_the_tables_using_it() {
+async fn table_style_edit_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["table-options", "other-item"] {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
@@ -72,20 +78,17 @@ async fn table_style_edit_holds_the_tables_using_it() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f.write(basis, "style.table.edit", json!({"name":"Grid","spaceBefore":8})).await;
-        if change == "table-options" {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(&f, basis, json!([{"command":"style.table.edit","params":{"name":"Grid","spaceBefore":8}}])).await;
         f.close().await;
     }
 }
 
-/// A variable instance stores the variable's index (doc/src/lib.rs `text_variables`): a
-/// colleague's deletion of an earlier variable makes the agent's index name another one.
+/// Text variables are the editor's (`variable.insert` at the selection is closed to agents): the
+/// agent's insertion is refused naming the kept way, whatever a colleague changed, and the file is
+/// as the colleague left it. That the insertion holds the variable list is asserted on the
+/// editor's path (declarations_independent.rs, row `variable.insert`: `layout textVariables`).
 #[tokio::test]
-async fn variable_insertion_holds_the_variable_list() {
+async fn variable_insertion_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["earlier-variable", "other-item"] {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
@@ -98,28 +101,25 @@ async fn variable_insertion_holds_the_variable_list() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"text.select","params":{"story":f.story,"anchor":2,"focus":2}},
-                    {"command":"variable.insert","params":{"name":"Var"}}
-                ]}),
-            )
-            .await;
-        if change == "earlier-variable" {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(
+            &f,
+            basis,
+            json!([
+                {"command":"text.select","params":{"story":f.story,"anchor":2,"focus":2}},
+                {"command":"variable.insert","params":{"name":"Var"}}
+            ]),
+        )
+        .await;
         f.close().await;
     }
 }
 
-/// A new article without a name takes the first unused `Article N` (cmd/articles.rs:16-28): a
-/// colleague's new article takes that name, so the agent's would duplicate it.
+/// Articles are the editor's (`article.new` is closed to agents): the agent's new article is
+/// refused naming the kept way, whatever a colleague changed, and the file is as the colleague
+/// left it. That a new article holds the article names is asserted on the editor's path
+/// (declarations_independent.rs, row `article.new`: `$ROOT settings.articles`).
 #[tokio::test]
-async fn new_article_holds_the_article_names() {
+async fn new_article_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["article", "other-item"] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -128,20 +128,18 @@ async fn new_article_holds_the_article_names() {
         } else {
             ("object.rename", json!({"id":f.b,"name":"Colleague"}))
         }]);
-        let answer = f.write(basis, "article.new", json!({"ids":[f.a]})).await;
-        if change == "article" {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(&f, basis, json!([{"command":"article.new","params":{"ids":[f.a]}}])).await;
         f.close().await;
     }
 }
 
-/// A drop shadow patches that effect only (cmd/object.rs set_flag): a colleague's rename or move
-/// of the same frame applies; a colleague's drop shadow on it refuses.
+/// Effects are the editor's this round (`object.dropShadow` is closed to agents): the agent's
+/// drop shadow is refused naming the kept way, whatever a colleague changed, and the file is as
+/// the colleague left it. That a drop shadow holds only that effect is asserted on the editor's
+/// path (declarations_independent.rs, row `object.dropShadow`: `$A effects.dropShadow.on,
+/// effects.dropShadow.distance`, with `xf` and `name` free).
 #[tokio::test]
-async fn effect_holds_only_that_effect() {
+async fn drop_shadow_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["shadow", "rename", "move"] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -150,12 +148,7 @@ async fn effect_holds_only_that_effect() {
             "rename" => ("object.rename", json!({"id":f.a,"name":"Colleague"})),
             _ => ("transform.move", json!({"ids":[f.a],"dx":5,"dy":0})),
         }]);
-        let answer = f.write(basis, "object.dropShadow", json!({"ids":[f.a],"distance":10})).await;
-        if change == "shadow" {
-            conflict(&answer.unwrap_err(), "changed");
-        } else {
-            assert!(answer.is_ok(), "unrelated {change} must apply: {answer:?}");
-        }
+        refused_to_agents(&f, basis, json!([{"command":"object.dropShadow","params":{"ids":[f.a],"distance":10}}])).await;
         f.close().await;
     }
 }

@@ -449,7 +449,7 @@ fn import_xml(s: &mut Session, p: &Value) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use crate::Session;
 
@@ -485,6 +485,23 @@ mod tests {
         assert!(s.execute("xml.loadDtd", &json!({"text": "<!ELEMENT a (b,|c)>"})).is_err());
         s.execute("xml.deleteDtd", &json!({})).unwrap();
         assert!(s.execute("xml.validate", &json!({})).is_err());
+    }
+
+    #[test]
+    fn delete_tag_untags_every_item_carrying_it_and_no_other() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        let frame = |s: &mut Session, y: i64| {
+            s.execute("frame.add", &json!({"frame": {"x": 72, "y": y, "width": 100, "height": 40}, "content": "unassigned"})).unwrap()["id"].clone()
+        };
+        let (a, b, c) = (frame(&mut s, 72), frame(&mut s, 200), frame(&mut s, 300));
+        s.execute("xml.tag", &json!({"tag": "story", "ids": [a, b]})).unwrap();
+        s.execute("xml.newTag", &json!({"name": "other"})).unwrap();
+        s.execute("xml.tag", &json!({"tag": "other", "ids": [c]})).unwrap();
+        s.execute("xml.deleteTag", &json!({"name": "story"})).unwrap();
+        let st = s.execute("xml.structure", &json!({})).unwrap();
+        let tags: Vec<(Value, Value)> = st["elements"].as_array().unwrap().iter().map(|e| (e["id"].clone(), e["tag"].clone())).collect();
+        assert_eq!(tags, vec![(c, json!("other"))], "the items carrying `story` are untagged, the other keeps its tag");
     }
 
     #[test]

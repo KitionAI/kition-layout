@@ -142,6 +142,16 @@ impl LayoutDocument {
     /// Runs a command as `origin` (a person, an agent): the replica records it as theirs. Contract
     /// 1's [`KitDocument::execute`] is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
+        // The agent's face (the headless kit): an offered command runs in its one form.
+        if crate::agent::face() && crate::agent::catalog::is_kept(command) {
+            return self.agent_execute(command, &params, Some(origin));
+        }
+        // The kit's own check, an allow-list: an agent reaches only what its face lists.
+        if crate::agent::face() && origin.kind == kition_layout_kdm::kition_kit::kdm::OriginKind::Agent && !crate::agent::catalog::allowed(command) {
+            return Err(format!(
+                "unknown-command: `{command}` is a command of the person's editor; layout_commands lists the commands an agent runs"
+            ));
+        }
         self.refuse_unknown(command, &params)?;
         if command == crate::render::ID {
             return crate::render::run(self, &params);

@@ -248,6 +248,7 @@ const TABLE: &[(&str, &str, Class)] = &[
     ("object.color", "ids", Id),
     ("object.content", "ids", Id),
     ("object.convertShape", "ids", Id),
+    ("object.cornerOptions", "corners", Other), // four {shape, size}: corner sizes in points (a new parameter)
     ("object.cornerOptions", "ids", Id),
     ("object.directionalFeather", "ids", Id),
     ("object.directionalFeather", "story", Id),

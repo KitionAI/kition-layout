@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-sources
 feature: layout.agent.premises
-intent: Copy and outline operations hold the source story consumed by the handler across an independent file rewrite.
+intent: "An agent's copy (edit.duplicate) holds the source story consumed by the handler across an independent file rewrite; its step-and-repeat and outlines (the editor's) are refused naming the kept way, the file unchanged (decision 2026-12-11; the premises are asserted on the editor's path (declarations_independent.rs))."
 layer: gate
 source: {kind: synthetic, from: a code review, license: Apache-2.0}
 input: []

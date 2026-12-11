@@ -1,0 +1,13 @@
+format: 1
+id: layout.agent.one-way/read-write
+feature: layout.agent.one-way
+intent: >-
+  Every item layout_inspect reads, a turned and mirrored frame among them, written back with object.set (its members as read) and object.transform (its frame), reads the same.
+layer: gate
+source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+input: []
+steps:
+  - cargo-test: {package: kition-layout, test: one_way, filter: each_item_read_written_back_reads_the_same}
+expected:
+  - {actual: exit, compare: exit, value: 0}
+since: "2026-12-11"

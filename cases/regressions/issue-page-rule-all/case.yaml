@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-page-rule-all
 feature: layout.agent.premises
-intent: "A page rule without pages holds every page and the spread list: another writer's added page or page rule refuses, an unrelated change does not."
+intent: "An agent's page rule (the editor's) is refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

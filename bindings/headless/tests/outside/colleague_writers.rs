@@ -2,9 +2,46 @@
 //! file, or (`same_server`) another agent on the same server.
 use super::*;
 
-/// Another agent on the same server runs `steps` and saves.
+/// Another agent on the same server runs `steps` and saves. The steps are the same edits as the
+/// editor's commands `colleague` runs; an agent writes each in the offered form, so each is
+/// respelled here (typed ids, a story's `range`, the spread and layer named in the creation).
 pub(crate) async fn same_server(f: &Fixture, steps: &[(&str, Value)]) {
-    let steps: Vec<Value> = steps.iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
+    let read = f.read().await;
+    let spread = |index: &Value| read["spreads"][index.as_u64().unwrap_or(0) as usize]["id"].clone();
+    let typed = |prefix: &str, v: &Value| json!(format!("{prefix}:{v}"));
+    let shapes = |ids: &Value| json!(ids.as_array().unwrap().iter().map(|id| typed("shape", id)).collect::<Vec<_>>());
+    let mut layer = None;
+    let mut agent_steps = Vec::new();
+    for (command, p) in steps {
+        let (command, params) = match *command {
+            "story.replaceRange" => {
+                ("story.replaceRange", json!({"id":typed("story", &p["story"]),"range":{"start":p["start"],"end":p["end"]},"text":p["text"]}))
+            }
+            "transform.move" => ("object.transform", json!({"ids":shapes(&p["ids"]),"dx":p["dx"],"dy":p["dy"]})),
+            "object.opacity" => ("object.set", json!({"ids":shapes(&p["ids"]),"opacity":p["opacity"]})),
+            "object.setLayer" => ("object.set", json!({"ids":shapes(&p["ids"]),"layer":typed("layer", &p["layer"])})),
+            "edit.delete" => ("edit.delete", json!({"ids":shapes(&p["ids"])})),
+            "layer.activate" => {
+                layer = Some(typed("layer", &p["id"]));
+                continue;
+            }
+            "frame.add" => {
+                let mut params = json!({"spread":spread(&p["spread"]),"frame":p["frame"]});
+                for key in ["content", "text"] {
+                    if let Some(v) = p.get(key) {
+                        params[key] = v.clone();
+                    }
+                }
+                if let Some(layer) = &layer {
+                    params["layer"] = layer.clone();
+                }
+                ("frame.add", params)
+            }
+            other => (other, p.clone()),
+        };
+        agent_steps.push(json!({"command":command,"params":params}));
+    }
+    let steps = agent_steps;
     let answer = tools::call_as(&f.kits, "layout_run", &json!({"path":FILE,"steps":steps}), f.options, "c8-colleague").await.unwrap();
     answer.unwrap_or_else(|error| panic!("same-server colleague: {}", error.structured()));
 }
@@ -49,7 +86,8 @@ async fn text_offset_rests_on_prefix_and_window_not_on_later_text() {
             let mut params = colleague.clone();
             params["story"] = f.story.clone();
             colleague_by(&f, outside, &[("story.replaceRange", params)]).await;
-            let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
+            let answer =
+                f.write(basis, "story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})).await;
             let said = reasons(&answer);
             match expected {
                 Ok(text) => {
@@ -75,7 +113,7 @@ async fn text_offset_repeated_text_is_not_guessed_as_later() {
         prepare_text(&f, "aaaaaaaaaa");
         let basis = f.basis().await;
         colleague_by(&f, outside, &[("story.replaceRange", json!({"story":f.story,"start":0,"end":0,"text":"a"}))]).await;
-        let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
+        let answer = f.write(basis, "story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})).await;
         assert!(reasons(&answer).is_some(), "outside={outside}: {answer:?}");
         f.close().await;
     }
@@ -95,7 +133,16 @@ async fn other_offset_writes_rest_on_prefix_and_window() {
             )]);
             let mut params = params.clone();
             params["story"] = f.story.clone();
-            let answer = f.write(basis, command, params).await;
+            if command == "spelling.change" {
+                // Spelling is the editor's: refused naming the kept way, the file unchanged (its
+                // premise: declarations_independent.rs, row spelling.change).
+                refused_step(&f, basis, command, params).await;
+                f.close().await;
+                continue;
+            }
+            // The agent's insertion at 5, as it writes it.
+            let mine = json!({"id":format!("story:{}", f.story),"range":{"start":params["start"],"end":params["end"]},"text":params["text"]});
+            let answer = f.write(basis, command, mine).await;
             assert_eq!(reasons(&answer).is_some(), needed, "{command} before={before}: {answer:?}");
             f.close().await;
         }
@@ -124,7 +171,7 @@ async fn text_offset_unlocatable_changes_refuse() {
         } else {
             f.colleague(&[("text.select", json!({"story":f.story,"anchor":8,"focus":10})), ("text.char", json!({"attrs":{"fontSize":20}}))]);
         }
-        let answer = f.write(basis, "story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})).await;
+        let answer = f.write(basis, "story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})).await;
         if case == "long-text-after" {
             // The text at the observation is found among the texts the kit
             // held, so a later edit of a long story is located and applies.
@@ -139,9 +186,12 @@ async fn text_offset_unlocatable_changes_refuse() {
 }
 
 #[tokio::test]
-async fn scanner_places_hold_counted_pages_and_spreads() {
-    // Found by the structural integer scanner: a button's target page and a creation's spread
-    // are counted positions. A page inserted before them must refuse; an unrelated edit applies.
+async fn scanner_places_by_counted_page_or_spread_are_refused_to_an_agent() {
+    // Counted pages and spreads are not an agent's form (it names them by id), and buttons, page
+    // rules and backgrounds are the editor's: each write is refused, naming the kept way or the
+    // id form, and the file is as the colleague left it. That the editor's counted positions hold
+    // the pages before them is asserted on the editor's path (declarations_independent.rs, rows
+    // button.set, frame.add, liquid.pageRule, page.background: `$PAGE @position`).
     for (command, params) in [
         ("button.set", json!({"action":"page","page":3})),
         ("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":3})),
@@ -160,8 +210,12 @@ async fn scanner_places_hold_counted_pages_and_spreads() {
             if command == "button.set" {
                 params["ids"] = json!([f.a]);
             }
-            let answer = f.write(basis, command, params).await;
-            assert_eq!(reasons(&answer).is_some(), needed, "{command} needed={needed}: {answer:?}");
+            if command == "frame.add" {
+                // An agent names the spread by its id: a counted spread is refused.
+                refused_form(&f, basis, json!([{"command":command,"params":params}]), "`spread:").await;
+            } else {
+                refused_step(&f, basis, command, params).await;
+            }
             f.close().await;
         }
     }
@@ -185,9 +239,11 @@ fn colleague_ops(f: &Fixture, ops: Value) {
 }
 
 #[tokio::test]
-async fn identical_spelling_in_another_folder_refuses_a_write_by_name() {
-    // Another writer gives a second swatch (in a colour group) or a second paragraph style the
-    // spelling a write names: the write must refuse, never pick one of the two.
+async fn identical_spelling_in_another_folder_write_by_name_is_refused_to_an_agent() {
+    // An agent names swatches and styles by id, never by name (D1): its write by name is refused
+    // naming the kept way whether or not another writer gave a second definition the same
+    // spelling, and nothing is written. What the editor's write by name rests on is asserted on the
+    // editor's path (declarations_independent.rs, rows object.fill, style.paragraph.apply).
     for (family, command, params) in
         [("swatches", "object.fill", json!({"swatch":"Brand"})), ("paragraphStyles", "style.paragraph.apply", json!({"name":"Head"}))]
     {
@@ -214,19 +270,9 @@ async fn identical_spelling_in_another_folder_refuses_a_write_by_name() {
             } else {
                 json!([{"command":"text.select","params":{"story":f.story,"anchor":0,"focus":4}},{"command":command,"params":params}])
             };
-            let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
-            println!("IDENTICAL {family} needed={needed}: {answer:?}");
-            if needed {
-                let error = answer.as_ref().expect_err("an ambiguous name must refuse");
-                assert!(
-                    error["error"]["code"] == "conflict" || error["error"]["code"] == "invalid-params" || error["error"]["code"] == "command-failed",
-                    "{family}: {error}"
-                );
-                let disk = f.disk().inspect().unwrap();
-                assert_ne!(disk["spreads"][0]["items"][0]["fill"], "Brand", "{family}: nothing may be written");
-            } else {
-                answer.unwrap_or_else(|error| panic!("{family} unrelated: {error}"));
-            }
+            refused_to_agents(&f, basis, steps).await;
+            let disk = f.disk().inspect().unwrap();
+            assert_ne!(disk["spreads"][0]["items"][0]["fill"], "Brand", "{family}: nothing may be written");
             f.close().await;
         }
     }
@@ -268,9 +314,11 @@ async fn identical_spelling_already_observed_refuses_a_write_by_name() {
 }
 
 #[tokio::test]
-async fn align_to_page_holds_the_page_it_reads() {
-    // Aligning to the margins reads the page under the objects: another writer's margins there
-    // must refuse; a change elsewhere must not.
+async fn align_to_page_is_refused_to_an_agent_naming_the_kept_way() {
+    // Aligning to the page's margins is the editor's (an agent aligns items to each other with
+    // arrange.align): refused naming the kept way, the file as the colleague left it. That it holds
+    // the page under the objects is asserted on the editor's path (declarations_independent.rs,
+    // row object.align).
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -279,8 +327,7 @@ async fn align_to_page_holds_the_page_it_reads() {
         } else {
             ("layout.marginsAndColumns", json!({"pages":[4],"margins":72}))
         }]);
-        let answer = f.write(basis, "object.align", json!({"edge":"left","to":"margins","ids":[f.a]})).await;
-        assert_eq!(reasons(&answer).is_some(), needed, "needed={needed}: {answer:?}");
+        refused_step(&f, basis, "object.align", json!({"edge":"left","to":"margins","ids":[f.a]})).await;
         f.close().await;
     }
 }

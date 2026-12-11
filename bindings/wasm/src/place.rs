@@ -1,6 +1,6 @@
 //! Facts held by audited command handlers. Unlisted commands retain the SDK's full-target guard.
 use crate::LayoutDocument;
-use kition_kit::{Carried, Carries, Covered, CoveredAsk, CoveredAt, Covers, DerivedValues, KitDocument, Premise, Under, Within};
+use kition_kit::{Carried, Carries, Covered, CoveredAsk, CoveredAt, Covers, DerivedValues, Premise, Under, Within};
 use kition_layout_engine::doc::{Content, ItemId};
 use kition_layout_geom::{Point, Rect};
 use serde_json::{Value, json};
@@ -202,7 +202,7 @@ impl LayoutDocument {
             });
             return Ok(Some(under));
         }
-        let commands = self.commands();
+        let commands = self.editor_commands();
         let Some(spec) = commands.iter().find(|spec| spec.id == command) else { return Ok(None) };
         let targets: Vec<Value> = spec
             .targets

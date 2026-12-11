@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-settings-writes
 feature: layout.agent.premises
-intent: Document preference, blend-space, dictionary and tracking writes hold their written settings fields across an outside rewrite and permit unrelated object opacity changes.
+intent: "An agent's preference, blend-space, dictionary or tracking write (the editor's) is refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); the premises are asserted on the editor's path (declarations_independent.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

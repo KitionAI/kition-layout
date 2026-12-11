@@ -282,7 +282,9 @@ impl Fixture {
         let guide = replica.list(&page, "guides").or_else(|_| replica.list(&spread, "guides")).map_err(|error| error.to_string())?;
         let guide = guide.into_iter().next().ok_or("fixture has no guide")?;
         tokens.insert("$GUIDE".to_owned(), json!(ids.show(&guide)));
-        let table_story = text(&table_story).and_then(|id| ids.resolve(&id, |id| replica.exists(id)).ok()).ok_or("fixture has no table story")?;
+        let table_story = text(&table_story)
+            .and_then(|id| ids.resolve(&format!("story:{id}"), |id| replica.exists(id)).ok())
+            .ok_or("fixture has no table story")?;
         let table = replica.list(&table_story, "tables").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no table")?;
         tokens.insert("$TABLE_OBJECT".to_owned(), json!(ids.show(&table)));
         let cells = replica.map_entries(&table, "cells").map_err(|error| error.to_string())?;
@@ -300,8 +302,10 @@ impl Fixture {
                 tokens.insert(format!("$CELL{r}{c}"), json!(ids.show(&ObjectId::from_string(cell))));
             }
         }
-        let original =
-            tokens.get("$A").and_then(|id| text(id).and_then(|id| ids.resolve(&id, |id| replica.exists(id)).ok())).ok_or("fixture has no A")?;
+        let original = tokens
+            .get("$A")
+            .and_then(|id| text(id).and_then(|id| ids.resolve(&format!("shape:{id}"), |id| replica.exists(id)).ok()))
+            .ok_or("fixture has no A")?;
         let layer = replica.get(&original, "layer").map_err(|error| error.to_string())?;
         let layer = layer.as_str().map(ObjectId::from_string).ok_or("fixture A has no layer")?;
         let layer = ids.show(&layer);
@@ -739,7 +743,15 @@ impl<'a> Guard<'a> {
 
     fn resolve(&self, value: &Value, types: &[&str]) -> Option<ObjectId> {
         let value = text(value)?;
-        let id = self.ids.resolve(&value, |id| self.replica.exists(id)).ok()?;
+        // A number the editor's commands take is the object's tool id with its type's prefix.
+        let typed = ["shape:", "story:", "page:", "spread:", "layer:", "table:"]
+            .iter()
+            .filter(|_| value.parse::<u64>().is_ok())
+            .find_map(|prefix| self.ids.resolve(&format!("{prefix}{value}"), |id| self.replica.exists(id)).ok());
+        let id = match typed {
+            Some(id) => id,
+            None => self.ids.resolve(&value, |id| self.replica.exists(id)).ok()?,
+        };
         (types.is_empty() || self.replica.object_type(&id).ok().is_some_and(|ty| types.contains(&ty.as_str()))).then_some(id)
     }
 

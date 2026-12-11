@@ -27,7 +27,7 @@ async fn same_server_derived_composition_frames() {
             }],
         )
         .await;
-        let answer = f.write(basis, "frame.fitText", json!({"ids":[frame["id"]]})).await;
+        let answer = f.write(basis, "frame.fitText", json!({"ids":[super::shape(&frame["id"])]})).await;
         assert_eq!(reasons(&answer).is_some(), needed, "needed={needed}: {answer:?}");
         f.close().await;
     }
@@ -38,6 +38,8 @@ async fn same_server_derived_page_items() {
     // Another agent on this server puts an item on the page about to be deleted.
     for change in ["created-on-page", "created-elsewhere"] {
         let f = Fixture::new(Guard::Premise);
+        // The first page, by its id as the agent reads it.
+        let first_page = f.read().await["spreads"][0]["pages"][0]["id"].clone();
         let basis = f.basis().await;
         same_server(
             &f,
@@ -48,7 +50,7 @@ async fn same_server_derived_page_items() {
             }],
         )
         .await;
-        let answer = f.write(basis, "layout.pages.delete", json!({"pages":[0]})).await;
+        let answer = f.write(basis, "page.delete", json!({"ids":[first_page]})).await;
         assert_eq!(reasons(&answer).is_some(), change == "created-on-page", "{change}: {answer:?}");
         f.close().await;
     }
@@ -76,7 +78,7 @@ async fn same_server_derived_layer_items() {
             },
         )
         .await;
-        let answer = f.write(basis, "layer.delete", json!({"id":layer})).await;
+        let answer = f.write(basis, "layer.delete", json!({"id":format!("layer:{layer}")})).await;
         assert_eq!(reasons(&answer).is_some(), change != "unrelated", "{change}: {answer:?}");
         f.close().await;
     }
@@ -117,7 +119,7 @@ async fn derived_composition_departures_and_other_stories() {
             } else {
                 same_server(&f, &[step]).await;
             }
-            let answer = f.write(basis, "frame.fitText", json!({"ids":[frame["id"]]})).await;
+            let answer = f.write(basis, "frame.fitText", json!({"ids":[super::shape(&frame["id"])]})).await;
             // `other-story-frame-moved` is not necessary, but the root's `~compositionFrames`
             // is compared whole: any story's composition change refuses (a known false refusal,
             // the price of detecting the others on this server).

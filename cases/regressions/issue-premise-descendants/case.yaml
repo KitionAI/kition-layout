@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-descendants
 feature: layout.agent.premises
-intent: Group deletion protects descendant stories and composition-dependent writes hold used style inheritance definitions while permitting unrelated definitions.
+intent: "Group deletion protects descendant stories and fitting text holds used style inheritance definitions while permitting unrelated definitions; an agent's outlines (the editor's) are refused naming the kept way, the file unchanged (decision 2026-12-11)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}
