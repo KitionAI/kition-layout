@@ -116,10 +116,10 @@
     "objectModel": true,
     "layout": true,
     "render": "file.render",
-    "exclude": [
-      "file.print",
-      "file.printers"
-    ],
+    "editorOnly": {
+      "file.print": "layout_export {path, format: \"pdf\"}: an agent writes a PDF; printing is the person's",
+      "file.printers": "layout_export {path, format: \"pdf\"}: an agent writes a PDF; printing is the person's"
+    },
     "export": {
       "command": "file.export",
       "data": "data",

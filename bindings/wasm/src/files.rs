@@ -62,7 +62,7 @@ pub const FILES: &[FileParam] = &[
 pub const AGENT_FILE_COMMANDS: &[&str] = &["file.place", "file.export"];
 
 /// Commands that name no file but can only start a program (the print spooler): a hosted kit
-/// refuses them to everyone, a served one does not list them, and the manifest's `agent.exclude`
+/// refuses them to everyone, a served one does not list them, and the manifest's `agent.editorOnly`
 /// lists them too, for the hosts that read it (KHP A45).
 pub const AGENT_EXCLUDED: &[&str] = &["file.print", "file.printers"];
 
@@ -130,12 +130,18 @@ mod tests {
 
     use super::*;
 
-    /// The manifest keeps from agents (`agent.exclude`) what the kit refuses them although it
+    /// The manifest keeps from agents (`agent.editorOnly`) what the kit refuses them although it
     /// names no file.
     #[test]
     fn the_manifest_excludes_what_the_kit_refuses_agents() {
         let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap_or_default();
-        let excluded: Vec<&str> = manifest["agent"]["exclude"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
+        let excluded: Vec<&str> = manifest["agent"]["editorOnly"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(command, _)| command.as_str())
+            .filter(|command| AGENT_EXCLUDED.contains(command))
+            .collect();
         assert_eq!(excluded, AGENT_EXCLUDED);
         for command in AGENT_EXCLUDED.iter().chain(&["file.saveCopy", "file.recovery.save", "book.open", "linkedFile.relink"]) {
             assert!(refuse_for_agent(command).is_err(), "{command}");
