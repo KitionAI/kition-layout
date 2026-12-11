@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-premise-layers
 feature: layout.agent.premises
-intent: Layer writes hold the count, affected flags and usage their handlers read, while guide writes hold their layer protection; unrelated fields remain writable after a real outside edit.
+intent: A new layer holds the layer count it reads, and an unrelated change after a real outside edit applies; Hide/Lock Others, Delete Unused Layers and guide edits (closed to agents) are refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11), their premises (affected flags, usage, layer protection) asserted on the editor's path (declarations_independent.rs).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}

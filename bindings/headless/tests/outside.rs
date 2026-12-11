@@ -232,18 +232,23 @@ async fn deletion_before_the_index_refuses() {
     conflict(&answer.unwrap_err(), "relocated");
     f.close().await;
 }
+/// A colleague moved the item: an agent's move of it by id (`object.transform`, the kept move)
+/// refuses as relocated. A move by a point between items (`gap.move`, the editor's gap tool) is
+/// closed to agents: it is refused naming the kept way and the file is as the colleague left it;
+/// that it holds the items around the gap is asserted on the editor's path
+/// (declarations_independent.rs, row `gap.move`: the items' bounds, place and layer flags).
 #[tokio::test]
-async fn target_motion_refuses_by_id_and_by_point() {
+async fn target_motion_by_id_refuses_and_by_point_is_refused_to_an_agent() {
     for point in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
         f.colleague(&[("transform.move", json!({"ids":[f.a],"dx":200,"dy":0}))]);
-        let answer = if point {
-            f.write(basis, "gap.move", json!({"at":[80,40],"delta":2})).await
+        if point {
+            refused_step(&f, basis, "gap.move", json!({"at":[80,40],"delta":2})).await;
         } else {
-            f.write(basis, "transform.move", json!({"ids":[f.a],"dx":2,"dy":0})).await
-        };
-        conflict(&answer.unwrap_err(), "relocated");
+            let answer = f.write(basis, "object.transform", json!({"ids":[shape(&f.a)],"dx":2,"dy":0})).await;
+            conflict(&answer.unwrap_err(), "relocated");
+        }
         f.close().await;
     }
 }
@@ -258,8 +263,14 @@ async fn moving_a_parent_refuses_a_child_move() {
     conflict(&f.write(basis, "object.transform", json!({"ids":[shape(&f.a)],"dx":2,"dy":0})).await.unwrap_err(), "relocated");
     f.close().await;
 }
+/// Names no longer address styles (D1: a style is named by its `style:` id, which a rename or a
+/// swap of names leaves as it is). After a colleague renamed style `A` away (or swapped it with
+/// `B`), an agent's edit addressing `A` by its name is refused by the form it takes (the style's
+/// `id`), and the file is as the colleague left it. That the editor's edit by name holds the
+/// name's resolution is asserted on the editor's path (declarations_independent.rs, row
+/// `style.character.edit`: the style it names).
 #[tokio::test]
-async fn name_swaps_and_rename_away_are_refused() {
+async fn styles_edited_by_name_after_a_rename_or_swap_are_refused_to_an_agent() {
     for swap in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -271,7 +282,7 @@ async fn name_swaps_and_rename_away_are_refused() {
             ]);
         }
         f.colleague(&steps);
-        conflict(&f.write(basis, "style.character.edit", json!({"name":"A","chars":{"fontSize":18}})).await.unwrap_err(), "relocated");
+        refused_form(&f, basis, json!([{"command":"style.character.edit","params":{"name":"A","chars":{"fontSize":18}}}]), "`id`").await;
         f.close().await;
     }
 }
@@ -331,6 +342,16 @@ const KINDS: [&str; 14] = [
     "text-after",
 ];
 const FORMS: [&str; 6] = ["by-id", "by-name", "by-point", "group", "page-index", "text-offset"];
+// The forms an agent no longer writes in (decision 2026-12-11): a style by its name (D1), a
+// point between items (`gap.move`), a counted page (`layout.pageSize`). An agent's write in such
+// a form is refused before it runs, the file as the colleague left it; what the editor's write in
+// that form holds is asserted on the editor's path (declarations_independent.rs, rows
+// `style.character.edit`, `gap.move`, `layout.pageSize`). The other three forms are written with
+// the commands an agent keeps: `object.set` by `shape:` id, `arrange.group` by `shape:` ids,
+// `story.replaceRange` by `story:` id and range.
+fn closed_to_agents(form: usize) -> bool {
+    matches!(form, 1 | 2 | 4)
+}
 // Necessary rule, fixed before execution:
 // by-id renames A: A's name/existence only; by-name edits style A: style A's name/content.
 // by-point resizes the gap at (80,40): its picked neighbours, their geometry/visibility,
@@ -371,18 +392,18 @@ fn change(f: &Fixture, kind: usize, round: usize) -> (&'static str, Value) {
 }
 fn write(f: &Fixture, form: usize) -> (&'static str, Value) {
     match form {
-        0 => ("object.rename", json!({"id":f.a,"name":"Mine"})),
+        0 => ("object.set", json!({"ids":[shape(&f.a)],"name":"Mine"})),
         1 => ("style.character.edit", json!({"name":"A","chars":{"fontSize":18}})),
         2 => ("gap.move", json!({"at":[80,40],"delta":2})),
-        3 => ("arrange.group", json!({"ids":[f.a,f.b]})),
+        3 => ("arrange.group", json!({"ids":[shape(&f.a),shape(&f.b)]})),
         4 => ("layout.pageSize", json!({"pages":[3],"width":400})),
-        _ => ("story.replaceRange", json!({"story":f.story,"start":4,"end":6,"text":"Mine"})),
+        _ => ("story.replaceRange", json!({"id":format!("story:{}", f.story),"range":{"start":4,"end":6},"text":"Mine"})),
     }
 }
 #[tokio::test]
-async fn mixed_table_seed_9e3779b97f4a7c15() {
+async fn mixed_table_seed_9e3779b97f4a7c15_refuses_the_closed_forms_to_an_agent() {
     let mut seed = 0x9e3779b97f4a7c15u64;
-    let mut counts = vec![[0usize; 5]; KINDS.len() * FORMS.len()];
+    let mut counts = vec![[0usize; 6]; KINDS.len() * FORMS.len()];
     for round in 0..50 {
         seed ^= seed << 13;
         seed ^= seed >> 7;
@@ -397,8 +418,15 @@ async fn mixed_table_seed_9e3779b97f4a7c15() {
             let basis = f.basis().await;
             f.colleague(&[change(&f, kind, round)]);
             let (command, params) = write(&f, form);
+            let theirs = std::fs::read(f.root.join(FILE)).unwrap();
             let answer = f.write(basis, command, params).await;
             let class = match &answer {
+                Err(error)
+                    if closed_to_agents(form) && error["error"]["code"] != "conflict" && std::fs::read(f.root.join(FILE)).unwrap() == theirs =>
+                {
+                    5
+                }
+                _ if closed_to_agents(form) => 4,
                 Ok(_) => {
                     if needed {
                         3
@@ -420,7 +448,7 @@ async fn mixed_table_seed_9e3779b97f4a7c15() {
                 "MIX round={round:02} kind={} form={} necessary={needed} class={}{}",
                 KINDS[kind],
                 form_name,
-                ["applied", "refused-necessary", "refused-false", "applied-wrongly", "failed-kit"][class],
+                ["applied", "refused-necessary", "refused-false", "applied-wrongly", "failed-kit", "closed-to-agents"][class],
                 if class >= 2 { format!(" answer={answer:?}") } else { String::new() }
             );
             f.close().await;
@@ -431,9 +459,19 @@ async fn mixed_table_seed_9e3779b97f4a7c15() {
             println!("MIXTABLE {name} | {write} | {:?}", counts[kind * FORMS.len() + form]);
         }
     }
-    let totals = (0..5).map(|class| counts.iter().map(|row| row[class]).sum::<usize>()).collect::<Vec<_>>();
-    println!("MIXTOTAL [applied,necessary,false,wrong,kit]={totals:?}");
-    assert_eq!(totals[2..], [0, 0, 0], "mixed-table failures must be fixed or reported with their cause");
+    let totals = (0..6).map(|class| counts.iter().map(|row| row[class]).sum::<usize>()).collect::<Vec<_>>();
+    println!("MIXTOTAL [applied,necessary,false,wrong,kit,closed]={totals:?}");
+    assert_eq!(totals[2..5], [0, 0, 0], "mixed-table failures must be fixed or reported with their cause");
+    for (cell, row) in counts.iter().enumerate() {
+        let every = if closed_to_agents(cell % FORMS.len()) { row.iter().sum::<usize>() } else { 0 };
+        assert_eq!(
+            row[5],
+            every,
+            "{} | {}: refused as closed to agents exactly in the closed forms: {row:?}",
+            KINDS[cell / FORMS.len()],
+            FORMS[cell % FORMS.len()]
+        );
+    }
 }
 
 #[tokio::test]

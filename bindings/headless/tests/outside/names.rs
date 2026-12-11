@@ -31,8 +31,13 @@ impl Fixture {
     }
 }
 
+/// Gradient edits are the editor's (`object.gradient` is closed to agents; an agent fills an item
+/// with a swatch through `object.set`): whatever a colleague changed, the agent's reversal is
+/// refused naming the kept way and the file is as the colleague left it. That the edit holds the
+/// gradient swatch's current definition is asserted on the editor's path
+/// (declarations_independent.rs, row `object.gradient`: the gradient swatch).
 #[tokio::test]
-async fn names_gradient_edit_consumes_current_definition() {
+async fn gradient_edit_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [true, false] {
         let f = Fixture::new(Guard::Premise);
         let gradient = f.prepare_names(&[("object.gradient", json!({"ids":[f.a]}))]).remove(0);
@@ -46,18 +51,23 @@ async fn names_gradient_edit_consumes_current_definition() {
         } else {
             f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]);
         }
-        let answer = f.write(basis, "object.gradient", json!({"ids":[f.a],"reverse":true})).await;
-        if needed {
-            assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "gradient definition must be held");
-        } else {
-            answer.unwrap();
-        }
+        refused_step(&f, basis, "object.gradient", json!({"ids":[f.a],"reverse":true})).await;
         f.close().await;
     }
 }
 
+/// Names no longer address styles (D1: a style is named by its `style:` id) and `on` names
+/// nothing for an agent; table and cell styles are the editor's this round (`style.table.apply`,
+/// `style.cell.apply` are closed to agents). Whatever a colleague changed, an agent's application
+/// of a style by its name is refused (by the form it takes for paragraph, character and object
+/// styles; naming the kept way for table and cell styles) and the file is as the colleague left
+/// it. That the editor's application by name holds the name's resolution in every family is
+/// asserted on the editor's path (declarations_independent.rs, rows `style.paragraph.apply`,
+/// `style.character.apply`, `style.object.apply`, `style.table.apply`, `style.cell.apply`: the
+/// style's `name`); an agent's application by id holds the style it names
+/// (one_way.rs::each_kept_write_holds_what_it_reads_by_its_typed_id).
 #[tokio::test]
-async fn names_all_style_families_hold_resolution() {
+async fn styles_applied_by_name_are_refused_to_an_agent_in_every_family() {
     for (family, list) in [
         ("paragraph", "paragraphStyles"),
         ("character", "characterStyles"),
@@ -106,11 +116,10 @@ async fn names_all_style_families_hold_resolution() {
             if !matches!(family, "table" | "cell") {
                 step["on"] = json!([frame["id"]]);
             }
-            let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            if matches!(change, "rename" | "delete") {
-                assert_eq!(answer.as_ref().err().map(|e| &e["error"]["code"]), Some(&json!("conflict")), "{family} {change}: {answer:?}");
+            if matches!(family, "table" | "cell") {
+                refused_to_agents(&f, basis, json!([step])).await;
             } else {
-                answer.unwrap_or_else(|error| panic!("{family} {change}: {error}"));
+                refused_form(&f, basis, json!([step]), "has no parameter `name`").await;
             }
             f.close().await;
         }

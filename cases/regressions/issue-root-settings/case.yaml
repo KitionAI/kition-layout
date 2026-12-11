@@ -1,13 +1,14 @@
 format: 1
 id: regressions/issue-root-settings
 feature: layout.agent.premises
-intent: Global-light replacement and the primary-story toggle hold the root settings they replace or read; an independent file writer's unrelated item rename still applies.
+intent: An agent's global light and primary text frame writes (closed to agents) are refused naming the kept way and the file is as the outside writer left it, keeping its rename (decision 2026-12-11); on the editor's path a session that takes another program's save keeps both changes (bindings/wasm/tests/settings_merge.rs).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
 input: []
 steps:
-  - cargo-test: {package: kition-layout, test: outside, filter: independent_root_settings}
+  - cargo-test: {package: kition-layout, test: outside, filter: "independent::global_light"}
+  - cargo-test: {package: kition-layout, test: outside, filter: "independent::primary_text_frame"}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

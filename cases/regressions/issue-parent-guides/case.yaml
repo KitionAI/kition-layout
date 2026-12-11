@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-parent-guides
 feature: layout.agent.premises
-intent: "A guide on a parent spread named by its prefix holds that prefix: another writer swapping two parents' prefixes refuses, a layer rename does not."
+intent: "An agent's liquid guide on a parent named by its prefix (closed to agents) is refused naming the kept way, whatever another writer changed, and the file is as that writer left it (decision 2026-12-11). That it holds the parents' prefixes is asserted on the editor's path (bindings/wasm/tests/closed_premises.rs)."
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

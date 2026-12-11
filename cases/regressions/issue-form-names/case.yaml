@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-form-names
 feature: layout.agent.premises
-intent: A default form-field name holds the names of the existing form fields, refusing after another writer added or renamed a form field and applying with an explicit name or after an unrelated change.
+intent: An agent's form field write (closed to agents) is refused naming the kept way, whatever another writer changed, and the file is as that writer left it (decision 2026-12-11). That a default name holds the names of the existing form fields, and an explicit one none, is asserted on the editor's path (bindings/wasm/tests/closed_premises.rs).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

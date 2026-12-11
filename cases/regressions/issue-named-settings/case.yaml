@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-named-settings
 feature: layout.agent.premises
-intent: Named cross-reference and composite-font settings, the global ink option, and color-group removal or rename refuse relevant independent file rewrites while applying after changes to other records or preserved members.
+intent: An agent's writes of cross-reference formats, composite fonts, the ink options and colour groups (closed to agents) are refused naming the kept way and the file is as the outside writer left it (decision 2026-12-11); on the editor's path a session that takes another program's save keeps both changes (bindings/wasm/tests/settings_merge.rs) and the premises are asserted by declarations_independent.rs.
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a reading of the command handlers, license: Apache-2.0}
 input: []
 steps:
-  - cargo-test: {package: kition-layout, test: outside, filter: independent_settings_}
+  - cargo-test: {package: kition-layout, test: outside, filter: "independent_settings::"}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

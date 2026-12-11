@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-alternates
 feature: layout.agent.premises
-intent: Deleting an alternate layout holds its pages and the items on them, and creating one holds the source pages' items; another writer's frame on those pages (or a deleted source item) refuses, a new swatch does not.
+intent: An agent's alternate layout writes (closed to agents) are refused naming the kept way, whatever another writer changed, and the file is as that writer left it (decision 2026-12-11). That deleting an alternate layout holds its pages and the items on them, and creating one the source pages' items, is asserted on the editor's path (bindings/wasm/tests/closed_premises.rs).
 layer: gate
 dimension: data-safety
 source: {kind: synthetic, from: a code review, license: Apache-2.0}

@@ -8,7 +8,7 @@ source: {kind: synthetic, from: a reading of the command handlers, license: Apac
 input: []
 steps:
   - cargo-test: {package: kition-layout-kit, test: declarations_independent, filter: blind_selection_and_active_reads_are_declared}
-  - cargo-test: {package: kition-layout, test: outside, filter: independent_editor_selection_context}
+  - cargo-test: {package: kition-layout, test: outside, filter: "independent::story_direction"}
 expected:
   - {actual: exit, compare: exit, value: 0}
 since: '2026-11-17'

@@ -14,7 +14,8 @@ fn colleague_field(f: &Fixture, target: &Value, field: &str, value: Value) {
     let path = f.root.join(FILE);
     let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
     let mut doc = f.disk();
-    let target = target.as_str().map(str::to_owned).unwrap_or_else(|| target.to_string());
+    // The object model names a layer by its typed tool id (`layer:<n>`, the schema's prefix).
+    let target = target.as_str().map(str::to_owned).unwrap_or_else(|| format!("layer:{target}"));
     let field_value = json!({field:value});
     kition_kit::session::model::Exchange::new()
         .batch(&mut doc, &json!({"ops":[{"op":"set","target":target,"field":"props","value":field_value}]}), false)
@@ -23,8 +24,14 @@ fn colleague_field(f: &Fixture, target: &Value, field: &str, value: Value) {
     std::fs::File::options().write(true).open(path).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
 }
 
+/// Hide/Lock Others is the editor's (`layer.others` is closed to agents; an agent sets each
+/// layer's `hidden` or `locked` with `layer.set`): whatever a colleague changed, the agent's call
+/// is refused naming the kept way and the file is as the colleague left it. That it holds the
+/// flags it changes and leaves the other fields free is asserted on the editor's path
+/// (declarations_independent.rs, row `layer.others`: `layout ~layerIds` and each other layer's
+/// flag); its effect by the engine (cmd/layout.rs `merge_delete_unused_hide_and_lock_others`).
 #[tokio::test]
-async fn independent_layers_others_hold_affected_flags_and_leave_other_fields_free() {
+async fn layer_others_is_refused_to_an_agent_naming_the_kept_way() {
     for mode in ["hide", "lock", "show", "unlock"] {
         for change in ["affected-flag", "excluded-flag", "excluded-name", "other-property", "new-layer", "layer-order", "unrelated-item"] {
             let f = Fixture::new(Guard::Premise);
@@ -52,12 +59,7 @@ async fn independent_layers_others_hold_affected_flags_and_leave_other_fields_fr
             }
             let mut params = json!({"id":excluded});
             params[mode] = json!(true);
-            let answer = f.write(basis, "layer.others", params).await;
-            let needed = matches!(change, "affected-flag" | "new-layer") || change == "excluded-flag" && matches!(mode, "show" | "unlock");
-            assert_eq!(reasons(&answer).is_some(), needed, "{mode} {change}: {answer:?}");
-            if !needed {
-                assert!(answer.is_ok(), "{mode} {change}: {answer:?}");
-            }
+            refused_step(&f, basis, "layer.others", params).await;
             f.close().await;
         }
     }
@@ -87,8 +89,13 @@ async fn independent_layers_new_holds_the_count_used_for_name_and_color() {
     }
 }
 
+/// Delete Unused Layers is the editor's (`layer.deleteUnused` is closed to agents; an agent
+/// deletes a layer by id with `layer.delete`): whatever a colleague changed, the agent's call is
+/// refused naming the kept way and the file is as the colleague left it. That it holds which
+/// layers are used and the layer list is asserted on the editor's path
+/// (declarations_independent.rs, row `layer.deleteUnused`: `layout ~layerIds, ~usedLayerIds`).
 #[tokio::test]
-async fn independent_layers_delete_unused_holds_usage_and_layer_membership() {
+async fn delete_unused_layers_is_refused_to_an_agent_naming_the_kept_way() {
     for change in ["unused-becomes-used", "new-used-item", "new-layer", "layer-name", "layer-order", "used-to-used", "unrelated-item"] {
         let f = Fixture::new(Guard::Premise);
         let basis = f.basis().await;
@@ -104,18 +111,19 @@ async fn independent_layers_delete_unused_holds_usage_and_layer_membership() {
             "used-to-used" => f.colleague(&[("object.setLayer", json!({"ids":[f.c],"layer":f.layers[0]}))]),
             _ => f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]),
         }
-        let answer = f.write(basis, "layer.deleteUnused", json!({})).await;
-        let needed = matches!(change, "unused-becomes-used" | "new-used-item" | "new-layer");
-        assert_eq!(reasons(&answer).is_some(), needed, "{change}: {answer:?}");
-        if !needed {
-            assert!(answer.is_ok(), "{change}: {answer:?}");
-        }
+        refused_step(&f, basis, "layer.deleteUnused", json!({})).await;
         f.close().await;
     }
 }
 
+/// Delete Unused Layers on an empty layout is the editor's too (`layer.deleteUnused` is closed to
+/// agents): whether a colleague reordered or renamed the layers, the agent's call is refused
+/// naming the kept way and the file is as the colleague left it. That it holds the layer list is
+/// asserted on the editor's path (declarations_independent.rs, row `layer.deleteUnused`); that it
+/// keeps the first layer when nothing is used, by the engine (cmd/layout.rs
+/// `delete_unused_keeps_the_first_layer_when_nothing_is_used`).
 #[tokio::test]
-async fn independent_layers_delete_unused_keeps_the_observed_first_layer_when_empty() {
+async fn delete_unused_layers_of_an_empty_layout_is_refused_to_an_agent_naming_the_kept_way() {
     for needed in [false, true] {
         let f = Fixture::new(Guard::Premise);
         let inspected = f.disk().inspect().unwrap();
@@ -132,18 +140,18 @@ async fn independent_layers_delete_unused_keeps_the_observed_first_layer_when_em
         } else {
             ("layer.set", json!({"id":f.layers[1],"name":"Colleague"}))
         }]);
-        let answer = f.write(basis, "layer.deleteUnused", json!({})).await;
-        assert_eq!(reasons(&answer).is_some(), needed, "empty needed={needed}: {answer:?}");
-        if !needed {
-            assert!(answer.is_ok(), "empty needed={needed}: {answer:?}");
-            assert_eq!(f.disk().inspect().unwrap()["layers"][0]["id"], f.layers[0]);
-        }
+        refused_step(&f, basis, "layer.deleteUnused", json!({})).await;
         f.close().await;
     }
 }
 
+/// Guides are the editor's (`guide.move` and `guide.delete` are closed to agents): whatever a
+/// colleague changed, the agent's call is refused naming the kept way and the file is as the
+/// colleague left it. That a guide edit holds only its layer's protection is asserted on the
+/// editor's path (declarations_independent.rs, rows `guide.move` and `guide.delete`: the layer's
+/// `~guideEditable` and the page's guides).
 #[tokio::test]
-async fn independent_layers_guides_hold_layer_protection_only() {
+async fn guide_edits_are_refused_to_an_agent_naming_the_kept_way() {
     for command in ["guide.move", "guide.delete"] {
         for change in ["locked", "hidden", "showGuides", "layer-name", "other-layer", "unrelated-item"] {
             let f = Fixture::new(Guard::Premise);
@@ -158,12 +166,7 @@ async fn independent_layers_guides_hold_layer_protection_only() {
                 _ => f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]),
             }
             let params = if command == "guide.move" { json!({"page":0,"index":0,"position":200}) } else { json!({"page":0,"index":0}) };
-            let answer = f.write(basis, command, params).await;
-            let needed = matches!(change, "locked" | "hidden" | "showGuides");
-            assert_eq!(reasons(&answer).is_some(), needed, "{command} {change}: {answer:?}");
-            if !needed {
-                assert!(answer.is_ok(), "{command} {change}: {answer:?}");
-            }
+            refused_step(&f, basis, command, params).await;
             f.close().await;
         }
     }
