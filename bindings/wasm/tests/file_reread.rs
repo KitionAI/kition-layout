@@ -40,7 +40,8 @@ fn an_outside_save_keeps_agent_undo_and_the_colleagues_edit() {
     let mut live = LayoutDocument::create(FILE, 612, 792).unwrap();
     let mine = frame(&mut live, [20, 20, 60, 60]);
     let theirs = frame(&mut live, [100, 20, 140, 60]);
-    live.execute_as("object.opacity", json!({"ids":[mine],"opacity":0.5}), &Origin::agent("me")).unwrap();
+    // The agent's step in its own form: object.set naming the item by its typed id.
+    live.execute_as("object.set", json!({"ids":[format!("shape:{mine}")],"opacity":0.5}), &Origin::agent("me")).unwrap();
     let mut fresh = saved_and_rewritten(&mut live, &[("object.opacity", json!({"ids":[theirs],"opacity":0.25}))]);
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     assert!(live.reconcile_reread(&fresh).unwrap());

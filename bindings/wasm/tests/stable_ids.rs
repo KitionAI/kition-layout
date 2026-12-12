@@ -167,10 +167,19 @@ fn frames_made_in_a_draft_and_meanwhile_end_with_distinct_ids() {
     let agent = Origin::agent("agent:b");
     let mine =
         run(&mut a, "frame.add", json!({ "frame": {"x": 40, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }))["id"].as_u64().unwrap();
+    // The agent's frame.add names its spread and answers the frame's typed id (`shape:<n>`).
+    let spread = draft.agent_inspect().unwrap()["spreads"][0]["id"].as_str().unwrap().to_owned();
     let theirs = draft
-        .execute_as("frame.add", json!({ "frame": {"x": 300, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }), &agent)
+        .execute_as(
+            "frame.add",
+            json!({ "spread": spread, "frame": {"x": 300, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }),
+            &agent,
+        )
         .unwrap()["id"]
-        .as_u64()
+        .as_str()
+        .and_then(|typed| typed.strip_prefix("shape:"))
+        .unwrap()
+        .parse::<u64>()
         .unwrap();
     assert_eq!(mine, theirs, "both engines mint the same id");
     let answer = a.merge_changes(&draft.export_changes(&base).unwrap(), &agent).unwrap();

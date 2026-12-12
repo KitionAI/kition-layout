@@ -39,7 +39,10 @@ fn a_draft_and_meanwhile_share_one_id_space_across_types() {
     let item =
         a.execute("frame.add", serde_json::json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"]
             .clone();
+    // The agent's layer.new answers the layer's typed id (`layer:<n>`); its number is the id.
     let layer = draft.execute_as("layer.new", serde_json::json!({"name":"Colleague"}), &agent).unwrap()["id"].clone();
+    let layer: Value =
+        layer.as_str().and_then(|typed| typed.strip_prefix("layer:")).and_then(|n| n.parse::<u64>().ok()).map(Value::from).unwrap_or(layer);
     assert_eq!(item, layer, "the two writers allocate the same next number");
     let layers = a.inspect().unwrap()["layers"].as_array().unwrap().len();
     a.merge_changes(&draft.export_changes(&base).unwrap(), &agent).unwrap();
