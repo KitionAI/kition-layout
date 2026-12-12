@@ -254,8 +254,9 @@ impl LayoutDocument {
         Ok(None)
     }
 
-    /// The layout as an agent reads it.
-    pub(crate) fn agent_inspect(&self, editor_read: &Value) -> Result<Value, String> {
+    /// The layout as an agent reads it, from the editor's read of it (`editor_read`, for each
+    /// story's overset).
+    pub(crate) fn agent_read(&self, editor_read: &Value) -> Result<Value, String> {
         let state = self.active()?;
         let overset = |n: u64| {
             editor_read["stories"].as_array().and_then(|l| l.iter().find(|s| s["id"].as_u64() == Some(n))).and_then(|s| s["overset"].as_bool())

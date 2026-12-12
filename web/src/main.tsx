@@ -19,7 +19,7 @@ const alone = window.setTimeout(() => {
 // host such as Kition One co-edits it through its sync room and keeps it beside the file.
 // `exports` and `exportData`: the formats File › Export… offers and the field `file.export` answers
 // the file in (KitCommon CM-F4).
-void connectHost({ id: manifest.id, version: manifest.version, capabilities: ['ai', 'replica', 'presence', 'lease', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, exports: manifest.exports, exportData: manifest.agent.export.data }).then(async (host) => {
+void connectHost({ id: manifest.id, version: manifest.version, capabilities: ['ai', 'replica', 'presence', 'lease', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent }).then(async (host) => {
   window.clearTimeout(alone)
   // Kition Layout ships no catalogs of its own; this editor's phrases translate its labels.
   const phrase = withEllipsis(withPhrases(await loadPhrases({}, host.init.locale), PHRASES, host.init.locale))

@@ -891,9 +891,40 @@ impl KitDocument for LayoutDocument {
             object.insert("placeQueue".into(), Value::Array(queue));
         }
         if agent::face() {
-            return self.agent_inspect(&inspected);
+            return self.agent_read(&inspected);
         }
         Ok(inspected)
+    }
+
+    /// The layout as an agent reads it through the person's editor (`ai/inspect`): the agent's
+    /// face, typed ids and the values in their one form, as the headless kit serves it.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        let inspected = self.inspect()?;
+        if agent::face() {
+            return Ok(inspected);
+        }
+        self.agent_read(&inspected)
+    }
+
+    /// The commands an agent is offered through the person's editor (`ai/commands`): the agent's
+    /// face, each command in its one form ([`agent::catalog`]), and only what the kit's own check
+    /// lets an agent reach ([`agent::catalog::allowed`]), never the editor's own.
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        let mut commands = self.editor_commands();
+        agent::agent_commands(&mut commands);
+        commands.retain(|command| agent::catalog::allowed(&command.id));
+        commands
+    }
+
+    /// The preflight as an agent reads it through the person's editor (`document/check`): each
+    /// object by its typed id and each fix in the offered commands' form, as the headless kit
+    /// answers it.
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        let mut found = check::check(&self.session);
+        if let Ok(state) = self.active() {
+            agent::typed_diagnostics(&state.doc, &mut found);
+        }
+        found
     }
 
     /// The commands, as the agent's face offers them when this process serves agents.
