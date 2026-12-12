@@ -604,7 +604,7 @@ tool id `` + `address`.
 
 ### `Item`
 
-tool id `` + `number`.
+tool id `shape:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -636,7 +636,7 @@ tool id `` + `number`.
 
 ### `Layer`
 
-tool id `` + `number`.
+tool id `layer:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -650,7 +650,7 @@ tool id `` + `number`.
 
 ### `Page`
 
-tool id `` + `number`.
+tool id `page:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -689,7 +689,7 @@ tool id `` + `address`.
 
 ### `Spread`
 
-tool id `` + `number`.
+tool id `spread:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -704,7 +704,7 @@ tool id `` + `number`.
 
 ### `Story`
 
-tool id `` + `number`.
+tool id `story:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -803,7 +803,7 @@ tool id `` + `number`.
 
 ### `Style`
 
-tool id `` + `address`.
+tool id `style:` + `address`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -936,7 +936,7 @@ tool id `` + `address`.
 
 ### `Swatch`
 
-tool id `` + `address`.
+tool id `swatch:` + `address`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -950,7 +950,7 @@ tool id `` + `address`.
 
 ### `Table`
 
-tool id `` + `address`.
+tool id `table:` + `number`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
