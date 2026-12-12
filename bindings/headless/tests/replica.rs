@@ -84,7 +84,7 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     kit.execute(
         &replica,
         "frame.add",
-        params(json!({ "frame": {"x": 300, "y": 500, "width": 100, "height": 100}, "content": "unassigned" })),
+        params(json!({ "spread": spread, "frame": {"x": 300, "y": 500, "width": 100, "height": 100}, "content": "unassigned" })),
         Origin::Agent,
     )
     .unwrap();
