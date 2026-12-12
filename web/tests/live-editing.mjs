@@ -51,8 +51,8 @@ const ready = () => page.waitForFunction(() => document.getElementById('status')
 const kit = page.frameLocator('#kit')
 const frame = async () => (await page.$('#kit')).contentFrame()
 const run = (command, params = {}) =>
-  page.evaluate(async (step) => (await window.devHost.connection().ai.run([step], false)).completed[0]?.result, { command, params })
-const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+  page.evaluate(async (step) => (await window.devHost.connection().ai.run([step], false, { origin: 'system' })).completed[0]?.result, { command, params })
+const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
 const peer = { principal: 'ada', name: 'Ada', color: '#bd4776' }
 const peers = (presence, scope) =>
   page.evaluate(
@@ -322,7 +322,7 @@ try {
   await page.mouse.move(centre.x + 30, centre.y + 10, { steps: 3 })
   await page.mouse.up()
   await page.waitForFunction(
-    async ([id, x]) => (await window.devHost.connection().ai.inspect()).details.spreads[0].items.find((i) => i.id === id).area.x > x,
+    async ([id, x]) => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.spreads[0].items.find((i) => i.id === id).area.x > x,
     [dragged.id, placed[0]],
   )
   await page.evaluate(() => window.devHost.connection().save())

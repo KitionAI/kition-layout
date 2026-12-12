@@ -34,12 +34,12 @@ const until = async (check, tries = 80) => {
   return false
 }
 const kit = page.frameLocator('#kit')
-const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
 const one = async (command, params = {}) => (await agent([{ command, params }])).completed[0]?.result
 const history = async () => one('file.history')
 /** The frame as the editor reports it to its host (the engine's report, refreshed after each preview). */
 const shown = async (id) => {
-  const details = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   const search = (items) => items.flatMap((item) => [item, ...search(item.children ?? [])])
   return search(details.spreads.flatMap((spread) => spread.items)).find((item) => item.id === id) ?? null
 }

@@ -34,7 +34,7 @@ const until = async (check, tries = 100) => {
 }
 const kit = page.frameLocator('#kit')
 const ready = () => page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
-const run = async (command, params = {}) => (await page.evaluate(async (step) => window.devHost.connection().ai.run([step], false), { command, params })).completed[0]?.result
+const run = async (command, params = {}) => (await page.evaluate(async (step) => window.devHost.connection().ai.run([step], false, { origin: 'system' }), { command, params })).completed[0]?.result
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&open=1`)
   await ready()
@@ -51,6 +51,7 @@ try {
         { command: 'text.char', params: { attrs: { fontFamily: 'Nonexistent Sans' } } },
       ],
       false,
+      { origin: 'system' },
     ),
   )
   const exported = await run('file.export', { format: 'idml' })

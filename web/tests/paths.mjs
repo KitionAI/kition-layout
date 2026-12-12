@@ -34,8 +34,8 @@ const until = async (check, tries = 80) => {
   return false
 }
 const kit = page.frameLocator('#kit')
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
-const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
 const one = async (command, params = {}) => (await agent([{ command, params }])).completed[0]?.result
 const history = async () => (await one('file.history'))?.undo?.length ?? -1
 const items = async () => (await details()).spreads.flatMap((spread) => spread.items)

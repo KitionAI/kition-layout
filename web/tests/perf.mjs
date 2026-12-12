@@ -54,8 +54,8 @@ const until = async (check, tries = 80) => {
   }
   return false
 }
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
-const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
 const view = async () => (await kit.getByTestId('layout-workspace').getAttribute('data-view') ?? '1 0 0').split(' ').map(Number)
 const toScreen = async (x, y) => {
   const d = await details()

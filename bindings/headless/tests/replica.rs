@@ -48,6 +48,8 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     let root = std::fs::canonicalize(root).unwrap();
     let mut poster = LayoutDocument::create("Poster.klayout", 612, 792).unwrap();
     poster.execute("file.place", json!({ "base64": PICTURE, "name": "dot.png", "x": 72, "y": 72, "width": 100 })).unwrap();
+    // The spread as an agent names it (`spread:<n>`): the agent's frame.add names its spread.
+    let spread = poster.agent_inspect().unwrap()["spreads"][0]["id"].clone();
     std::fs::write(root.join("Poster.klayout"), poster.save(None).unwrap()).unwrap();
 
     let mut kit = Headless::<LayoutDocument>::with_replica_port(
@@ -59,7 +61,7 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     kit.execute(
         &file,
         "frame.add",
-        params(json!({ "frame": {"x": 72, "y": 300, "width": 228, "height": 100}, "content": "text", "text": "Spring" })),
+        params(json!({ "spread": spread, "frame": {"x": 72, "y": 300, "width": 228, "height": 100}, "content": "text", "text": "Spring" })),
         Origin::Agent,
     )
     .unwrap();

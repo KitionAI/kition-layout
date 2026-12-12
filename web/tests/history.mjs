@@ -35,7 +35,7 @@ const until = async (check, tries = 100) => {
   }
   return false
 }
-const details = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+const details = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
 const pageCount = async () => (await details()).pageCount
 /** Every object's id, spread by spread. */
 const objectIds = async () => JSON.stringify((await details()).spreads.map((spread) => spread.items.map((item) => item.id)))

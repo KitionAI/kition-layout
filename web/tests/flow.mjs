@@ -31,7 +31,7 @@ const until = async (check, tries = 60) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const kit = page.frameLocator('#kit')
 // The person selects an object from its row in Layers (scrolled into the list's drawn rows), and
@@ -92,8 +92,8 @@ try {
     await page.keyboard.insertText('极光')
   }
   const typed = () => page.evaluate(async () => {
-    const stories = (await window.devHost.connection().ai.inspect()).details.stories
-    const result = await window.devHost.connection().ai.run(stories.map((story) => ({ command: 'story.get', params: { story: story.id } })), false)
+    const stories = (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.stories
+    const result = await window.devHost.connection().ai.run(stories.map((story) => ({ command: 'story.get', params: { story: story.id } })), false, { origin: 'system' })
     return JSON.stringify(result.completed.map((item) => item.result.text))
   })
   await until(async () => (await typed()).includes('极光'))
@@ -103,11 +103,13 @@ try {
   await kit.getByTestId('layout-new-layer').click()
   await until(async () => (await details()).layers.length === 3)
   step('adds a layer', (await details()).layers.length === 3)
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'layout.pages.insert', params: { count: 1 } }], false))
+  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'page.add', params: { count: 1 } }], false))
   await page.waitForTimeout(300)
   step('the agent edits the live layout', run.completed[0].changed && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   // Threading by hand: click the out port of an overset frame, then an empty frame.
-  const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+  // The scenes are set up and read with the editor's commands, run by the host (origin system):
+  // an agent is refused them (agent.editorOnly).
+  const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
   const before = await details()
   const pageBox = boxOf(before.spreads[0].pages[0].area)
   const long = 'Words keep coming and the frame fills up quickly with them. '.repeat(14)
@@ -205,7 +207,7 @@ try {
   step('Properties sets the weight from the family\'s styles', (await styleAt()) === 'SemiBold')
 
   // Layers: thousands of objects, only the rows in view drawn.
-  await agent([{ command: 'frame.grid', params: { frame: { x: pageBox[0] + 20, y: 600, width: 380, height: 160 }, columns: 50, rows: 40, gutter: 1, content: 'graphic' } }])
+  const grid = (await agent([{ command: 'frame.grid', params: { frame: { x: pageBox[0] + 20, y: 600, width: 380, height: 160 }, columns: 50, rows: 40, gutter: 1, content: 'graphic' } }])).completed[0].result.ids
   await until(async () => Number(await kit.getByTestId('layout-layer-list').getAttribute('data-rows')) > 2000)
   const rows = Number(await kit.getByTestId('layout-layer-list').getAttribute('data-rows'))
   const drawn = await kit.getByTestId('layout-layer-list').locator('.kui-list-row').count()
@@ -223,8 +225,9 @@ try {
   await kit.getByTestId(`layout-object-visibility-${box}`).click()
   await until(async () => (await itemOf(box)).hidden === true)
   step('Layers hides an object', (await itemOf(box)).hidden === true)
-  // Undo the person's hide in the person's history, then the agent's grid in its own (KitModel M12a).
-  await agent([{ command: 'edit.undo', params: { scope: 'person' } }, { command: 'edit.undo', params: {} }])
+  // Undo the person's hide in the person's history; the host's grid, in no undo history, goes by
+  // the host's edit.delete (KitModel M12a).
+  await agent([{ command: 'edit.undo', params: { scope: 'person' } }, { command: 'edit.delete', params: { ids: grid } }])
 
   // Swatches: a new swatch from a hex value, applied to the selection.
   await kit.getByTestId('layout-new-swatch').click()

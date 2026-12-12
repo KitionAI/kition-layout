@@ -36,7 +36,7 @@ const until = async (check, tries = 150) => {
   return false
 }
 const kit = page.frameLocator('#kit')
-const details = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+const details = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
 const pageCount = async () => (await details()).pageCount
 const frames = (inspected) => inspected.spreads.reduce((sum, spread) => sum + spread.items.length, 0)
 const frameCount = async () => frames(await details())
@@ -56,9 +56,11 @@ try {
   const pages = await pageCount()
   const framesBefore = await frameCount()
 
-  // The agent's draft: a frame the layout does not show yet.
-  await run('frame.add', { frame: { x: 40, y: 40, width: 160, height: 80 }, content: 'unassigned' }, { draft: true })
-  const inDraft = await run('file.inspect', {}, { draft: true })
+  // The agent's draft: a frame the layout does not show yet, made in the agent's form (frame.add
+  // naming its spread, as the agent reads it) and read as the agent reads its draft.
+  const agentRead = async (draft) => (await page.evaluate((draft) => window.devHost.connection().ai.inspect(draft ? { draft: true } : {}), draft)).details
+  await run('frame.add', { spread: (await agentRead(false)).spreads[0].id, frame: { x: 40, y: 40, width: 160, height: 80 }, content: 'unassigned' }, { draft: true })
+  const inDraft = await agentRead(true)
   step('the draft holds the agent\'s frame', frames(inDraft) === framesBefore + 1, `${frames(inDraft)} frames in the draft`)
   step('the layout does not, yet', (await frameCount()) === framesBefore)
 

@@ -38,6 +38,8 @@ fn an_agents_batches_save_content_without_history() {
     let root = std::fs::canonicalize(root).unwrap();
     let mut poster = LayoutDocument::create("Poster.klayout", 612, 792).unwrap();
     poster.execute("frame.add", json!({ "frame": {"x": 72, "y": 72, "width": 228, "height": 128}, "content": "text", "text": "Spring" })).unwrap();
+    // The spread as an agent names it (`spread:<n>`): the agent's frame.add names its spread.
+    let spread = poster.agent_inspect().unwrap()["spreads"][0]["id"].clone();
     std::fs::write(root.join("Poster.klayout"), poster.save(None).unwrap()).unwrap();
     assert!(!holds_history(&std::fs::read(root.join("Poster.klayout")).unwrap()), "the fixture's file");
 
@@ -52,7 +54,11 @@ fn an_agents_batches_save_content_without_history() {
     kit.execute(
         &id,
         "frame.add",
-        Map::from_iter([("frame".into(), json!({"x": 72, "y": 300, "width": 228, "height": 100})), ("content".into(), json!("unassigned"))]),
+        Map::from_iter([
+            ("spread".into(), spread),
+            ("frame".into(), json!({"x": 72, "y": 300, "width": 228, "height": 100})),
+            ("content".into(), json!("unassigned")),
+        ]),
         Origin::Agent,
     )
     .unwrap();

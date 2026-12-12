@@ -30,12 +30,12 @@ const until = async (check, tries = 100) => {
   return false
 }
 const kit = page.frameLocator('#kit')
-const run = async (command, params = {}) => (await page.evaluate(async (step) => window.devHost.connection().ai.run([step], false), { command, params })).completed[0]?.result
+const run = async (command, params = {}) => (await page.evaluate(async (step) => window.devHost.connection().ai.run([step], false, { origin: 'system' }), { command, params })).completed[0]?.result
 const threads = async () => (await run('comment.list'))?.threads ?? []
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
-  const details = await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+  const details = await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
   const left = boxOf(details.spreads[0].pages[0].area)[0]
   const made = await run('frame.add', { frame: { x: left + 100, y: 150, width: 200, height: 110 }, content: 'text', text: 'Headline', caret: false })
   // The person selects the frame on the canvas.
@@ -44,7 +44,7 @@ try {
   const [z, x, y] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
   const at = details.canvas.spreads[0]
   await page.mouse.click(box.x + (at.x + 200 - x) * z, box.y + (at.y + 205 - y) * z)
-  step('the frame is selected', await until(async () => (await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details.selection.items)).includes(made.id)))
+  step('the frame is selected', await until(async () => (await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.selection.items)).includes(made.id)))
   step('the comments button is in the top bar', await until(async () => (await kit.getByTestId('layout-comments').count()) === 1))
   await kit.getByTestId('layout-comments').click()
   const panel = kit.getByTestId('layout-comments-panel')
@@ -71,6 +71,7 @@ try {
           { command: 'note.new', params: { text: 'An editorial note' } },
         ],
         false,
+        { origin: 'system' },
       ),
     made.story,
   )

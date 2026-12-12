@@ -101,8 +101,8 @@ async function opened({ width = 1440, height = 900, query = '', countRenders = f
   }
   const kit = page.frameLocator('#kit')
   const frame = () => page.frames().find((f) => f !== page.mainFrame())
-  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
-  const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+  const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
   const one = async (command, params = {}) => (await agent([{ command, params }])).completed[0]?.result
   const history = async () => (await one('file.history'))?.undo?.length ?? -1
   const flat = (list) => list.flatMap((item) => [item, ...flat(item.children ?? [])])
@@ -884,7 +884,7 @@ const SECTIONS = {
       step('Cmd+Alt+3 shows everything on the spread again', await until(async () => (await itemOf(id))?.hidden === false, 30), JSON.stringify(await itemOf(id)))
       // 8b. A gradient from CMYK cyan to red: its chip starts with the colour the page shows.
       await agent([{ command: 'swatch.add', params: { name: 'Sea', gradient: { kind: 'linear', stops: [{ location: 0, color: { c: 100, m: 0, y: 0, k: 0 } }, { location: 1, color: '#ff0000' }] } } }])
-      const shown = (await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details?.colors?.Sea))?.gradient?.stops?.[0]?.hex
+      const shown = (await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details?.colors?.Sea))?.gradient?.stops?.[0]?.hex
       const chip = kit.getByTestId('layout-swatch-Sea')
       await until(async () => (await chip.count()) === 1)
       const background = await chip.evaluate((element) => {

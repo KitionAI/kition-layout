@@ -1,6 +1,7 @@
 // UI-K7 through the development host. Each case opens a fresh read-only layout.
 import '../platform.mjs'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -35,7 +36,7 @@ async function open(fixture) {
   const surface = kit.getByTestId('kit-canvas-surface')
   const workspace = kit.locator('[data-testid="layout-workspace"][data-view]')
   await workspace.waitFor()
-  const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)
+  const inspect = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)
   const view = () => workspace.getAttribute('data-view')
   const point = async (x, y) => {
     const spread = (await inspect()).canvas.spreads[0]
@@ -52,14 +53,22 @@ const cases = {
     const story = doc.stories.find((s) => s.preview.startsWith('A long programme'))
     const headline = doc.spreads[0].items.find((item) => item.story === doc.stories.find((s) => s.preview === 'Spring concert').id)
     assert.ok(story.length > story.preview.length)
-    const read = await page.evaluate(async (id) => {
+    // story.get belongs to the editor. Check the command on the same fixture in the editor's catalogue.
+    const engine = await import('../../public/engine/kition_layout_kit.js')
+    engine.initSync({ module: readFileSync(new URL('../../public/engine/kition_layout_kit_bg.wasm', import.meta.url)) })
+    const viewer = engine.LayoutDocument.open('Sample.klayout', readFileSync(new URL('../../../conformance/check-overset.klayout', import.meta.url)))
+    try {
+      const spec = JSON.parse(viewer.commands()).find((c) => c.id === 'story.get')
+      assert.equal(spec.mutates, false)
+    } finally {
+      viewer.free()
+    }
+    const text = await page.evaluate(async (id) => {
       const { ai } = window.devHost.connection()
-      const spec = (await ai.commands('story.get')).find((c) => c.id === 'story.get')
-      const answer = await ai.run([{ command: 'story.get', params: { story: id } }], false)
-      return { mutates: spec.mutates, text: answer.completed[0].result.text }
+      const answer = await ai.run([{ command: 'story.get', params: { story: id } }], false, { origin: 'system' })
+      return answer.completed[0].result.text
     }, story.id)
-    assert.equal(read.mutates, false)
-    assert.equal(read.text, 'A long programme note that does not fit its small frame. '.repeat(20))
+    assert.equal(text, 'A long programme note that does not fit its small frame. '.repeat(20))
     assert.equal(await kit.locator('[role="dialog"], .kui-toast').count(), 0)
     for (const path of ['live', 'draft', 'batch']) {
       await assert.rejects(page.evaluate(async (path) => {
@@ -123,7 +132,7 @@ const cases = {
     await row('kit:view.fitPage').waitFor()
     for (const id of ['edit.paste', 'edit.pasteInPlace', 'kit:view.snapToGuides', 'guide.deleteAll']) assert.equal(await row(id).count(), 0)
     await row('edit.selectAll').click()
-    await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.selection.items.length === 3)
+    await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.selection.items.length === 3)
     await kit.getByTestId('layout-ruler-x').click({ button: 'right' })
     await row('kit:view.unit.mm').click()
     await kit.locator('[data-testid="layout-ruler-x"][data-unit="mm"]').waitFor()
@@ -154,11 +163,11 @@ const cases = {
     const field = kit.locator('.kui-find-host input').first()
     await field.fill('Spring concert')
     await page.waitForFunction(async () => {
-      const text = (await window.devHost.connection().ai.inspect()).details.selection.text
+      const text = (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.selection.text
       return text && text.anchor !== text.focus
     })
     await field.press('Escape')
-    await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.selection.text == null)
+    await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.selection.text == null)
   },
 
   async panels({ page, kit, app, view }) {
@@ -185,7 +194,7 @@ const cases = {
 async function links({ page, kit, inspect }) {
   const graphic = (await inspect()).spreads[0].items.find((item) => item.asset != null)
   await kit.getByTestId('layout-link-go-' + graphic.asset).click()
-  await page.waitForFunction(async (id) => (await window.devHost.connection().ai.inspect()).details.selection.items[0] === id, graphic.id)
+  await page.waitForFunction(async (id) => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details.selection.items[0] === id, graphic.id)
   assert.equal(await kit.locator('[data-testid^="layout-link-relink-"], [data-testid^="layout-link-update-"], [data-testid^="layout-link-embed-"], [data-testid^="layout-link-unembed-"]').count(), 0)
 }
 

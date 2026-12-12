@@ -123,7 +123,7 @@ try {
   // L-UI7: the page casts a soft shadow on every side; the margin guides are a quiet grey that View hides.
   const surface = await kit.getByTestId('kit-canvas-surface').boundingBox()
   const [zoom, left, top] = (await kit.getByTestId('layout-workspace').getAttribute('data-view')).split(' ').map(Number)
-  const spread = (await page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details)).canvas.spreads[0]
+  const spread = (await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details)).canvas.spreads[0]
   const screen = (x, y) => [surface.x + (spread.x + x - left) * zoom, surface.y + (spread.y + y - top) * zoom]
   const [x0, y0] = screen(0, 0)
   const [x1, y1] = screen(612, 792)

@@ -25,7 +25,7 @@ try {
   for (let attempt = 0; attempt < 200 && !(await workspace.getAttribute('data-view')); attempt += 1) await page.waitForTimeout(150)
 
   // The canvas: the spreads' union and the same margin on every side (the leftmost and topmost spread sit one margin in).
-  const placed = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details.canvas.spreads
+  const placed = (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details.canvas.spreads
   const canvas = {
     width: Math.max(...placed.map((spread) => spread.x + spread.width)) + Math.min(...placed.map((spread) => spread.x)),
     height: Math.max(...placed.map((spread) => spread.y + spread.height)) + Math.min(...placed.map((spread) => spread.y)),

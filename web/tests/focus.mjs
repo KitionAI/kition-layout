@@ -20,8 +20,8 @@ const app = kit.locator('.kui-app')
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
-const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
+const agent = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
 const one = async (command, params = {}) => (await agent([{ command, params }])).completed[0]?.result
 const selected = async () => (await details()).selection?.items?.length ?? 0
 const mode = () => app.getAttribute('data-mode')
