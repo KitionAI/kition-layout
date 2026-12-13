@@ -121,6 +121,9 @@
     },
     "render": "file.render",
     "editorOnly": {
+      "comment.goto": "comment.list (each thread with its id and anchor)",
+      "comment.next": "comment.list (each thread with its id and anchor)",
+      "comment.previous": "comment.list (each thread with its id and anchor)",
       "anchor.add": "nothing for an agent in this round: a feature of the person's editor; layout_commands lists what an agent runs",
       "anchor.list": "layout_inspect, layout_query or layout_check: the tools read the layout",
       "anchored.insert": "nothing for an agent in this round: a feature of the person's editor; layout_commands lists what an agent runs",

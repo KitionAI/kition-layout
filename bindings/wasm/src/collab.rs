@@ -154,6 +154,10 @@ impl LayoutDocument {
                 "unknown-command: `{command}` is a command of the person's editor; layout_commands lists the commands an agent runs"
             ));
         }
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.session.execute("comment.list", &serde_json::json!({})).map_err(engine_error)?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+        }
         self.refuse_unknown(command, &params)?;
         if command == crate::render::ID {
             return crate::render::run(self, &params);

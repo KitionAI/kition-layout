@@ -185,6 +185,7 @@ impl LayoutDocument {
                 command.mutates = false;
             }
         }
+        commands.extend(kition_kit::comments::navigation_commands());
         commands
     }
 
@@ -802,6 +803,10 @@ impl KitDocument for LayoutDocument {
         // The agent's face (the headless kit): an offered command runs in its one form.
         if agent::face() && agent::catalog::is_kept(command) {
             return self.agent_execute(command, &params, None);
+        }
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.session.execute("comment.list", &serde_json::json!({})).map_err(engine_error)?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
         }
         self.refuse_unknown(command, &params)?;
         if command == render::ID {
