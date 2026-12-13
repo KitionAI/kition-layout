@@ -22,6 +22,17 @@ fn sample(id: &str) -> Result<serde_json::Value, String> {
         serde_json::from_str(&value.to_string().replace("$tmp", &tmp.to_string_lossy())).unwrap()
     };
     let mut doc = basic();
+    if kition_kit::comments::NAVIGATION.contains(&id) {
+        // A thread's id belongs to this replica, so it cannot be a static sample.
+        let scene = doc.collaboration_scene().unwrap();
+        let page = scene["rows"].as_array().unwrap().iter().find(|row| row["kind"] == "page").unwrap();
+        let anchor = serde_json::json!({"page": page["id"], "point": {"x": 12.5, "y": 24.5}});
+        let added = doc.execute("comment.add", serde_json::json!({"anchor":anchor, "body":"Check this position"}))?;
+        let answer = doc.execute(id, serde_json::json!({"id":added["thread"]}))?;
+        assert_eq!(answer["id"], added["thread"]);
+        assert_eq!(answer["anchor"], anchor);
+        return Ok(answer);
+    }
     let entry = &samples[id];
     if let Some(reason) = entry["skip"].as_str() {
         return Err(format!("skip: {reason}"));

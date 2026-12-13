@@ -552,6 +552,7 @@ mod tests {
             manifest["agent"]["editorOnly"].as_object().into_iter().flatten().map(|(k, _)| k.as_str()).filter(|k| !k.contains('#')).collect();
         let mut engine: BTreeSet<&str> = kition_layout_engine::cmd::command_specs().iter().map(|spec| spec.id).collect();
         engine.insert(crate::render::ID);
+        engine.extend(kition_kit::comments::NAVIGATION);
         for id in &engine {
             let lists = [is_kept(id) || PASSTHROUGH.contains(id), SHARED.contains(id), closed.contains(id)];
             assert_eq!(lists.iter().filter(|x| **x).count(), 1, "{id} is in {lists:?} (offered, shared, editorOnly)");
