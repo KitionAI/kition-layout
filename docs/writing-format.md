@@ -21,8 +21,7 @@ layout_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": 
 A run is one step in the document's history. `layout_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
-without changing the document. Every time and duration is a number of seconds (`1.5`), as the
-parameters marked seconds below say; Kition converts it to the kit's own ticks.
+without changing the document.
 
 ## Value lists
 
@@ -55,7 +54,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### (no menu)
 
-- `file.properties` (writes): Reads the layout's facts (pages, spreads, page size, layers, objects, stories, words, characters) and the metadata a person may change (title); with set, changes the metadata given in one undo step.
+- `file.properties` (reads, writes with `set`): Reads the layout's facts (pages, spreads, page size, layers, objects, stories, words, characters) and the metadata a person may change (title); with set, changes the metadata given in one undo step.
   - `set` object, The metadata to change: title.
 - `file.place` (writes): Places a picture or a text file of the workspace: into the frame `id` (a graphic frame for a picture, a text frame for text), or in a new frame at `frame` on `spread`. Give `id`, or `spread` and `frame`. Answers {id} (the frame).
   - `frame` object, a new frame's box: layout.Frame {x, y, width, height, rotation?, flipV?} (pt in the spread's space): x, y the top-left corner of the unturned box, rotation degrees clockwise about its centre (left out: 0), flipV mirrors it top to bottom (left out: false), as layout_inspect reads `frame`
