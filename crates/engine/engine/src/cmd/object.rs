@@ -528,7 +528,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Corner Options…",
             ["Object"],
             None,
-            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, corners?: {topLeft, topRight, bottomRight, bottomLeft}, each {shape, size} (each corner on its own, in the path's order; instead of shape and size), ids?}",
+            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, corners?: {topLeft, topRight, bottomRight, bottomLeft} (each corner's {shape, size} on its own, in the path's order; instead of shape and size), ids?}",
             has_selection,
             |s, p| {
                 if let Some(corners) = p.get("corners").filter(|v| !v.is_null()) {

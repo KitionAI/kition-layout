@@ -456,7 +456,7 @@ fn tiling_rows_first_bottom_inset_and_refusals() {
     exec(
         &mut s,
         "data.options",
-        json!({"perPage": "multiple", "arrange": "rows", "insets": [36.0, 36.0, 36.0, 36.0], "columnSpacing": 36.0, "rowSpacing": 36.0}),
+        json!({"perPage": "multiple", "arrange": "rows", "insets": {"top": 36.0, "left": 36.0, "bottom": 36.0, "right": 36.0}, "columnSpacing": 36.0, "rowSpacing": 36.0}),
     );
     let r = exec(&mut s, "data.merge", json!({}));
     let placed = origins(&s);
@@ -477,7 +477,7 @@ fn tiling_rows_first_bottom_inset_and_refusals() {
     exec(
         &mut s,
         "data.options",
-        json!({"perPage": "multiple", "arrange": "rows", "insets": [36.0, 36.0, 36.0, 36.0], "columnSpacing": 36.0, "rowSpacing": 36.0}),
+        json!({"perPage": "multiple", "arrange": "rows", "insets": {"top": 36.0, "left": 36.0, "bottom": 36.0, "right": 36.0}, "columnSpacing": 36.0, "rowSpacing": 36.0}),
     );
     let r = exec(&mut s, "data.merge", json!({}));
     assert_eq!(r["pages"], 2);

@@ -3682,6 +3682,60 @@
    "size": {
     "type": "number",
     "unit": "pt"
+   },
+   "corners": {
+    "description": "each corner's {shape, size} on its own",
+    "properties": {
+     "topLeft": {
+      "properties": {
+       "shape": {
+        "type": "string"
+       },
+       "size": {
+        "type": "number",
+        "unit": "pt"
+       }
+      },
+      "type": "object"
+     },
+     "topRight": {
+      "properties": {
+       "shape": {
+        "type": "string"
+       },
+       "size": {
+        "type": "number",
+        "unit": "pt"
+       }
+      },
+      "type": "object"
+     },
+     "bottomRight": {
+      "properties": {
+       "shape": {
+        "type": "string"
+       },
+       "size": {
+        "type": "number",
+        "unit": "pt"
+       }
+      },
+      "type": "object"
+     },
+     "bottomLeft": {
+      "properties": {
+       "shape": {
+        "type": "string"
+       },
+       "size": {
+        "type": "number",
+        "unit": "pt"
+       }
+      },
+      "type": "object"
+     }
+    },
+    "type": "object"
    }
   }
  },
@@ -5047,7 +5101,26 @@
   }
  },
  "strokeStyle.new": {
-  "description": "Creates a stroke style of stripes, dashes or dots."
+  "description": "Creates a stroke style of stripes, dashes or dots.",
+  "params": {
+   "bands": {
+    "items": {
+     "properties": {
+      "start": {
+       "type": "number",
+       "unit": "ratio"
+      },
+      "width": {
+       "type": "number",
+       "unit": "ratio"
+      }
+     },
+     "type": "object"
+    },
+    "type": "array",
+    "description": "fractions of the weight"
+   }
+  }
  },
  "style.breakLink": {
   "description": "Keeps the selected text's look as local formatting and detaches it from its paragraph or character style."
@@ -6578,7 +6651,8 @@
          "type": "number"
         }
        },
-       "type": "object"
+       "type": "object",
+       "additionalProperties": true
       },
       "borderOn": {
        "type": "boolean"
@@ -6601,7 +6675,8 @@
          "type": "number"
         }
        },
-       "type": "object"
+       "type": "object",
+       "additionalProperties": true
       },
       "bulletChar": {
        "type": "string"
@@ -6828,7 +6903,8 @@
          "type": "number"
         }
        },
-       "type": "object"
+       "type": "object",
+       "additionalProperties": true
       },
       "shadingOn": {
        "type": "boolean"
@@ -7069,7 +7145,8 @@
         "type": "string"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": true
      },
      "type": "array"
     },
