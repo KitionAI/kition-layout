@@ -22,6 +22,7 @@ mod collab;
 mod describe;
 mod ghost;
 mod live;
+mod media;
 pub use describe::NO_OUTPUT;
 
 #[cfg(test)]
@@ -61,6 +62,7 @@ pub struct LayoutDocument {
     session: Session,
     outputs: kition_kit::outputs::Outputs,
     renderer: RefCell<Renderer>,
+    media: Option<media::Preview>,
     /// Where the pointer hovers (no button held), for hover feedback.
     hover: Option<Point>,
     /// The canvas around the spreads (an editor's canvas color).
@@ -195,6 +197,7 @@ impl LayoutDocument {
             session,
             outputs: Default::default(),
             renderer: RefCell::new(Renderer::new()),
+            media: None,
             hover: None,
             pasteboard: PASTEBOARD,
             saving: Mutex::new(None),
@@ -1425,6 +1428,26 @@ pub mod web {
         #[wasm_bindgen(js_name = placeSkip)]
         pub fn place_skip(&mut self) -> u32 {
             u32::try_from(self.0.place_skip()).unwrap_or(u32::MAX)
+        }
+
+        #[wasm_bindgen(js_name = mediaOpen)]
+        pub fn media_open(&mut self, asset: f64) -> Result<String, JsError> {
+            self.0.media_open(asset as u64).map(|meta| meta.to_string()).map_err(error)
+        }
+
+        #[wasm_bindgen(js_name = mediaFrame)]
+        pub fn media_frame(&mut self, asset: f64, time: f64) -> Result<Vec<u8>, JsError> {
+            self.0.media_frame(asset as u64, time).map_err(error)
+        }
+
+        #[wasm_bindgen(js_name = mediaAudio)]
+        pub fn media_audio(&mut self, asset: f64) -> Vec<u8> {
+            self.0.media_audio(asset as u64)
+        }
+
+        #[wasm_bindgen(js_name = mediaClose)]
+        pub fn media_close(&mut self, asset: f64) {
+            self.0.media_close(asset as u64);
         }
 
         /// A placed graphic's bytes (empty when there is none), for the Links panel's Unembed.

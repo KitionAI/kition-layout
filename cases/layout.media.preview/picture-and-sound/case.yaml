@@ -1,0 +1,14 @@
+format: 1
+id: layout.media.preview/picture-and-sound
+feature: layout.media.preview
+intent: Recover a movie and its poster from the asset store, scrub a clean document and hear decoded samples at the source rate.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: Generated grey frames and a constant waveform, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: media, filter: video_poster_and_preview_roundtrip }
+  - cargo-test: { package: kition-layout-kit, test: media, filter: sound_preview_preserves_the_waveform }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-14"

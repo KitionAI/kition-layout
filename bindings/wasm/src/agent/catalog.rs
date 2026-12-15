@@ -158,7 +158,7 @@ pub fn kept() -> Vec<Kept> {
     list.push(k(
         "file.place",
         "Place",
-        "Places a picture or a text file of the workspace: into the frame `id` (a graphic frame for a picture, a text frame for text), or in a new frame at `frame` on `spread`. Give `id`, or `spread` and `frame`. Answers {id} (the frame).",
+        "Places a picture, video, sound or text file of the workspace: into the frame `id` (a graphic frame for a picture, video or sound, a text frame for text), or in a new frame at `frame` on `spread`. Give `id`, or `spread` and `frame`. Answers {id} (the frame).",
         json!({"path": req(text("the file's path in the workspace")), "id": opt("shape", "the frame it goes into"), "spread": opt("spread", "the spread of a new frame"), "frame": {"type": "object", "description": format!("a new frame's box: {FRAME_FORM}")}, "layer": opt("layer", "a new frame's layer (left out: the top layer)")}),
     ));
     list.push(k(

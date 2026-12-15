@@ -47,7 +47,13 @@ export class PlacedFilesUnavailable extends Error {
   }
 }
 
+export const MEDIA_TYPES: Record<string, string> = {
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', aac: 'audio/aac',
+}
+
 const TYPES: Record<string, string> = {
+  ...MEDIA_TYPES,
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',

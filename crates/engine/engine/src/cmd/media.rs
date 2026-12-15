@@ -10,8 +10,35 @@ use serde_json::{Value, json};
 use super::{CommandSpec, bad, cmd, has_selection, ok, targets};
 use crate::{Result, Session};
 
+// A media file can still travel in a publication when its codec is unavailable.
+// Use the first picture as an ordinary poster so print and fixed exports see it too.
+fn first_picture(bytes: &Arc<Vec<u8>>) -> Option<(Vec<u8>, (u32, u32))> {
+    if bytes.len() > 64 << 20 {
+        return None;
+    }
+    let mut reader = kition_media_playback::VideoClock::open(bytes.clone()).ok()?;
+    let frame = reader.at(0.).ok()?;
+    let (width, height) = (frame.width, frame.height);
+    let png = kition_layout_render::Rendered { width, height, pixels: frame.rgba.clone() }.to_png();
+    (!png.is_empty()).then_some((png, (width, height)))
+}
+
+fn tracks(bytes: &Arc<Vec<u8>>) -> Option<Value> {
+    if bytes.len() > 64 << 20 {
+        return None;
+    }
+    let info = kition_media_playback::probe(bytes).ok()?;
+    Some(json!({
+        "container": info.container, "durationMs": info.duration_ms,
+        "video": info.video.map(|v|json!({"codec":v.codec, "width":v.width,"height":v.height,"fps":v.fps,"decodable":v.decodable})),
+        "audio": info.audio.map(|a|json!({"codec":a.codec,"sampleRate":a.sample_rate,"channels":a.channels,"decodable":a.decodable}))
+    }))
+}
+
 pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, bytes: Vec<u8>, link: Option<String>) -> Result<Value> {
     let video = mime.starts_with("video/");
+    let data = Arc::new(bytes);
+    let still = if video { first_picture(&data) } else { None };
     let (w, h) = (
         p.get("width").and_then(Value::as_f64).unwrap_or(if video { 320.0 } else { 200.0 }),
         p.get("height").and_then(Value::as_f64).unwrap_or(if video { 180.0 } else { 48.0 }),
@@ -26,7 +53,24 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
     let mime = mime.to_string();
     s.edit(|d, sel| {
         let aid = AssetId(d.alloc());
-        d.assets.insert(aid, Arc::new(Asset { stored: None, page: 0, id: aid, name, mime, link, data: Arc::new(bytes), pixels: None }));
+        let poster = still.map(|(png, pixels)| {
+            let id = AssetId(d.alloc());
+            d.assets.insert(
+                id,
+                Arc::new(Asset {
+                    stored: None,
+                    page: 0,
+                    id,
+                    name: format!("{name}.png"),
+                    mime: "image/png".into(),
+                    link: None,
+                    data: Arc::new(png),
+                    pixels: Some(pixels),
+                }),
+            );
+            id
+        });
+        d.assets.insert(aid, Arc::new(Asset { stored: None, page: 0, id: aid, name, mime, link, data, pixels: None }));
         let id = match target {
             Some(fid) => {
                 let it = d.item_mut(fid).ok_or(kition_layout_doc::DocError::NoItem(fid))?;
@@ -39,7 +83,7 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
                     fit_align: 4,
                     crop: [0.0; 4],
                 });
-                it.media = Some(MediaOptions { controls: true, ..Default::default() });
+                it.media = Some(MediaOptions { poster, controls: true, ..Default::default() });
                 fid
             }
             None => {
@@ -55,7 +99,7 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
                     fit_align: 4,
                     crop: [0.0; 4],
                 });
-                it.media = Some(MediaOptions { controls: true, ..Default::default() });
+                it.media = Some(MediaOptions { poster, controls: true, ..Default::default() });
                 d.insert_item(spread, it, None)?;
                 id
             }
@@ -133,7 +177,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let (Some(m), Content::Graphic(g)) = (&it.media, &it.content) else { return Err(bad("media.get", "not a video or sound")) };
             let a = d.assets.get(&g.asset);
             Ok(json!({"kind": a.and_then(|a| kition_layout_doc::media_kind(&a.mime)), "name": a.map(|a| a.name.clone()), "playOnPageLoad": m.play_on_page_load,
-                "loop": m.looping, "controls": m.controls, "poster": m.poster.map(|p| p.0)}))
+                "loop": m.looping, "controls": m.controls, "poster": m.poster.map(|p| p.0), "tracks": a.and_then(|a|tracks(&a.data))}))
         }),
     ]
 }

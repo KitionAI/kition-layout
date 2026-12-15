@@ -88,6 +88,14 @@ your draft of the document; only the person merges or discards a draft.
 - `styles[]` `{id, kind, name}`, `swatches[]` `{id, name, color | tintOf + tint | gradient | kind}`,
   `layers[]` (front first).
 
+## Video and sound
+
+Use `file.place` with a workspace `path` and either the graphic frame's `id` or a
+`spread` and a `frame` box. MP4, MOV and WebM movies keep the original file and get a
+first-picture poster when readable. WAV, MP3 and M4A files use sound frames.
+Preview short clips in the Links panel (up to 64 MiB and two minutes, mono or stereo).
+A printed page shows the poster. Keep the layout and its referenced assets together.
+
 ## More examples
 
 Two pages that face each other, a master page with a folio, and text threaded across them:

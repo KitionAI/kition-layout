@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { FileInputIcon as FileInput, FileOutputIcon as FileOutput, ImageIcon, ImagePlusIcon as ImagePlus, Link2Icon as Link2, RefreshCwIcon as RefreshCw, RotateCwIcon as RotateCw } from '@kition/tessera/icons/react'
+import { MEDIA_TYPES, mimeOf } from '../assets'
+import { MediaPreview } from './MediaPreview'
+import { PlayIcon, FileInputIcon as FileInput, FileOutputIcon as FileOutput, ImageIcon, ImagePlusIcon as ImagePlus, Link2Icon as Link2, RefreshCwIcon as RefreshCw, RotateCwIcon as RotateCw } from '@kition/tessera/icons/react'
 import { IconButton, PanelFooter, PICTURE_TYPES, base64, toast, useHostPick, useKitEditor, useReadOnly } from '@kition/sdk/editor'
 import { usePanelQuery } from './query'
 import type { DocumentInfo } from '../layout'
@@ -9,7 +11,7 @@ import { useErrorText } from '../errorWords'
 type Link = { asset: number; name: string; path: string | null; status: 'ok' | 'modified' | 'missing' | 'embedded'; pixels?: [number, number] | null; uses: Array<{ id: number; page: number | null; ppi: number | null }> }
 
 /** What Place and Relink accept from the host's picker. */
-export const PLACE_TYPES = [...PICTURE_TYPES, 'pdf', 'psd', 'eps', 'svg']
+export const PLACE_TYPES = [...PICTURE_TYPES, ...Object.keys(MEDIA_TYPES), 'pdf', 'psd', 'eps', 'svg']
 
 /**
  * The Links panel: every placed graphic with its state (embedded, linked, modified,
@@ -27,6 +29,7 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
   const { can: canPick, pick } = useHostPick()
   // Placing and relinking edit the layout: a viewer only goes to links.
   const can = canPick && !readOnly
+  const [preview, setPreview] = useState<number>()
   const links = usePanelQuery<Link[]>('linkedFile.list', {}) ?? []
   const place = async (frame?: number) => {
     const file = await pick(t('placePurpose'), PLACE_TYPES)
@@ -58,9 +61,11 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
     toast('info', updated ? t('linksUpdated', { count: updated }) : t('linksCurrent'))
   }
   const target = info.selection.length === 1 ? info.selection[0] : undefined
+  const current = links.find(link => link.asset === preview)
   const modified = links.some((link) => link.status === 'modified')
   return (
     <div className="layout-panel" data-testid="layout-links">
+      {current && <MediaPreview key={current.asset} asset={current.asset} name={current.name} close={() => setPreview(undefined)} />}
       {links.length ? null : <p className="layout-empty">{t('noLinks')}</p>}
       {links.map((link) => {
         const ppi = link.uses.map((use) => use.ppi).filter((value): value is number => value != null)
@@ -74,6 +79,7 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
               {t(`link.${link.status}`)}
             </span>
             {ppi.length ? <span className="kui-muted layout-count">{t('ppi', { ppi: Math.round(Math.min(...ppi)) })}</span> : null}
+            {/^(video|audio)\//.test(mimeOf(link.name)) && <IconButton icon={PlayIcon} label={t('mediaPreview')} onClick={() => setPreview(link.asset)} />}
             <IconButton icon={Link2} label={t('goToLink')} onClick={() => readOnly ? void run('select.set', { ids: link.uses.map((use) => use.id) }) : void run('linkedFile.goTo', { asset: link.asset })} data-testid={`layout-link-go-${link.asset}`} />
             {can ? <IconButton icon={RefreshCw} label={t('relink')} onClick={() => void relink(link)} data-testid={`layout-link-relink-${link.asset}`} /> : null}
             {!readOnly && link.status === 'modified' ? (

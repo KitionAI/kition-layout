@@ -4,6 +4,15 @@ updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
+  - id: layout.media.preview
+    title: Preview placed movies and sound and draw video posters
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [file.place, media.get]
+    paths: [crates/engine/engine/src/cmd/media.rs, bindings/wasm/src/media.rs, web/src/panels/MediaPreview.tsx]
+    cases: [layout.media.preview/picture-and-sound]
+    since: "2026-12-14"
   - id: layout.editor.viewer
     title: Read a layout without editing controls
     dimension: [function, data-safety]
