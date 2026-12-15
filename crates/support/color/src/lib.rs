@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 /// A colour in its authoring model. Components are 0..=1.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "model", rename_all = "lowercase")]
+#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Color {
     Rgb { r: f32, g: f32, b: f32 },
     Cmyk { c: f32, m: f32, y: f32, k: f32 },

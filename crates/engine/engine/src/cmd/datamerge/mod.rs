@@ -843,15 +843,9 @@ fn apply_options(opt: &mut MergeOptions, p: &Value) -> std::result::Result<(), S
         opt.arrange = v.to_string();
     }
     if let Some(raw) = p.get("insets") {
-        let arr = raw.as_array().ok_or_else(|| "insets need four numbers".to_string())?;
-        if arr.len() != 4 {
-            return Err("insets need four numbers".into());
-        }
-        let mut insets = [0.0; 4];
-        for (i, v) in arr.iter().enumerate() {
-            insets[i] = v.as_f64().filter(|n| n.is_finite()).ok_or_else(|| "insets need four numbers".to_string())?;
-        }
-        opt.insets = insets;
+        opt.insets = kition_layout_doc::stored::sides::param(raw, opt.insets)
+            .filter(|insets| insets.iter().all(|n| n.is_finite()))
+            .ok_or_else(|| "insets need a number or {top, left, bottom, right} in points".to_string())?;
     }
     if let Some(n) = number_param(p, "columnSpacing")? {
         opt.column_spacing = n;

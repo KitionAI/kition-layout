@@ -448,11 +448,11 @@
     "k": {
      "type": "number"
     },
+    "kind": {
+     "type": "string"
+    },
     "m": {
      "type": "number"
-    },
-    "model": {
-     "type": "string"
     },
     "y": {
      "type": "number"
@@ -463,7 +463,7 @@
   "params": {
    "color": {
     "additionalProperties": true,
-    "description": "{model: rgb, r, g, b} or {model: cmyk, c, m, y, k}",
+    "description": "{kind: rgb, r, g, b} or {kind: cmyk, c, m, y, k}",
     "type": "object"
    }
   }
@@ -565,11 +565,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    },
@@ -620,11 +631,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    },
@@ -2885,8 +2907,30 @@
   "description": "Sets the document's page size, page count, start page, facing pages, binding, bleed and slug.",
   "params": {
    "bleed": {
-    "description": "points",
-    "type": "number"
+    "oneOf": [
+     {
+      "description": "points on every side",
+      "type": "number"
+     },
+     {
+      "description": "points; an edge left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "inside": {
+        "type": "number"
+       },
+       "outside": {
+        "type": "number"
+       }
+      },
+      "type": "object"
+     }
+    ]
    },
    "facingPages": {
     "type": "boolean"
@@ -2898,11 +2942,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; an edge left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "inside": {
+        "type": "number"
+       },
+       "outside": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    }
@@ -3640,11 +3695,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    }
@@ -3760,11 +3826,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    }
@@ -4193,11 +4270,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    },
@@ -4217,11 +4305,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    }
@@ -4978,11 +5077,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    },
@@ -5174,7 +5284,7 @@
     ]
    },
    "textFrame": {
-    "description": "{columns, gutter, inset: [top, left, bottom, right], verticalJustification}; null leaves them out",
+    "description": "{columns, gutter, inset: {top, left, bottom, right}, verticalJustification}; null leaves them out",
     "oneOf": [
      {
       "type": "object",
@@ -5599,11 +5709,22 @@
       "type": "number"
      },
      {
-      "description": "[top, left, bottom, right] points",
-      "items": {
-       "type": "number"
+      "description": "points; a side left out keeps its value",
+      "properties": {
+       "top": {
+        "type": "number"
+       },
+       "left": {
+        "type": "number"
+       },
+       "bottom": {
+        "type": "number"
+       },
+       "right": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     ]
    },
@@ -6443,10 +6564,21 @@
        "type": "string"
       },
       "borderOffsets": {
-       "items": {
-        "type": "number"
+       "properties": {
+        "top": {
+         "type": "number"
+        },
+        "left": {
+         "type": "number"
+        },
+        "bottom": {
+         "type": "number"
+        },
+        "right": {
+         "type": "number"
+        }
        },
-       "type": "array"
+       "type": "object"
       },
       "borderOn": {
        "type": "boolean"
@@ -6455,10 +6587,21 @@
        "type": "number"
       },
       "borderWeights": {
-       "items": {
-        "type": "number"
+       "properties": {
+        "top": {
+         "type": "number"
+        },
+        "left": {
+         "type": "number"
+        },
+        "bottom": {
+         "type": "number"
+        },
+        "right": {
+         "type": "number"
+        }
        },
-       "type": "array"
+       "type": "object"
       },
       "bulletChar": {
        "type": "string"
@@ -6671,10 +6814,21 @@
        "type": "string"
       },
       "shadingOffsets": {
-       "items": {
-        "type": "number"
+       "properties": {
+        "top": {
+         "type": "number"
+        },
+        "left": {
+         "type": "number"
+        },
+        "bottom": {
+         "type": "number"
+        },
+        "right": {
+         "type": "number"
+        }
        },
-       "type": "array"
+       "type": "object"
       },
       "shadingOn": {
        "type": "boolean"
@@ -6906,6 +7060,17 @@
      "type": "string"
     },
     "styleMap": {
+     "items": {
+      "properties": {
+       "style": {
+        "type": "string"
+       },
+       "tag": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "tags": {

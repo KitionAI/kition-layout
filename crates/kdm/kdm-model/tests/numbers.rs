@@ -167,7 +167,7 @@ fn an_object_made_without_a_number_gets_the_next_free_one() {
             let mut fields = serde_json::Map::new();
             fields.insert("shape".into(), json!("rectangle"));
             fields.insert("content".into(), json!("unassigned"));
-            fields.insert("xf".into(), json!([1, 0, 0, 1, 0, 0]));
+            fields.insert("xf".into(), json!({"a": 1, "b": 0, "c": 0, "d": 1, "e": 0, "f": 0}));
             fields.insert("path".into(), path);
             fields.insert("spread".into(), json!(spread.as_str()));
             let object = tx.create("Item", fields)?;

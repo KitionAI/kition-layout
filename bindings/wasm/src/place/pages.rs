@@ -157,7 +157,7 @@ impl LayoutDocument {
             "layer.others" => {
                 let excluded = params.get("id").and_then(Value::as_u64).unwrap_or(0);
                 let enabled = |name: &str| params.get(name).and_then(Value::as_bool).unwrap_or(false);
-                let (hide, lock, show, unlock) = (enabled("hide"), enabled("lock"), enabled("show"), enabled("unlock"));
+                let (hide, lock, show, unlock) = (enabled("hidden"), enabled("locked"), enabled("show"), enabled("unlock"));
                 // `id` excludes this layer from hide/lock; it does not make its content a target.
                 if doc.layers.iter().any(|layer| layer.id.0 == excluded) {
                     under.premises.push(Premise::on(excluded).fields(Vec::<String>::new()).positions(Vec::<String>::new()));

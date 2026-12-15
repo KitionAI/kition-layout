@@ -32,11 +32,11 @@ fn colleague_field(f: &Fixture, target: &Value, field: &str, value: Value) {
 /// flag); its effect by the engine (cmd/layout.rs `merge_delete_unused_hide_and_lock_others`).
 #[tokio::test]
 async fn layer_others_is_refused_to_an_agent_naming_the_kept_way() {
-    for mode in ["hide", "lock", "show", "unlock"] {
+    for mode in ["hidden", "locked", "show", "unlock"] {
         for change in ["affected-flag", "excluded-flag", "excluded-name", "other-property", "new-layer", "layer-order", "unrelated-item"] {
             let f = Fixture::new(Guard::Premise);
-            let field = if matches!(mode, "hide" | "show") { "hidden" } else { "locked" };
-            let initial = matches!(mode, "hide" | "unlock");
+            let field = if matches!(mode, "hidden" | "show") { "hidden" } else { "locked" };
+            let initial = matches!(mode, "hidden" | "unlock");
             for layer in &f.layers {
                 let mut params = json!({"id":layer});
                 params[field] = json!(initial);

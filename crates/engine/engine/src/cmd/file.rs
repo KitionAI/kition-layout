@@ -149,8 +149,8 @@ fn file_new(s: &mut Session, p: &Value) -> Result<Value> {
         }
         _ => {}
     }
-    if let Some(b) = p.get("bleed").and_then(Value::as_f64) {
-        nd.bleed = [b; 4];
+    if let Some(b) = p.get("bleed").and_then(|v| kition_layout_doc::stored::page_edges::param(v, nd.bleed)) {
+        nd.bleed = b;
     }
     s.untitled += 1;
     nd.title = str_param(p, "title").map(str::to_string).unwrap_or_else(|| format!("Untitled-{}", s.untitled));

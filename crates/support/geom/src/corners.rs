@@ -48,10 +48,38 @@ impl Corner {
     }
 }
 
-/// Per-corner options in path order (for rectangles: top-left, top-right, bottom-right, bottom-left).
+/// Per-corner options in path order (for rectangles: top-left, top-right, bottom-right, bottom-left),
+/// stored by those names (`{topLeft, topRight, bottomRight, bottomLeft}`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CornerOptions {
+    #[serde(with = "named_corners")]
     pub corners: [Corner; 4],
+}
+
+mod named_corners {
+    use super::Corner;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Named {
+        #[serde(default)]
+        top_left: Corner,
+        #[serde(default)]
+        top_right: Corner,
+        #[serde(default)]
+        bottom_right: Corner,
+        #[serde(default)]
+        bottom_left: Corner,
+    }
+
+    pub fn serialize<S: Serializer>(c: &[Corner; 4], s: S) -> Result<S::Ok, S::Error> {
+        Named { top_left: c[0], top_right: c[1], bottom_right: c[2], bottom_left: c[3] }.serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Corner; 4], D::Error> {
+        let n = Named::deserialize(d)?;
+        Ok([n.top_left, n.top_right, n.bottom_right, n.bottom_left])
+    }
 }
 
 impl CornerOptions {

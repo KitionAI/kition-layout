@@ -28,7 +28,7 @@ export function objectStyleDraft(def: ObjectStyleDef | undefined, name: string):
   const own: Partial<ObjectStyleParts> = def?.own ?? {}
   const shown: Partial<ObjectStyleParts> = def?.resolved ?? own
   const frame = own.textFrame ?? shown.textFrame
-  const inset = frame?.inset ?? [0, 0, 0, 0]
+  const inset = frame?.inset ?? { top: 0, left: 0, bottom: 0, right: 0 }
   return {
     name,
     basedOn: def?.basedOn ?? '',
@@ -39,7 +39,7 @@ export function objectStyleDraft(def: ObjectStyleDef | undefined, name: string):
       on: own.textFrame != null,
       columns: text(frame?.columns ?? 1),
       gutter: text(frame?.gutter ?? 12),
-      inset: [text(inset[0] ?? 0), text(inset[1] ?? 0), text(inset[2] ?? 0), text(inset[3] ?? 0)],
+      inset: [text(inset.top ?? 0), text(inset.left ?? 0), text(inset.bottom ?? 0), text(inset.right ?? 0)],
       vj: frame?.verticalJustification ?? 'top',
     },
   }
@@ -87,7 +87,8 @@ export function objectStyleEdit(name: string, from: ObjectStyleDraft, to: Object
     const gutter = number(to.frame.gutter, 0, 10000)
     const inset = to.frame.inset.map((side) => number(side, 0, 10000))
     if (columns == null || !Number.isInteger(columns) || gutter == null || inset.some((side) => side == null)) return null
-    if (!from.frame.on || JSON.stringify(to.frame) !== JSON.stringify(from.frame)) params.textFrame = { columns, gutter, inset, verticalJustification: to.frame.vj }
+    const [top, left, bottom, right] = inset
+    if (!from.frame.on || JSON.stringify(to.frame) !== JSON.stringify(from.frame)) params.textFrame = { columns, gutter, inset: { top, left, bottom, right }, verticalJustification: to.frame.vj }
   }
   return Object.keys(params).length > 1 ? params : null
 }

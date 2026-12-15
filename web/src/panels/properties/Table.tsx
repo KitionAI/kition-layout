@@ -12,7 +12,7 @@ export type TableInfo = {
   rows: { height: number; mode: 'atLeast' | 'exactly' }[]
   columns: { width: number }[]
   headerRows: number
-  cells: { row: number; column: number; insets?: number[]; vj?: string }[]
+  cells: { row: number; column: number; insets?: { top: number; left: number; bottom: number; right: number }; vj?: string }[]
   range: { r0: number; c0: number; r1: number; c1: number }
 }
 
@@ -43,7 +43,7 @@ export function TableGroup({ info }: { info: DocumentInfo }) {
         <LengthField label={t('props.rowHeight')} value={row?.height ?? null} unit={unit} min={3} max={10000} onCommit={(height) => void run('table.setRowHeight', { ...at, height })} testId="layout-row-height" />
         <Choice label={t('props.rowHeightMode')} value={row?.mode ?? 'atLeast'} choices={(['atLeast', 'exactly'] as const).map((mode) => [mode, t(`rowHeight.${mode}`)] as const)} onChange={(mode) => void run('table.setRowHeight', { ...at, mode })} testId="layout-row-height-mode" />
         <LengthField label={t('props.columnWidth')} value={column?.width ?? null} unit={unit} min={3} max={10000} onCommit={(width) => void run('table.setColumnWidth', { ...at, width })} testId="layout-column-width" />
-        <LengthField label={t('props.cellInset')} value={cell?.insets?.[0] ?? null} unit={unit} min={0} max={1000} onCommit={(insets) => void run('table.setCell', { ...at, insets })} testId="layout-cell-inset" />
+        <LengthField label={t('props.cellInset')} value={cell?.insets?.top ?? null} unit={unit} min={0} max={1000} onCommit={(insets) => void run('table.setCell', { ...at, insets })} testId="layout-cell-inset" />
         <Choice label={t('props.cellAlign')} value={cell?.vj ?? 'top'} choices={CELL_ALIGNS.map((vj) => [vj, t(`cellAlign.${vj}`)] as const)} onChange={(vj) => void run('table.setCell', { ...at, vj })} testId="layout-cell-align" />
         <NumberField scrubSnap={false} label={t('props.headerRows')} value={table.headerRows ?? 0} min={0} max={Math.max(0, table.rows.length - 1)} step={1} onChange={(value, final) => final && void run('table.options', { story: table.story, table: table.table, headerRows: Math.max(0, Math.round(value)) })} testId="layout-header-rows" />
       </div>

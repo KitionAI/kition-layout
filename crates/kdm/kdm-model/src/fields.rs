@@ -584,7 +584,7 @@ pub(crate) fn asset_fields(asset: &Asset, blobs: &mut dyn BlobSink) -> KdmResult
             (blob.asset, size)
         }
     };
-    let pixels = asset.pixels.map(|(w, h)| json!([w, h])).unwrap_or(Value::Null);
+    let pixels = asset.pixels.map(|(width, height)| json!({"width": width, "height": height})).unwrap_or(Value::Null);
     let link = portable_link(asset).map_or(Value::Null, |link| json!(link));
     Ok(vec![
         ("asset", json!(reference)),
@@ -635,7 +635,9 @@ pub(crate) fn asset_from(id: u64, get: &dyn Fn(&str) -> Value, blobs: &dyn BlobS
         (Some(_), None) => reference.as_str().map(|asset| StoredAsset { asset: asset.to_owned(), size: get("size").as_u64().unwrap_or(0) }),
         _ => None,
     };
-    let pixels: Option<(u32, u32)> = serde_json::from_value(get("pixels")).ok().flatten();
+    let pixels = get("pixels");
+    let dimension = |name: &str| pixels.get(name).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+    let pixels = dimension("width").zip(dimension("height"));
     Ok(Asset {
         stored,
         id: AssetId(id),
@@ -764,7 +766,7 @@ pub(crate) fn story_options(story: &Story, out: &Out<'_>) -> KdmResult<Value> {
     if let Some((parent, rev)) = story.link {
         match out.ids.stories.object(parent) {
             Some(object) => {
-                map.insert("link".into(), json!([object.as_str(), rev]));
+                map.insert("link".into(), json!({"story": object.as_str(), "revision": rev}));
             }
             None => {
                 map.remove("link");
@@ -780,10 +782,10 @@ pub(crate) fn story_from_options(id: u64, options: &Value, inn: &In) -> KdmResul
         Value::Object(m) => m.clone(),
         _ => Map::new(),
     };
-    if let Some(Value::Array(link)) = map.get("link").cloned() {
-        match (link.first().and_then(|o| inn.story(o)), link.get(1)) {
+    if let Some(Value::Object(link)) = map.get("link").cloned() {
+        match (link.get("story").and_then(|o| inn.story(o)), link.get("revision")) {
             (Some(parent), Some(rev)) => {
-                map.insert("link".into(), json!([parent, rev]));
+                map.insert("link".into(), json!({"story": parent, "revision": rev}));
             }
             _ => {
                 map.remove("link");

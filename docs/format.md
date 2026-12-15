@@ -49,12 +49,12 @@ are described member by member under "Definitions"; this section shows the ones 
 the other kits.
 
 **Colour.** A layout prints, so its colours are print colours of its own: a colour is one of three
-models, each component a fraction from 0 to 1 (`Color`):
+kinds, each component a fraction from 0 to 1 (`Color`):
 
 ```json
-{ "model": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }
-{ "model": "rgb", "r": 0.2, "g": 0.4, "b": 0.6 }
-{ "model": "gray", "k": 0.5 }
+{ "kind": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }
+{ "kind": "rgb", "r": 0.2, "g": 0.4, "b": 0.6 }
+{ "kind": "gray", "k": 0.5 }
 ```
 
 Colours are kept in **swatches** (`Swatch` objects, whose `value` is a `SwatchValue`: `none`,
@@ -73,11 +73,11 @@ A display colour that never prints (a layer's highlight, a condition's, an XML t
 guide's) is `#RRGGBB` text (`DisplayColor`).
 
 **Geometry.** An item's outline (`PathData`) is in its own space, each anchor a point `[x, y]` with
-its handles where they leave the point; `xf` maps it to the spread (or to its group) as
-`[a, b, c, d, e, f]`:
+its handles where they leave the point; `xf` maps it to the spread (or to its group) by its
+coefficients `{a, b, c, d, e, f}`, (x, y) going to (a·x + c·y + e, b·x + d·y + f):
 
 ```json
-"xf": [1, 0, 0, 1, 72, 72],
+"xf": { "a": 1, "b": 0, "c": 0, "d": 1, "e": 72, "f": 72 },
 "path": { "subpaths": [{ "anchors": [{ "p": [0, 0] }, { "p": [200, 0], "out": [220, 10], "kind": "smooth" }, { "p": [200, 100] }], "closed": true }] }
 ```
 
@@ -123,7 +123,7 @@ feather's angle as the direction it runs, a cell's text `rotation`); a page tran
 
 - `tracking`, manual `kerning` and the diacritic offsets are in thousandths of an em, the unit of
   type; `leadingAki`, `trailingAki` and a mojikumi table's spacing are in ems;
-- a print colour is `{"model": "rgb" | "cmyk" | "gray", …}` with each component a fraction
+- a print colour is `{"kind": "rgb" | "cmyk" | "gray", …}` with each component a fraction
   (`Color`), the colour a press or a screen is given, not a display colour;
 - a skew (`skew`) is the slant of the letters from the vertical, positive leaning them to the right;
 - an image's size in `Asset.pixels` is in pixels;
@@ -276,7 +276,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | --- | --- | --- | --- | --- |
 | `root` | string |  | required |  |
 | `tags` | array of object: `name`, `color` |  | required |  |
-| `styleMap` | array of [string, string] |  | required |  |
+| `styleMap` | array of object: `style`, `tag` |  | required | Paragraph styles mapped to XML tags. |
 | `dtd` | string |  |  |  |
 
 `Layout.settings.articles[]` members:
@@ -300,7 +300,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | --- | --- | --- | --- | --- |
 | `allToProcess` | boolean |  | required |  |
 | `toProcess` | array of string |  | required | Spot inks printed as process. |
-| `aliases` | array of [string, string] |  | required |  |
+| `aliases` | array of object: `ink`, `alias` |  | required | Spot inks printed on another ink. |
 
 `Layout.settings.dataMerge` members:
 
@@ -350,8 +350,15 @@ tool id `` + `number`.
 | `name` | string |  | optional |
 | `number` | integer |  | optional, read-only |
 | `page` | integer |  | optional, ≥ 0 |
-| `pixels` | json | [integer (≥ 0), integer (≥ 0)] | optional, A raster image's size in pixels. |
+| `pixels` | json | members `width`, `height` | optional, A raster image's size in pixels. |
 | `size` | integer |  | optional, ≥ 0 |
+
+`Asset.pixels` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `width` | integer (≥ 0) | pixels | required |  |
+| `height` | integer (≥ 0) | pixels | required |  |
 
 ### `Cell`
 
@@ -912,7 +919,7 @@ tool id `style:` + `address`.
 | `leftColumn` | string |  |  |  |
 | `rightColumn` | string |  |  |  |
 | `border` | [`CellStroke`](#cellstroke) |  |  | Table styles. |
-| `borders` | [[`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs)] |  |  | In the order top, left, bottom, right. |
+| `borders` | [`StrokeAttrsSides`](#strokeattrssides) |  |  | Table styles. |
 | `altRows` | [`AltFills`](#altfills) |  |  |  |
 | `rowFills` | [`AltFillsAttrs`](#altfillsattrs) |  |  |  |
 | `columnFills` | [`AltFillsAttrs`](#altfillsattrs) |  |  |  |
@@ -920,10 +927,10 @@ tool id `style:` + `address`.
 | `columnStrokes` | [`AltStrokesAttrs`](#altstrokesattrs) |  |  |  |
 | `spaceBefore` | number | points |  | Table styles. |
 | `spaceAfter` | number | points |  | Table styles. |
-| `insets` | [number, number, number, number] |  |  | In the order top, left, bottom, right; cell styles. |
+| `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  | Cell styles. |
 | `insetOverrides` | object: `top`, `left`, `bottom`, `right` |  |  | Cell styles: the insets the style sets, by side. |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  |  | Cell styles. |
-| `strokes` | [[`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs), [`CellStrokeAttrs`](#cellstrokeattrs)] |  |  | In the order top, left, bottom, right; cell styles. |
+| `strokes` | [`StrokeAttrsSides`](#strokeattrssides) |  |  | Cell styles. |
 
 `Style.attrs.insetOverrides` members:
 
@@ -1012,9 +1019,16 @@ The value shapes the schema defines once and names by `type` (KitModel M31):
 
 ### `Affine`
 
-A 2-D transform `[a, b, c, d, e, f]` mapping (x, y) to (a·x + c·y + e, b·x + d·y + f); a to d are unitless, e and f in points.
+A 2-D transform `{a, b, c, d, e, f}` mapping (x, y) to (a·x + c·y + e, b·x + d·y + f); a to d are unitless, e and f (the translation) in points.
 
-Value: [number, number, number, number, number, number].
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `a` | number |  | required |  |
+| `b` | number |  | required |  |
+| `c` | number |  | required |  |
+| `d` | number |  | required |  |
+| `e` | number | points | required |  |
+| `f` | number | points | required |  |
 
 ### `AltFills`
 
@@ -1130,13 +1144,13 @@ A cell kept as data, in the engine's form.
 | `text` | [`StoryData`](#storydata) |  | required |  |
 | `fill` | [`SwatchName`](#swatchname) |  | required |  |
 | `fillTint` | number | fraction | required |  |
-| `insets` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
+| `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
 | `rotation` | number | degrees | required | The text's rotation, clockwise. |
-| `strokes` | [[`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke)] |  | required | In the order top, left, bottom, right. |
-| `borderOverrides` | [boolean, boolean, boolean, boolean] |  | required | In the order top, left, bottom, right. |
-| `strokeDefined` | [boolean, boolean, boolean, boolean] |  |  | In the order top, left, bottom, right. |
-| `strokePriorities` | [integer, integer, integer, integer] |  |  | In the order top, left, bottom, right. |
+| `strokes` | [`Sides`](#sides) |  | required |  |
+| `borderOverrides` | [`SideFlags`](#sideflags) |  | required | Whether each edge's own stroke wins over the table border. |
+| `strokeDefined` | [`SideFlags`](#sideflags) |  |  | Whether each edge has stroke attributes of its own. |
+| `strokePriorities` | [`SidePriorities`](#sidepriorities) |  |  |  |
 | `graphic` | [`Graphic`](#graphic) |  |  |  |
 | `style` | string |  |  | The cell style, by name. |
 
@@ -1148,13 +1162,13 @@ A cell's formatting.
 | --- | --- | --- | --- | --- |
 | `fill` | [`SwatchName`](#swatchname) |  | required |  |
 | `fillTint` | number | fraction | required |  |
-| `insets` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
+| `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
 | `rotation` | number | degrees | required | The text's rotation, clockwise. |
-| `strokes` | [[`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke), [`CellStroke`](#cellstroke)] |  | required | In the order top, left, bottom, right. |
-| `borderOverrides` | [boolean, boolean, boolean, boolean] |  | required | In the order top, left, bottom, right. |
-| `strokeDefined` | [boolean, boolean, boolean, boolean] |  |  | In the order top, left, bottom, right. |
-| `strokePriorities` | [integer, integer, integer, integer] |  |  | In the order top, left, bottom, right. |
+| `strokes` | [`Sides`](#sides) |  | required |  |
+| `borderOverrides` | [`SideFlags`](#sideflags) |  | required | Whether each edge's own stroke wins over the table border. |
+| `strokeDefined` | [`SideFlags`](#sideflags) |  |  | Whether each edge has stroke attributes of its own. |
+| `strokePriorities` | [`SidePriorities`](#sidepriorities) |  |  |  |
 | `graphic` | [`Graphic`](#graphic) |  |  |  |
 | `styleName` | string |  |  | A cell style no object of the document has, by name. |
 | `story` | [`StoryData`](#storydata) |  | required | The cell's story beyond its text. |
@@ -1260,9 +1274,9 @@ Character attributes set on the text or in a style; an attribute not set is left
 
 A colour in its model; every component a fraction, 0 to 1.
 
-Value: object tagged by `model`: `rgb`, `cmyk`, `gray`.
+Value: object tagged by `kind`: `rgb`, `cmyk`, `gray`.
 
-Told apart by `model`:
+Told apart by `kind`:
 
 - `rgb`: `r`: number; `g`: number; `b`: number
 - `cmyk`: `c`: number; `m`: number; `y`: number; `k`: number
@@ -1322,7 +1336,7 @@ Told apart by `kind`:
 
 - `unassigned`: no further members
 - `text`: `story`: integer (≥ 0); `options`: [`TextFrameOptions`](#textframeoptions)
-- `graphic`: `asset`: [`EngineId`](#engineid); `size`: [number, number]; `xf`: [`Affine`](#affine); `autoFit`: one of `none`, `fillProportionally`, `fitProportionally`, `fitContentToFrame`, `centerContent`; `fitAlign`: integer (≥ 0); `crop`: [number, number, number, number]
+- `graphic`: `asset`: [`EngineId`](#engineid); `size`: [`Size`](#size); `xf`: [`Affine`](#affine); `autoFit`: one of `none`, `fillProportionally`, `fitProportionally`, `fitContentToFrame`, `centerContent`; `fitAlign`: integer (≥ 0); `crop`: [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides)
 - `group`: `items`: array of [`EngineItem`](#engineitem)
 
 ### `Corner`
@@ -1336,7 +1350,16 @@ Told apart by `kind`:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `corners` | [[`Corner`](#corner), [`Corner`](#corner), [`Corner`](#corner), [`Corner`](#corner)] |  | required | In path order (a rectangle's top-left, top-right, bottom-right, bottom-left). |
+| `corners` | object: `topLeft`, `topRight`, `bottomRight`, `bottomLeft` |  | required | Each corner by its place on a rectangle; another path takes them in its anchors' order, from its first anchor. |
+
+`Corners.corners` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `topLeft` | [`Corner`](#corner) |  | required |  |
+| `topRight` | [`Corner`](#corner) |  | required |  |
+| `bottomRight` | [`Corner`](#corner) |  | required |  |
+| `bottomLeft` | [`Corner`](#corner) |  | required |  |
 
 ### `DataSource`
 
@@ -1375,7 +1398,7 @@ A data merge source with its records.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
-| `widths` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
+| `widths` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 
 ### `DisplayColor`
 
@@ -1476,8 +1499,15 @@ An item's fill.
 | `swatch` | [`SwatchName`](#swatchname) |  | required |  |
 | `tint` | number | fraction | required |  |
 | `gradientAngle` | number | degrees |  | The angle of a gradient swatch, clockwise from the right; left out to fit the item. |
-| `gradientVector` | [number, number, number, number] |  |  | A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space. |
+| `gradientVector` | object: `from`, `to` |  |  | A gradient's start and end point (a radial one's centre and radius point) in the item's space. |
 | `overprint` | boolean |  | required |  |
+
+`Fill.gradientVector` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `from` | [`Point`](#point) |  | required |  |
+| `to` | [`Point`](#point) |  | required |  |
 
 ### `Footnote`
 
@@ -1516,7 +1546,14 @@ A PDF form field.
 | `angle` | number | degrees | required | Clockwise from the right. |
 | `start` | number | fraction | required |  |
 | `end` | number | fraction | required |  |
-| `vector` | [number, number, number, number] |  |  | `[x0, y0, x1, y1]` in the item's space. |
+| `vector` | object: `from`, `to` |  |  | The start and end point (a radial one's centre and radius point) in the item's space. |
+
+`GradientFeather.vector` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `from` | [`Point`](#point) |  | required |  |
+| `to` | [`Point`](#point) |  | required |  |
 
 ### `GradientStop`
 
@@ -1534,11 +1571,11 @@ A placed graphic in a frame or cell.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `asset` | [`EngineId`](#engineid) |  | required | The placed file: an `Asset` object. |
-| `size` | [number, number] |  | required | The graphic's own size. |
+| `size` | [`Size`](#size) |  | required | The graphic's own size. |
 | `xf` | [`Affine`](#affine) |  | required | From the graphic's space to the frame's inner space. |
 | `autoFit` | one of `none`, `fillProportionally`, `fitProportionally`, `fitContentToFrame`, `centerContent` |  | required |  |
 | `fitAlign` | integer (≥ 0) |  | required | The reference point fitting aligns to, 0 to 8 row by row (4 the centre). |
-| `crop` | [number, number, number, number] |  | required | In the order top, left, bottom, right; negative adds space. |
+| `crop` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required | A negative side adds space. |
 
 ### `GuideLine`
 
@@ -1715,7 +1752,7 @@ A caption that follows another item's metadata.
 | `range` | string |  | required |  |
 | `perPage` | one of `single`, `multiple` |  | required |  |
 | `arrange` | one of `rows`, `columns` |  | required |  |
-| `insets` | [number, number, number, number] |  | required | In the order top, right, bottom, left. |
+| `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `columnSpacing` | number | points | required |  |
 | `rowSpacing` | number | points | required |  |
 | `fitting` | one of `none`, `fillProportionally`, `fitProportionally`, `fitContentToFrame` |  | required |  |
@@ -1907,12 +1944,12 @@ Paragraph attributes set on the paragraph or in a style; an attribute not set is
 | `shadingOn` | boolean |  |  |  |
 | `shadingColor` | [`SwatchName`](#swatchname) |  |  |  |
 | `shadingTint` | number | fraction |  |  |
-| `shadingOffsets` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `shadingOffsets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 | `borderOn` | boolean |  |  |  |
-| `borderWeights` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `borderWeights` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 | `borderColor` | [`SwatchName`](#swatchname) |  |  |  |
 | `borderTint` | number | fraction |  |  |
-| `borderOffsets` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `borderOffsets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 
 `ParaAttrs.grepStyles[]` members:
 
@@ -1955,12 +1992,12 @@ Told apart by `kind`:
 | `shadingOn` | boolean |  |  |  |
 | `shadingColor` | [`SwatchName`](#swatchname) |  |  |  |
 | `shadingTint` | number | fraction |  |  |
-| `shadingOffsets` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `shadingOffsets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 | `borderOn` | boolean |  |  |  |
-| `borderWeights` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `borderWeights` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 | `borderColor` | [`SwatchName`](#swatchname) |  |  |  |
 | `borderTint` | number | fraction |  |  |
-| `borderOffsets` | [number, number, number, number] |  |  | In the order top, left, bottom, right. |
+| `borderOffsets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  |  |  |
 | `balanceRagged` | boolean |  |  |  |
 | `opticalMargin` | boolean |  |  |  |
 
@@ -2179,13 +2216,13 @@ The document setup.
 | `facingPages` | boolean |  | required |  |
 | `rightToLeftBinding` | boolean |  |  |  |
 | `primaryTextFrame` | boolean |  | required |  |
-| `bleed` | [number, number, number, number] |  | required | In the order top, bottom, inside, outside. |
-| `slug` | [number, number, number, number] |  | required | In the order top, bottom, inside, outside. |
+| `bleed` | [`Margins`](#margins) |  | required |  |
+| `slug` | [`Margins`](#margins) |  | required |  |
 | `horizontalUnits` | one of `points`, `picas`, `inches`, `inchesDecimal`, `millimeters`, `centimeters`, `ciceros`, `agates`, `pixels`, `q`, `ha` |  | required | The unit the editor shows. |
 | `verticalUnits` | one of `points`, `picas`, `inches`, `inchesDecimal`, `millimeters`, `centimeters`, `ciceros`, `agates`, `pixels`, `q`, `ha` |  | required |  |
 | `baselineGrid` | object: `start`, `increment`, `relativeTo`, `color`, `viewThreshold` |  | required |  |
 | `grid` | object: `horizontal`, `vertical`, `subdivisions`, `color`, `inBack` |  | required |  |
-| `pasteboard` | [number, number] |  | required | The pasteboard around the spreads. |
+| `pasteboard` | object: `horizontal`, `vertical` |  | required | The pasteboard around the spreads. |
 | `marginColor` | [`DisplayColor`](#displaycolor) |  | required |  |
 | `columnColor` | [`DisplayColor`](#displaycolor) |  | required |  |
 | `bleedColor` | [`DisplayColor`](#displaycolor) |  | required |  |
@@ -2221,6 +2258,13 @@ The document setup.
 | `color` | [`DisplayColor`](#displaycolor) |  | required |  |
 | `inBack` | boolean |  | required |  |
 
+`Setup.pasteboard` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `horizontal` | number | points | required |  |
+| `vertical` | number | points | required |  |
+
 `Setup.lists[]` members:
 
 | Member | Value | Unit | Default | Meaning |
@@ -2236,6 +2280,28 @@ The document setup.
 | `superscriptPosition` | number | fraction | required | A fraction of the font size. |
 | `subscriptSize` | number | fraction | required | A fraction of the font size. |
 | `subscriptPosition` | number | fraction | required | A fraction of the font size. |
+
+### `SideFlags`
+
+A flag for each side; a side left out is false.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | boolean |  |  |  |
+| `left` | boolean |  |  |  |
+| `bottom` | boolean |  |  |  |
+| `right` | boolean |  |  |  |
+
+### `SidePriorities`
+
+Each edge's priority where strokes meet; a side left out is 0.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | integer |  |  |  |
+| `left` | integer |  |  |  |
+| `bottom` | integer |  |  |  |
+| `right` | integer |  |  |  |
 
 ### `Sides`
 
@@ -2277,7 +2343,7 @@ A story kept as data inside a value (a cell's, a footnote's), in the engine's fo
 | `indexRefs` | array of [`IndexRef`](#indexref) |  |  |  |
 | `objects` | array of object: `item`, `position` |  |  | Anchored objects. |
 | `editorial` | array of object: `id`, `author`, `text` |  |  | Editorial notes. |
-| `link` | [integer (≥ 0), integer (≥ 0)] |  |  |  |
+| `link` | object: `story`, `revision` |  |  |  |
 
 `StoryData.paras[]` members:
 
@@ -2331,6 +2397,13 @@ A story kept as data inside a value (a cell's, a footnote's), in the engine's fo
 | `author` | string |  | required |  |
 | `text` | string |  | required |  |
 
+`StoryData.link` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `story` | integer (≥ 0) |  | required |  |
+| `revision` | integer (≥ 0) |  | required |  |
+
 ### `StoryOptions`
 
 A story's options.
@@ -2339,7 +2412,14 @@ A story's options.
 | --- | --- | --- | --- | --- |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `vertical` | boolean |  |  |  |
-| `link` | [string, integer (≥ 0)] |  |  | A linked story. |
+| `link` | object: `story`, `revision` |  |  | A linked story. |
+
+`StoryOptions.link` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `story` | string |  | required |  |
+| `revision` | integer (≥ 0) |  | required |  |
 
 ### `Stroke`
 
@@ -2362,6 +2442,17 @@ An item's stroke.
 | `overprint` | boolean |  | required |  |
 | `gapOverprint` | boolean |  |  |  |
 
+### `StrokeAttrsSides`
+
+The stroke attributes a style sets on each side.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | [`CellStrokeAttrs`](#cellstrokeattrs) |  |  |  |
+| `left` | [`CellStrokeAttrs`](#cellstrokeattrs) |  |  |  |
+| `bottom` | [`CellStrokeAttrs`](#cellstrokeattrs) |  |  |  |
+| `right` | [`CellStrokeAttrs`](#cellstrokeattrs) |  |  |  |
+
 ### `StrokeType`
 
 The kind of line a stroke draws.
@@ -2381,8 +2472,15 @@ Told apart by `kind`:
 - `wavy`: no further members
 - `hashed`: no further members
 - `dashed`: `pattern`: array of number
-- `stripes`: `bands`: array of [number, number]
+- `stripes`: `bands`: array of object: `start`, `width`
 - `style`: `name`: string
+
+`StrokeType.bands[]` members (variant `stripes`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | number | fraction | required |  |
+| `width` | number | fraction | required |  |
 
 ### `StyleFill`
 
@@ -2493,7 +2591,7 @@ A text frame's options.
 | `gutter` | number | points | required |  |
 | `columnWidth` | number | points | required |  |
 | `balanceColumns` | boolean |  | required |  |
-| `inset` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
+| `inset` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `verticalJustification` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
 | `vjParagraphSpacingLimit` | number | points | required |  |
 | `firstBaseline` | one of `ascent`, `capHeight`, `leading`, `xHeight`, `fixed` |  | required |  |
@@ -2508,8 +2606,15 @@ A text frame's options.
 | `columnRuleOffset` | number | points | required |  |
 | `columnRuleTopInset` | number | points | required |  |
 | `columnRuleBottomInset` | number | points | required |  |
-| `baselineGrid` | [number, number] |  |  | The frame's own baseline grid. |
+| `baselineGrid` | object: `start`, `increment` |  |  | The frame's own baseline grid. |
 | `path` | object: `start`, `flip`, `align` |  |  | Type on a path. |
+
+`TextFrameOptions.baselineGrid` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | number | points | required |  |
+| `increment` | number | points | required |  |
 
 `TextFrameOptions.path` members:
 
@@ -2544,7 +2649,7 @@ Told apart by `kind`:
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `mode` | one of `none`, `boundingBox`, `contour`, `jumpObject`, `jumpToNextColumn` |  | required |  |
-| `offsets` | [number, number, number, number] |  | required | In the order top, left, bottom, right. |
+| `offsets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `invert` | boolean |  | required |  |
 | `side` | one of `bothSides`, `rightSide`, `leftSide`, `towardsSpine`, `awayFromSpine`, `largestArea` |  | required |  |
 
@@ -2556,7 +2661,9 @@ Told apart by `kind`:
 
 ## Shared types
 
-This format stores no shared type.
+The shared types this format stores, defined in kition-sdk:
+
+- [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides)
 
 ## Not yet described
 
@@ -2584,11 +2691,12 @@ a layout read without them takes none (no swatch: the fill below names `[Black]`
       "title": "Flyer",
       "setup": {
         "intent": "print", "pageWidth": 612, "pageHeight": 792, "facingPages": false,
-        "primaryTextFrame": false, "bleed": [0, 0, 0, 0], "slug": [0, 0, 0, 0], "horizontalUnits": "picas",
+        "primaryTextFrame": false, "bleed": {"top": 0, "bottom": 0, "inside": 0, "outside": 0},
+        "slug": {"top": 0, "bottom": 0, "inside": 0, "outside": 0}, "horizontalUnits": "picas",
         "verticalUnits": "picas",
         "baselineGrid": {"color": "#8CCDE6", "increment": 12, "relativeTo": "topOfPage", "start": 36, "viewThreshold": 0.75},
         "grid": {"color": "#C8C8C8", "horizontal": 72, "inBack": true, "subdivisions": 8, "vertical": 72},
-        "pasteboard": [72, 72], "marginColor": "#FF38FF", "columnColor": "#A628FF",
+        "pasteboard": {"horizontal": 72, "vertical": 72}, "marginColor": "#FF38FF", "columnColor": "#A628FF",
         "bleedColor": "#FF4867", "slugColor": "#64BCDD", "keyboardIncrement": 1,
         "chapterNumber": 1, "globalLight": -120,
         "advancedType": {"subscriptPosition": 0.333, "subscriptSize": 0.583, "superscriptPosition": 0.333, "superscriptSize": 0.583},
@@ -2614,7 +2722,7 @@ a layout read without them takes none (no swatch: the fill below names `[Black]`
       "content": "unassigned",
       "spread": "01a248c2-8862-7709-b187-6a131b3bc55b",
       "layer": "01a248c2-8861-71b8-a242-cd4d20adeb9a",
-      "xf": [1, 0, 0, 1, 72, 72],
+      "xf": { "a": 1, "b": 0, "c": 0, "d": 1, "e": 72, "f": 72 },
       "path": { "subpaths": [{ "anchors": [{ "p": [0, 0] }, { "p": [200, 0] }, { "p": [200, 100] }, { "p": [0, 100] }], "closed": true }] },
       "fill": { "swatch": "[Black]", "tint": 0.2, "overprint": false }
     }
@@ -2628,7 +2736,7 @@ a layout read without them takes none (no swatch: the fill below names `[Black]`
   the parent spreads) list their objects in order; `items` is the tree of every item, each pair its
   depth and the item, top-level items first in their stacking order.
 - `setup`: the document setup, every member written: the intent, the default page size, the
-  bleed and slug (top, bottom, inside, outside), the units the editor shows, the baseline and
+  bleed and slug (`top`, `bottom`, `inside`, `outside`), the units the editor shows, the baseline and
   document grids, the guide colours (`[red, green, blue]`), the light angle for effects, and the
   superscript and subscript size and position (percentages).
 - The layer: its name and highlight colour (`[red, green, blue]`, 0 to 255); `number` is the id the

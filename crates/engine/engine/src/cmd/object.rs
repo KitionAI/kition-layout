@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use kition_layout_color::BlendMode;
+use kition_layout_doc::stored::sides;
 use kition_layout_doc::{
     Content, Document, Fill, Item, ItemId, ParaFormat, Selection, Shape, SpreadRef, Story, StoryId, Stroke, TextFrame, TextFrameOptions, TextSel,
 };
@@ -487,7 +488,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Directional Feather",
             ["Object", "Effects"],
             None,
-            "{on?: bool, widths?: [top, left, bottom, right] | number, ids?}",
+            "{on?: bool, widths?: {top, left, bottom, right} (a side left out keeps its value) | number, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
@@ -497,14 +498,8 @@ pub fn specs() -> Vec<CommandSpec> {
                     move |i| {
                         let e = &mut i.effects.directional_feather;
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
-                        match p2.get("widths") {
-                            Some(Value::Number(n)) => e.widths = [n.as_f64().unwrap_or(0.0).max(0.0); 4],
-                            Some(v @ Value::Array(_)) => {
-                                if let Ok(w) = serde_json::from_value::<[f64; 4]>(v.clone()) {
-                                    e.widths = w.map(|x| x.max(0.0));
-                                }
-                            }
-                            _ => {}
+                        if let Some(w) = p2.get("widths").and_then(|v| sides::param(v, e.widths)) {
+                            e.widths = w.map(|x| x.max(0.0));
                         }
                         if e.on && e.widths.iter().all(|w| *w <= 0.0) {
                             e.widths = [9.0; 4];
@@ -524,7 +519,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text Frame Options…",
             ["Object"],
             Some("Cmd+B"),
-            "{columns?, gutter?, inset?: number|[t,l,b,r] (null keeps that side), verticalJustification?: top|center|bottom|justify, firstBaseline?, autoSize?, ignoreWrap?, balanceColumns?, columnRule?: bool, columnRuleStrokeWidth? (pt), columnRuleColor? (swatch name), columnRuleTint? (0..1), columnRuleOffset? (pt, horizontal), columnRuleTopInset? (pt), columnRuleBottomInset? (pt), vertical?: bool (sets the story direction of the frames' stories, as Type ▸ Story Direction), ids?}",
+            "{columns?, gutter?, inset?: number|{top, left, bottom, right} (a side left out keeps its value), verticalJustification?: top|center|bottom|justify, firstBaseline?, autoSize?, ignoreWrap?, balanceColumns?, columnRule?: bool, columnRuleStrokeWidth? (pt), columnRuleColor? (swatch name), columnRuleTint? (0..1), columnRuleOffset? (pt, horizontal), columnRuleTopInset? (pt), columnRuleBottomInset? (pt), vertical?: bool (sets the story direction of the frames' stories, as Type ▸ Story Direction), ids?}",
             has_selection,
             text_frame_options
         ),
@@ -533,13 +528,13 @@ pub fn specs() -> Vec<CommandSpec> {
             "Corner Options…",
             ["Object"],
             None,
-            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, corners?: four {shape, size} (each corner on its own, in the path's order; instead of shape and size), ids?}",
+            "{shape: none|rounded|inverseRounded|inset|bevel|fancy, size, corners?: {topLeft, topRight, bottomRight, bottomLeft}, each {shape, size} (each corner on its own, in the path's order; instead of shape and size), ids?}",
             has_selection,
             |s, p| {
                 if let Some(corners) = p.get("corners").filter(|v| !v.is_null()) {
-                    let corners: [kition_layout_geom::corners::Corner; 4] = serde_json::from_value(corners.clone())
-                        .map_err(|_| bad("object.cornerOptions", "`corners` is four {shape, size}, in the path's order"))?;
-                    return set_flag(s, p, move |i| i.corners = kition_layout_geom::corners::CornerOptions { corners }, false);
+                    let corners: kition_layout_geom::corners::CornerOptions = serde_json::from_value(json!({ "corners": corners }))
+                        .map_err(|_| bad("object.cornerOptions", "`corners` is {topLeft, topRight, bottomRight, bottomLeft}, each {shape, size}"))?;
+                    return set_flag(s, p, move |i| i.corners = corners, false);
                 }
                 let shape =
                     p.get("shape").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or(kition_layout_geom::corners::CornerShape::Rounded);
@@ -552,22 +547,18 @@ pub fn specs() -> Vec<CommandSpec> {
             "Text Wrap",
             ["Window"],
             Some("Cmd+Alt+W"),
-            "{mode: none|boundingBox|contour|jumpObject|jumpToNextColumn, offset?: number|[t,l,b,r], invert?: bool, ids?}",
+            "{mode: none|boundingBox|contour|jumpObject|jumpToNextColumn, offset?: number|{top, left, bottom, right} (a side left out keeps its value), invert?: bool, ids?}",
             has_selection,
             |s, p| {
                 let mode = p.get("mode").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or(kition_layout_doc::WrapMode::BoundingBox);
-                let off = match p.get("offset") {
-                    Some(Value::Number(n)) => Some([n.as_f64().unwrap_or(0.0); 4]),
-                    Some(v) => serde_json::from_value(v.clone()).ok(),
-                    None => None,
-                };
+                let off = p.get("offset").cloned();
                 let invert = p.get("invert").and_then(Value::as_bool);
                 set_flag(
                     s,
                     p,
                     move |i| {
                         i.wrap.mode = mode;
-                        if let Some(o) = off {
+                        if let Some(o) = off.as_ref().and_then(|v| sides::param(v, i.wrap.offsets)) {
                             i.wrap.offsets = o;
                         }
                         if let Some(v) = invert {
@@ -592,7 +583,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Frame Fitting Options…",
             ["Object", "Fitting"],
             None,
-            "{autoFit?: bool, fitting?: none|fillProportionally|fitProportionally|fitContentToFrame|centerContent, align?: 0..8 (reference point, 4 = centre), crop?: n | [t, l, b, r] (negative adds space), ids?}",
+            "{autoFit?: bool, fitting?: none|fillProportionally|fitProportionally|fitContentToFrame|centerContent, align?: 0..8 (reference point, 4 = centre), crop?: n | {top, left, bottom, right} (a side left out keeps its value; negative adds space), ids?}",
             has_selection,
             fitting_options
         ),
@@ -1645,18 +1636,8 @@ fn text_frame_options(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = p.get("gutter").and_then(Value::as_f64) {
                 o.gutter = v.max(0.0);
             }
-            match p.get("inset") {
-                Some(Value::Number(n)) => o.inset = [n.as_f64().unwrap_or(0.0); 4],
-                Some(v @ Value::Array(_)) => {
-                    if let Ok(a) = serde_json::from_value::<[Option<f64>; 4]>(v.clone()) {
-                        for (side, v) in o.inset.iter_mut().zip(a) {
-                            if let Some(v) = v {
-                                *side = v;
-                            }
-                        }
-                    }
-                }
-                _ => {}
+            if let Some(inset) = p.get("inset").and_then(|v| sides::param(v, o.inset)) {
+                o.inset = inset;
             }
             for (k, which) in [("verticalJustification", 0), ("firstBaseline", 1), ("autoSize", 2), ("columnsKind", 3)] {
                 if let Some(v) = p.get(k).cloned() {
@@ -1880,9 +1861,8 @@ fn fitting_options(s: &mut Session, p: &Value) -> Result<Value> {
     let auto = p.get("autoFit").and_then(Value::as_bool);
     let align = p.get("align").and_then(Value::as_u64).map(|v| v.min(8) as u8);
     let crop = match p.get("crop") {
-        Some(Value::Array(a)) if a.len() == 4 => Some([0, 1, 2, 3].map(|i| a[i].as_f64().unwrap_or(0.0))),
-        Some(Value::Number(n)) => Some([n.as_f64().unwrap_or(0.0); 4]),
-        Some(v) => return Err(bad(ID, format!("bad `crop`: {v} (n or [t, l, b, r])"))),
+        Some(v) if sides::param(v, [0.0; 4]).is_some() => Some(v.clone()),
+        Some(v) => return Err(bad(ID, format!("bad `crop`: {v} (n or {{top, left, bottom, right}})"))),
         None => None,
     };
     s.edit(|d, _| {
@@ -1894,7 +1874,7 @@ fn fitting_options(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(a) = align {
                 g.fit_align = a;
             }
-            if let Some(c) = crop {
+            if let Some(c) = crop.as_ref().and_then(|v| sides::param(v, g.crop)) {
                 g.crop = c;
             }
             let mode = fitting.unwrap_or(g.auto_fit);
@@ -2655,7 +2635,7 @@ mod fitting_tests {
         assert!(darker);
         s.execute("object.satin", &json!({"ids": [id], "on": false})).unwrap();
         // Directional feather: only the left edge fades.
-        s.execute("object.directionalFeather", &json!({"ids": [id], "on": true, "widths": [0, 40, 0, 0]})).unwrap();
+        s.execute("object.directionalFeather", &json!({"ids": [id], "on": true, "widths": {"top": 0, "left": 40, "bottom": 0, "right": 0}})).unwrap();
         let df = shot(&s);
         assert!(df.pixel(102, 200)[0] > 200, "left edge faded to paper: {:?}", df.pixel(102, 200));
         assert_eq!(df.pixel(298, 200), plain.pixel(298, 200), "right edge untouched");
@@ -2862,7 +2842,7 @@ mod column_rule_tests {
             s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 264, "height": 264}, "content": "text", "text": "Hello"})).unwrap();
         let id = ItemId(r["id"].as_u64().unwrap());
         let opts = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().text_frame().unwrap().options.clone();
-        s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columns": 3, "inset": [1, 2, 3, 4]})).unwrap();
+        s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columns": 3, "inset": {"top": 1, "left": 2, "bottom": 3, "right": 4}})).unwrap();
         let before = opts(&s);
         // An unknown swatch or a bad weight is an error and changes nothing.
         let e = s.execute("object.textFrameOptions", &json!({"ids": [id.0], "columnRule": true, "columnRuleColor": "Mauve"})).unwrap_err();

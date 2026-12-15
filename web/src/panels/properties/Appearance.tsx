@@ -7,7 +7,7 @@ import { ColorWell } from '../ColorWell'
 import { colorParam, swatchColor, type PickedColor } from '../colors'
 import { LengthField, PropertyGroup } from '../fields'
 import { useLiveRun } from '../live'
-import { ARROWHEADS, CORNER_SHAPES, STROKE_TYPES, strokeType } from '../panelLogic'
+import { ARROWHEADS, CORNER_SHAPES, STROKE_TYPES, strokeType, type Sides } from '../panelLogic'
 import { round } from './Transform'
 import { nameChoice } from '../../strings'
 
@@ -16,10 +16,10 @@ export type InspectedItem = Item & {
   fillTint?: number
   opacity?: number
   corner?: { shape: string; size: number }
-  corners?: Array<{ shape: string; size: number }>
+  corners?: Record<'topLeft' | 'topRight' | 'bottomRight' | 'bottomLeft', { shape: string; size: number }>
   strokeDetail?: { swatch: string; tint: number; width: number; type?: { kind: string }; align?: string; cap?: string; join?: string; miterLimit?: number; start?: string; end?: string; gapSwatch?: string }
-  textFrame?: { columns: number; gutter: number; inset: [number, number, number, number]; verticalJustification: string; autoSize?: string }
-  wrap?: { mode: string; offsets?: [number, number, number, number] }
+  textFrame?: { columns: number; gutter: number; inset: Sides; verticalJustification: string; autoSize?: string }
+  wrap?: { mode: string; offsets?: Sides }
   /** The blend mode and every effect (the Effects dialog). */
   blend?: string
   effects?: Record<string, unknown>

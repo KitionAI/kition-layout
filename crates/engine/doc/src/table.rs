@@ -158,7 +158,7 @@ pub struct Cell {
     #[serde(default = "full")]
     pub fill_tint: f32,
     /// Top, left, bottom, right.
-    #[serde(default = "default_insets")]
+    #[serde(default = "default_insets", with = "crate::stored::sides")]
     pub insets: [f64; 4],
     #[serde(default)]
     pub vj: VerticalJustification,
@@ -166,17 +166,17 @@ pub struct Cell {
     #[serde(default, with = "crate::stored::clockwise")]
     pub rotation: f64,
     /// Edge strokes: top, left, bottom, right.
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::sides")]
     pub strokes: [CellStroke; 4],
     /// Explicit cell-edge formatting takes precedence over the table border, in the same
     /// top, left, bottom, right order as `strokes`. Older documents keep their table border.
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::sides")]
     pub border_overrides: [bool; 4],
     /// Whether an edge has supplied cell/style attributes, independently of perimeter priority.
-    #[serde(default, skip_serializing_if = "no_flags")]
+    #[serde(default, skip_serializing_if = "no_flags", with = "crate::stored::sides")]
     pub stroke_defined: [bool; 4],
     /// IDML edge-conflict priorities, in top, left, bottom, right order.
-    #[serde(default, skip_serializing_if = "no_priorities")]
+    #[serde(default, skip_serializing_if = "no_priorities", with = "crate::stored::sides")]
     pub stroke_priorities: [i32; 4],
     /// Applied cell style ("" = [None]).
     #[serde(default, skip_serializing_if = "String::is_empty")]

@@ -56,7 +56,7 @@ test('Object Style Options open with what the style includes and edit only what 
   assert.deepEqual(objectStyleEdit('Box', from, to), { name: 'Box', fillTint: 0.5, stroke: '[Black]', strokeWidth: 2, strokeTint: 1 })
   assert.deepEqual(objectStyleEdit('Box', from, { ...from, fill: { ...from.fill, on: false } }), { name: 'Box', fill: null })
   const frame = { ...from, frame: { on: true, columns: '2', gutter: '12', inset: ['6', '6', '6', '6'], vj: 'center' } }
-  assert.deepEqual(objectStyleEdit('Box', from, frame).textFrame, { columns: 2, gutter: 12, inset: [6, 6, 6, 6], verticalJustification: 'center' })
+  assert.deepEqual(objectStyleEdit('Box', from, frame).textFrame, { columns: 2, gutter: 12, inset: { top: 6, left: 6, bottom: 6, right: 6 }, verticalJustification: 'center' })
   assert.equal(objectStyleEdit('Box', from, { ...frame, frame: { ...frame.frame, columns: '0' } }), null, 'no columns')
   // The rename waits for OK.
   assert.equal(objectStyleEdit('Box', from, { ...from, name: 'Card' }), null)

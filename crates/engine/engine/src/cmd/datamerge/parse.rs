@@ -51,7 +51,7 @@ pub struct TileInput {
     pub block: Rect,
     pub page_width: f64,
     pub page_height: f64,
-    /// Top, right, bottom, left.
+    /// Top, left, bottom, right.
     pub insets: [f64; 4],
     pub column_spacing: f64,
     pub row_spacing: f64,
@@ -224,7 +224,7 @@ pub fn tile(input: &TileInput) -> TilePlan {
     }
     let step_x = input.block.width() + input.column_spacing;
     let step_y = input.block.height() + input.row_spacing;
-    let right = input.page_width - input.insets[1];
+    let right = input.page_width - input.insets[3];
     let bottom = input.page_height - input.insets[2];
     let fits_col = |col: i32| step_x > 0.01 && input.block.x1 + f64::from(col) * step_x <= right + 0.01;
     let fits_row = |row: i32| step_y > 0.01 && input.block.y1 + f64::from(row) * step_y <= bottom + 0.01;

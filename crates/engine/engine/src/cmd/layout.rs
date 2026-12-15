@@ -1,5 +1,6 @@
 //! Layout menu and Pages/Layers panels: pages, spreads, parents, margins & columns, layers.
 
+use kition_layout_doc::stored::page_edges;
 use kition_layout_doc::{LAYER_COLORS, Layer, LayerId, Margins, SpreadId};
 use serde_json::{Value, json};
 
@@ -281,23 +282,16 @@ pub fn specs() -> Vec<CommandSpec> {
             "Document Setup…",
             ["File"],
             Some("Cmd+Alt+P"),
-            "{width?, height?, pages?: count, startPage?: n, facingPages?, binding?: leftToRight|rightToLeft, intent?: print|web|mobile, bleed?, slug?: n | [top, bottom, inside, outside], adjustLayout?: bool (objects follow the new page size)} → the document setup",
+            "{width?, height?, pages?: count, startPage?: n, facingPages?, binding?: leftToRight|rightToLeft, intent?: print|web|mobile, bleed?, slug?: n | {top, bottom, inside, outside} (an edge left out keeps its value), adjustLayout?: bool (objects follow the new page size)} → the document setup",
             has_doc,
             |s, p| {
                 let p = p.clone();
                 if p.as_object().is_none_or(|o| o.is_empty()) {
                     return Ok(document_setup(&s.doc()?.doc));
                 }
-                let edges = |k: &str| -> Option<[f64; 4]> {
-                    match p.get(k)? {
-                        Value::Array(a) if a.len() == 4 => {
-                            let v: Vec<f64> = a.iter().filter_map(Value::as_f64).map(|v| v.max(0.0)).collect();
-                            (v.len() == 4).then(|| [v[0], v[1], v[2], v[3]])
-                        }
-                        v => v.as_f64().map(|b| [b.max(0.0); 4]),
-                    }
-                };
-                let (bleed, slug) = (edges("bleed"), edges("slug"));
+                let (bleed, slug) = s.doc().map(|st| (st.doc.settings.bleed, st.doc.settings.slug)).unwrap_or_default();
+                let edges = |k: &str, base: [f64; 4]| page_edges::param(p.get(k)?, base).map(|v| v.map(|e| e.max(0.0)));
+                let (bleed, slug) = (edges("bleed", bleed), edges("slug", slug));
                 let intent: Option<kition_layout_doc::Intent> = p.get("intent").and_then(|v| serde_json::from_value(v.clone()).ok());
                 let pages = p.get("pages").and_then(Value::as_u64).map(|n| n.clamp(1, 9999) as usize);
                 let adjust = p.get("adjustLayout").and_then(Value::as_bool).unwrap_or(false);
@@ -617,12 +611,12 @@ pub fn specs() -> Vec<CommandSpec> {
             "Hide/Lock Others",
             [],
             None,
-            "{id, hide?: bool, lock?: bool, show?: true (Show All Layers), unlock?: true (Unlock All Layers)} — Hide Others / Lock Others act on every layer but `id`",
+            "{id, hidden?: bool, locked?: bool, show?: true (Show All Layers), unlock?: true (Unlock All Layers)} — Hide Others / Lock Others: every layer but `id` becomes hidden or locked",
             has_doc,
             |s, p| {
                 let id = LayerId(p.get("id").and_then(Value::as_u64).unwrap_or(0));
                 let f = |k: &str| p.get(k).and_then(Value::as_bool).unwrap_or(false);
-                let (hide, lock, show, unlock) = (f("hide"), f("lock"), f("show"), f("unlock"));
+                let (hide, lock, show, unlock) = (f("hidden"), f("locked"), f("show"), f("unlock"));
                 s.edit(|d, _| {
                     for l in &mut d.layers {
                         if show {
@@ -955,7 +949,7 @@ fn document_setup(d: &kition_layout_doc::Document) -> Value {
     let st = &d.settings;
     let start = d.sections.iter().find(|x| x.start == 0).and_then(|x| x.start_number).unwrap_or(1);
     json!({"width": st.page_width, "height": st.page_height, "pages": d.page_count(), "startPage": start, "facingPages": st.facing_pages,
-        "binding": if st.right_to_left_binding { "rightToLeft" } else { "leftToRight" }, "intent": st.intent, "bleed": st.bleed, "slug": st.slug})
+        "binding": if st.right_to_left_binding { "rightToLeft" } else { "leftToRight" }, "intent": st.intent, "bleed": page_edges::json(&st.bleed), "slug": page_edges::json(&st.slug)})
 }
 
 #[cfg(test)]
@@ -969,11 +963,16 @@ mod setup_tests {
         let r = s.execute("layout.documentSetup", &json!({})).unwrap();
         assert_eq!(r["pages"], 2);
         assert_eq!(r["startPage"], 1);
-        let r = s.execute("layout.documentSetup", &json!({"pages": 5, "startPage": 2, "bleed": 9, "slug": [0, 18, 0, 0], "intent": "web"})).unwrap();
+        let r = s
+            .execute(
+                "layout.documentSetup",
+                &json!({"pages": 5, "startPage": 2, "bleed": 9, "slug": {"top": 0, "bottom": 18, "inside": 0, "outside": 0}, "intent": "web"}),
+            )
+            .unwrap();
         assert_eq!(r["pages"], 5);
         assert_eq!(r["startPage"], 2);
-        assert_eq!(r["bleed"], json!([9.0, 9.0, 9.0, 9.0]));
-        assert_eq!(r["slug"], json!([0.0, 18.0, 0.0, 0.0]));
+        assert_eq!(r["bleed"], json!({"top": 9.0, "bottom": 9.0, "inside": 9.0, "outside": 9.0}));
+        assert_eq!(r["slug"], json!({"top": 0.0, "bottom": 18.0, "inside": 0.0, "outside": 0.0}));
         assert_eq!(r["intent"], "web");
         let d = &s.doc().unwrap().doc;
         assert_eq!(d.page_name(0), "2");
@@ -1057,7 +1056,7 @@ mod layer_tests {
         let l3 = s.execute("layer.new", &json!({"name": "Empty"})).unwrap()["id"].as_u64().unwrap();
         s.execute("layer.activate", &json!({"id": l2})).unwrap();
         let f = s.execute("frame.add", &json!({"frame": {"x": 0, "y": 0, "width": 10, "height": 10}})).unwrap()["id"].as_u64().unwrap();
-        s.execute("layer.others", &json!({"id": l2, "hide": true, "lock": true})).unwrap();
+        s.execute("layer.others", &json!({"id": l2, "hidden": true, "locked": true})).unwrap();
         let d = s.doc().unwrap().doc.clone();
         assert!(d.layers.iter().all(|l| (l.id.0 == l2) == !l.hidden && (l.id.0 != l2) == l.locked));
         s.execute("layer.others", &json!({"id": l2, "show": true, "unlock": true})).unwrap();

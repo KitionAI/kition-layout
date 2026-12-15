@@ -1701,7 +1701,7 @@ mod border_tests {
             .unwrap();
         s.execute("object.textFrameOptions", &json!({"ids": [r["id"]], "columns": 2})).unwrap();
         s.execute("text.select", &json!({"story": r["story"], "anchor": 0, "focus": 0})).unwrap();
-        s.execute("text.para", &json!({"borderOn": true, "borderWeights": [2, 1, 2, 1], "borderOffsets": [4, 4, 4, 4], "borderColor": "[Black]", "shadingOn": true, "shadingOffsets": [4, 4, 4, 4]})).unwrap();
+        s.execute("text.para", &json!({"borderOn": true, "borderWeights": {"top": 2, "left": 1, "bottom": 2, "right": 1}, "borderOffsets": {"top": 4, "left": 4, "bottom": 4, "right": 4}, "borderColor": "[Black]", "shadingOn": true, "shadingOffsets": {"top": 4, "left": 4, "bottom": 4, "right": 4}})).unwrap();
         let sid = kition_layout_doc::StoryId(r["story"].as_u64().unwrap());
         let cs = s.cache.get(&s.doc().unwrap().doc, sid, None);
         let decos = &cs.frames[0].decos;

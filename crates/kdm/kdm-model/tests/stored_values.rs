@@ -82,19 +82,19 @@ fn every_para_attr() -> Value {
         "kinsoku": { "name": "Hard", "noStart": ",.", "noEnd": "(", "inseparable": "-", "hanging": "," },
         "mojikumi": "Tight", "kinsokuType": "pushInFirst", "kinsokuHang": "regular", "bunriKinshi": true, "rensuuji": false,
         "treatIdeographicSpaceAsSpace": true, "shadingOn": true, "shadingColor": "Brand", "shadingTint": 0.2,
-        "shadingOffsets": [1, 2, 3, 4], "borderOn": true, "borderWeights": [1, 1, 1, 1], "borderColor": "Brand 30", "borderTint": 1,
-        "borderOffsets": [2, 2, 2, 2]
+        "shadingOffsets": { "top": 1, "left": 2, "bottom": 3, "right": 4 }, "borderOn": true, "borderWeights": { "top": 1, "left": 1, "bottom": 1, "right": 1 }, "borderColor": "Brand 30", "borderTint": 1,
+        "borderOffsets": { "top": 2, "left": 2, "bottom": 2, "right": 2 }
     })
 }
 
 /// A text frame's options, every one set.
 fn every_frame_option() -> Value {
     json!({
-        "columns": 2, "columnsKind": "flexibleWidth", "gutter": 12, "columnWidth": 100, "balanceColumns": true, "inset": [4, 4, 4, 4],
+        "columns": 2, "columnsKind": "flexibleWidth", "gutter": 12, "columnWidth": 100, "balanceColumns": true, "inset": { "top": 4, "left": 4, "bottom": 4, "right": 4 },
         "verticalJustification": "justify", "vjParagraphSpacingLimit": 10, "firstBaseline": "capHeight", "firstBaselineMin": 2,
         "ignoreWrap": true, "autoSize": "heightOnly", "autoSizeRef": 1, "columnRule": true, "columnRuleStrokeWidth": 0.5,
         "columnRuleColor": "Brand", "columnRuleTint": 1, "columnRuleOffset": 0, "columnRuleTopInset": 2, "columnRuleBottomInset": 2,
-        "baselineGrid": [0, 12], "path": { "start": 5, "flip": true, "align": "center" }
+        "baselineGrid": { "start": 0, "increment": 12 }, "path": { "start": 5, "flip": true, "align": "center" }
     })
 }
 
@@ -106,29 +106,30 @@ fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value
         "path": { "subpaths": [{ "anchors": [
             { "p": [0, 0] }, { "p": [100, 0], "in": [90, 0], "out": [110, 0], "kind": "smooth" }, { "p": [100, 100] }, { "p": [0, 100] }
         ], "closed": true }] },
-        "xf": [1, 0, 0, 1, 50, 600],
-        "fill": { "swatch": "Sunset", "tint": 0.8, "gradientAngle": 45, "gradientVector": [0, 0, 100, 100], "overprint": true },
+        "xf": { "a": 1, "b": 0, "c": 0, "d": 1, "e": 50, "f": 600 },
+        "fill": { "swatch": "Sunset", "tint": 0.8, "gradientAngle": 45, "gradientVector": { "from": [0, 0], "to": [100, 100] }, "overprint": true },
         "stroke": {
-            "swatch": "Brand", "tint": 1, "width": 2, "type": { "kind": "stripes", "bands": [[0, 0.3], [0.6, 1]] }, "align": "inside",
+            "swatch": "Brand", "tint": 1, "width": 2, "type": { "kind": "stripes", "bands": [{ "start": 0, "width": 0.3 }, { "start": 0.6, "width": 1 }] }, "align": "inside",
             "cap": "round", "join": "bevel", "miterLimit": 4, "start": "triangle", "end": "circleSolid", "gapSwatch": "Paper",
             "gapTint": 0.5, "overprint": false, "gapOverprint": true
         },
-        "corners": { "corners": [
-            { "shape": "rounded", "size": 6 }, { "shape": "bevel", "size": 4 }, { "shape": "inset", "size": 2 }, { "shape": "fancy", "size": 8 }
-        ] },
+        "corners": { "corners": {
+            "topLeft": { "shape": "rounded", "size": 6 }, "topRight": { "shape": "bevel", "size": 4 }, "bottomRight": { "shape": "inset", "size": 2 },
+            "bottomLeft": { "shape": "fancy", "size": 8 }
+        } },
         "opacity": 0.9, "blend": "multiply",
         "effects": {
             "dropShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 120, "globalLight": true, "distance": 3, "size": 4, "spread": 0.1 },
             "feather": 2,
             "innerShadow": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 2, "size": 3, "choke": 0.05 },
             "outerGlow": { "on": true, "color": color("Brand 30"), "opacity": 0.6, "size": 5, "spread": 0.1 },
-            "gradientFeather": { "on": true, "radial": true, "angle": 30, "start": 0.1, "end": 0.9, "vector": [0, 0, 1, 1] },
+            "gradientFeather": { "on": true, "radial": true, "angle": 30, "start": 0.1, "end": 0.9, "vector": { "from": [0, 0], "to": [1, 1] } },
             "innerGlow": { "on": true, "color": color("Brand"), "opacity": 0.4, "size": 2, "choke": 0, "center": true },
             "bevel": { "on": true, "size": 3, "depth": 1, "angle": 120, "globalLight": true, "highlight": "Paper", "highlightOpacity": 0.75, "shadow": "Black", "shadowOpacity": 0.75 },
             "satin": { "on": true, "color": color("Brand"), "opacity": 0.5, "angle": 45, "distance": 3, "size": 5, "invert": true },
-            "directionalFeather": { "on": true, "widths": [1, 2, 3, 4] }
+            "directionalFeather": { "on": true, "widths": { "top": 1, "left": 2, "bottom": 3, "right": 4 } }
         },
-        "wrap": { "mode": "contour", "offsets": [1, 2, 3, 4], "invert": true, "side": "largestArea" },
+        "wrap": { "mode": "contour", "offsets": { "top": 1, "left": 2, "bottom": 3, "right": 4 }, "invert": true, "side": "largestArea" },
         "locked": false, "hidden": false, "nonprinting": true, "objectStyle": "Every object",
         "content": { "kind": "unassigned" },
         "label": "everything", "altText": "A box",
@@ -183,10 +184,10 @@ fn every_stored_value() -> Document {
     v["settings"]["lists"] = json!([{ "name": "Figures", "continueAcrossStories": true }]);
     v["settings"]["primaryStory"] = json!(sid.0);
     v["colorGroups"] = json!([{ "name": "Brand colours", "swatches": ["Brand", "Brand 30"] }]);
-    v["xml"] = json!({ "root": "Root", "tags": [{ "name": "Story", "color": "#0080FF" }], "styleMap": [["Story", "[Basic Paragraph]"]], "dtd": "<!ELEMENT Root ANY>" });
+    v["xml"] = json!({ "root": "Root", "tags": [{ "name": "Story", "color": "#0080FF" }], "styleMap": [{ "style": "Story", "tag": "[Basic Paragraph]" }], "dtd": "<!ELEMENT Root ANY>" });
     v["articles"] = json!([{ "name": "Main", "items": [oval], "export": true }]);
     v["strokeStyles"] = json!([{ "name": "Dashes", "kind": { "kind": "dashed", "pattern": [4, 2] } }]);
-    v["inks"] = json!({ "allToProcess": false, "toProcess": ["Spot Red"], "aliases": [["Spot Blue", "Process Cyan"]] });
+    v["inks"] = json!({ "allToProcess": false, "toProcess": ["Spot Red"], "aliases": [{ "ink": "Spot Blue", "alias": "Process Cyan" }] });
     v["endnoteStory"] = json!(sid.0);
     v["dataMerge"]["sources"] = json!([{
         "id": 0, "path": "data.csv", "relativePath": "data.csv", "name": "data.csv", "delimiter": "semicolon", "sheet": "Sheet1",
@@ -194,7 +195,7 @@ fn every_stored_value() -> Document {
         "fingerprint": { "size": 20, "mtime": 1_700_000_000 }, "status": "modified", "warnings": ["Row 2 is short"]
     }]);
     v["dataMerge"]["options"] = json!({
-        "records": "range", "one": 1, "range": "1-3", "perPage": "multiple", "arrange": "columns", "insets": [1, 2, 3, 4],
+        "records": "range", "one": 1, "range": "1-3", "perPage": "multiple", "arrange": "columns", "insets": { "top": 1, "left": 4, "bottom": 3, "right": 2 },
         "columnSpacing": 6, "rowSpacing": 6, "fitting": "fitContentToFrame", "center": true, "linkImages": false, "limit": 10
     });
     v["userWords"] = json!(["Kition"]);
@@ -231,25 +232,25 @@ fn every_stored_value() -> Document {
     styles["table"].as_array_mut().unwrap().push(json!({
         "name": "Every table", "headerSameAsBody": false, "footerSameAsBody": true, "leftColumnSameAsBody": true, "rightColumnSameAsBody": false,
         "header": "Every cell", "body": "Every cell", "footer": "Every cell", "leftColumn": "Every cell", "rightColumn": "Every cell",
-        "border": cell_stroke(), "borders": [{ "width": 2 }, {}, { "color": "Brand" }, { "kind": { "kind": "dotted" } }],
+        "border": cell_stroke(), "borders": { "top": { "width": 2 }, "left": {}, "bottom": { "color": "Brand" }, "right": { "kind": { "kind": "dotted" } } },
         "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 1, "skipLast": 0 },
         "rowFills": { "first": 2, "firstColor": "Brand" }, "columnFills": { "next": 1 },
         "rowStrokes": { "first": 1, "firstStroke": { "width": 1 } }, "columnStrokes": { "next": 1, "nextStroke": { "tint": 0.5 } },
         "spaceBefore": 3, "spaceAfter": 3
     }));
     styles["cell"].as_array_mut().unwrap().push(json!({
-        "name": "Every cell", "fill": "Brand", "fillTint": 0.3, "insets": [2, 2, 2, 2], "insetOverrides": { "top": 1, "right": 5 },
-        "vj": "center", "stroke": cell_stroke(), "strokes": [{ "width": 1 }, {}, {}, { "color": "Brand" }], "paragraphStyle": "Every"
+        "name": "Every cell", "fill": "Brand", "fillTint": 0.3, "insets": { "top": 2, "left": 2, "bottom": 2, "right": 2 }, "insetOverrides": { "top": 1, "right": 5 },
+        "vj": "center", "stroke": cell_stroke(), "strokes": { "top": { "width": 1 }, "left": {}, "bottom": {}, "right": { "color": "Brand" } }, "paragraphStyle": "Every"
     }));
 
     // Swatches: a gradient, a spot colour and a grey.
     let swatches = v["swatches"].as_array_mut().unwrap();
     swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "linear", "stops": [
-        { "offset": 0, "color": { "model": "rgb", "r": 1, "g": 0.5, "b": 0 }, "opacity": 1, "midpoint": 0.5 },
-        { "offset": 1, "color": { "model": "cmyk", "c": 0, "m": 1, "y": 0, "k": 0 }, "opacity": 0.5, "midpoint": 0.4 }
+        { "offset": 0, "color": { "kind": "rgb", "r": 1, "g": 0.5, "b": 0 }, "opacity": 1, "midpoint": 0.5 },
+        { "offset": 1, "color": { "kind": "cmyk", "c": 0, "m": 1, "y": 0, "k": 0 }, "opacity": 0.5, "midpoint": 0.4 }
     ] } }, "locked": false, "named": true }));
-    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "model": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
-    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "model": "gray", "k": 0.5 }, "colorType": "process" }, "locked": true, "named": true }));
+    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "kind": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
+    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "kind": "gray", "k": 0.5 }, "colorType": "process" }, "locked": true, "named": true }));
 
     // Text variables of every kind.
     let variables = v["textVariables"].as_array_mut().unwrap();
@@ -297,7 +298,7 @@ fn every_stored_value() -> Document {
         if item["content"]["kind"] == "graphic" {
             item["content"]["autoFit"] = json!("fillProportionally");
             item["content"]["fitAlign"] = json!(0);
-            item["content"]["crop"] = json!([1, 2, 3, 4]);
+            item["content"]["crop"] = json!({ "top": 1, "left": 2, "bottom": 3, "right": 4 });
         }
     }
 
@@ -328,20 +329,19 @@ fn every_stored_value() -> Document {
     });
     table["rows"][0] = json!({ "height": 20, "mode": "exactly", "kind": "header" });
     let cell = &mut table["cells"][1];
-    cell["insets"] = json!([1, 2, 3, 4]);
+    cell["insets"] = json!({ "top": 1, "left": 2, "bottom": 3, "right": 4 });
     cell["vj"] = json!("bottom");
     cell["rotation"] = json!(90);
-    cell["strokes"] = json!([cell_stroke(), cell_stroke(), cell_stroke(), cell_stroke()]);
-    cell["borderOverrides"] = json!([true, false, false, false]);
-    cell["strokeDefined"] = json!([true, true, false, false]);
-    cell["strokePriorities"] = json!([1, 0, 0, 2]);
+    cell["strokes"] = json!({ "top": cell_stroke(), "left": cell_stroke(), "bottom": cell_stroke(), "right": cell_stroke() });
+    cell["borderOverrides"] = json!({ "top": true, "left": false, "bottom": false, "right": false });
+    cell["strokeDefined"] = json!({ "top": true, "left": true, "bottom": false, "right": false });
+    cell["strokePriorities"] = json!({ "top": 1, "left": 0, "bottom": 0, "right": 2 });
     cell["style"] = json!("Every cell");
-    cell["graphic"] =
-        json!({ "asset": asset, "size": [1, 1], "xf": [10, 0, 0, 10, 0, 0], "autoFit": "fitProportionally", "fitAlign": 4, "crop": [0, 0, 0, 0] });
+    cell["graphic"] = json!({ "asset": asset, "size": { "width": 1, "height": 1 }, "xf": { "a": 10, "b": 0, "c": 0, "d": 10, "e": 0, "f": 0 }, "autoFit": "fitProportionally", "fitAlign": 4, "crop": { "top": 0, "left": 0, "bottom": 0, "right": 0 } });
     table["cells"][2]["style"] = json!("Gone");
     let linked_story = &mut v["stories"][&linked_sid];
     linked_story["vertical"] = json!(true);
-    linked_story["link"] = json!([sid.0, 3]);
+    linked_story["link"] = json!({ "story": sid.0, "revision": 3 });
 
     let mut e: Document = serde_json::from_value(v).unwrap_or_else(|error| panic!("the document's JSON: {error}"));
     e.assets = original_assets;

@@ -188,6 +188,284 @@ pub mod date {
     }
 }
 
+/// Four values the engine holds in the order top, left, bottom, right, stored as an object with
+/// those members: plain (`[T; 4]`) and optional. A member left out reads as the value's default.
+pub mod sides {
+    use super::*;
+
+    #[derive(Serialize)]
+    struct Out<'a, T> {
+        top: &'a T,
+        left: &'a T,
+        bottom: &'a T,
+        right: &'a T,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct In<T: Default> {
+        #[serde(default)]
+        top: T,
+        #[serde(default)]
+        left: T,
+        #[serde(default)]
+        bottom: T,
+        #[serde(default)]
+        right: T,
+    }
+
+    /// A value written as four named sides.
+    pub trait Write {
+        fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error>;
+    }
+    /// A value read from four named sides.
+    pub trait Read<'de>: Sized {
+        fn read<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error>;
+    }
+
+    impl<T: Serialize> Write for [T; 4] {
+        fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            Out { top: &self[0], left: &self[1], bottom: &self[2], right: &self[3] }.serialize(s)
+        }
+    }
+    impl<T: Serialize> Write for Option<[T; 4]> {
+        fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            match self {
+                Some(v) => v.write(s),
+                None => s.serialize_none(),
+            }
+        }
+    }
+    impl<'de, T: Deserialize<'de> + Default> Read<'de> for [T; 4] {
+        fn read<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            let v = In::<T>::deserialize(d)?;
+            Ok([v.top, v.left, v.bottom, v.right])
+        }
+    }
+    impl<'de, T: Deserialize<'de> + Default> Read<'de> for Option<[T; 4]> {
+        fn read<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            Ok(Option::<In<T>>::deserialize(d)?.map(|v| [v.top, v.left, v.bottom, v.right]))
+        }
+    }
+
+    pub fn serialize<V: Write, S: Serializer>(v: &V, s: S) -> Result<S::Ok, S::Error> {
+        v.write(s)
+    }
+    pub fn deserialize<'de, V: Read<'de>, D: Deserializer<'de>>(d: D) -> Result<V, D::Error> {
+        V::read(d)
+    }
+
+    /// The four values of a command's `{top, left, bottom, right}` object (a side left out keeps
+    /// its value in `base`), or the one number every side takes. `None` for any other value.
+    pub fn param(v: &serde_json::Value, base: [f64; 4]) -> Option<[f64; 4]> {
+        match v {
+            serde_json::Value::Object(o) => {
+                let mut out = base;
+                for (name, value) in o {
+                    let i = ["top", "left", "bottom", "right"].iter().position(|n| n == name)?;
+                    out[i] = value.as_f64()?;
+                }
+                Some(out)
+            }
+            v => v.as_f64().map(|n| [n; 4]),
+        }
+    }
+
+    /// The `{top, left, bottom, right}` object a command reads out.
+    pub fn json<T: Serialize>(v: &[T; 4]) -> serde_json::Value {
+        serde_json::to_value(Out { top: &v[0], left: &v[1], bottom: &v[2], right: &v[3] }).unwrap_or_default()
+    }
+}
+
+/// A page's bleed or slug, held as top, bottom, inside, outside (left and right on a single
+/// page) and stored as an object with those members.
+pub mod page_edges {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Edges {
+        #[serde(default)]
+        top: f64,
+        #[serde(default)]
+        bottom: f64,
+        #[serde(default)]
+        inside: f64,
+        #[serde(default)]
+        outside: f64,
+    }
+
+    pub fn serialize<S: Serializer>(v: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+        Edges { top: v[0], bottom: v[1], inside: v[2], outside: v[3] }.serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+        let e = Edges::deserialize(d)?;
+        Ok([e.top, e.bottom, e.inside, e.outside])
+    }
+
+    /// The four values of a command's `{top, bottom, inside, outside}` object (an edge left out
+    /// keeps its value in `base`), or the one number every edge takes.
+    pub fn param(v: &serde_json::Value, base: [f64; 4]) -> Option<[f64; 4]> {
+        match v {
+            serde_json::Value::Object(o) => {
+                let mut out = base;
+                for (name, value) in o {
+                    let i = ["top", "bottom", "inside", "outside"].iter().position(|n| n == name)?;
+                    out[i] = value.as_f64()?;
+                }
+                Some(out)
+            }
+            v => v.as_f64().map(|n| [n; 4]),
+        }
+    }
+
+    /// The `{top, bottom, inside, outside}` object a command reads out.
+    pub fn json(v: &[f64; 4]) -> serde_json::Value {
+        serde_json::json!({ "top": v[0], "bottom": v[1], "inside": v[2], "outside": v[3] })
+    }
+}
+
+/// Declares a `#[serde(with = "…")]` module storing a pair `(A, B)` as an object with two named
+/// members.
+macro_rules! named_pair {
+    ($(#[$doc:meta])* $module:ident, $a:ident: $ta:ty, $b:ident: $tb:ty) => {
+        $(#[$doc])*
+        pub mod $module {
+            use super::*;
+
+            #[derive(Serialize, Deserialize)]
+            #[serde(rename_all = "camelCase", deny_unknown_fields)]
+            pub(crate) struct Pair {
+                pub(crate) $a: $ta,
+                pub(crate) $b: $tb,
+            }
+
+            pub fn serialize<S: Serializer>(v: &($ta, $tb), s: S) -> Result<S::Ok, S::Error> {
+                Pair { $a: v.0.clone(), $b: v.1.clone() }.serialize(s)
+            }
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<($ta, $tb), D::Error> {
+                let p = Pair::deserialize(d)?;
+                Ok((p.$a, p.$b))
+            }
+
+            /// An optional pair (`None` is not written).
+            pub mod option {
+                use super::*;
+
+                pub fn serialize<S: Serializer>(v: &Option<($ta, $tb)>, s: S) -> Result<S::Ok, S::Error> {
+                    match v {
+                        Some(v) => super::serialize(v, s),
+                        None => s.serialize_none(),
+                    }
+                }
+                pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<($ta, $tb)>, D::Error> {
+                    Ok(Option::<Pair>::deserialize(d)?.map(|p| (p.$a, p.$b)))
+                }
+            }
+
+            /// A list of pairs.
+            pub mod list {
+                use super::*;
+
+                pub fn serialize<S: Serializer>(v: &[($ta, $tb)], s: S) -> Result<S::Ok, S::Error> {
+                    s.collect_seq(v.iter().map(|(a, b)| Pair { $a: a.clone(), $b: b.clone() }))
+                }
+                pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<($ta, $tb)>, D::Error> {
+                    Ok(Vec::<Pair>::deserialize(d)?.into_iter().map(|p| (p.$a, p.$b)).collect())
+                }
+            }
+        }
+    };
+}
+
+named_pair!(
+    /// A size `(width, height)` stored as `{width, height}`.
+    size, width: f64, height: f64
+);
+named_pair!(
+    /// A raster image's size in pixels `(width, height)` stored as `{width, height}`.
+    pixels, width: u32, height: u32
+);
+named_pair!(
+    /// The pasteboard's extent around spreads `(horizontal, vertical)` stored by name.
+    extent, horizontal: f64, vertical: f64
+);
+named_pair!(
+    /// A frame's own baseline grid `(start, increment)` stored by name.
+    grid, start: f64, increment: f64
+);
+named_pair!(
+    /// A stripe of a striped stroke `(start, width)`, fractions of the stroke's width, stored by name.
+    band, start: f64, width: f64
+);
+named_pair!(
+    /// An ink alias `(ink, the ink it prints on)` stored by name.
+    ink_alias, ink: String, alias: String
+);
+named_pair!(
+    /// A paragraph style mapped to an XML tag `(style, tag)` stored by name.
+    style_tag, style: String, tag: String
+);
+named_pair!(
+    /// The story a story copies and that story's revision when copied, stored by name.
+    story_link, story: crate::ids::StoryId, revision: u64
+);
+
+/// A gradient's vector `[x0, y0, x1, y1]` stored as its two points, `{from: [x, y], to: [x, y]}`.
+pub mod vector {
+    use super::*;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector {
+        from: [f64; 2],
+        to: [f64; 2],
+    }
+
+    pub fn serialize<S: Serializer>(v: &Option<[f64; 4]>, s: S) -> Result<S::Ok, S::Error> {
+        match v {
+            Some([x0, y0, x1, y1]) => Vector { from: [*x0, *y0], to: [*x1, *y1] }.serialize(s),
+            None => s.serialize_none(),
+        }
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f64; 4]>, D::Error> {
+        Ok(Option::<Vector>::deserialize(d)?.map(|v| [v.from[0], v.from[1], v.to[0], v.to[1]]))
+    }
+}
+
+/// A 2-D transform stored by its coefficients' names, `{a, b, c, d, e, f}`: (x, y) maps to
+/// (a·x + c·y + e, b·x + d·y + f).
+pub mod affine {
+    use super::*;
+    use kition_layout_geom::Affine;
+
+    #[derive(Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Coefficients {
+        a: f64,
+        b: f64,
+        c: f64,
+        d: f64,
+        e: f64,
+        f: f64,
+    }
+
+    pub fn serialize<S: Serializer>(m: &Affine, s: S) -> Result<S::Ok, S::Error> {
+        let [a, b, c, d, e, f] = m.as_coeffs();
+        Coefficients { a, b, c, d, e, f }.serialize(s)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Affine, D::Error> {
+        let m = Coefficients::deserialize(d)?;
+        Ok(Affine::new([m.a, m.b, m.c, m.d, m.e, m.f]))
+    }
+
+    /// The `{a, b, c, d, e, f}` object a command reads out.
+    pub fn json(m: &Affine) -> serde_json::Value {
+        let [a, b, c, d, e, f] = m.as_coeffs();
+        serde_json::json!({ "a": a, "b": b, "c": c, "d": d, "e": e, "f": f })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]

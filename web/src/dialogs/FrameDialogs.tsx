@@ -5,6 +5,7 @@ import { DialogFrame, useRunInDialog } from './DialogFrame'
 import { CheckRow, ChoiceRow, LengthRow, NumberRow } from './controls'
 import { useCommandPreview } from './preview'
 import { useEditorView } from '../viewContext'
+import { SIDES } from '../panels/panelLogic'
 
 /**
  * The frame dialogs: Text Frame Options, the size a click with a frame
@@ -34,7 +35,7 @@ export function TextFrameOptionsDialog({ info, onClose }: { info: DocumentInfo; 
   const params = {
     ...(columns !== start ? { columns } : {}),
     ...(gutter !== null ? { gutter } : {}),
-    ...(inset.some((side) => side !== null) ? { inset } : {}),
+    ...(inset.some((side) => side !== null) ? { inset: Object.fromEntries(SIDES.flatMap((name, at) => (inset[at] !== null ? [[name, inset[at]]] : []))) } : {}),
     ...(justification ? { verticalJustification: justification } : {}),
     ...flags,
   }

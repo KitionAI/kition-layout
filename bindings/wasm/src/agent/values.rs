@@ -167,7 +167,7 @@ impl Named<'_> {
 
 pub const COLOR_FORM: &str = "a kdm.Color: {rgb: \"#RRGGBB\"}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: \"<ink>\", fallback: {rgb} | {cmyk}}";
 
-/// A `kdm.Color` as the document's colour (`{model, …}`, fractions), and the ink's name for a spot colour.
+/// A `kdm.Color` as the document's colour (`{kind, …}`, fractions), and the ink's name for a spot colour.
 pub fn color_in(param: &str, v: &Value) -> Res<(Value, Option<String>)> {
     let bad = || wrong(param, v, COLOR_FORM);
     let o = v.as_object().filter(|o| o.len() == 1 || (o.len() == 2 && o.contains_key("spot") && o.contains_key("fallback"))).ok_or_else(bad)?;
@@ -175,16 +175,16 @@ pub fn color_in(param: &str, v: &Value) -> Res<(Value, Option<String>)> {
     if let Some(hex) = o.get("rgb") {
         let t = hex.as_str().filter(|t| t.len() == 7 && t.starts_with('#')).ok_or_else(bad)?;
         let c = |i: usize| u8::from_str_radix(&t[i..i + 2], 16).map(|b| f64::from(b) / 255.0).map_err(|_| bad());
-        return Ok((json!({"model": "rgb", "r": c(1)?, "g": c(3)?, "b": c(5)?}), None));
+        return Ok((json!({"kind": "rgb", "r": c(1)?, "g": c(3)?, "b": c(5)?}), None));
     }
     if let Some(list) = o.get("cmyk") {
         let l = list.as_array().filter(|l| l.len() == 4).ok_or_else(bad)?;
         let c = |i: usize| unit(&l[i]).ok_or_else(bad);
-        return Ok((json!({"model": "cmyk", "c": c(0)?, "m": c(1)?, "y": c(2)?, "k": c(3)?}), None));
+        return Ok((json!({"kind": "cmyk", "c": c(0)?, "m": c(1)?, "y": c(2)?, "k": c(3)?}), None));
     }
     if let Some(g) = o.get("gray") {
         let g = unit(g).ok_or_else(bad)?;
-        return Ok((json!({"model": "gray", "k": 1.0 - g}), None));
+        return Ok((json!({"kind": "gray", "k": 1.0 - g}), None));
     }
     if let Some(ink) = o.get("spot") {
         let ink = ink.as_str().filter(|t| !t.is_empty()).ok_or_else(bad)?;
@@ -348,13 +348,13 @@ fn four(param: &str, v: &Value, names: [&str; 4], form: &str) -> Res<[f64; 4]> {
     Ok(out)
 }
 
-/// `{left, top, right, bottom}` as the editor's `[top, left, bottom, right]`.
+/// `{left, top, right, bottom}`, all four, as the engine's parameter of the same members.
 pub fn sides_in(param: &str, v: &Value) -> Res<Value> {
     let [l, t, r, b] = four(param, v, ["left", "top", "right", "bottom"], SIDES_FORM)?;
-    Ok(json!([t, l, b, r]))
+    Ok(json!({"top": t, "left": l, "bottom": b, "right": r}))
 }
 
-/// The editor's `[top, left, bottom, right]` as `{left, top, right, bottom}`.
+/// The engine's four sides (top, left, bottom, right) as `{left, top, right, bottom}`.
 pub fn sides_out(tlbr: [f64; 4]) -> Value {
     json!({"left": tlbr[1], "top": tlbr[0], "right": tlbr[3], "bottom": tlbr[2]})
 }
@@ -369,7 +369,7 @@ const CORNER_NAMES: [&str; 4] = ["topLeft", "topRight", "bottomRight", "bottomLe
 pub fn corners_in(param: &str, v: &Value) -> Res<Value> {
     let o = v.as_object().ok_or_else(|| wrong(param, v, CORNERS_FORM))?;
     only(param, o, &CORNER_NAMES, CORNERS_FORM)?;
-    let mut out = Vec::new();
+    let mut out = Map::new();
     for k in CORNER_NAMES {
         let at = format!("{param}.{k}");
         let c = o.get(k).and_then(Value::as_object).ok_or_else(|| wrong(param, v, CORNERS_FORM))?;
@@ -381,9 +381,9 @@ pub fn corners_in(param: &str, v: &Value) -> Res<Value> {
             .and_then(Value::as_f64)
             .filter(|s| *s >= 0.0)
             .ok_or_else(|| wrong(&format!("{at}.size"), c.get("size").unwrap_or(&Value::Null), "a size in points, 0 or more"))?;
-        out.push(json!({"shape": shape, "size": size}));
+        out.insert(k.to_owned(), json!({"shape": shape, "size": size}));
     }
-    Ok(Value::Array(out))
+    Ok(Value::Object(out))
 }
 
 pub fn corners_out(c: &kition_layout_geom::corners::CornerOptions) -> Value {

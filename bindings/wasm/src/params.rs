@@ -183,7 +183,10 @@ pub fn complete(id: &str, schema: &mut Value) {
             ("basedOn", Kind::String.node()),
             ("tint", Kind::Number.node()),
             ("vj", Kind::String.node()),
-            ("insets", json!({"oneOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4}]})),
+            (
+                "insets",
+                json!({"oneOf":[{"type":"number"},{"type":"object","properties":{"top":{"type":"number"},"left":{"type":"number"},"bottom":{"type":"number"},"right":{"type":"number"}},"additionalProperties":false}]}),
+            ),
         ] {
             properties.entry(key).or_insert(node);
         }

@@ -345,7 +345,7 @@ impl Fixture {
             let frame = fixture.tokens.get("$A").cloned().ok_or("fixture has no A")?;
             fixture.doc.execute("file.place", json!({"id":frame,"name":"audit.png","base64":encoded}))?;
             if command == "object.fit" {
-                fixture.execute("object.fittingOptions", r#"{"ids":["$A"],"crop":[3,2,4,1]}"#)?;
+                fixture.execute("object.fittingOptions", r#"{"ids":["$A"],"crop":{"top":3,"left":2,"bottom":4,"right":1}}"#)?;
             } else if command == "object.fittingOptions" {
                 fixture.execute("object.fittingOptions", r#"{"ids":["$A"],"autoFit":false}"#)?;
             }

@@ -15,7 +15,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Stroke Style…",
             ["Object", "Stroke Styles"],
             None,
-            "{name, kind: stripes|dash|dot, bands?: [[start, width] (fractions of the weight)], pattern?: [dash, gap, …] (pt)} — apply with object.stroke {type: {kind: \"style\", name}}",
+            "{name, kind: stripes|dash|dot, bands?: [{start, width}] (fractions of the weight), pattern?: [dash, gap, …] (pt)} — apply with object.stroke {type: {kind: \"style\", name}}",
             has_doc,
             |s, p| {
                 const ID: &str = "strokeStyle.new";
@@ -29,14 +29,15 @@ pub fn specs() -> Vec<CommandSpec> {
                             .map(|a| {
                                 a.iter()
                                     .filter_map(|b| {
-                                        let v = nums(b);
-                                        (v.len() == 2).then(|| (v[0].clamp(0.0, 1.0), v[1].clamp(0.0, 1.0)))
+                                        let o = b.as_object().filter(|o| o.len() == 2)?;
+                                        let (start, width) = (o.get("start")?.as_f64()?, o.get("width")?.as_f64()?);
+                                        Some((start.clamp(0.0, 1.0), width.clamp(0.0, 1.0)))
                                     })
                                     .collect()
                             })
                             .unwrap_or_default();
                         if bands.is_empty() || bands.iter().any(|(a, w)| a + w > 1.0 + 1e-9 || *w <= 0.0) {
-                            return Err(bad(ID, "stripes need `bands`: [[start, width], …] inside 0–1"));
+                            return Err(bad(ID, "stripes need `bands`: [{start, width}, …] inside 0–1"));
                         }
                         StrokeType::Stripes { bands }
                     }
@@ -81,7 +82,11 @@ mod tests {
     fn custom_stripes_render_with_gaps_and_round_trip() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("strokeStyle.new", &json!({"name": "Rails", "kind": "stripes", "bands": [[0, 0.3], [0.7, 0.3]]})).unwrap();
+        s.execute(
+            "strokeStyle.new",
+            &json!({"name": "Rails", "kind": "stripes", "bands": [{"start": 0, "width": 0.3}, {"start": 0.7, "width": 0.3}]}),
+        )
+        .unwrap();
         let id = s
             .execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 200, "height": 200}, "shape": "rectangle", "content": "unassigned"}))
             .unwrap()["id"]
@@ -102,6 +107,6 @@ mod tests {
         let it = back.spreads[0].items.iter().find(|i| i.stroke.width == 20.0).unwrap();
         assert_eq!(it.stroke.kind, kition_layout_doc::StrokeType::Style { name: "Rails".into() });
         s.execute("strokeStyle.delete", &json!({"name": "Rails"})).unwrap();
-        assert!(s.execute("strokeStyle.new", &json!({"name": "Bad", "bands": [[0.5, 0.7]]})).is_err());
+        assert!(s.execute("strokeStyle.new", &json!({"name": "Bad", "bands": [{"start": 0.5, "width": 0.7}]})).is_err());
     }
 }

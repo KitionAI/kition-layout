@@ -7,6 +7,7 @@
 //! whole table).
 
 use kition_layout_compose as compose;
+use kition_layout_doc::stored::sides;
 use kition_layout_doc::{
     AltFills, CellAddr, CellRange, CellStroke, Document, RowHeightMode, Selection, StoryId, StrokeType, Table, TableSel, TextSel,
     VerticalJustification,
@@ -29,7 +30,7 @@ fn style_specs() -> Vec<CommandSpec> {
             "New Cell Style…",
             [],
             None,
-            "{name, fromSelection?: bool (the target cell's look), fill?, tint?, insets?: n|[t,l,b,r], vj?: top|center|bottom|justify, stroke?: {width, color, tint?}, paragraphStyle?} → {name}",
+            "{name, fromSelection?: bool (the target cell's look), fill?, tint?, insets?: n|{top, left, bottom, right}, vj?: top|center|bottom|justify, stroke?: {width, color, tint?}, paragraphStyle?} → {name}",
             has_doc,
             |s, p| cell_style_create(s, p)
         ),
@@ -196,7 +197,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Cell Options",
             [],
             None,
-            "{fill?: swatch, tint?, insets?: n | [t,l,b,r], vj?: top|center|bottom|justify, text?, stroke?: {width?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}}",
+            "{fill?: swatch, tint?, insets?: n | {top, left, bottom, right} (a side left out keeps its value), vj?: top|center|bottom|justify, text?, stroke?: {width?, color?, tint?, type?: solid|dashed|dotted, edges?: all|outer|inner|top|left|bottom|right}}",
             in_table,
             set_cell
         ),
@@ -652,14 +653,7 @@ fn set_cell(s: &mut Session, p: &Value) -> Result<Value> {
     let g = target(s, p, "table.setCell")?;
     let fill = color_param(p, "fill");
     let tint = p.get("tint").and_then(Value::as_f64).map(|t| t.clamp(0.0, 1.0) as f32);
-    let insets: Option<[f64; 4]> = match p.get("insets") {
-        Some(Value::Number(n)) => n.as_f64().map(|v| [v.max(0.0); 4]),
-        Some(Value::Array(a)) if a.len() == 4 => {
-            let v: Vec<f64> = a.iter().map(|x| x.as_f64().unwrap_or(0.0).max(0.0)).collect();
-            Some([v[0], v[1], v[2], v[3]])
-        }
-        _ => None,
-    };
+    let insets = p.get("insets").filter(|v| sides::param(v, [0.0; 4]).is_some()).cloned();
     let vj = match str_param(p, "vj").or_else(|| str_param(p, "verticalJustification")) {
         Some("top") => Some(VerticalJustification::Top),
         Some("center") => Some(VerticalJustification::Center),
@@ -691,8 +685,8 @@ fn set_cell(s: &mut Session, p: &Value) -> Result<Value> {
                 if let Some(ti) = tint {
                     cell.fill_tint = ti;
                 }
-                if let Some(i) = insets {
-                    cell.insets = i;
+                if let Some(i) = insets.as_ref().and_then(|v| sides::param(v, cell.insets)) {
+                    cell.insets = i.map(|v| v.max(0.0));
                 }
                 if let Some(v) = vj {
                     cell.vj = v;
@@ -1157,7 +1151,7 @@ fn get(s: &mut Session, p: &Value) -> Result<Value> {
         .filter_map(|(r, c)| {
             let cell = t.cell(r, c)?;
             Some(json!({"row": r, "column": c, "rowSpan": cell.row_span, "columnSpan": cell.column_span, "text": cell.text.text, "fill": cell.fill,
-                "insets": cell.insets, "vj": cell.vj, "style": cell.style}))
+                "insets": sides::json(&cell.insets), "vj": cell.vj, "style": cell.style}))
         })
         .collect();
     Ok(json!({
@@ -1195,17 +1189,9 @@ fn cell_style_fields(cs: &mut kition_layout_doc::CellStyle, p: &Value, cmd: &str
     if let Some(t) = p.get("tint").and_then(Value::as_f64) {
         cs.fill_tint = Some(t.clamp(0.0, 1.0) as f32);
     }
-    match p.get("insets") {
-        Some(Value::Number(n)) => {
-            cs.insets = n.as_f64().map(|v| [v.max(0.0); 4]);
-            cs.inset_overrides = Default::default();
-        }
-        Some(Value::Array(a)) if a.len() == 4 => {
-            let v: Vec<f64> = a.iter().map(|x| x.as_f64().unwrap_or(0.0).max(0.0)).collect();
-            cs.insets = Some([v[0], v[1], v[2], v[3]]);
-            cs.inset_overrides = Default::default();
-        }
-        _ => {}
+    if let Some(insets) = p.get("insets").and_then(|v| sides::param(v, cs.insets.unwrap_or([0.0; 4]))) {
+        cs.insets = Some(insets.map(|v| v.max(0.0)));
+        cs.inset_overrides = Default::default();
     }
     if let Some(v) = p.get("vj") {
         cs.vj = Some(serde_json::from_value(v.clone()).map_err(|e| bad(cmd, format!("vj: {e}")))?);

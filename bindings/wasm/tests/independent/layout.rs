@@ -222,7 +222,7 @@ pub fn checks() -> Vec<Check> {
         ),
         check(
             "layer.others",
-            r#"{"id":"$LAYER","hide":true}"#,
+            r#"{"id":"$LAYER","hidden":true}"#,
             &[("$OTHER_LAYER", &["hidden"])],
             &[("$LAYER", &["hidden", "locked", "name"]), ("$A", &["*"])],
             &["mode"],

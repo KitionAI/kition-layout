@@ -21,7 +21,7 @@ pub struct Fill {
     pub gradient_angle: Option<f64>,
     /// Gradient Swatch tool vector in the item's own space: start and end of a linear gradient,
     /// centre and radius point of a radial one (`None` = fit to bounds at `gradient_angle`).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::vector")]
     pub gradient_vector: Option<[f64; 4]>,
     pub overprint: bool,
 }
@@ -91,6 +91,7 @@ pub enum StrokeType {
     Hashed,
     /// A custom striped stroke: bands (start, width) as fractions of the weight from the left edge.
     Stripes {
+        #[serde(with = "crate::stored::band::list")]
         bands: Vec<(f64, f64)>,
     },
     /// A named stroke style of the document (Stroke Styles), by name.
@@ -315,6 +316,7 @@ pub struct TextFrameOptions {
     pub column_width: f64,
     pub balance_columns: bool,
     /// Inset spacing: top, left, bottom, right.
+    #[serde(with = "crate::stored::sides")]
     pub inset: [f64; 4],
     pub vertical_justification: VerticalJustification,
     pub vj_paragraph_spacing_limit: f64,
@@ -335,7 +337,7 @@ pub struct TextFrameOptions {
     pub column_rule_top_inset: f64,
     pub column_rule_bottom_inset: f64,
     /// Use a custom baseline grid for this frame.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", with = "crate::stored::grid::option")]
     pub baseline_grid: Option<(f64, f64)>,
     /// Type on a Path: the text runs along the item's path instead of filling it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -422,6 +424,7 @@ pub enum WrapSide {
 pub struct TextWrap {
     pub mode: WrapMode,
     /// Top, left, bottom, right offsets.
+    #[serde(with = "crate::stored::sides")]
     pub offsets: [f64; 4],
     pub invert: bool,
     pub side: WrapSide,
@@ -445,8 +448,10 @@ pub enum Fitting {
 pub struct Graphic {
     pub asset: AssetId,
     /// Natural size of the graphic in points (pixels at its resolution, or PDF page size).
+    #[serde(with = "crate::stored::size")]
     pub size: (f64, f64),
     /// Graphic space (0,0)-(w,h) → frame inner space.
+    #[serde(with = "crate::stored::affine")]
     pub xf: Affine,
     #[serde(default)]
     pub auto_fit: Fitting,
@@ -454,7 +459,7 @@ pub struct Graphic {
     #[serde(default = "center_ref")]
     pub fit_align: u8,
     /// Frame Fitting Options › Crop Amount: top, left, bottom, right (negative adds space).
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::sides")]
     pub crop: [f64; 4],
 }
 
@@ -806,6 +811,7 @@ pub struct Effects {
 pub struct DirectionalFeather {
     pub on: bool,
     /// Top, left, bottom, right widths in points.
+    #[serde(with = "crate::stored::sides")]
     pub widths: [f64; 4],
 }
 
@@ -900,7 +906,7 @@ pub struct GradientFeather {
     pub end: f32,
     /// Gradient Feather tool vector in the item's space: start and end (linear), centre and
     /// radius point (radial).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::vector")]
     pub vector: Option<[f64; 4]>,
 }
 
@@ -955,7 +961,7 @@ pub struct Item {
     /// Geometry in the item's inner coordinate space.
     pub path: PathData,
     /// Inner space → spread space.
-    #[serde(default = "identity")]
+    #[serde(default = "identity", with = "crate::stored::affine")]
     pub xf: Affine,
     #[serde(default)]
     pub fill: Fill,

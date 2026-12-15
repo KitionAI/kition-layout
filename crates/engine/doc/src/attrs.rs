@@ -912,13 +912,16 @@ attr_set! {
         shading_on: bool = false,
         shading_color: String = "[Black]".into(),
         shading_tint: f32 = 0.2,
+        #[serde(with = "crate::stored::sides")]
         shading_offsets: [f64; 4] = [0.0; 4],
         /// Paragraph border: stroke weights (top, left, bottom, right), colour, and offsets past the
         /// text (top, left, bottom, right).
         border_on: bool = false,
+        #[serde(with = "crate::stored::sides")]
         border_weights: [f64; 4] = [1.0; 4],
         border_color: String = "[Black]".into(),
         border_tint: f32 = 1.0,
+        #[serde(with = "crate::stored::sides")]
         border_offsets: [f64; 4] = [0.0; 4],
     }
 }

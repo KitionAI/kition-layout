@@ -141,7 +141,7 @@ fn object_style_json(style: &kition_layout_doc::ObjectStyle) -> Value {
         "textFrame": style.text_frame.as_ref().map(|t| json!({
             "columns": t.columns,
             "gutter": t.gutter,
-            "inset": t.inset,
+            "inset": kition_layout_doc::stored::sides::json(&t.inset),
             "verticalJustification": t.vertical_justification,
         })),
     })
@@ -186,8 +186,8 @@ fn add_item_fields(entry: &mut Value, item: &Item) {
     if let Ok(stroke) = serde_json::to_value(&item.stroke) {
         object.insert("strokeDetail".into(), stroke);
     }
-    if let Ok(corners) = serde_json::to_value(item.corners.corners) {
-        object.insert("corners".into(), corners);
+    if let Ok(Value::Object(mut corners)) = serde_json::to_value(item.corners) {
+        object.insert("corners".into(), corners.remove("corners").unwrap_or_default());
     }
     if let Content::Text(text) = &item.content
         && let Ok(options) = serde_json::to_value(&text.options)

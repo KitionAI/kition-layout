@@ -139,11 +139,11 @@ test('the engine takes every value the panel sends and reads it back', { skip },
     run('object.cornerOptions', { ids: [frame.id], shape, size: 6 })
     assert.equal(itemOf(frame.id).corner.shape, shape)
   }
-  run('object.textFrameOptions', { ids: [frame.id], gutter: 9, inset: [null, 4, null, null], verticalJustification: 'bottom', columns: 2 })
-  assert.deepEqual(itemOf(frame.id).textFrame.inset, [0, 4, 0, 0])
+  run('object.textFrameOptions', { ids: [frame.id], gutter: 9, inset: { left: 4 }, verticalJustification: 'bottom', columns: 2 })
+  assert.deepEqual(itemOf(frame.id).textFrame.inset, { top: 0, left: 4, bottom: 0, right: 0 })
   assert.equal(itemOf(frame.id).textFrame.verticalJustification, 'bottom')
-  run('object.textWrap', { ids: [frame.id], mode: 'boundingBox', offset: [1, 2, 3, 4] })
-  assert.deepEqual(itemOf(frame.id).wrap.offsets, [1, 2, 3, 4])
+  run('object.textWrap', { ids: [frame.id], mode: 'boundingBox', offset: { top: 1, left: 2, bottom: 3, right: 4 } })
+  assert.deepEqual(itemOf(frame.id).wrap.offsets, { top: 1, left: 2, bottom: 3, right: 4 })
   run('object.color', { ids: [frame.id], color: colorParam({ model: 'cmyk', cmyk: [0, 50, 100, 0] }), target: 'fill' })
   assert.deepEqual(swatchColor(inspected().colors[itemOf(frame.id).fill]), { model: 'cmyk', cmyk: [0, 50, 100, 0] })
   // Character and paragraph values, set on the frame's story and read back at the selection.

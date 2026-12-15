@@ -8,7 +8,7 @@ import type { DocumentInfo } from '../layout'
 import { thumbnailType, unembedPath, unembeddable } from '../images'
 import { useErrorText } from '../errorWords'
 
-type Link = { asset: number; name: string; path: string | null; status: 'ok' | 'modified' | 'missing' | 'embedded'; pixels?: [number, number] | null; uses: Array<{ id: number; page: number | null; ppi: number | null }> }
+type Link = { asset: number; name: string; path: string | null; status: 'ok' | 'modified' | 'missing' | 'embedded'; pixels?: { width: number; height: number } | null; uses: Array<{ id: number; page: number | null; ppi: number | null }> }
 
 /** What Place and Relink accept from the host's picker. */
 export const PLACE_TYPES = [...PICTURE_TYPES, ...Object.keys(MEDIA_TYPES), 'pdf', 'psd', 'eps', 'svg']
@@ -110,12 +110,12 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
  * A link's graphic, small: the bytes the document keeps (`assetBytes`), shown by the browser when
  * it draws the type (PNG, JPEG, GIF, WebP, SVG); otherwise a picture sign.
  */
-function LinkThumbnail({ asset, name, pixels }: { asset: number; name: string; pixels?: [number, number] | null }) {
+function LinkThumbnail({ asset, name, pixels }: { asset: number; name: string; pixels?: { width: number; height: number } | null }) {
   const { session } = useKitEditor()
   const [url, setUrl] = useState<string | null>(null)
   const doc = session.doc
   const type = thumbnailType(name)
-  const size = pixels ? `${pixels[0]}x${pixels[1]}` : ''
+  const size = pixels ? `${pixels.width}x${pixels.height}` : ''
   useEffect(() => {
     if (!doc || !type) return
     let made: string | null = null

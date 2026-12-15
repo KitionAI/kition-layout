@@ -153,7 +153,7 @@ pub struct Story {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub editorial: Vec<Arc<crate::endnotes::EditorialNote>>,
     /// Place and Link: the parent story this one copies, and the parent's revision when copied.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::story_link::option")]
     pub link: Option<(StoryId, u64)>,
 }
 

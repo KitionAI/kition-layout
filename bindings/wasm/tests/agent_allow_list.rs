@@ -39,5 +39,5 @@ fn an_agent_reaches_only_the_commands_its_face_lists() {
     assert_eq!(doc.save(None).unwrap(), before, "nothing ran");
     // The person's editor keeps them: the same command as a person runs.
     let person = Origin::person("person:local");
-    doc.execute_as("layer.others", json!({"id": layer, "hide": true}), &person).unwrap();
+    doc.execute_as("layer.others", json!({"id": layer, "hidden": true}), &person).unwrap();
 }

@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 Err(bad("color.loadProfile", "no file system on the web"))
             }
         }),
-        cmd!(query "color.convert", "Convert Color", [], None, "{color: {model: rgb, r, g, b} | {model: cmyk, c, m, y, k} | {model: gray, k}, to: rgb|cmyk|gray|lab} — through the working spaces", always, |_s, p| {
+        cmd!(query "color.convert", "Convert Color", [], None, "{color: {kind: rgb, r, g, b} | {kind: cmyk, c, m, y, k} | {kind: gray, k}, to: rgb|cmyk|gray|lab} — through the working spaces", always, |_s, p| {
             let c: kition_layout_color::Color = serde_json::from_value(p.get("color").cloned().unwrap_or_default()).map_err(|e| bad("color.convert", e.to_string()))?;
             let a = cms::active();
             let intent = a.settings().intent;
@@ -85,11 +85,11 @@ mod tests {
         let mut s = Session::new();
         let before = s.execute("color.settings", &json!({})).unwrap();
         assert!(before["profiles"].as_array().unwrap().len() >= 6);
-        let cyan = json!({"color": {"model": "cmyk", "c": 1.0, "m": 0.0, "y": 0.0, "k": 0.0}, "to": "rgb"});
+        let cyan = json!({"color": {"kind": "cmyk", "c": 1.0, "m": 0.0, "y": 0.0, "k": 0.0}, "to": "rgb"});
         let rgb = s.execute("color.convert", &cyan).unwrap();
-        assert_eq!(rgb["model"], "rgb");
+        assert_eq!(rgb["kind"], "rgb");
         assert!(rgb["r"].as_f64().unwrap() < 0.3 && rgb["b"].as_f64().unwrap() > 0.7, "{rgb}");
-        let lab = s.execute("color.convert", &json!({"color": {"model": "rgb", "r": 0.0, "g": 1.0, "b": 0.0}, "to": "lab"})).unwrap();
+        let lab = s.execute("color.convert", &json!({"color": {"kind": "rgb", "r": 0.0, "g": 1.0, "b": 0.0}, "to": "lab"})).unwrap();
         assert_eq!(lab["outOfGamut"], true, "pure RGB green is outside the press gamut");
         let again = s
             .execute("color.settings", &json!({"rgb": before["rgb"], "cmyk": before["cmyk"], "intent": before["intent"], "bpc": before["bpc"]}))

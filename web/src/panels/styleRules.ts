@@ -3,7 +3,7 @@
  * fields, the values it opens with (the style's own, from `inspect().styleDefs`), and the one
  * `style.paragraph.edit` / `style.character.edit` its changes make. Pure, so it is tested in Node.
  */
-import { PARAGRAPH_ALIGNS } from './panelLogic.ts'
+import { PARAGRAPH_ALIGNS, type Sides } from './panelLogic.ts'
 
 export type StyleKind = 'paragraph' | 'character'
 
@@ -33,7 +33,7 @@ export type ObjectStyleParts = {
   strokeTint: number | null
   strokeWidth: number | null
   paragraphStyle: string | null
-  textFrame: { columns: number; gutter: number; inset: number[]; verticalJustification: string } | null
+  textFrame: { columns: number; gutter: number; inset: Sides; verticalJustification: string } | null
 }
 
 /** An object style: its own parts, those with its Based On chain, and how many objects use it. */

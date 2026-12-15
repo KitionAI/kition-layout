@@ -224,6 +224,7 @@ pub struct InkManager {
     /// Spot inks converted to process one by one.
     pub to_process: Vec<String>,
     /// Ink Alias: (spot ink, the ink it prints on).
+    #[serde(with = "crate::stored::ink_alias::list")]
     pub aliases: Vec<(String, String)>,
 }
 
@@ -253,6 +254,7 @@ pub struct XmlSettings {
     pub root: String,
     pub tags: Vec<XmlTag>,
     /// Paragraph style → tag: tagged frames' paragraphs become elements of that name.
+    #[serde(with = "crate::stored::style_tag::list")]
     pub style_map: Vec<(String, String)>,
     /// The loaded Document Type Definition (its text), for validation.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -324,13 +326,16 @@ pub struct DocSettings {
     pub right_to_left_binding: bool,
     pub primary_text_frame: bool,
     /// Bleed: top, bottom, inside, outside.
+    #[serde(with = "crate::stored::page_edges")]
     pub bleed: [f64; 4],
+    #[serde(with = "crate::stored::page_edges")]
     pub slug: [f64; 4],
     pub horizontal_units: Unit,
     pub vertical_units: Unit,
     pub baseline_grid: BaselineGrid,
     pub grid: DocumentGrid,
     /// Pasteboard extent around spreads (horizontal, vertical).
+    #[serde(with = "crate::stored::extent")]
     pub pasteboard: (f64, f64),
     #[serde(with = "crate::stored::rgb")]
     pub margin_color: [u8; 3],
@@ -470,7 +475,7 @@ pub struct Asset {
     #[serde(flatten)]
     pub stored: Option<StoredAsset>,
     /// Pixel size for raster images.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::pixels::option")]
     pub pixels: Option<(u32, u32)>,
     /// The page shown from a multi-page PDF (0-based; Image Import Options).
     #[serde(default, skip_serializing_if = "is_zero")]

@@ -159,7 +159,7 @@ Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `As
 reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `size` and
 `name`) with the members that describe the bytes for the layout beside it (`pixels`, `page`,
 `link`), for example `{"asset":"kition-asset:<sha256>","mime":"image/png","name":"photo.png",
-"size":48213,"pixels":[400,400],"page":0,"link":"Links/photo.png"}`; the engine's own snapshot
+"size":48213,"pixels":{"width":400,"height":400},"page":0,"link":"Links/photo.png"}`; the engine's own snapshot
 writes a reference it holds without the bytes the same way. The host keeps the bytes
 (`asset.put`, `asset.get`).
 No `.klayout` file, change, replica or blob bundle holds them, and a file with a `blobs/` entry is

@@ -31,7 +31,7 @@ import { Choice, NumberField, Segmented, useKitEditor } from '@kition/sdk/editor
 import type { DocumentInfo } from '../../layout'
 import { useEditorView } from '../../viewContext'
 import { LengthField, PropertyGroup, VariantButtons } from '../fields'
-import { ALIGN_ROWS, ALIGN_TO, DISTRIBUTE_ROWS, FIT_ROWS, PATHFINDER_ROWS, WRAP_ROWS, type AlignTo } from '../panelLogic'
+import { ALIGN_ROWS, ALIGN_TO, DISTRIBUTE_ROWS, FIT_ROWS, PATHFINDER_ROWS, SIDES, WRAP_ROWS, type AlignTo } from '../panelLogic'
 import type { InspectedItem } from './Appearance'
 
 const ALIGN_ICONS: Record<string, IconComponent> = {
@@ -68,11 +68,9 @@ export function ArrangeGroups({ info, item }: { info: DocumentInfo; item: Inspec
   }
   const ids = info.selection
   const mode = item.wrap?.mode ?? 'none'
-  const offsets = item.wrap?.offsets ?? [0, 0, 0, 0]
-  const setOffset = (side: number) => (points: number) => {
-    const next = [...offsets]
-    next[side] = points
-    void run('object.textWrap', { mode, offset: next, ids })
+  const offsets = item.wrap?.offsets ?? { top: 0, left: 0, bottom: 0, right: 0 }
+  const setOffset = (side: (typeof SIDES)[number]) => (points: number) => {
+    void run('object.textWrap', { mode, offset: { ...offsets, [side]: points }, ids })
   }
   const several = ids.length > 1
   return (
@@ -81,8 +79,8 @@ export function ArrangeGroups({ info, item }: { info: DocumentInfo; item: Inspec
         <VariantButtons rows={WRAP_ROWS} icons={WRAP_ICONS} active={mode} testId="layout-wrap" />
         {mode !== 'none' ? (
           <div className="layout-grid layout-grid-tight">
-            {(['top', 'left', 'bottom', 'right'] as const).map((side, index) => (
-              <LengthField key={side} label={t(`side.${side}`)} value={offsets[index]} unit={unit} onCommit={setOffset(index)} testId={`layout-wrap-${side}`} />
+            {SIDES.map((side) => (
+              <LengthField key={side} label={t(`side.${side}`)} value={offsets[side]} unit={unit} onCommit={setOffset(side)} testId={`layout-wrap-${side}`} />
             ))}
           </div>
         ) : null}
@@ -121,15 +119,15 @@ export function TextFrameGroup({ info, item }: { info: DocumentInfo; item: Inspe
       <div className="layout-grid layout-grid-tight">
         <NumberField scrubSnap={false} label={t('props.columns')} value={frame?.columns ?? item.columns ?? 1} min={1} max={40} step={1} onChange={(columns, final) => final && set({ columns: Math.round(columns) })} testId="layout-frame-columns" />
         <LengthField label={t('props.gutter')} value={frame?.gutter ?? null} unit={unit} min={0} onCommit={(gutter) => set({ gutter })} testId="layout-frame-gutter" />
-        {(['top', 'left', 'bottom', 'right'] as const).map((side, index) => (
+        {SIDES.map((side) => (
           <LengthField
             key={side}
             label={t(`side.${side}`)}
             name={t('props.inset', { side: t(`side.${side}`) })}
-            value={inset ? inset[index] : null}
+            value={inset ? inset[side] : null}
             unit={unit}
             min={0}
-            onCommit={(points) => set({ inset: [0, 1, 2, 3].map((at) => (at === index ? points : null)) })}
+            onCommit={(points) => set({ inset: { [side]: points } })}
             testId={`layout-frame-inset-${side}`}
           />
         ))}

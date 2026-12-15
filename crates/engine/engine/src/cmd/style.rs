@@ -180,7 +180,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Move to Group",
             [],
             None,
-            "{kind: paragraph|character, names: [style names], group: \"Heads\" | \"Heads/Display\" | \"\" (out of any group)} — styles are named Group/Name; every use is renamed → {renamed: {old: new}}",
+            "{kind: paragraph|character, names: [style names], group: string (the group's path, its names joined by /, such as Heads/Display; empty for out of any group)} — styles are named Group/Name; every use is renamed → {renamed: {old: new}}",
             has_doc,
             group_styles
         ),
@@ -1138,9 +1138,9 @@ pub fn parse_color(v: &Value) -> Option<kition_layout_color::Color> {
             let f = |i: usize| a[i].as_f64().map(|x| if x > 1.0 { x / 255.0 } else { x } as f32);
             Some(Color::rgb(f(0)?, f(1)?, f(2)?))
         }
-        // The stored form (`{"model": "cmyk", "c": 0.1, …}`, fractions), as the kit's agent face
+        // The stored form (`{"kind": "cmyk", "c": 0.1, …}`, fractions), as the kit's agent face
         // writes a `kdm.Color`: the exact components, with no 8-bit or percent step between.
-        Value::Object(o) if o.contains_key("model") => serde_json::from_value(v.clone()).ok(),
+        Value::Object(o) if o.contains_key("kind") => serde_json::from_value(v.clone()).ok(),
         Value::Object(o) => {
             // Percentages, 0 to 100 (`c: 1` is 1 %), as the Swatches panel shows them.
             let g = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| (0.0..=100.0).contains(x)).map(|x| (x / 100.0) as f32);

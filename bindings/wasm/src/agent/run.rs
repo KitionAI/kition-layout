@@ -936,7 +936,7 @@ pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
             if let Some(v) = get(p, "color") {
                 let (color, _) = color_in("color", v)
                     .ok()
-                    .filter(|(c, ink)| c["model"] == "rgb" && ink.is_none())
+                    .filter(|(c, ink)| c["kind"] == "rgb" && ink.is_none())
                     .ok_or_else(|| wrong("color", v, "{rgb: \"#RRGGBB\"}"))?;
                 let b = |k: &str| (color[k].as_f64().unwrap_or(0.0) * 255.0).round() as u64;
                 params["color"] = json!([b("r"), b("g"), b("b")]);

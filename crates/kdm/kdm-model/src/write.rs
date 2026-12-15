@@ -82,7 +82,7 @@ pub(crate) fn placeholder(ty: &str) -> Map<String, Value> {
         "Layer" | "Style" => json!({ "name": "" }),
         "Swatch" => json!({ "name": "", "value": {} }),
         "Page" => json!({ "size": {} }),
-        "Item" => json!({ "shape": "rectangle", "content": "unassigned", "xf": [1, 0, 0, 1, 0, 0] }),
+        "Item" => json!({ "shape": "rectangle", "content": "unassigned", "xf": { "a": 1, "b": 0, "c": 0, "d": 1, "e": 0, "f": 0 } }),
         "Inline" => json!({ "kind": "footnote" }),
         "Hyperlink" | "Condition" | "TextVariable" | "XrefFormat" => json!({ "name": "" }),
         "Placeholder" => json!({ "source": 0, "field": "", "role": "text" }),

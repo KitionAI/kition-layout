@@ -47,6 +47,10 @@ export function strokeType(kind: string, weight: number): Record<string, unknown
 export const ARROWHEADS = ['none', 'simple', 'simpleWide', 'triangle', 'triangleWide', 'barbed', 'curved', 'circle', 'circleSolid', 'square', 'squareSolid', 'bar'] as const
 export const CORNER_SHAPES = ['none', 'rounded', 'inverseRounded', 'inset', 'bevel', 'fancy'] as const
 
+/** The four sides of an inset, offset, width or crop, by name, as the engine stores and reads them. */
+export type Sides = { top: number; left: number; bottom: number; right: number }
+export const SIDES = ['top', 'left', 'bottom', 'right'] as const
+
 /** Paragraph alignment (`text.para`'s `align`), in the Paragraph panel's order. */
 export const PARAGRAPH_ALIGNS = ['left', 'center', 'right', 'leftJustified', 'centerJustified', 'rightJustified', 'fullyJustified'] as const
 

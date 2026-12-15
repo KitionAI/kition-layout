@@ -34,7 +34,7 @@ fn inspect_names_paths_type_on_a_path_and_wrap() {
     assert_eq!(item(&inspected, &on_path)["kind"], json!("textPath"), "{}", item(&inspected, &on_path));
     let wrap = item(&inspected, &photo)["wrap"].clone();
     assert_eq!(wrap["mode"], json!("contour"), "{wrap}");
-    assert_eq!(wrap["offsets"], json!([10.0, 10.0, 10.0, 10.0]), "{wrap}");
+    assert_eq!(wrap["offsets"], json!({"top": 10.0, "left": 10.0, "bottom": 10.0, "right": 10.0}), "{wrap}");
     assert!(item(&inspected, &straight).get("wrap").is_none(), "no wrap, nothing reported");
     // A curved two-anchor path that holds no text is a path.
     let bare =

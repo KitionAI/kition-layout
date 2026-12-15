@@ -1822,8 +1822,11 @@ mod tests {
             json!({ "ids": [frame], "width": 2, "cap": "round", "join": "bevel", "align": "inside", "end": "triangle", "type": {"kind": "dotted"} }),
         )
         .unwrap();
-        doc.execute("object.textFrameOptions", json!({ "ids": [frame], "gutter": 18, "inset": [1, 2, 3, 4], "verticalJustification": "center" }))
-            .unwrap();
+        doc.execute(
+            "object.textFrameOptions",
+            json!({ "ids": [frame], "gutter": 18, "inset": {"top": 1, "left": 2, "bottom": 3, "right": 4}, "verticalJustification": "center" }),
+        )
+        .unwrap();
         doc.execute("object.color", json!({ "ids": [frame], "color": {"c": 10, "m": 20, "y": 30, "k": 40} })).unwrap();
         let inspected = doc.inspect().unwrap();
         let item = inspected["spreads"][0]["items"].as_array().unwrap().iter().find(|item| item["id"] == json!(frame)).unwrap().clone();
@@ -1832,9 +1835,9 @@ mod tests {
         assert_eq!(item["strokeDetail"]["align"], json!("inside"));
         assert_eq!(item["strokeDetail"]["end"], json!("triangle"));
         assert_eq!(item["strokeDetail"]["type"]["kind"], json!("dotted"));
-        assert_eq!(item["corners"].as_array().map(Vec::len), Some(4));
+        assert_eq!(item["corners"].as_object().map(serde_json::Map::len), Some(4));
         assert_eq!(item["textFrame"]["gutter"], json!(18.0));
-        assert_eq!(item["textFrame"]["inset"], json!([1.0, 2.0, 3.0, 4.0]));
+        assert_eq!(item["textFrame"]["inset"], json!({"top": 1.0, "left": 2.0, "bottom": 3.0, "right": 4.0}));
         assert_eq!(item["textFrame"]["verticalJustification"], json!("center"));
         let fill = item["fill"].as_str().unwrap();
         assert_eq!(inspected["colors"][fill]["cmyk"], json!([10.0, 20.0, 30.0, 40.0]), "{}", inspected["colors"]);

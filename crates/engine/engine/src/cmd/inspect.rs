@@ -51,7 +51,7 @@ fn item_json(it: &Item) -> Value {
     }
     // Text wrap (Window → Text Wrap), when the item has one.
     if it.wrap.mode != kition_layout_doc::WrapMode::None {
-        v["wrap"] = json!({ "mode": it.wrap.mode, "offsets": it.wrap.offsets, "invert": it.wrap.invert, "side": it.wrap.side });
+        v["wrap"] = json!({ "mode": it.wrap.mode, "offsets": kition_layout_doc::stored::sides::json(&it.wrap.offsets), "invert": it.wrap.invert, "side": it.wrap.side });
     }
     match &it.content {
         Content::Text(t) => {

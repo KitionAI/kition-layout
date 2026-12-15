@@ -137,7 +137,7 @@ fn list(d: &Document) -> Vec<Value> {
                     json!({"id": id.0, "page": page, "ppi": ppi})
                 })
                 .collect();
-            json!({"asset": a.id.0, "name": a.name, "path": a.link, "status": status(a), "pixels": a.pixels, "uses": uses})
+            json!({"asset": a.id.0, "name": a.name, "path": a.link, "status": status(a), "pixels": a.pixels.map(|(width, height)| json!({"width": width, "height": height})), "uses": uses})
         })
         .collect()
 }
@@ -272,7 +272,7 @@ mod tests {
         s.execute("linkedFile.update", &json!({})).unwrap();
         let l = s.execute("linkedFile.list", &json!({})).unwrap();
         assert_eq!(l[0]["status"], "ok");
-        assert_eq!(l[0]["pixels"], json!([30, 10]));
+        assert_eq!(l[0]["pixels"], json!({"width": 30, "height": 10}));
         // Missing, then relinked.
         std::fs::remove_file(&a).unwrap();
         assert_eq!(s.execute("linkedFile.list", &json!({})).unwrap()[0]["status"], "missing");

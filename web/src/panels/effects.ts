@@ -71,9 +71,9 @@ export function effectsDraft(item: EffectsItem | undefined): EffectsDraft {
       values.on = String(width > 0)
       values.width = String(round(width > 0 ? width : 9))
     } else if (page.id === 'directionalFeather') {
-      const effect = (read.directionalFeather ?? {}) as { on?: boolean; widths?: number[] }
+      const effect = (read.directionalFeather ?? {}) as { on?: boolean; widths?: Partial<Record<string, number>> }
       values.on = String(Boolean(effect.on))
-      ;['top', 'left', 'bottom', 'right'].forEach((side, index) => (values[side] = String(round(effect.widths?.[index] ?? 0))))
+      ;['top', 'left', 'bottom', 'right'].forEach((side) => (values[side] = String(round(effect.widths?.[side] ?? 0))))
     } else {
       const effect = (read[page.id] ?? {}) as Record<string, unknown>
       values.on = String(Boolean(effect.on))
@@ -122,7 +122,7 @@ export function effectsSteps(ids: readonly number[], from: EffectsDraft, to: Eff
     if (page.id === 'feather') params.width = on ? values.width : 0
     else if (page.id === 'directionalFeather') {
       params.on = on
-      params.widths = ['top', 'left', 'bottom', 'right'].map((side) => values[side])
+      params.widths = Object.fromEntries(['top', 'left', 'bottom', 'right'].map((side) => [side, values[side]]))
     } else Object.assign(params, values, { on })
     steps.push([page.command, params])
   }

@@ -154,7 +154,7 @@ fn layers_groups_and_transforms_survive_save_and_reopen() {
     assert!(d["layers"].as_array().unwrap().iter().any(|l| l["name"] == "Art" && l["locked"] == true));
     let group = &d["spreads"][0]["items"][0];
     assert_eq!(group["content"]["items"].as_array().unwrap().len(), 2, "the group is sent to the back with both frames");
-    assert_ne!(group["xf"], json!([1, 0, 0, 1, 0, 0]), "rotated and moved");
+    assert_ne!(group["xf"], json!({"a": 1, "b": 0, "c": 0, "d": 1, "e": 0, "f": 0}), "rotated and moved");
     survives_save_and_reopen(&mut s, "layers-groups-transforms");
 }
 

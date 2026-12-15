@@ -104,7 +104,10 @@
               "members": {
                 "root": { "kind": "string" },
                 "tags": { "items": { "members": { "name": { "kind": "string" }, "color": { "type": "DisplayColor" } } } },
-                "styleMap": { "items": { "tuple": [ { "kind": "string", "description": "Tag." }, { "kind": "string", "description": "Style." } ] } },
+                "styleMap": {
+                  "items": { "members": { "style": { "kind": "string" }, "tag": { "kind": "string" } } },
+                  "description": "Paragraph styles mapped to XML tags."
+                },
                 "dtd": { "kind": "string", "optional": true }
               },
               "description": "XML structure settings.",
@@ -131,7 +134,8 @@
                 "allToProcess": { "kind": "boolean" },
                 "toProcess": { "items": { "kind": "string" }, "description": "Spot inks printed as process." },
                 "aliases": {
-                  "items": { "tuple": [ { "kind": "string", "description": "Ink." }, { "kind": "string", "description": "Printed as." } ] }
+                  "items": { "members": { "ink": { "kind": "string" }, "alias": { "kind": "string", "description": "The ink it prints on." } } },
+                  "description": "Spot inks printed on another ink."
                 }
               },
               "description": "Ink settings.",
@@ -817,11 +821,7 @@
             "leftColumn": { "kind": "string", "optional": true },
             "rightColumn": { "kind": "string", "optional": true },
             "border": { "type": "CellStroke", "description": "Table styles.", "optional": true },
-            "borders": {
-              "tuple": [ { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" } ],
-              "description": "In the order top, left, bottom, right.",
-              "optional": true
-            },
+            "borders": { "type": "StrokeAttrsSides", "description": "Table styles.", "optional": true },
             "altRows": { "type": "AltFills", "optional": true },
             "rowFills": { "type": "AltFillsAttrs", "optional": true },
             "columnFills": { "type": "AltFillsAttrs", "optional": true },
@@ -829,16 +829,7 @@
             "columnStrokes": { "type": "AltStrokesAttrs", "optional": true },
             "spaceBefore": { "kind": "number", "unit": "pt", "description": "Table styles.", "optional": true },
             "spaceAfter": { "kind": "number", "unit": "pt", "description": "Table styles.", "optional": true },
-            "insets": {
-              "tuple": [
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" }
-              ],
-              "description": "In the order top, left, bottom, right; cell styles.",
-              "optional": true
-            },
+            "insets": { "type": "office.Sides", "description": "Cell styles.", "optional": true },
             "insetOverrides": {
               "members": {
                 "top": { "kind": "number", "unit": "pt", "optional": true },
@@ -850,11 +841,7 @@
               "optional": true
             },
             "vj": { "values": [ "top", "center", "bottom", "justify" ], "description": "Cell styles.", "optional": true },
-            "strokes": {
-              "tuple": [ { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" }, { "type": "CellStrokeAttrs" } ],
-              "description": "In the order top, left, bottom, right; cell styles.",
-              "optional": true
-            }
+            "strokes": { "type": "StrokeAttrsSides", "description": "Cell styles.", "optional": true }
           }
         }
       }
@@ -885,11 +872,8 @@
         "name": { "kind": "string", "optional": true },
         "pixels": {
           "kind": "json",
+          "members": { "width": { "kind": "integer", "unit": "px", "minimum": 0 }, "height": { "kind": "integer", "unit": "px", "minimum": 0 } },
           "optional": true,
-          "tuple": [
-            { "kind": "integer", "unit": "px", "minimum": 0, "description": "Width." },
-            { "kind": "integer", "unit": "px", "minimum": 0, "description": "Height." }
-          ],
           "description": "A raster image's size in pixels."
         },
         "page": { "kind": "integer", "optional": true, "minimum": 0 },
@@ -975,15 +959,15 @@
   },
   "definitions": {
     "Affine": {
-      "tuple": [
-        { "kind": "number", "description": "a" },
-        { "kind": "number", "description": "b" },
-        { "kind": "number", "description": "c" },
-        { "kind": "number", "description": "d" },
-        { "kind": "number", "unit": "pt", "description": "e: the x translation." },
-        { "kind": "number", "unit": "pt", "description": "f: the y translation." }
-      ],
-      "description": "A 2-D transform `[a, b, c, d, e, f]` mapping (x, y) to (a·x + c·y + e, b·x + d·y + f); a to d are unitless, e and f in points."
+      "members": {
+        "a": { "kind": "number" },
+        "b": { "kind": "number" },
+        "c": { "kind": "number" },
+        "d": { "kind": "number" },
+        "e": { "kind": "number", "unit": "pt" },
+        "f": { "kind": "number", "unit": "pt" }
+      },
+      "description": "A 2-D transform `{a, b, c, d, e, f}` mapping (x, y) to (a·x + c·y + e, b·x + d·y + f); a to d are unitless, e and f (the translation) in points."
     },
     "AltFills": {
       "members": {
@@ -1096,50 +1080,13 @@
         "text": { "type": "StoryData" },
         "fill": { "type": "SwatchName" },
         "fillTint": { "kind": "number", "unit": "ratio" },
-        "insets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
+        "insets": { "type": "office.Sides" },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
         "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
-        "strokes": {
-          "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
-          "description": "In the order top, left, bottom, right."
-        },
-        "borderOverrides": {
-          "tuple": [
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
-        "strokeDefined": {
-          "tuple": [
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
-        "strokePriorities": {
-          "tuple": [
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "strokes": { "type": "Sides" },
+        "borderOverrides": { "type": "SideFlags", "description": "Whether each edge's own stroke wins over the table border." },
+        "strokeDefined": { "type": "SideFlags", "description": "Whether each edge has stroke attributes of its own.", "optional": true },
+        "strokePriorities": { "type": "SidePriorities", "optional": true },
         "graphic": { "type": "Graphic", "optional": true },
         "style": { "kind": "string", "description": "The cell style, by name.", "optional": true }
       },
@@ -1149,50 +1096,13 @@
       "members": {
         "fill": { "type": "SwatchName" },
         "fillTint": { "kind": "number", "unit": "ratio" },
-        "insets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
+        "insets": { "type": "office.Sides" },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
         "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
-        "strokes": {
-          "tuple": [ { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" }, { "type": "CellStroke" } ],
-          "description": "In the order top, left, bottom, right."
-        },
-        "borderOverrides": {
-          "tuple": [
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." },
-            { "kind": "boolean", "description": "The edge's own stroke wins over the table border." }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
-        "strokeDefined": {
-          "tuple": [
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." },
-            { "kind": "boolean", "description": "The edge has stroke attributes of its own." }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
-        "strokePriorities": {
-          "tuple": [
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." },
-            { "kind": "integer", "description": "The edge's priority where strokes meet." }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "strokes": { "type": "Sides" },
+        "borderOverrides": { "type": "SideFlags", "description": "Whether each edge's own stroke wins over the table border." },
+        "strokeDefined": { "type": "SideFlags", "description": "Whether each edge has stroke attributes of its own.", "optional": true },
+        "strokePriorities": { "type": "SidePriorities", "optional": true },
         "graphic": { "type": "Graphic", "optional": true },
         "styleName": { "kind": "string", "description": "A cell style no object of the document has, by name.", "optional": true },
         "story": { "type": "StoryData", "description": "The cell's story beyond its text." }
@@ -1290,7 +1200,7 @@
       "description": "Character attributes set on the text or in a style; an attribute not set is left out."
     },
     "Color": {
-      "tag": "model",
+      "tag": "kind",
       "variants": {
         "rgb": {
           "members": {
@@ -1356,22 +1266,11 @@
         "graphic": {
           "members": {
             "asset": { "type": "EngineId", "description": "The placed file: an `Asset` object." },
-            "size": {
-              "tuple": [ { "kind": "number", "unit": "pt", "description": "Width." }, { "kind": "number", "unit": "pt", "description": "Height." } ],
-              "description": "The graphic's own size."
-            },
+            "size": { "type": "Size", "description": "The graphic's own size." },
             "xf": { "type": "Affine", "description": "From the graphic's space to the frame's inner space." },
             "autoFit": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame", "centerContent" ] },
             "fitAlign": { "kind": "integer", "minimum": 0, "description": "The reference point fitting aligns to, 0 to 8 row by row (4 the centre)." },
-            "crop": {
-              "tuple": [
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" }
-              ],
-              "description": "In the order top, left, bottom, right; negative adds space."
-            }
+            "crop": { "type": "office.Sides", "description": "A negative side adds space." }
           }
         },
         "group": { "members": { "items": { "items": { "type": "EngineItem" } } } }
@@ -1387,8 +1286,13 @@
     "Corners": {
       "members": {
         "corners": {
-          "tuple": [ { "type": "Corner" }, { "type": "Corner" }, { "type": "Corner" }, { "type": "Corner" } ],
-          "description": "In path order (a rectangle's top-left, top-right, bottom-right, bottom-left)."
+          "members": {
+            "topLeft": { "type": "Corner" },
+            "topRight": { "type": "Corner" },
+            "bottomRight": { "type": "Corner" },
+            "bottomLeft": { "type": "Corner" }
+          },
+          "description": "Each corner by its place on a rectangle; another path takes them in its anchors' order, from its first anchor."
         }
       }
     },
@@ -1417,15 +1321,7 @@
     "DirectionalFeather": {
       "members": {
         "on": { "kind": "boolean" },
-        "widths": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right."
-        }
+        "widths": { "type": "office.Sides" }
       }
     },
     "DisplayColor": { "format": "rgb", "description": "A colour shown on screen and never printed, as `#RRGGBB`." },
@@ -1535,13 +1431,8 @@
           "optional": true
         },
         "gradientVector": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space.",
+          "members": { "from": { "type": "Point" }, "to": { "type": "Point" } },
+          "description": "A gradient's start and end point (a radial one's centre and radius point) in the item's space.",
           "optional": true
         },
         "overprint": { "kind": "boolean" }
@@ -1570,13 +1461,8 @@
         "start": { "kind": "number", "unit": "ratio" },
         "end": { "kind": "number", "unit": "ratio" },
         "vector": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "`[x0, y0, x1, y1]` in the item's space.",
+          "members": { "from": { "type": "Point" }, "to": { "type": "Point" } },
+          "description": "The start and end point (a radial one's centre and radius point) in the item's space.",
           "optional": true
         }
       }
@@ -1592,22 +1478,11 @@
     "Graphic": {
       "members": {
         "asset": { "type": "EngineId", "description": "The placed file: an `Asset` object." },
-        "size": {
-          "tuple": [ { "kind": "number", "unit": "pt", "description": "Width." }, { "kind": "number", "unit": "pt", "description": "Height." } ],
-          "description": "The graphic's own size."
-        },
+        "size": { "type": "Size", "description": "The graphic's own size." },
         "xf": { "type": "Affine", "description": "From the graphic's space to the frame's inner space." },
         "autoFit": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame", "centerContent" ] },
         "fitAlign": { "kind": "integer", "minimum": 0, "description": "The reference point fitting aligns to, 0 to 8 row by row (4 the centre)." },
-        "crop": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right; negative adds space."
-        }
+        "crop": { "type": "office.Sides", "description": "A negative side adds space." }
       },
       "description": "A placed graphic in a frame or cell."
     },
@@ -1759,15 +1634,7 @@
         "range": { "kind": "string" },
         "perPage": { "values": [ "single", "multiple" ] },
         "arrange": { "values": [ "rows", "columns" ] },
-        "insets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, right, bottom, left."
-        },
+        "insets": { "type": "office.Sides" },
         "columnSpacing": { "kind": "number", "unit": "pt" },
         "rowSpacing": { "kind": "number", "unit": "pt" },
         "fitting": { "values": [ "none", "fillProportionally", "fitProportionally", "fitContentToFrame" ] },
@@ -2035,39 +1902,12 @@
         "shadingOn": { "kind": "boolean", "optional": true },
         "shadingColor": { "type": "SwatchName", "optional": true },
         "shadingTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "shadingOffsets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "shadingOffsets": { "type": "office.Sides", "optional": true },
         "borderOn": { "kind": "boolean", "optional": true },
-        "borderWeights": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "borderWeights": { "type": "office.Sides", "optional": true },
         "borderColor": { "type": "SwatchName", "optional": true },
         "borderTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "borderOffsets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        }
+        "borderOffsets": { "type": "office.Sides", "optional": true }
       },
       "description": "Paragraph attributes set on the paragraph or in a style; an attribute not set is left out."
     },
@@ -2088,39 +1928,12 @@
         "shadingOn": { "kind": "boolean", "optional": true },
         "shadingColor": { "type": "SwatchName", "optional": true },
         "shadingTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "shadingOffsets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "shadingOffsets": { "type": "office.Sides", "optional": true },
         "borderOn": { "kind": "boolean", "optional": true },
-        "borderWeights": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "borderWeights": { "type": "office.Sides", "optional": true },
         "borderColor": { "type": "SwatchName", "optional": true },
         "borderTint": { "kind": "number", "unit": "ratio", "optional": true },
-        "borderOffsets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right.",
-          "optional": true
-        },
+        "borderOffsets": { "type": "office.Sides", "optional": true },
         "balanceRagged": { "kind": "boolean", "optional": true },
         "opticalMargin": { "kind": "boolean", "optional": true }
       }
@@ -2327,24 +2140,8 @@
         "facingPages": { "kind": "boolean" },
         "rightToLeftBinding": { "kind": "boolean", "optional": true },
         "primaryTextFrame": { "kind": "boolean" },
-        "bleed": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, bottom, inside, outside."
-        },
-        "slug": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, bottom, inside, outside."
-        },
+        "bleed": { "type": "Margins" },
+        "slug": { "type": "Margins" },
         "horizontalUnits": {
           "values": [ "points", "picas", "inches", "inchesDecimal", "millimeters", "centimeters", "ciceros", "agates", "pixels", "q", "ha" ],
           "description": "The unit the editor shows."
@@ -2371,10 +2168,7 @@
           }
         },
         "pasteboard": {
-          "tuple": [
-            { "kind": "number", "unit": "pt", "description": "Horizontal." },
-            { "kind": "number", "unit": "pt", "description": "Vertical." }
-          ],
+          "members": { "horizontal": { "kind": "number", "unit": "pt" }, "vertical": { "kind": "number", "unit": "pt" } },
           "description": "The pasteboard around the spreads."
         },
         "marginColor": { "type": "DisplayColor" },
@@ -2404,6 +2198,24 @@
         "glyphFallback": { "kind": "boolean" }
       },
       "description": "The document setup."
+    },
+    "SideFlags": {
+      "members": {
+        "top": { "kind": "boolean", "optional": true },
+        "left": { "kind": "boolean", "optional": true },
+        "bottom": { "kind": "boolean", "optional": true },
+        "right": { "kind": "boolean", "optional": true }
+      },
+      "description": "A flag for each side; a side left out is false."
+    },
+    "SidePriorities": {
+      "members": {
+        "top": { "kind": "integer", "optional": true },
+        "left": { "kind": "integer", "optional": true },
+        "bottom": { "kind": "integer", "optional": true },
+        "right": { "kind": "integer", "optional": true }
+      },
+      "description": "Each edge's priority where strokes meet; a side left out is 0."
     },
     "Sides": {
       "members": {
@@ -2475,13 +2287,7 @@
           "description": "Editorial notes.",
           "optional": true
         },
-        "link": {
-          "tuple": [
-            { "kind": "integer", "minimum": 0, "description": "The story it copies, by number." },
-            { "kind": "integer", "minimum": 0, "description": "Its revision when copied." }
-          ],
-          "optional": true
-        }
+        "link": { "members": { "story": { "kind": "integer", "minimum": 0 }, "revision": { "kind": "integer", "minimum": 0 } }, "optional": true }
       },
       "description": "A story kept as data inside a value (a cell's, a footnote's), in the engine's form."
     },
@@ -2490,12 +2296,9 @@
         "direction": { "values": [ "leftToRight", "rightToLeft" ] },
         "vertical": { "kind": "boolean", "optional": true },
         "link": {
-          "tuple": [
-            { "kind": "string", "description": "The story it copies, by its object id." },
-            { "kind": "integer", "minimum": 0, "description": "Its revision when copied." }
-          ],
-          "description": "A linked story.",
-          "optional": true
+          "members": { "story": { "kind": "string" }, "revision": { "kind": "integer", "minimum": 0 } },
+          "optional": true,
+          "description": "A linked story."
         }
       },
       "description": "A story's options."
@@ -2549,6 +2352,15 @@
       },
       "description": "An item's stroke."
     },
+    "StrokeAttrsSides": {
+      "members": {
+        "top": { "type": "CellStrokeAttrs", "optional": true },
+        "left": { "type": "CellStrokeAttrs", "optional": true },
+        "bottom": { "type": "CellStrokeAttrs", "optional": true },
+        "right": { "type": "CellStrokeAttrs", "optional": true }
+      },
+      "description": "The stroke attributes a style sets on each side."
+    },
     "StrokeType": {
       "tag": "kind",
       "variants": {
@@ -2566,12 +2378,7 @@
         "stripes": {
           "members": {
             "bands": {
-              "items": {
-                "tuple": [
-                  { "kind": "number", "unit": "ratio", "description": "Start." },
-                  { "kind": "number", "unit": "ratio", "description": "End." }
-                ]
-              },
+              "items": { "members": { "start": { "kind": "number", "unit": "ratio" }, "width": { "kind": "number", "unit": "ratio" } } },
               "description": "The stripes across the stroke, each its start and end as fractions of the weight."
             }
           }
@@ -2599,13 +2406,8 @@
               "optional": true
             },
             "gradientVector": {
-              "tuple": [
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" },
-                { "kind": "number", "unit": "pt" }
-              ],
-              "description": "A gradient's start and end point (a radial one's centre and radius point), `[x0, y0, x1, y1]` in the item's space.",
+              "members": { "from": { "type": "Point" }, "to": { "type": "Point" } },
+              "description": "A gradient's start and end point (a radial one's centre and radius point) in the item's space.",
               "optional": true
             },
             "overprint": { "kind": "boolean", "optional": true }
@@ -2776,15 +2578,7 @@
         "gutter": { "kind": "number", "unit": "pt" },
         "columnWidth": { "kind": "number", "unit": "pt" },
         "balanceColumns": { "kind": "boolean" },
-        "inset": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
+        "inset": { "type": "office.Sides" },
         "verticalJustification": { "values": [ "top", "center", "bottom", "justify" ] },
         "vjParagraphSpacingLimit": { "kind": "number", "unit": "pt" },
         "firstBaseline": { "values": [ "ascent", "capHeight", "leading", "xHeight", "fixed" ] },
@@ -2800,9 +2594,9 @@
         "columnRuleTopInset": { "kind": "number", "unit": "pt" },
         "columnRuleBottomInset": { "kind": "number", "unit": "pt" },
         "baselineGrid": {
-          "tuple": [ { "kind": "number", "unit": "pt", "description": "Start." }, { "kind": "number", "unit": "pt", "description": "Increment." } ],
-          "description": "The frame's own baseline grid.",
-          "optional": true
+          "members": { "start": { "kind": "number", "unit": "pt" }, "increment": { "kind": "number", "unit": "pt" } },
+          "optional": true,
+          "description": "The frame's own baseline grid."
         },
         "path": {
           "members": {
@@ -2843,15 +2637,7 @@
     "TextWrap": {
       "members": {
         "mode": { "values": [ "none", "boundingBox", "contour", "jumpObject", "jumpToNextColumn" ] },
-        "offsets": {
-          "tuple": [
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" },
-            { "kind": "number", "unit": "pt" }
-          ],
-          "description": "In the order top, left, bottom, right."
-        },
+        "offsets": { "type": "office.Sides" },
         "invert": { "kind": "boolean" },
         "side": { "values": [ "bothSides", "rightSide", "leftSide", "towardsSpine", "awayFromSpine", "largestArea" ] }
       }

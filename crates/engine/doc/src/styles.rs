@@ -391,7 +391,7 @@ pub struct CellStyle {
     pub fill: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fill_tint: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", with = "crate::stored::sides")]
     pub insets: Option<[f64; 4]>,
     /// Per-side values override `insets`; top, left, bottom, right.
     #[serde(skip_serializing_if = "no_inset_attrs", with = "crate::table::sides")]
@@ -402,7 +402,7 @@ pub struct CellStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stroke: Option<crate::table::CellStroke>,
     /// Per-edge attributes override the legacy uniform `stroke`.
-    #[serde(skip_serializing_if = "no_edge_attrs")]
+    #[serde(skip_serializing_if = "no_edge_attrs", with = "crate::stored::sides")]
     pub strokes: [CellStrokeAttrs; 4],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paragraph_style: Option<String>,
@@ -435,7 +435,7 @@ pub struct TableStyle {
     pub right_column: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub border: Option<crate::table::CellStroke>,
-    #[serde(skip_serializing_if = "no_edge_attrs")]
+    #[serde(skip_serializing_if = "no_edge_attrs", with = "crate::stored::sides")]
     pub borders: [CellStrokeAttrs; 4],
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alt_rows: Option<crate::table::AltFills>,
@@ -869,7 +869,7 @@ mod tests {
     #[test]
     fn legacy_cell_and_table_style_json_keep_uniform_values() {
         let cell: CellStyle =
-            serde_json::from_str(r#"{"name":"Legacy","insets":[1,2,3,4],"stroke":{"width":2,"color":"Brand","tint":0.5,"kind":{"kind":"solid"}}}"#)
+            serde_json::from_str(r#"{"name":"Legacy","insets":{"top":1,"left":2,"bottom":3,"right":4},"stroke":{"width":2,"color":"Brand","tint":0.5,"kind":{"kind":"solid"}}}"#)
                 .unwrap();
         assert!(cell.based_on.is_none());
         assert!(no_edge_attrs(&cell.strokes));

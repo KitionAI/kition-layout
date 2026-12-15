@@ -184,8 +184,8 @@ pub struct MergeOptions {
     /// `rows` or `columns`. Used when tiling.
     #[serde(default = "arrange_rows")]
     pub arrange: String,
-    /// Top, right, bottom, left, in points.
-    #[serde(default = "default_insets")]
+    /// Top, left, bottom, right, in points.
+    #[serde(default = "default_insets", with = "crate::stored::sides")]
     pub insets: [f64; 4],
     #[serde(default)]
     pub column_spacing: f64,

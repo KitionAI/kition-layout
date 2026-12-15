@@ -179,7 +179,7 @@ try {
   await kit.getByTestId('layout-wrap-boundingBox').click()
   step('Text Wrap › bounding box from the panel', await until(async () => (await itemOf(box.id))?.wrap?.mode === 'boundingBox'))
   await setField('layout-wrap-top', '2mm')
-  step('a wrap offset typed in millimetres', await until(async () => close((await itemOf(box.id))?.wrap?.offsets?.[0] ?? 0, 5.6693)))
+  step('a wrap offset typed in millimetres', await until(async () => close((await itemOf(box.id))?.wrap?.offsets?.top ?? 0, 5.6693)))
 
   // X swaps fill and stroke; D gives no fill and a black stroke.
   await one('object.fill', { ids: [box.id], swatch: 'C=100 M=0 Y=0 K=0' })

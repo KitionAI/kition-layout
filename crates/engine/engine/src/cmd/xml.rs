@@ -181,7 +181,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let d = &s.doc()?.doc;
             // Each tag's colour as `[r, g, b]`, as `xml.newTag` takes it (the file stores `#RRGGBB`).
             let tags: Vec<Value> = d.xml.tags.iter().map(|t| json!({"name": t.name, "color": t.color})).collect();
-            Ok(json!({"root": root_name(d), "tags": tags, "styleMap": d.xml.style_map, "dtd": !d.xml.dtd.is_empty()}))
+            Ok(json!({"root": root_name(d), "tags": tags, "styleMap": d.xml.style_map.iter().map(|(style, tag)| json!({"style": style, "tag": tag})).collect::<Vec<_>>(), "dtd": !d.xml.dtd.is_empty()}))
         }),
         cmd!("xml.newTag", "New Tag", ["Window", "Utilities", "Tags"], None, "{name, color?: [r, g, b]}", has_doc, |s, p| {
             let name = str_param(p, "name").unwrap_or("").trim().to_string();
