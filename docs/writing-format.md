@@ -109,9 +109,9 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ids` array, required, text frames: `shape:…` ids, as layout_inspect reads them
   - `max` number, the largest point size (left out: 1296)
   - `min` number, the smallest point size (left out: 1)
-- `comment.list` (reads): Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone) and its comments. Editorial notes (note.*) are not comments. No parameters.
-- `comment.add` (writes): Opens a comment thread on items or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. One undo step; the layout's content is unchanged.
-  - `anchor` object, Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}
+- `comment.list` (reads): Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone, or all of its text is) and its comments. Editorial notes (note.*) are not comments. No parameters.
+- `comment.add` (writes): Opens a comment thread on items, on an exact range of a story's, a table cell's or a footnote's text, or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. A thread on text follows its text as it is edited. One undo step; the layout's content is unchanged.
+  - `anchor` object, Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, quote?, label?}; or on text {ids: [the story's, table cell's or footnote's object id], field: "text", range: {start, end} in characters of that text, quote? (read from the text when left out), page?, label?}; or {page, point: {x, y} in points from the page's top-left corner, label?}
   - `body` string, The comment's text
   - `name` string, The writer's display name
 - `comment.reply` (writes): Adds a comment to the end of a thread, written as the caller.

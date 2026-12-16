@@ -91,6 +91,17 @@ fn transact_unless_unchanged(replica: &mut Replica, origin: &Origin, f: impl FnO
     }
 }
 
+/// [`write_changes`], and the comment threads on text follow what it changed in their text, in the
+/// same transaction (so one undo takes both back).
+fn write_followed(tx: &mut Tx<'_>, before: &Document, after: &Document, ids: &mut Ids, blobs: &mut MemoryBlobs) -> kition_kit::kdm::Result<()> {
+    let (followed, texts) = crate::comments::followed_text(tx);
+    write_changes(tx, before, after, ids, blobs)?;
+    if followed.is_empty() {
+        return Ok(());
+    }
+    crate::comments::follow_text_anchors(tx, followed, &texts)
+}
+
 impl LayoutSession {
     /// A new replica holding `document`, written in one creating transaction of `origin` (a
     /// `system` one: never an undo step). The view is `document` itself, with its local ids.
@@ -144,7 +155,7 @@ impl LayoutSession {
         let mut ids = self.model.ids().clone();
         let before = self.replica.version();
         let (model, blobs) = (&self.model, &mut self.blobs);
-        let result = self.replica.transact(origin, |tx| write_changes(tx, model.document(), after, &mut ids, blobs).map(|_| ()));
+        let result = self.replica.transact(origin, |tx| write_followed(tx, model.document(), after, &mut ids, blobs));
         self.replica.take_changed();
         result.map_err(kit_err)?;
         self.model.adopt(after.clone(), ids);
@@ -209,7 +220,7 @@ impl LayoutSession {
         let mut ids = self.model.ids().clone();
         let (model, blobs) = (&self.model, &mut self.blobs);
         let origin = Origin::new(OriginKind::Import, "file reread");
-        let result = self.replica.transact(&origin, |tx| write_changes(tx, model.document(), after, &mut ids, blobs).map(|_| ()));
+        let result = self.replica.transact(&origin, |tx| write_followed(tx, model.document(), after, &mut ids, blobs));
         self.replica.take_changed();
         result.map_err(kit_err)?;
         self.model.adopt(after.clone(), ids);

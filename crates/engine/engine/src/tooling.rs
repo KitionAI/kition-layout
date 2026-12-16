@@ -112,6 +112,24 @@ impl Session {
         .flatten()
     }
 
+    /// The text under a canvas point: its story, the byte offset there, and the table cell or
+    /// footnote when the point is in one. `None` off a text frame. Reads only: a person who may
+    /// only comment selects text through it (`text.select`) without an editing tool.
+    pub fn text_hit(
+        &mut self,
+        at: kition_layout_geom::Point,
+        view: ViewInfo,
+    ) -> Option<(kition_layout_doc::StoryId, usize, Option<kition_layout_doc::CellAddr>)> {
+        let (frame, spread_point) = self
+            .with_ctx(view, |_, cx| {
+                let (_, item) = cx.hit(at)?;
+                let (_, point) = cx.layout.spread_at(at)?;
+                Some((item, point))
+            })
+            .flatten()?;
+        crate::cmd::text::hit_byte(self, frame, spread_point)
+    }
+
     pub fn pointer(&mut self, ev: &PointerEvent, view: ViewInfo) -> Result<()> {
         // A press (moving the caret, choosing something else) ends the typing; hovering does not.
         if matches!(ev.kind, kition_layout_tools::PointerKind::Down | kition_layout_tools::PointerKind::DoubleClick) {

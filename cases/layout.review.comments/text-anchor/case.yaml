@@ -1,0 +1,23 @@
+format: 1
+id: layout.review.comments/text-anchor
+feature: layout.review.comments
+intent: >-
+  A thread goes on the exact characters selected in a story, with their quote and page, and
+  comment.list gives the same anchor back; the range follows edits (typing before it moves it,
+  typing inside widens it, deleting in it narrows it), and with all of its text gone the thread is
+  kept, orphaned, with its quote; one undo takes the edit and the range back; the thread is saved
+  and reopened as it was; its mark is where that text is set now, in the second frame of a thread
+  of frames too; a malformed text anchor is refused.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comment_text.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: comment_text }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-16"

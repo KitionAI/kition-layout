@@ -1,6 +1,6 @@
 {
  "comment.list": {
-  "description": "Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone) and its comments. Editorial notes (note.*) are not comments.",
+  "description": "Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone, or all of its text is) and its comments. Editorial notes (note.*) are not comments.",
   "output": {
    "type": "object",
    "additionalProperties": false,
@@ -16,7 +16,7 @@
   }
  },
  "comment.add": {
-  "description": "Opens a comment thread on items or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. One undo step; the layout's content is unchanged.",
+  "description": "Opens a comment thread on items, on an exact range of a story's, a table cell's or a footnote's text, or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. A thread on text follows its text as it is edited. One undo step; the layout's content is unchanged.",
   "params": {
    "body": {
     "type": "string",
@@ -25,12 +25,32 @@
    "anchor": {
     "type": "object",
     "additionalProperties": true,
-    "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, label?}, or {page, point: {x, y} in points from the page's top-left corner, label?}",
+    "description": "Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, quote?, label?}; or on text {ids: [the story's, table cell's or footnote's object id], field: \"text\", range: {start, end} in characters of that text, quote? (read from the text when left out), page?, label?}; or {page, point: {x, y} in points from the page's top-left corner, label?}",
     "properties": {
      "ids": {
       "type": "array",
       "items": {
        "type": "string"
+      }
+     },
+     "field": {
+      "type": "string",
+      "enum": [
+       "text"
+      ]
+     },
+     "range": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+       "start": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "end": {
+        "type": "integer",
+        "minimum": 0
+       }
       }
      },
      "page": {
@@ -47,6 +67,9 @@
         "type": "number"
        }
       }
+     },
+     "quote": {
+      "type": "string"
      },
      "label": {
       "type": "string"

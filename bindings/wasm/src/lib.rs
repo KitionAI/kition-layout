@@ -181,9 +181,10 @@ impl LayoutDocument {
         }
         addresses::declare(&mut commands);
         // Journaled for editor-state dependencies, but none of these changes the document: Copy and
-        // the selection commands (a viewer selects too; the selection is the person's, not the file's).
+        // the selection commands (a viewer selects too, and a person who may only comment selects
+        // the text they comment on; the selection is the person's, not the file's).
         for command in &mut commands {
-            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") || command.id.starts_with("select.") {
+            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems" | "text.select") || command.id.starts_with("select.") {
                 command.mutates = false;
             }
         }
@@ -1276,6 +1277,36 @@ pub mod web {
         pub fn collaboration_text(&self, target: &str) -> Result<String, JsError> {
             let target = serde_json::from_str(target).map_err(|e| error(e.to_string()))?;
             Ok(self.0.collaboration_text(&target).to_string())
+        }
+
+        /// The selected text as the parts of a comment anchor (`LayoutDocument::comment_selection`).
+        #[wasm_bindgen(js_name = commentSelection)]
+        pub fn comment_selection(&self) -> Result<String, JsError> {
+            self.0.comment_selection().map(|s| s.to_string()).map_err(error)
+        }
+
+        /// Where a thread on text is set now, as rectangles in document pixels (`LayoutDocument::comment_rects`).
+        #[wasm_bindgen(js_name = commentRects)]
+        pub fn comment_rects(&self, anchor: &str) -> Result<String, JsError> {
+            let anchor = serde_json::from_str(anchor).map_err(|e| error(e.to_string()))?;
+            Ok(self.0.comment_rects(&anchor).to_string())
+        }
+
+        /// Where every thread on text is set now (`LayoutDocument::comment_marks`).
+        #[wasm_bindgen(js_name = commentMarks)]
+        pub fn comment_marks(&self) -> String {
+            self.0.comment_marks().to_string()
+        }
+
+        /// The story text under a document point, for selecting text without an editing tool (a
+        /// person who may only comment): `{ story, offset }` (a UTF-8 byte offset, as `text.select`
+        /// takes it), or null off a story's text (a table cell, a footnote, no text frame).
+        #[wasm_bindgen(js_name = textAt)]
+        pub fn text_at(&mut self, x: f64, y: f64, zoom: f64) -> Option<String> {
+            let at = self.0.to_canvas(x, y);
+            let view = self.0.view(zoom);
+            let (story, offset, cell) = self.0.session.text_hit(at, view)?;
+            cell.is_none().then(|| serde_json::json!({"story": story.0, "offset": offset}).to_string())
         }
 
         /// Uses the same document hit test as the active tool.

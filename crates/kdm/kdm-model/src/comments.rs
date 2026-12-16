@@ -2,10 +2,18 @@
 //! `Comment` objects of `kition_kit::kdm::comment`, beside the layout's content (nothing in the
 //! content points at a thread, and the engine's document does not hold them).
 //!
-//! A layout anchor is KitCommon's anchor (CM-C3) in two forms:
-//! - on items: `{ ids: [item, ...], page?, point?, label? }`; `point` is in points from the first
-//!   item's top-left corner, so the thread follows the item when it moves (without `point` the pin
-//!   sits at the item's top-right corner); `page` is the page the editor showed it on;
+//! A layout anchor is KitCommon's anchor (CM-C3) in three forms:
+//! - on items: `{ ids: [item, ...], page?, point?, quote?, label? }`; `point` is in points from the
+//!   first item's top-left corner, so the thread follows the item when it moves (without `point` the
+//!   pin sits at the item's top-right corner); `page` is the page the editor showed it on;
+//! - on text: `{ ids: [owner], field: "text", range: { start, end }, quote?, page?, label? }`, the
+//!   characters `[start, end)` of the `text` of a story, a table cell or a footnote (`owner`, the
+//!   object the editor's presence names for that text). `quote` is the text the range held when the
+//!   thread was made (read from the text when it is not given), `page` the page its first character
+//!   was on. The range follows edits ([`followed_text`], [`follow_text`]): typing before it moves it,
+//!   typing inside it widens it, deleting in it narrows it; once all its text is gone it is empty and
+//!   the thread is `orphaned`, kept with its quote. Wherever the story's text is set now (a thread
+//!   of frames), the thread's mark is there;
 //! - on a page: `{ page, point, label? }`, `point` in points from the page's top-left corner.
 //!
 //! The layout's editorial notes (`note.*`, notes inside the text) are not comments: they stay in
@@ -15,7 +23,9 @@
 //! undo step of whoever wrote it. A comment is written as its caller ([`Caller`]); only its author
 //! changes its text.
 
-use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
+use std::collections::BTreeMap;
+
+use kition_kit::kdm::comment::{self, AnchorPoint, AnchorRange, CommentAnchor, NewComment};
 use kition_kit::kdm::{ObjectId, Replica, Tx};
 use serde_json::{Value, json};
 
@@ -25,6 +35,12 @@ pub const MAX_BODY: usize = 10_000;
 pub const MAX_LABEL: usize = 200;
 /// The most items one anchor names.
 pub const MAX_ANCHOR_IDS: usize = 100;
+/// The longest quote, in characters.
+pub const MAX_QUOTE: usize = 2_000;
+/// The field of a thread on text.
+pub const TEXT_FIELD: &str = "text";
+/// The objects whose `text` a thread can be on: a story, a table cell, a footnote.
+const TEXT_OWNERS: &[&str] = &["Story", "Cell", "Inline"];
 
 /// The commands that write threads.
 pub const WRITES: &[&str] = &["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
@@ -117,7 +133,8 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
 
 /// The threads, oldest first, as `comment.list` answers them: `{ threads: [{ id, anchor, resolved,
 /// orphaned, comments: [{ id, author, name?, body, created }] }] }`. A thread whose items and page
-/// are all gone is `orphaned`.
+/// are all gone is `orphaned`, and so is a thread on text whose text is all gone (its range is
+/// empty) or whose story, cell or footnote is.
 pub fn list(replica: &Replica) -> Result<Value> {
     let threads = comment::threads(replica).map_err(|error| error.to_string())?;
     let alive = |id: &str| replica.exists(&ObjectId::from_string(id));
@@ -125,7 +142,13 @@ pub fn list(replica: &Replica) -> Result<Value> {
         .into_iter()
         .map(|thread| {
             let anchor = thread.anchor();
-            let orphaned = anchor.as_ref().is_none_or(|anchor| !anchor.ids.iter().any(|id| alive(id)) && !anchor.page.as_deref().is_some_and(alive));
+            let orphaned = anchor.as_ref().is_none_or(|anchor| {
+                if anchor.field.is_some() {
+                    !anchor.ids.first().is_some_and(|id| alive(id)) || anchor.range.is_none_or(|range| range.start >= range.end)
+                } else {
+                    !anchor.ids.iter().any(|id| alive(id)) && !anchor.page.as_deref().is_some_and(alive)
+                }
+            });
             json!({
                 "id": thread.id.as_str(),
                 "anchor": thread.anchor,
@@ -199,15 +222,22 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
     Ok(NewComment { author, name, body, created })
 }
 
-/// A layout anchor (see the module): items (and the page they were shown on), or a page and a point.
+/// A layout anchor (see the module): items (and the page they were shown on), text, or a page and a
+/// point.
 fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
+    const FORMS: &str = "{ ids, page?, point?, quote?, label? }, { ids: [story, cell or footnote], field: \"text\", range: { start, end }, quote?, page?, label? } or { page, point, label? }";
     let Some(Value::Object(fields)) = value else {
-        return Err("`anchor` must be { ids, page?, point?, label? } or { page, point, label? }".into());
+        return Err(format!("`anchor` must be {FORMS}"));
     };
-    if let Some(key) = fields.keys().find(|key| !matches!(key.as_str(), "ids" | "page" | "point" | "label")) {
-        return Err(format!("`anchor.{key}` is not part of a layout anchor (ids, page, point, label)"));
+    if let Some(key) = fields.keys().find(|key| !matches!(key.as_str(), "ids" | "field" | "range" | "point" | "page" | "quote" | "label")) {
+        return Err(format!("`anchor.{key}` is not part of a layout anchor (ids, field, range, point, page, quote, label)"));
     }
     let is = |id: &ObjectId, ty: &str| tx.exists(id) && tx.object_type(id).ok().as_deref() == Some(ty);
+    let field = match fields.get("field") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(field)) if field == TEXT_FIELD => Some(TEXT_FIELD),
+        Some(_) => return Err("`anchor.field` must be \"text\": the text of a story, a table cell or a footnote".into()),
+    };
     let mut ids: Vec<String> = Vec::new();
     match fields.get("ids") {
         None | Some(Value::Null) => {}
@@ -216,8 +246,13 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
                 return Err(format!("`anchor.ids` names more than {MAX_ANCHOR_IDS} items"));
             }
             for item in items {
-                let id = item.as_str().ok_or("`anchor.ids` must hold item ids (strings)")?;
-                if !is(&ObjectId::from_string(id), "Item") {
+                let id = item.as_str().ok_or("`anchor.ids` must hold ids (strings)")?;
+                let object = ObjectId::from_string(id);
+                if field.is_some() {
+                    if !TEXT_OWNERS.iter().any(|ty| is(&object, ty)) {
+                        return Err(format!("not-found: no story, table cell or footnote {id}"));
+                    }
+                } else if !is(&object, "Item") {
                     return Err(format!("not-found: no item {id}"));
                 }
                 if !ids.iter().any(|known| known == id) {
@@ -225,7 +260,7 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
                 }
             }
         }
-        Some(_) => return Err("`anchor.ids` must be a list of item ids".into()),
+        Some(_) => return Err("`anchor.ids` must be a list of ids".into()),
     }
     let page = match fields.get("page") {
         None | Some(Value::Null) => None,
@@ -246,9 +281,6 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
             }
         }
     };
-    if ids.is_empty() && point.is_none() {
-        return Err("a page anchor needs `point`".into());
-    }
     let label = match fields.get("label") {
         None | Some(Value::Null) => None,
         Some(Value::String(label)) if label.chars().count() > MAX_LABEL => {
@@ -257,5 +289,193 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
         Some(Value::String(label)) => Some(label.clone()).filter(|label| !label.trim().is_empty()),
         Some(_) => return Err("`anchor.label` must be a string".into()),
     };
-    Ok(CommentAnchor { ids, point, page, label, ..CommentAnchor::default() })
+    let quote = match fields.get("quote") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(quote)) if quote.chars().count() > MAX_QUOTE => {
+            return Err(format!("`anchor.quote` is longer than {MAX_QUOTE} characters"));
+        }
+        Some(Value::String(quote)) => Some(quote.clone()).filter(|quote| !quote.is_empty()),
+        Some(_) => return Err("`anchor.quote` must be a string".into()),
+    };
+    let Some(field) = field else {
+        if fields.get("range").is_some_and(|range| !range.is_null()) {
+            return Err("`anchor.range` needs `field`: \"text\"".into());
+        }
+        if ids.is_empty() && point.is_none() {
+            return Err("a page anchor needs `point`".into());
+        }
+        return Ok(CommentAnchor { ids, point, page, quote, label, ..CommentAnchor::default() });
+    };
+    // On text: one story, cell or footnote, and a range of its characters.
+    let [owner] = ids.as_slice() else {
+        return Err("a thread on text names one story, table cell or footnote in `anchor.ids`".into());
+    };
+    if point.is_some() {
+        return Err("a thread on text has no `point`".into());
+    }
+    let text = tx.text(&ObjectId::from_string(owner), TEXT_FIELD).map_err(|error| error.to_string())?;
+    // The final paragraph break is the replica's own (`crate::text`), not the story's text.
+    let length = text.strip_suffix('\n').unwrap_or(&text).chars().count();
+    let bound = |key: &str| fields.get("range").and_then(|range| range.get(key)).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
+    let (Some(start), Some(end)) = (bound("start"), bound("end")) else {
+        return Err("a thread on text needs `anchor.range`: { start, end } in characters".into());
+    };
+    if start >= end || end > length {
+        return Err(format!("`anchor.range` must hold at least one of the {length} characters of the text: {start}..{end}"));
+    }
+    let quote = quote.or_else(|| Some(text.chars().skip(start).take((end - start).min(MAX_QUOTE)).collect()));
+    Ok(CommentAnchor {
+        ids,
+        field: Some(field.to_owned()),
+        range: Some(AnchorRange { start: start as u64, end: end as u64 }),
+        point: None,
+        page,
+        quote,
+        label,
+    })
+}
+
+/// The threads on text whose range holds text, with their anchors as stored now: what the
+/// editor marks (it reads them on every change, so the marks follow typing at once).
+pub fn text_threads(replica: &Replica) -> Vec<(ObjectId, CommentAnchor)> {
+    if !replica.schema().types.contains_key(comment::COMMENT_THREAD_TYPE) {
+        return Vec::new();
+    }
+    replica
+        .objects_of_type(comment::COMMENT_THREAD_TYPE)
+        .into_iter()
+        .filter_map(|thread| {
+            let anchor = serde_json::from_value::<CommentAnchor>(replica.get(&thread, "anchor").ok()?).ok()?;
+            let live = anchor.field.as_deref() == Some(TEXT_FIELD) && anchor.range.is_some_and(|range| range.start < range.end);
+            live.then_some((thread, anchor))
+        })
+        .collect()
+}
+
+/// One thread on text before an edit: the thread, its anchor, and the object whose text it is on.
+pub struct FollowedText {
+    thread: ObjectId,
+    anchor: CommentAnchor,
+    owner: ObjectId,
+}
+
+/// The threads on text whose range still holds text, with the text each is on as `tx` reads it
+/// now: what [`follow_text_anchors`] needs after the edit. Empty (and cheap) without threads.
+pub fn followed_text(tx: &Tx<'_>) -> (Vec<FollowedText>, BTreeMap<ObjectId, String>) {
+    let mut followed = Vec::new();
+    let mut texts = BTreeMap::new();
+    for thread in tx.objects_of_type(comment::COMMENT_THREAD_TYPE) {
+        let Some(anchor) = tx.get(&thread, "anchor").ok().and_then(|value| serde_json::from_value::<CommentAnchor>(value).ok()) else { continue };
+        if anchor.field.as_deref() != Some(TEXT_FIELD) || anchor.range.is_none_or(|range| range.start >= range.end) {
+            continue;
+        }
+        let Some(owner) = anchor.ids.first().map(ObjectId::from_string) else { continue };
+        if !tx.exists(&owner) {
+            continue;
+        }
+        if !texts.contains_key(&owner) {
+            let Ok(text) = tx.text(&owner, TEXT_FIELD) else { continue };
+            texts.insert(owner.clone(), text);
+        }
+        followed.push(FollowedText { thread, anchor, owner });
+    }
+    (followed, texts)
+}
+
+/// After an edit in the same transaction: each thread of [`followed_text`] follows its text
+/// ([`follow_text`]); a range whose text is all gone stays, empty, where the text was.
+pub fn follow_text_anchors(tx: &mut Tx<'_>, followed: Vec<FollowedText>, before: &BTreeMap<ObjectId, String>) -> kition_kit::kdm::Result<()> {
+    let mut after: BTreeMap<ObjectId, Option<String>> = BTreeMap::new();
+    for FollowedText { thread, mut anchor, owner } in followed {
+        let (Some(was), Some(range)) = (before.get(&owner), anchor.range) else { continue };
+        if !after.contains_key(&owner) {
+            let now = if tx.exists(&owner) { tx.text(&owner, TEXT_FIELD).ok() } else { None };
+            after.insert(owner.clone(), now);
+        }
+        let Some(Some(now)) = after.get(&owner) else { continue };
+        if now == was {
+            continue;
+        }
+        let span = (usize::try_from(range.start).unwrap_or(usize::MAX), usize::try_from(range.end).unwrap_or(usize::MAX));
+        let (start, end) = follow_text(was, now, span).unwrap_or_else(|at| (at, at));
+        let next = AnchorRange { start: start as u64, end: end as u64 };
+        if next == range || !tx.exists(&thread) {
+            continue;
+        }
+        anchor.range = Some(next);
+        let value = serde_json::to_value(&anchor).map_err(|error| kition_kit::kdm::KdmError::Engine(error.to_string()))?;
+        tx.set(&thread, "anchor", value)?;
+    }
+    Ok(())
+}
+
+/// Where the characters `range` of `before` are in `after`, the text an edit made of it: an edit
+/// before the range moves it, typing inside it widens it, deleting in it narrows it (text typed at
+/// either end is outside it). When the edit changed text on both sides of an untouched range (a
+/// replacement in several places) the range's text is found again between them. `Err(at)` once
+/// none of its text is left: `at` is where it was.
+pub fn follow_text(before: &str, after: &str, range: (usize, usize)) -> std::result::Result<(usize, usize), usize> {
+    let (a, b) = (before.as_bytes(), after.as_bytes());
+    let mut prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    while !before.is_char_boundary(prefix) || !after.is_char_boundary(prefix) {
+        prefix -= 1;
+    }
+    let mut suffix = a[prefix..].iter().rev().zip(b[prefix..].iter().rev()).take_while(|(x, y)| x == y).count();
+    while !before.is_char_boundary(a.len() - suffix) || !after.is_char_boundary(b.len() - suffix) {
+        suffix -= 1;
+    }
+    // The edit replaced characters [p, old_end) of `before` with [p, new_end) of `after`.
+    let p = before[..prefix].chars().count();
+    let old_end = p + before[prefix..a.len() - suffix].chars().count();
+    let new_end = p + after[prefix..b.len() - suffix].chars().count();
+    let (start, end) = range;
+    // An untouched range between two changed places: its text, found again in the changed part.
+    if start > p && end < old_end {
+        let quote: String = before.chars().skip(start).take(end - start).collect();
+        let middle = &after[prefix..b.len() - suffix];
+        let wanted = start - p;
+        let found = middle.match_indices(quote.as_str()).map(|(at, _)| middle[..at].chars().count()).min_by_key(|at| at.abs_diff(wanted));
+        if let Some(at) = found {
+            return Ok((p + at, p + at + (end - start)));
+        }
+    }
+    let shift = |at: usize| at + new_end - old_end;
+    let start = if start < p {
+        start
+    } else if start >= old_end {
+        shift(start)
+    } else {
+        new_end
+    };
+    let end = if end <= p {
+        end
+    } else if end >= old_end {
+        shift(end)
+    } else {
+        p
+    };
+    if start < end { Ok((start, end)) } else { Err(start.min(end)) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::follow_text;
+
+    #[test]
+    fn a_range_moves_widens_narrows_and_goes_with_its_text() {
+        let text = "the quick brown fox";
+        // "quick" is 4..9.
+        assert_eq!(follow_text(text, "a the quick brown fox", (4, 9)), Ok((6, 11)), "typed before: moves");
+        assert_eq!(follow_text(text, "the quiXXck brown fox", (4, 9)), Ok((4, 11)), "typed inside: widens");
+        assert_eq!(follow_text(text, "the qk brown fox", (4, 9)), Ok((4, 6)), "deleted inside: narrows");
+        assert_eq!(follow_text(text, "the Xquick brown fox", (4, 9)), Ok((5, 10)), "typed at its start: outside");
+        assert_eq!(follow_text(text, "the quickX brown fox", (4, 9)), Ok((4, 9)), "typed at its end: outside");
+        assert_eq!(follow_text(text, "the ick brown fox", (4, 9)), Ok((4, 7)), "its start deleted: narrows");
+        assert_eq!(follow_text(text, "the  brown fox", (4, 9)), Err(4), "all of it deleted");
+        assert_eq!(follow_text(text, "thbrown fox", (4, 9)), Err(2), "deleted with more around it");
+        // Changed on both sides at once (a replacement in two places): found again between them.
+        assert_eq!(follow_text(text, "THE quick brown FOX", (4, 9)), Ok((4, 9)));
+        // Characters, not bytes.
+        assert_eq!(follow_text("é quick", "éé quick", (2, 7)), Ok((3, 8)));
+    }
 }

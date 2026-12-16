@@ -290,7 +290,7 @@ pub fn story_of(s: &Session, p: &Value) -> Option<StoryId> {
 }
 
 /// Story byte at spread point `pt` in text frame `frame` (in a table cell's story when the point is in a cell).
-fn hit_byte(s: &Session, frame: ItemId, pt: Point) -> Option<(StoryId, usize, Option<CellAddr>)> {
+pub(crate) fn hit_byte(s: &Session, frame: ItemId, pt: Point) -> Option<(StoryId, usize, Option<CellAddr>)> {
     let st = s.active()?;
     let loc = st.doc.find(frame)?;
     let it = st.doc.item_at(&loc)?;

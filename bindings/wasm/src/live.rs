@@ -129,6 +129,104 @@ impl LayoutDocument {
         )
     }
 
+    /// The selected text as the parts of a comment anchor on it: `{ ids: [owner], field: "text",
+    /// range: { start, end }, quote, page? }`, the range in characters of the `text` of the story,
+    /// table cell or footnote (`owner`, the object presence names for that text) and `page` the
+    /// page its first character is set on. Null without selected text.
+    pub fn comment_selection(&self) -> Result<Value, String> {
+        let state = self.active()?;
+        let Some(t) = state.selection.text else { return Ok(Value::Null) };
+        let doc = &state.doc;
+        let ids = state.kdm().ok_or("no replica")?.model().ids();
+        let (Some(story), Some(owner)) = (doc.text_story(t.story, t.cell), ids.text_subject(t.story, t.cell)) else { return Ok(Value::Null) };
+        let floor = |at: usize| {
+            let mut at = at.min(story.text.len());
+            while !story.text.is_char_boundary(at) {
+                at -= 1;
+            }
+            at
+        };
+        let (from, to) = (floor(t.anchor.min(t.focus)), floor(t.anchor.max(t.focus)));
+        let (Some(before), Some(quote)) = (story.text.get(..from), story.text.get(from..to)) else { return Ok(Value::Null) };
+        if quote.is_empty() {
+            return Ok(Value::Null);
+        }
+        let start = before.chars().count();
+        let end = start + quote.chars().count();
+        let quote: String = quote.chars().take(kition_layout_kdm::comments::MAX_QUOTE).collect();
+        let mut anchor = json!({"ids":[owner.as_str()],"field":"text","range":{"start":start,"end":end},"quote":quote});
+        if let Some(page) = self.page_of_text(t.story, t.cell, from) {
+            anchor["page"] = json!(page);
+        }
+        Ok(anchor)
+    }
+
+    /// The page (its object id) the character at byte `at` of a story, cell or footnote is set on.
+    fn page_of_text(&self, story: kition_layout_doc::StoryId, cell: Option<CellAddr>, at: usize) -> Option<String> {
+        let state = self.active().ok()?;
+        let doc = &state.doc;
+        let composed = self.session.cache.get(doc, story, None);
+        let fi = match cell {
+            Some(cell) if cell.footnote_id().is_some() => kition_layout_compose::find_note(&composed, cell.footnote_id()?)?.0,
+            Some(cell) => kition_layout_compose::find_cell(&composed, cell.table, cell.row, cell.col)?.0,
+            None => kition_layout_compose::caret(&composed, at).map_or(0, |(fi, ..)| fi),
+        };
+        let frame = composed.frames.get(fi)?.frame;
+        let loc = doc.find(frame)?;
+        let item = doc.item_at(&loc)?;
+        let spread = doc.spread(loc.spread)?;
+        let x = doc.parent_xf(&loc).transform_rect_bbox(item.bounds()).center().x;
+        let page = spread.pages.get(spread.page_at_x(x)?)?;
+        state.kdm()?.model().ids().pages.object(page.id.0).map(|id| id.as_str().to_owned())
+    }
+
+    /// Where a comment thread's text is set now, as rectangles in document pixels (every frame of a
+    /// thread of frames the text runs through): `anchor` is the thread's anchor on text (`ids`,
+    /// `range`). Null for an anchor on no text the layout has.
+    pub fn comment_rects(&self, anchor: &Value) -> Value {
+        let state = match self.active() {
+            Ok(state) => state,
+            Err(_) => return Value::Null,
+        };
+        let Some(ids) = state.kdm().map(|kdm| kdm.model().ids()) else { return Value::Null };
+        let Some(owner) = anchor["ids"].get(0).and_then(Value::as_str).map(kition_kit::kdm::ObjectId::from_string) else { return Value::Null };
+        let (Some(start), Some(end)) = (anchor["range"]["start"].as_u64(), anchor["range"]["end"].as_u64()) else { return Value::Null };
+        let owned = ids.stories.local(&owner).map(|story| (story, None)).or_else(|| {
+            state.doc.stories.values().find_map(|story| {
+                let cells = story.tables.iter().flat_map(|(table, t)| {
+                    (0..t.rows.len()).flat_map(move |row| (0..t.columns.len()).map(move |col| CellAddr { table: *table, row, col }))
+                });
+                let notes = story.notes.iter().chain(&story.endnotes).map(|note| CellAddr::footnote(note.id));
+                cells.chain(notes).find(|cell| ids.text_subject(story.id, Some(*cell)).as_ref() == Some(&owner)).map(|cell| (story.id, Some(cell)))
+            })
+        });
+        let Some((story, cell)) = owned else { return Value::Null };
+        let at = |offset: u64| json!({"object":owner.as_str(),"field":"text","offset":offset});
+        let mut target = json!({"story":story.0,"target":{"anchor":at(start),"focus":at(end)}});
+        match cell {
+            Some(cell) if cell.footnote_id().is_some() => target["note"] = json!(cell.footnote_id()),
+            Some(cell) => target["cell"] = json!(cell),
+            None => {}
+        }
+        self.text_rects(&target).map_or(Value::Null, |rects| json!(rects))
+    }
+
+    /// Where every thread on text is set now: `{ <thread id>: [[x0, y0, x1, y1], ...] }` in
+    /// document pixels, from the anchors as stored now (a thread whose text is gone has none).
+    pub fn comment_marks(&self) -> Value {
+        let Some(kdm) = self.active().ok().and_then(|state| state.kdm()) else { return json!({}) };
+        let mut marks = serde_json::Map::new();
+        for (thread, anchor) in kition_layout_kdm::comments::text_threads(kdm.replica()) {
+            let Ok(anchor) = serde_json::to_value(&anchor) else { continue };
+            if let Value::Array(rects) = self.comment_rects(&anchor)
+                && !rects.is_empty()
+            {
+                marks.insert(thread.as_str().to_owned(), Value::Array(rects));
+            }
+        }
+        Value::Object(marks)
+    }
+
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) fn collaboration_text(&self, target: &Value) -> Value {
         self.text_rects(target).map_or(Value::Null, |rects| json!(rects))
@@ -141,7 +239,6 @@ impl LayoutDocument {
         Some(Affine::translate(-self.origin().to_vec2()) * slot.xf * doc.parent_xf(&loc) * doc.text_xf(doc.item(frame)?))
     }
 
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn text_rects(&self, target: &Value) -> Option<Vec<[f64; 4]>> {
         let cell = target
             .get("note")
