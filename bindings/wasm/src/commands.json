@@ -580,7 +580,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
@@ -646,7 +647,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
@@ -2928,7 +2930,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
@@ -2957,7 +2960,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    }
@@ -3696,7 +3700,8 @@
         "unit": "pt"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      },
      "topRight": {
       "properties": {
@@ -3708,7 +3713,8 @@
         "unit": "pt"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      },
      "bottomRight": {
       "properties": {
@@ -3720,7 +3726,8 @@
         "unit": "pt"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      },
      "bottomLeft": {
       "properties": {
@@ -3732,10 +3739,12 @@
         "unit": "pt"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     },
-    "type": "object"
+    "type": "object",
+    "additionalProperties": false
    }
   }
  },
@@ -3764,7 +3773,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    }
@@ -3895,7 +3905,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    }
@@ -4339,7 +4350,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
@@ -4374,7 +4386,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    }
@@ -5115,7 +5128,8 @@
        "unit": "ratio"
       }
      },
-     "type": "object"
+     "type": "object",
+     "additionalProperties": false
     },
     "type": "array",
     "description": "fractions of the weight"
@@ -5165,7 +5179,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
@@ -5797,7 +5812,8 @@
         "type": "number"
        }
       },
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
      }
     ]
    },
