@@ -1022,3 +1022,58 @@
   pointer-events: auto;
   transform: translateY(-100%);
 }
+
+/* A thread on text: its tint lets presses through to the text (the caret goes there); its flag,
+   at the range's start, is what a press opens the thread from. */
+.layout-comment-range .kui-comment-rect {
+  pointer-events: none;
+}
+
+.layout-comment-range .kui-comment-flag {
+  pointer-events: auto;
+}
+
+/* The place of the comment being written: its text, or its point on a page. */
+.layout-comment-pending-text {
+  position: absolute;
+  inset: 0;
+}
+
+.layout-comment-pending-rect {
+  position: absolute;
+  border-radius: var(--kui-radius-xs);
+  background: color-mix(in srgb, var(--kit-primary) 24%, transparent);
+  outline: 1px dashed var(--kit-primary);
+}
+
+.layout-comment-pending-spot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--kit-primary);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* New Comment with nothing selected: a press on a page places it (Escape cancels). */
+.layout-comment-place {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: crosshair;
+}
+
+.layout-comment-place-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}

@@ -1,5 +1,6 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
 import { canvasColor } from './backdrop'
+import kitManifest from '../../kit.json'
 
 /** The package's fonts: a CJK fallback and the four OFL families of Kition's designs. */
 export const PACKAGE_FONTS = ['DroidSansFallbackFull.ttf', 'Inter-Variable.ttf', 'Lora-Variable.ttf', 'JetBrainsMono-Variable.ttf', 'BricolageGrotesque-Variable.ttf']
@@ -13,6 +14,8 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_layout_kit',
     documentClass: 'LayoutDocument',
     setup: canvas ? [{ method: 'setBackdrop', args: [canvas] }] : [],
+    // A person who may only comment on a read-only layout writes threads all the same (H9).
+    commentCommands: kitManifest.collaboration.comments.commands,
     // Faces the web build does not embed (build-engine.sh copies them from kition-fonts).
     fonts: PACKAGE_FONTS.map((file) => new URL(`./fonts/${file}`, document.baseURI).href),
   }

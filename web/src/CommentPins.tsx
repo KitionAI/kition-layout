@@ -1,19 +1,35 @@
 /**
- * Comments on a layout (KitCommon CM-C; the engine's `comment.*`, Y5): the frame's comments button
- * and panel come from `commentOptions`; this draws the pins. A thread on items sits at a point
- * from the first item's top-left corner (its top-right corner without one), so it follows the item
- * when it moves; a thread on a page sits at its point on that page. Editorial notes (`note.*`)
- * live in the text and are not comments.
+ * Comments on a layout (KitCommon CM-C; the engine's `comment.*`, Y5; comments-by-hand-1216): the
+ * frame's comments button and panel come from `commentOptions`; this draws the marks.
+ *
+ * - A thread on text (`{ ids: [story, cell or footnote], field: "text", range, quote, page }`) tints
+ *   exactly its characters, wherever the story's text is set now (every frame of a thread of
+ *   frames), from the engine's geometry (`commentRects`), with a flag at its start.
+ * - A thread on items sits at a point from the first item's top-left corner (its top-right corner
+ *   without one), so it follows the item when it moves; a thread on a page sits at its point there.
+ * - A press on a mark shows the thread beside it (`markers: 'kit'`); a selected thread's mark is
+ *   drawn stronger; a resolved thread has no mark unless it is the selected one.
+ * - While a new comment is written its place stays marked (the panel's new thread).
+ * - With nothing selected, New Comment asks for a place: a press on a page (Escape cancels).
+ *
+ * Editorial notes (`note.*`) live in the text and are not comments.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommentMarker, useFrameComments, type CommentAnchor, type KitCanvasView, type KitEngine } from '@kition/sdk/editor'
 import { sceneOf, type Bounds, type Row, type Scene } from './leases'
 
 /** A pin's size (Tessera's `CommentMarker`); pins on one spot step aside by this. */
 const PIN = 24
 
-/** Where a thread's anchor is, in document pixels; null when its items and page are gone. */
+/** The labels of a new thread's place, in the person's language. */
+export type AnchorLabels = { item: (name: string) => string; page: (page: number) => string }
+
+/** Whether an anchor is on text (a range of a story's, a cell's or a footnote's characters). */
+export const onText = (anchor: CommentAnchor | null | undefined): boolean => anchor?.field === 'text' && anchor.range !== undefined
+
+/** Where a thread's anchor on items or a page is, in document pixels; null when its items and page are gone, and for text. */
 export function pinSpot(anchor: CommentAnchor, rows: readonly Row[]): { x: number; y: number } | null {
+  if (onText(anchor)) return null
   const bounds = (id: string): Bounds | undefined => rows.find((row) => row.id === id)?.bounds
   const point = anchor.point
   for (const id of anchor.ids ?? []) {
@@ -26,29 +42,81 @@ export function pinSpot(anchor: CommentAnchor, rows: readonly Row[]): { x: numbe
   return null
 }
 
-/** The anchor of a new thread: the selected items, else the middle of the view on its page. */
-export function selectionAnchor(scene: Scene, view: KitCanvasView | null, label: { item: (name: string) => string; page: (page: number) => string }): CommentAnchor | null {
-  const items = scene.rows.filter((row) => row.kind === 'item' && scene.presence.selection.includes(row.id)).slice(0, 100)
-  if (items.length) return { ids: items.map((row) => row.id), ...(items[0]?.page ? { page: items[0].page } : {}), label: label.item(items[0]?.name ?? '') }
-  if (!view) return null
-  const x = view.x + view.width / view.zoom / 2
-  const y = view.y + view.height / view.zoom / 2
-  const page =
-    scene.rows.find((row) => row.kind === 'page' && row.bounds && row.bounds[0] <= x && x <= row.bounds[2] && row.bounds[1] <= y && y <= row.bounds[3]) ??
-    scene.rows.find((row) => row.kind === 'page' && row.bounds)
-  if (!page?.bounds) return null
-  const inside = { x: Math.round(Math.min(Math.max(x, page.bounds[0]), page.bounds[2]) - page.bounds[0]), y: Math.round(Math.min(Math.max(y, page.bounds[1]), page.bounds[3]) - page.bounds[1]) }
-  return { page: page.id, point: inside, label: label.page((page.index ?? 0) + 1) }
+/** Where a thread on text is set now, in document pixels (`[]` when its text is gone). */
+export async function textRects(doc: KitEngine, anchor: CommentAnchor): Promise<Bounds[]> {
+  if (!onText(anchor) || !anchor.range || anchor.range.start >= anchor.range.end) return []
+  const rects = JSON.parse(await doc.invoke<string>('commentRects', JSON.stringify({ ids: anchor.ids, range: anchor.range }))) as Bounds[] | null
+  return rects ?? []
 }
 
-export function CommentPins({ doc, view, revision }: { doc: KitEngine; view: KitCanvasView | null; revision: number }) {
+/** The box around rectangles. */
+export function around(rects: readonly Bounds[]): Bounds | null {
+  if (!rects.length) return null
+  return [Math.min(...rects.map((r) => r[0])), Math.min(...rects.map((r) => r[1])), Math.max(...rects.map((r) => r[2])), Math.max(...rects.map((r) => r[3]))]
+}
+
+/**
+ * The anchor of a new thread: the selected text (its exact characters, quoted), else the selected
+ * items, else null (nothing selected: the caller asks for a place).
+ */
+export async function selectionAnchor(doc: KitEngine, scene: Scene, labels: AnchorLabels): Promise<CommentAnchor | null> {
+  const text = JSON.parse(await doc.invoke<string>('commentSelection')) as CommentAnchor | null
+  if (text && onText(text)) {
+    const page = scene.rows.find((row) => row.kind === 'page' && row.id === text.page)
+    return { ...text, ...(page ? { label: labels.page((page.index ?? 0) + 1) } : {}) }
+  }
+  const items = scene.rows.filter((row) => row.kind === 'item' && scene.presence.selection.includes(row.id)).slice(0, 100)
+  if (items.length) return { ids: items.map((row) => row.id), ...(items[0]?.page ? { page: items[0].page } : {}), label: labels.item(items[0]?.name ?? '') }
+  return null
+}
+
+/** The anchor at a document point: the page under it and the point on that page; null off the pages. */
+export function pageAnchor(scene: Scene, x: number, y: number, labels: AnchorLabels): CommentAnchor | null {
+  const page = scene.rows.find((row) => row.kind === 'page' && row.bounds && row.bounds[0] <= x && x <= row.bounds[2] && row.bounds[1] <= y && y <= row.bounds[3])
+  if (!page?.bounds) return null
+  return { page: page.id, point: { x: Math.round(x - page.bounds[0]), y: Math.round(y - page.bounds[1]) }, label: labels.page((page.index ?? 0) + 1) }
+}
+
+/** A request for a place: answered with the anchor of the press on a page, or null (Escape). */
+export type PlaceRequest = { answer: (anchor: CommentAnchor | null) => void }
+
+const project = (view: KitCanvasView, [x0, y0, x1, y1]: Bounds) => ({ x: (x0 - view.x) * view.zoom, y: (y0 - view.y) * view.zoom, width: (x1 - x0) * view.zoom, height: (y1 - y0) * view.zoom })
+
+/** The field of the panel's new thread, which takes the keyboard once its place is chosen. */
+const focusComposer = () =>
+  window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('[data-testid$="-comments-panel-composer-input"]')?.focus({ preventScroll: true }), 0)
+
+export function CommentPins({
+  doc,
+  view,
+  revision,
+  place,
+  labels,
+  hint,
+  onClosed,
+}: {
+  doc: KitEngine
+  view: KitCanvasView | null
+  revision: number
+  place: PlaceRequest | null
+  labels: AnchorLabels
+  hint: string
+  /** The new thread's field closed (sent or cancelled): the keyboard goes back to the document (H10). */
+  onClosed: () => void
+}) {
   const comments = useFrameComments()
   const [scene, setScene] = useState<Scene | null>(null)
-  // The scene is read only while a thread shows: without one, a change (a typed key) asks the
-  // engine nothing for pins.
-  const pinned = Boolean(comments?.threads.some((thread) => !thread.resolved))
+  const [rects, setRects] = useState<ReadonlyMap<string, Bounds[]>>(new Map())
+  const pending = (comments?.panelProps.newThread ?? null) as CommentAnchor | null
+  const [pendingRects, setPendingRects] = useState<Bounds[]>([])
+  const threads = comments?.threads
+  const selected = comments?.selected ?? null
+  const shown = useMemo(() => (threads ?? []).filter((thread) => !thread.resolved || thread.id === selected), [threads, selected])
+  // The scene is read only while a mark or a place shows: without one, a change (a typed key)
+  // asks the engine nothing for marks.
+  const needed = shown.length > 0 || pending !== null || place !== null
   useEffect(() => {
-    if (!pinned) return undefined
+    if (!needed) return undefined
     let active = true
     void sceneOf(doc)
       .then((next) => {
@@ -58,32 +126,142 @@ export function CommentPins({ doc, view, revision }: { doc: KitEngine; view: Kit
     return () => {
       active = false
     }
-  }, [doc, revision, pinned])
-  if (!comments || !view || !scene || !comments.threads.length) return null
+  }, [doc, revision, needed])
+  // Where the threads on text are set now, from their anchors as the engine holds them after this
+  // change (the panel's list is read again only after typing pauses, the marks follow every key).
+  const anyOnText = (threads ?? []).some((thread) => onText(thread.anchor as CommentAnchor))
+  const threadKey = (threads ?? []).map((thread) => thread.id).join(' ')
+  useEffect(() => {
+    if (!anyOnText) {
+      setRects(new Map())
+      return undefined
+    }
+    let active = true
+    void doc
+      .invoke<string>('commentMarks')
+      .then((answer) => {
+        if (active) setRects(new Map(Object.entries(JSON.parse(answer) as Record<string, Bounds[]>)))
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [doc, revision, anyOnText, threadKey])
+  const pendingKey = pending ? JSON.stringify(pending) : ''
+  useEffect(() => {
+    let active = true
+    const anchor = pendingKey ? (JSON.parse(pendingKey) as CommentAnchor) : null
+    if (!anchor || !onText(anchor)) {
+      setPendingRects([])
+      return undefined
+    }
+    void textRects(doc, anchor)
+      .catch(() => [])
+      .then((next) => {
+        if (active) setPendingRects(next)
+      })
+    return () => {
+      active = false
+    }
+  }, [doc, revision, pendingKey])
+  const armed = useRef(place)
+  armed.current = place
+  const cancelNew = comments?.panelProps.onCancelNew
+  // The new thread's field closed: a place still asked for is not any more, and the keyboard goes home.
+  const writing = pending !== null
+  const wasWriting = useRef(writing)
+  const closed = useRef(onClosed)
+  closed.current = onClosed
+  useEffect(() => {
+    if (wasWriting.current && !writing) {
+      armed.current?.answer(null)
+      closed.current()
+    }
+    wasWriting.current = writing
+  }, [writing])
+  // Escape while a place is asked for cancels it, and the new thread with it.
+  useEffect(() => {
+    if (!place) return undefined
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      place.answer(null)
+      cancelNew?.()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [place, cancelNew])
+  if (!comments || !view) return null
   const taken = new Map<string, number>()
-  const pins = comments.threads.flatMap((thread) => {
-    if (thread.resolved) return []
-    const spot = pinSpot(thread.anchor as CommentAnchor, scene.rows)
-    if (!spot) return []
-    const x = (spot.x - view.x) * view.zoom
-    const y = (spot.y - view.y) * view.zoom
-    if (x < -PIN || y < 0 || x > view.width || y > view.height + PIN) return []
-    const key = `${Math.round(x)},${Math.round(y)}`
-    const stack = taken.get(key) ?? 0
-    taken.set(key, stack + 1)
-    return [{ thread: thread.id, x: x + stack * (PIN + 2), y }]
+  const pins = scene
+    ? shown.flatMap((thread) => {
+        const spot = pinSpot(thread.anchor as CommentAnchor, scene.rows)
+        if (!spot) return []
+        const x = (spot.x - view.x) * view.zoom
+        const y = (spot.y - view.y) * view.zoom
+        if (x < -PIN || y < 0 || x > view.width || y > view.height + PIN) return []
+        const key = `${Math.round(x)},${Math.round(y)}`
+        const stack = taken.get(key) ?? 0
+        taken.set(key, stack + 1)
+        return [{ thread: thread.id, x: x + stack * (PIN + 2), y }]
+      })
+    : []
+  const ranges = shown.flatMap((thread) => {
+    const boxes = onText(thread.anchor as CommentAnchor) ? rects.get(thread.id) : undefined
+    return boxes?.length ? [{ thread: thread.id, boxes: boxes.map((box) => project(view, box)) }] : []
   })
-  if (!pins.length) return null
+  // The thread beside its mark closed: it is not the selected one any more, so selecting it in the
+  // panel shows its place again (H7).
+  const closedBeside = (thread: string) => (open: boolean) => {
+    if (!open && comments.selected === thread) comments.select(null)
+  }
+  const pendingSpot = pending && scene && !onText(pending) && !pending.ids?.length ? pinSpot(pending, scene.rows) : null
+  const press = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!scene || !armed.current) return
+    event.preventDefault()
+    event.stopPropagation()
+    const box = event.currentTarget.getBoundingClientRect()
+    const anchor = pageAnchor(scene, view.x + (event.clientX - box.left) / view.zoom, view.y + (event.clientY - box.top) / view.zoom, labels)
+    if (!anchor) return
+    armed.current.answer(anchor)
+    focusComposer()
+  }
   return (
-    <div className="layout-comment-pins" data-testid="layout-comment-pins">
-      {pins.map(({ thread, x, y }) => {
-        const props = comments.markerProps(thread)
-        return props ? (
-          <span key={thread} className="layout-comment-pin" data-thread={thread} style={{ left: x, top: y }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-            <CommentMarker {...props} />
+    <>
+      <div className="layout-comment-pins" data-testid="layout-comment-pins">
+        {ranges.map(({ thread, boxes }) => {
+          const props = comments.markerProps(thread, { rects: boxes, style: { position: 'absolute', left: 0, top: 0 }, onThreadOpenChange: closedBeside(thread) })
+          return props ? (
+            <span key={thread} className="layout-comment-range" data-thread={thread} onPointerDown={(event) => event.stopPropagation()}>
+              <CommentMarker {...props} />
+            </span>
+          ) : null
+        })}
+        {pins.map(({ thread, x, y }) => {
+          const props = comments.markerProps(thread, { onThreadOpenChange: closedBeside(thread) })
+          return props ? (
+            <span key={thread} className="layout-comment-pin" data-thread={thread} style={{ left: x, top: y }} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+              <CommentMarker {...props} />
+            </span>
+          ) : null
+        })}
+        {pendingRects.length ? (
+          <span className="layout-comment-pending layout-comment-pending-text" data-testid="layout-comment-pending">
+            {pendingRects.map((box, index) => {
+              const at = project(view, box)
+              return <span key={index} className="layout-comment-pending-rect" style={{ left: at.x, top: at.y, width: at.width, height: at.height }} />
+            })}
           </span>
-        ) : null
-      })}
-    </div>
+        ) : pendingSpot ? (
+          <span className="layout-comment-pending layout-comment-pending-spot" data-testid="layout-comment-pending" style={{ left: (pendingSpot.x - view.x) * view.zoom, top: (pendingSpot.y - view.y) * view.zoom }} />
+        ) : null}
+      </div>
+      {place ? (
+        <div className="layout-comment-place" data-testid="layout-comment-place" onPointerDown={press}>
+          <span className="layout-comment-place-hint">{hint}</span>
+        </div>
+      ) : null}
+    </>
   )
 }

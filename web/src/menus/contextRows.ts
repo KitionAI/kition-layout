@@ -12,7 +12,7 @@ export const RULER_UNITS = ['pt', 'pc', 'in', 'mm', 'cm', 'px'] as const
 export type Spot =
   | { kind: 'object'; textFrame: boolean; image: boolean; group: boolean; count: number }
   | { kind: 'text' }
-  | { kind: 'canvas' }
+  | { kind: 'canvas'; at?: { x: number; y: number } }
   | { kind: 'ruler'; spread: number }
   | { kind: 'page'; page: number; parent?: string | null; pages?: number[] }
   | { kind: 'parent'; parent: string }
@@ -36,19 +36,37 @@ function parentRows(parent: string): ContextRow[] {
   return [row('layout.parents.set', { parent }), row('layout.parents.duplicate', { parent }), row('layout.parents.delete', { parent })]
 }
 
-/** Common to the viewer menus, the palette and keyboard routing. */
-export function viewerCommand(id: string) {
+/** The comment commands a person who may only view has: the threads are read and shown. */
+const COMMENT_READS = ['comment.list', 'comment.goto', 'comment.next', 'comment.previous']
+/** And a person who may only comment (H9): they also write threads. */
+const COMMENT_WRITES = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete']
+
+/**
+ * Common to the viewer menus, the palette and keyboard routing: what a read-only document offers.
+ * `commenting`: the person may comment on it (a read-only document with comments allowed), and
+ * selects text to comment on (`text.select`).
+ */
+export function viewerCommand(id: string, commenting = false) {
+  if (COMMENT_READS.includes(id)) return true
+  if (commenting && (COMMENT_WRITES.includes(id) || id === 'text.select')) return true
   if (id.startsWith('kit:view.')) return !['lockGuides', 'snapToGuides', 'snapToDocumentGrid', 'smartGuides'].includes(id.slice('kit:view.'.length))
   // Save as Kition Layout: an IDML package opens read-only, as an import, and is saved as a layout (Y8).
   return ['edit.copy', 'edit.selectAll', 'edit.deselectAll', 'edit.find', 'view.showTextThreads', 'kit:layout.goToPage', 'kit:help.shortcuts', 'kit:help.commands', 'layer.selectItems', 'kit:file.saveAsLayout'].includes(id)
 }
 
-/** The rows of the menu at `spot`; separators never lead, trail or come twice. */
-export function contextRows(spot: Spot, viewer = false): ContextRow[] {
+/** Where a menu offers New Comment (H3): on text, on an object and on the page. */
+const COMMENTED: ReadonlyArray<Spot['kind']> = ['object', 'text', 'canvas']
+
+/**
+ * The rows of the menu at `spot`; separators never lead, trail or come twice. `viewer`: the
+ * document is read-only; `commenting`: the person may comment on it all the same.
+ */
+export function contextRows(spot: Spot, viewer = false, commenting = !viewer): ContextRow[] {
+  const comment: ContextRow[] = commenting && COMMENTED.includes(spot.kind) ? [row('comment.add'), '-'] : []
   if (viewer) {
-    if (spot.kind === 'object' || spot.kind === 'text') return rows('edit.copy', 'edit.selectAll')
-    const viewing = contextRows(spot).filter((entry) => entry !== '-' && viewerCommand(entry.id))
-    return spot.kind === 'canvas' ? [...rows('edit.selectAll', '-'), ...viewing] : viewing
+    if (spot.kind === 'object' || spot.kind === 'text') return [...comment, ...rows('edit.copy', 'edit.selectAll')]
+    const viewing = contextRows(spot, false, false).filter((entry) => entry !== '-' && viewerCommand(entry.id))
+    return spot.kind === 'canvas' ? [...comment, ...rows('edit.selectAll', '-'), ...viewing] : viewing
   }
   const out: ContextRow[] = (() => {
     switch (spot.kind) {
@@ -122,5 +140,6 @@ export function contextRows(spot: Spot, viewer = false): ContextRow[] {
         ]
     }
   })()
-  return out.filter((entry, index) => entry !== '-' || (index > 0 && index < out.length - 1 && out[index - 1] !== '-'))
+  const all = [...out, ...(comment.length ? ['-' as const, comment[0]!] : [])]
+  return all.filter((entry, index) => entry !== '-' || (index > 0 && index < all.length - 1 && all[index - 1] !== '-'))
 }

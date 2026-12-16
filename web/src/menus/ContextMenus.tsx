@@ -64,7 +64,7 @@ export function useCanvasContextMenu({ info, canvas, onOpen, spread }: CanvasMen
         return
       }
       if (!item) {
-        open({ kind: 'canvas' }, event.clientX, event.clientY)
+        open({ kind: 'canvas', ...(view ? { at: { x: docX, y: docY } } : {}) }, event.clientX, event.clientY)
         return
       }
       const chosen = now.selection.includes(item.id)
@@ -95,19 +95,23 @@ type MenuProps = {
   /** The view options, for their rows' checks, and a view option's row run (`kit:view.guides`). */
   view: ViewState
   onViewOption: (command: string) => void
+  /** The person may comment (an editor, or a read-only document they may comment on). */
+  commenting: boolean
+  /** New Comment from the menu: on the selection, or at the point of the page the menu was opened at. */
+  onNewComment: (at: { x: number; y: number } | null) => void
 }
 
 const VIEW_ROW = new Map(VIEW_ACTIONS.map(([action, label, shortcut]) => [`kit:view.${action}`, { action, label, shortcut }]))
 
 /** The open right-click menu's rows, each run as its menu bar row is (through the dialog host). */
-export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: options, onViewOption }: MenuProps) {
+export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: options, onViewOption, commenting, onNewComment }: MenuProps) {
   const { byId, enabled, run, phrase: p, t } = useKitEditor()
   const viewer = useReadOnly()
   if (!menu) return <ContextMenu at={null} onClose={onClose}>{null}</ContextMenu>
   // A Pages panel menu acts on its page (and that page's spread), not the page in view.
   const place = menu.spot.kind === 'page' && info ? { page: menu.spot.page, spread: spreadOfPage(info, menu.spot.page)?.index ?? 0 } : undefined
   const hasClipboard = !viewer && (menu.spot.kind === 'object' || menu.spot.kind === 'text')
-  const rows = contextRows(menu.spot, viewer)
+  const rows = contextRows(menu.spot, viewer, commenting && byId.has('comment.add'))
   // The shared group includes its trailing separator. Keep Layout's text paste handler.
   const ownRows = hasClipboard ? rows.slice(CLIPBOARD_COMMANDS.length + 1) : rows
   const clip = (command: string) => ({ disabled: !enabled(command), onSelect: () => dialogs.current?.invoke(command) })
@@ -139,6 +143,10 @@ export function LayoutContextMenu({ menu, info, onClose, dialogs, onView, view: 
               testId={`layout-context-row-${id}`}
             />
           )
+        if (id === 'comment.add') {
+          const at = menu.spot.kind === 'canvas' ? (menu.spot.at ?? null) : null
+          return <MenuItem key={id} label={p(byId.get(id)?.title ?? 'New Comment')} shortcut={byId.get(id)?.shortcut} disabled={!enabled(id)} onSelect={() => onNewComment(at)} testId={`layout-context-row-${id}`} />
+        }
         const view = VIEW_ROW.get(id)
         if (view) return <MenuItem key={id} label={p(view.label)} shortcut={view.shortcut} onSelect={() => onView(view.action)} testId={`layout-context-row-${id}`} />
         const command = engineCommandOf(id) ?? id

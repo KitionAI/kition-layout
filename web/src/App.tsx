@@ -10,6 +10,7 @@ import {
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  type CommentAnchor,
   type CommentsOptions,
   type ExportOptions,
   type FileMenuRow,
@@ -29,7 +30,7 @@ import { engineManifest } from './engine'
 import { Collaboration } from './Collaboration'
 import { useLayoutLeases } from './leases'
 import { useLayoutAssets } from './useAssets'
-import { CommentPins, pinSpot, selectionAnchor } from './CommentPins'
+import { CommentPins, around, pageAnchor, pinSpot, selectionAnchor, textRects, type PlaceRequest } from './CommentPins'
 import { useLayoutViewState } from './viewState'
 import { layoutPathFor, otherFormat } from './saveAs'
 import { sceneOf } from './leases'
@@ -88,6 +89,8 @@ const POLYGON_TOOLS = ['tool:polygon', 'tool:polygonFrame']
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const viewer = host.readOnly === true
+  // A person who may only comment (a read-only document they may comment on, H9).
+  const commenting = viewer && host.init.document.comments?.canComment === true
   const manifest = useMemo(engineManifest, [])
   const session = useKitSession(host, manifest, describe)
   // Every failure the frame reports is worded in the person's language, never the engine's
@@ -105,7 +108,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const { doc, change, state } = session
   // A row greys out where the selection is not one it works on (Group with one object), and a
   // variant row (Align Left) as its engine command does.
-  const commands = useMemo(() => viewer ? own.commands.filter((command) => viewerCommand(command.id)) : own.commands, [own.commands, viewer])
+  const commands = useMemo(() => viewer ? own.commands.filter((command) => viewerCommand(command.id, commenting)) : own.commands, [own.commands, viewer, commenting])
   const byId = useMemo(() => viewer ? new Map(commands.map((command) => [command.id, command])) : own.byId, [commands, own.byId, viewer])
   const editor = useMemo(() => ({ ...own, commands, byId, enabled: menuEnabled(own.enabled, state) }), [own, commands, byId, state])
   // Every person's run goes through the dialog host.
@@ -128,12 +131,49 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       begin(start, context) {
         const pan = HAND_TOOL.begin(start, context)
         let dragged = false
+        // A person who may only comment selects text by dragging over it, as with the Type tool
+        // (H9): the engine names the text under the press (`textAt`) and the drag selects to the
+        // text under the pointer (`text.select`, the person's selection, not an edit). Off text
+        // the drag pans, as for a viewer.
+        const zoom = canvas.current?.view()?.zoom ?? 1
+        let from: { story: number; offset: number } | null | undefined = commenting && doc ? undefined : null
+        let latest: { x: number; y: number } | null = null
+        let last: { x: number; y: number } | null = null
+        let selecting = false
+        const selectTo = async (x: number, y: number) => {
+          if (!doc || !from) return
+          latest = { x, y }
+          if (selecting) return
+          selecting = true
+          while (latest) {
+            const at = latest
+            latest = null
+            const hit = await doc.invoke<string | undefined>('textAt', at.x, at.y, zoom).catch(() => undefined)
+            const to = hit ? (JSON.parse(hit) as { story: number; offset: number }) : null
+            if (to && to.story === from.story) await editor.run('text.select', { story: from.story, anchor: from.offset, focus: to.offset })
+          }
+          selecting = false
+        }
+        if (from === undefined && doc) {
+          void doc
+            .invoke<string | undefined>('textAt', start.x, start.y, zoom)
+            .catch(() => undefined)
+            .then((hit) => {
+              from = hit ? (JSON.parse(hit) as { story: number; offset: number }) : null
+              // The pointer moved on (or was let go) while the engine answered.
+              if (from && last) void selectTo(last.x, last.y)
+            })
+        }
         return {
           move(pointer, ctx) {
             if (Math.hypot(pointer.clientX - start.clientX, pointer.clientY - start.clientY) > 3) dragged = true
-            if (dragged) pan?.move?.(pointer, ctx)
+            if (dragged) last = { x: pointer.x, y: pointer.y }
+            if (!dragged || from === undefined) return
+            if (from) void selectTo(pointer.x, pointer.y)
+            else pan?.move?.(pointer, ctx)
           },
           end() {
+            if (dragged && from !== null) return
             if (dragged || !state) return
             const spread = spreadAt(state, start.x, start.y)
             const item = spread && itemAt(state, spread, start.x - spread.area.x0 + spread.left, start.y - spread.area.y0)
@@ -149,7 +189,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     // the view tools' presses never reach the engine.
     if (tools.active in HOST_TOOLS) return drawn
     return { ...drawn, begin: (...args: Parameters<typeof canvasTool.begin>) => (claimPress(), canvasTool.begin(...args)) }
-  }, [viewer, state, editor.run, canvasTool, tools.active, claimPress])
+  }, [viewer, commenting, doc, state, editor.run, canvasTool, tools.active, claimPress])
   const typing = useRef<() => boolean>(() => false)
   const runQuietRef = useRef<(command: string, params: Record<string, unknown>) => Promise<string | null>>(async () => null)
   // New objects go on the layer of what the person selected, and not on an empty layer a
@@ -575,26 +615,73 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   viewNow.current = view
   // The person's view (Y9): the page and camera, kept by the host per person and device.
   const keptView = useLayoutViewState(host, doc, canvas, view !== null)
+  // Where a new thread goes (comments-by-hand-1216): the selected text or items; a place a menu
+  // was opened at; else the person presses a place on a page (Escape cancels, H2).
+  const commentLabels = useMemo(() => ({ item: (name: string) => (name ? t('commentOn', { name }) : t('commentObject')), page: (page: number) => t('commentHere', { page }) }), [t])
+  const [placeRequest, setPlaceRequest] = useState<PlaceRequest | null>(null)
+  const nextCommentAt = useRef<{ x: number; y: number } | null>(null)
+  // After a new thread's field closes the keyboard goes back to the document (H10): to the text
+  // being typed, else the editor, unless the person went to another field meanwhile.
+  const commentClosed = useCallback(() => {
+    window.setTimeout(() => {
+      const now = document.activeElement
+      if (now && now !== document.body && !now.closest('[data-testid$="-comments-panel"], .kui-comment-popover')) return
+      const sink = document.querySelector<HTMLTextAreaElement>('.kui-text-sink')
+      ;(sink && typing.current() ? sink : document.querySelector<HTMLElement>('.kui-app'))?.focus({ preventScroll: true })
+    }, 0)
+  }, [])
+  const askPlace = useCallback(
+    () =>
+      new Promise<CommentAnchor | null>((resolve) => {
+        const answer = (anchor: CommentAnchor | null) => {
+          setPlaceRequest((now) => (now === request ? null : now))
+          resolve(anchor)
+        }
+        const request: PlaceRequest = { answer }
+        setPlaceRequest(request)
+      }),
+    [],
+  )
+  // New Comment from a right-click menu: at the point of the page it was opened at, or on the selection.
+  const newCommentAt = useCallback(
+    (at: { x: number; y: number } | null) => {
+      nextCommentAt.current = at
+      void editor.run('comment.add')
+    },
+    [editor],
+  )
   const commentOptions = useMemo<CommentsOptions | undefined>(
     () =>
       doc
         ? {
-            markerVariant: () => 'pin',
+            markerVariant: (anchor) => (anchor.field === 'text' && anchor.range ? 'range' : 'pin'),
+            markers: 'kit',
             revisionKey: change.revision,
-            selectionAnchor: async () =>
-              selectionAnchor(await sceneOf(doc), viewNow.current, {
-                item: (name) => (name ? t('commentOn', { name }) : t('commentObject')),
-                page: (page) => t('commentHere', { page }),
-              }),
+            selectionAnchor: async () => {
+              const scene = await sceneOf(doc)
+              const at = nextCommentAt.current
+              nextCommentAt.current = null
+              if (at) {
+                const anchor = pageAnchor(scene, at.x, at.y, commentLabels)
+                if (anchor) return anchor
+              }
+              return (await selectionAnchor(doc, scene, commentLabels)) ?? askPlace()
+            },
             onActivate: (thread) => {
-              void sceneOf(doc).then((scene) => {
-                const spot = pinSpot(thread.anchor as Parameters<typeof pinSpot>[0], scene.rows)
+              void (async () => {
+                const anchor = thread.anchor as CommentAnchor
+                const box = anchor.field === 'text' ? around(await textRects(doc, anchor)) : null
+                if (box) {
+                  canvas.current?.show({ x0: box[0] - 60, y0: box[1] - 60, x1: box[2] + 60, y1: box[3] + 60 })
+                  return
+                }
+                const spot = pinSpot(anchor, (await sceneOf(doc)).rows)
                 if (spot) canvas.current?.show({ x0: spot.x - 60, y0: spot.y - 60, x1: spot.x + 60, y1: spot.y + 60 })
-              })
+              })()
             },
           }
         : undefined,
-    [doc, change.revision, t],
+    [doc, change.revision, commentLabels, askPlace],
   )
   const dock = useMemo(
     () =>
@@ -672,7 +759,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               {/* The scrollbars: there only while the pasteboard is longer than the view. */}
               <CanvasScrollbars views={views} content={() => panBounds} canvas={canvas} />
               {doc && (host.init.capabilities.includes('presence') || host.init.capabilities.includes('lease') || host.init.capabilities.includes('history-authors')) && <Collaboration doc={doc} host={host} revision={change.revision} selection={state} view={view} />}
-              {doc && <CommentPins doc={doc} view={view} revision={change.revision} />}
+              {doc && <CommentPins doc={doc} view={view} revision={change.revision} place={placeRequest} labels={commentLabels} hint={t('commentPlace')} onClosed={commentClosed} />}
               <GuideOverlay drag={guideGestures.drag} info={state} view={view} unit={viewOptions.unit} />
             </KitDocumentCanvas>
           </CanvasFrame>
@@ -681,7 +768,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         <MenuHints info={state} />
         <PolygonDoubleClick onOpen={() => showDialog('polygon')} />
         <CanvasShims info={state} canvas={canvas} workspace={workspace} typing={() => typing.current()} onOpen={openMenu} spread={() => spread?.index ?? 0} />
-        <LayoutContextMenu menu={menu} info={state} onClose={() => setMenu(null)} dialogs={dialogs} onView={(action) => viewActions.current(action)} view={viewOptions} onViewOption={runKit} />
+        <LayoutContextMenu menu={menu} info={state} onClose={() => setMenu(null)} dialogs={dialogs} onView={(action) => viewActions.current(action)} view={viewOptions} onViewOption={runKit} commenting={!viewer || commenting} onNewComment={newCommentAt} />
         {!viewer && <PlaceCursorBadge queue={state?.placeQueue ?? []} tool={tools.active} />}
       </EditorFrame>
       </DialogsProvider>

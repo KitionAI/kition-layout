@@ -120,11 +120,27 @@ points at a thread. `comment.list`, `comment.add`, `comment.reply`, `comment.edi
 `crates/engine/engine/src/cmd/comments.rs`) write them as one transaction each: one undo step of
 whoever wrote it, written as the caller (only its author changes a comment's text). An anchor is
 on items (`ids`, the page they were shown on, a `point` in points from the first item's top-left
-corner, so the pin follows the item) or on a point of a page (`page`, `point`). A thread whose items
-and page are gone is listed `orphaned`. A thread is leased as `object(layout, <thread>)` with the
-comment permission; a new thread takes no lease. The editor gives the frame's comments button and
-panel (`commentOptions`) and draws the pins (`web/src/CommentPins.tsx`). The layout's editorial
-notes (`note.*`, notes inside the text) are not comments and never reach the comments panel.
+corner, so the pin follows the item), on text (`ids` naming one story, table cell or footnote,
+`field: "text"`, `range` in characters of that text, `quote`, the `page` its first character was
+on), or on a point of a page (`page`, `point`). A thread on text follows its text: every write of
+the content (`LayoutSession::record`, a reread) maps the range through what changed in that text in
+the same transaction, so one undo takes both back; typing before it moves it, typing inside widens
+it, deleting in it narrows it, and once all of it is gone the range is empty and the thread is
+listed `orphaned`, kept with its quote. A thread whose items and page are gone is listed `orphaned`
+too. A thread is leased as `object(layout, <thread>)` with the comment permission; a new thread
+takes no lease.
+
+The editor gives the frame's comments button and panel (`commentOptions`, `web/src/App.tsx`) and
+draws the marks (`web/src/CommentPins.tsx`): a tint over a thread's text wherever the story is set
+now, in every frame of a thread of frames (`commentMarks`, `commentRects`), with a flag at its
+start; a pin for items and page points. A press on a mark shows the thread beside it; selecting a
+thread in the panel shows its place and draws its mark stronger. New Comment goes on the selected
+text (`commentSelection`), else the selected items, else asks for a press on a page (Escape
+cancels); its place stays marked while the comment is written. Its entries are the panel's New, the
+right-click menus on text, objects and the page, and Cmd+Alt+Shift+M (Cmd+Alt+M is Drop Shadow's).
+A person who may only comment selects text by dragging over it (`textAt`, `text.select`) and has
+every entry; a person who may only view sees the marks and the threads. The layout's editorial notes
+(`note.*`, notes inside the text) are not comments and never reach the comments panel.
 
 ## View state
 

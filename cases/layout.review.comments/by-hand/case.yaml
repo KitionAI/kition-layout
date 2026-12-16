@@ -1,0 +1,33 @@
+format: 1
+id: layout.review.comments/by-hand
+feature: layout.review.comments
+intent: >-
+  A person comments by hand with the real mouse and keyboard: text dragged over with the Type tool
+  and New Comment from its right-click menu puts the thread on exactly that text, quoted and marked
+  while written; the mark is a tint over that text, a press on it shows the thread beside it, and
+  selecting the thread in the panel brings the view back and marks it stronger; the mark follows
+  typing and deleting, and with all its text gone the thread stays, shown as having lost its place;
+  a person who may only comment selects text and comments; the threads come back after reopening;
+  New Comment comes from the panel, Cmd+Alt+Shift+M and the menus on text, objects and the page;
+  with nothing selected it asks for a press on a page (Escape cancels); the keyboard goes back to
+  the document after sending or Escape; a person who may only view sees the marks and threads and
+  has no New Comment.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments-by-hand.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments-by-hand.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium, webkit]
+tags: [browser]
+timeout_s: 180
+since: "2026-12-16"
