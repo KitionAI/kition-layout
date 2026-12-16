@@ -62,21 +62,36 @@ const check = (ok, note, status = 'fail') => {
 }
 const steps = []
 /** Runs one step; a failed check ends it (and, without --record, the run at the end). */
+let current = null
+/**
+ * With --record, a picture of this moment of the step, `<id>-<what>.png`, taken when what the step
+ * claims is on screen; `main`: the step's picture (its `shot`).
+ */
+async function snap(what, main = false) {
+  if (!record || !current) return
+  // What the step opened has finished appearing (a popover fades in).
+  await page.waitForTimeout(400)
+  const name = `${current.id}-${what}.png`
+  await page.screenshot({ path: join(record, name) }).catch(() => undefined)
+  if (main) current.shot = name
+}
 async function step(id, rule, title, run) {
   let status = 'pass'
   let note
+  current = { id, shot: null }
   try {
     await run()
   } catch (error) {
     status = error instanceof Check ? error.status : 'fail'
     note = error instanceof Check ? error.message : `error: ${String(error?.message ?? error).split('\n')[0]}`
   }
-  const shot = `${id}.png`
-  if (record) {
-    // What the step opened has finished appearing (a popover fades in).
+  let shot = current.shot
+  if (record && !shot) {
+    shot = `${id}.png`
     await page.waitForTimeout(400)
     await page.screenshot({ path: join(record, shot) }).catch(() => undefined)
   }
+  current = null
   steps.push({ id, rule, title, status, ...(note ? { note } : {}), ...(record ? { shot } : {}) })
   console.log(`${status.toUpperCase()} ${which} ${id}${note ? ` - ${note}` : ''}`)
 }
@@ -301,6 +316,7 @@ try {
     else throw new Check('there is no mark to press', 'missing')
     const popover = kit.getByTestId(`layout-comment-marker-${posted.id}-popover`)
     check(await until(async () => visible(popover), 20), (await visible(panel)) ? 'the mark opens the panel, not the thread beside it' : 'nothing shows the thread')
+    await snap('thread', true)
     check((await popover.textContent()).includes('Is this the right height for green?'), 'the thread beside the mark has not its comment')
   })
 
@@ -313,6 +329,7 @@ try {
       await page.mouse.wheel(0, 700)
       await page.waitForTimeout(150)
     }
+    await snap('away')
     await showPanel(true)
     const row = kit.locator(`[data-testid="layout-comments-panel-thread"][data-thread="${posted.id}"]`)
     check(await visible(row), 'the thread is not listed in the panel')
@@ -325,6 +342,7 @@ try {
       }, 40),
       'the document did not come back to the commented text',
     )
+    await snap('back', true)
     const selected = (await marker(posted.id).count()) ? await marker(posted.id).first().getAttribute('data-selected') : null
     check(selected !== null, 'the mark is not drawn stronger')
   })
@@ -342,15 +360,18 @@ try {
     await page.keyboard.type('XYZ')
     check(await until(async () => (await range()).anchor.range?.end === first.end + 3), `typing inside does not widen the range: ${JSON.stringify((await range()).anchor.range)} from ${JSON.stringify(first)}`)
     check((await range()).anchor.range.start === first.start, 'typing inside moved the start')
+    await snap('widened')
     // Part of it deleted: it narrows.
     for (let i = 0; i < 5; i += 1) await page.keyboard.press('Backspace')
     check(await until(async () => (await range()).anchor.range?.end === first.end - 2), `deleting inside does not narrow the range: ${JSON.stringify((await range()).anchor.range)}`)
+    await snap('narrowed')
     // Before it: it moves.
     const [left] = await screen(doc.frame.x + 6, 0)
     await page.mouse.click(left, box.y + box.height / 2)
     await page.keyboard.type('Q')
     check(await until(async () => (await range()).anchor.range?.start === first.start + 1), `typing before does not move the range: ${JSON.stringify((await range()).anchor.range)}`)
     check(await until(async () => (await markBox(posted.id)) !== null, 20), 'the mark is gone after the edits')
+    await snap('moved')
     // All of it deleted: the thread stays, its place is gone.
     const now = (await markBox(posted.id)) ?? box
     await page.mouse.move(now.x - 2, now.y + now.height / 2)
@@ -361,6 +382,7 @@ try {
     check(await until(async () => (await range())?.orphaned === true), `with all its text gone the thread is not marked as having lost its place: ${JSON.stringify(await range())}`)
     await showPanel(true)
     check(await until(async () => visible(kit.locator(`[data-testid="layout-comments-panel-thread"][data-thread="${posted.id}"][data-orphaned]`)), 30), 'the panel does not show the thread as having lost its place')
+    await snap('gone', true)
     await showPanel(false)
     // Undo brings the text back, and the thread is on it again.
     await page.keyboard.press('ControlOrMeta+z')
@@ -381,6 +403,7 @@ try {
     const chosen = await selectedText()
     check(chosen, 'a person who may only comment cannot select text')
     const row = await contextRow(...(await screen(doc.headlineFrame.x + 60, doc.headlineFrame.y + 9)))
+    await snap('menu')
     check(row, 'the text menu has no New Comment row', 'missing')
     await row.click()
     check(await until(async () => visible(composer), 30), 'no comment field opened')
@@ -388,6 +411,12 @@ try {
     await send('A commenter asks about this title.')
     check(await until(async () => (await threads()).length === before + 1), 'the comment was not posted')
     const mine = (await threads()).at(-1)
+    // The panel closed and the text no longer selected, so the new thread's mark shows.
+    await showPanel(false)
+    await page.mouse.click(...(await screen(doc.headlineFrame.x + doc.headlineFrame.width / 2, doc.headlineFrame.y + doc.headlineFrame.height + 8)))
+    await scrollTo(doc.headlineFrame)
+    check(await until(async () => (await markBox(mine.id)) !== null, 30), 'the commenter\'s thread has no mark')
+    await snap('posted', true)
     check(mine.anchor.field === 'text' && mine.anchor.quote === chosen.quote, `the thread is not on the selected text: ${JSON.stringify(mine.anchor)}`)
   })
 
@@ -431,7 +460,7 @@ try {
     await showPanel(false)
     // The context menus: on the item, on text, on the page.
     let row = await contextRow(...inside)
-    if (record) await page.screenshot({ path: join(record, '9-entries-menu.png') })
+    await snap('menu', true)
     if (row) await row.click()
     entries.push(['the object menu', row && (await until(async () => visible(composer), 20)) ? null : 'the object menu has no New Comment'])
     await closeMenu()
@@ -488,6 +517,7 @@ try {
     if (await visible(start)) await start.click()
     const place = kit.getByTestId('layout-comment-place')
     const armed = await until(async () => visible(place), 20)
+    await snap('place')
     if (!armed) {
       if (await visible(composer)) {
         await send('Nothing was selected.')
@@ -513,6 +543,7 @@ try {
     const expected = { x: spot.x - page0.x, y: spot.y - page0.y }
     check(pointed.anchor.page && near(pointed.anchor.point?.x, expected.x, 4) && near(pointed.anchor.point?.y, expected.y, 4), `the thread is not at the pressed place: ${JSON.stringify(pointed.anchor)} for ${JSON.stringify(expected)}`)
     check(await until(async () => visible(marker(pointed.id)), 20), 'the place has no pin')
+    await snap('posted', true)
   })
 
   await step('11-keyboard', ['H10'], 'After sending, and after Escape in the field, the next key goes to the document', async () => {
@@ -557,6 +588,7 @@ try {
     if (await visible(flag)) await flag.click()
     else await marker(first.id).click()
     check(await until(async () => visible(kit.getByTestId(`layout-comment-marker-${first.id}-popover`)) || visible(panel), 20), 'pressing a mark shows no thread')
+    await snap('thread', true)
     await page.keyboard.press('Escape')
     await showPanel(true)
     check(!(await visible(kit.getByTestId('layout-comments-panel-new'))), 'a viewer has New in the panel')

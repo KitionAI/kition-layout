@@ -114,7 +114,8 @@ impl Session {
 
     /// The text under a canvas point: its story, the byte offset there, and the table cell or
     /// footnote when the point is in one. `None` off a text frame. Reads only: a person who may
-    /// only comment selects text through it (`text.select`) without an editing tool.
+    /// only comment selects text through it (`text.select`, which the editor allows them) without an
+    /// editing tool.
     pub fn text_hit(
         &mut self,
         at: kition_layout_geom::Point,

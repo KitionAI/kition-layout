@@ -14,8 +14,9 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_layout_kit',
     documentClass: 'LayoutDocument',
     setup: canvas ? [{ method: 'setBackdrop', args: [canvas] }] : [],
-    // A person who may only comment on a read-only layout writes threads all the same (H9).
-    commentCommands: kitManifest.collaboration.comments.commands,
+    // A person who may only comment on a read-only layout writes threads all the same, and
+    // selects the text they comment on (H9).
+    commentCommands: [...kitManifest.collaboration.comments.commands, 'text.select'],
     // Faces the web build does not embed (build-engine.sh copies them from kition-fonts).
     fonts: PACKAGE_FONTS.map((file) => new URL(`./fonts/${file}`, document.baseURI).href),
   }

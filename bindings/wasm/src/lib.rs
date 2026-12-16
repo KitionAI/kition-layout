@@ -181,10 +181,9 @@ impl LayoutDocument {
         }
         addresses::declare(&mut commands);
         // Journaled for editor-state dependencies, but none of these changes the document: Copy and
-        // the selection commands (a viewer selects too, and a person who may only comment selects
-        // the text they comment on; the selection is the person's, not the file's).
+        // the selection commands (a viewer selects too; the selection is the person's, not the file's).
         for command in &mut commands {
-            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems" | "text.select") || command.id.starts_with("select.") {
+            if matches!(command.id.as_str(), "edit.copy" | "layer.selectItems") || command.id.starts_with("select.") {
                 command.mutates = false;
             }
         }

@@ -140,6 +140,8 @@ export function contextRows(spot: Spot, viewer = false, commenting = !viewer): C
         ]
     }
   })()
-  const all = [...out, ...(comment.length ? ['-' as const, comment[0]!] : [])]
+  // New Comment comes first, after the clipboard group where the menu has one.
+  const clipboard = CLIPBOARD_COMMANDS.every((id, index) => out[index] !== '-' && (out[index] as { id: string } | undefined)?.id === id) ? CLIPBOARD_COMMANDS.length + 1 : 0
+  const all = comment.length ? [...out.slice(0, clipboard), ...comment, ...out.slice(clipboard)] : out
   return all.filter((entry, index) => entry !== '-' || (index > 0 && index < all.length - 1 && all[index - 1] !== '-'))
 }

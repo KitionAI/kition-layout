@@ -670,13 +670,15 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             onActivate: (thread) => {
               void (async () => {
                 const anchor = thread.anchor as CommentAnchor
-                const box = anchor.field === 'text' ? around(await textRects(doc, anchor)) : null
-                if (box) {
-                  canvas.current?.show({ x0: box[0] - 60, y0: box[1] - 60, x1: box[2] + 60, y1: box[3] + 60 })
-                  return
-                }
                 const spot = pinSpot(anchor, (await sceneOf(doc)).rows)
-                if (spot) canvas.current?.show({ x0: spot.x - 60, y0: spot.y - 60, x1: spot.x + 60, y1: spot.y + 60 })
+                const box = anchor.field === 'text' ? around(await textRects(doc, anchor)) : spot ? ([spot.x, spot.y, spot.x, spot.y] as const) : null
+                if (!box) return
+                // The place in the middle of the view, at the zoom the person has; zoomed out
+                // only when it does not fit.
+                const now = canvas.current?.view()
+                const [w, h] = now ? [now.width / now.zoom, now.height / now.zoom] : [0, 0]
+                if (now && box[2] - box[0] + 24 <= w && box[3] - box[1] + 24 <= h) canvas.current?.panTo((box[0] + box[2]) / 2 - w / 2, (box[1] + box[3]) / 2 - h / 2)
+                else canvas.current?.show({ x0: box[0] - 60, y0: box[1] - 60, x1: box[2] + 60, y1: box[3] + 60 })
               })()
             },
           }

@@ -10,7 +10,8 @@
  * - A press on a mark shows the thread beside it (`markers: 'kit'`); a selected thread's mark is
  *   drawn stronger; a resolved thread has no mark unless it is the selected one.
  * - While a new comment is written its place stays marked (the panel's new thread).
- * - With nothing selected, New Comment asks for a place: a press on a page (Escape cancels).
+ * - With a caret in text, New Comment goes on the word at the caret; with nothing selected it
+ *   asks for a place: a press on a page (Escape cancels).
  *
  * Editorial notes (`note.*`) live in the text and are not comments.
  */
@@ -179,6 +180,11 @@ export function CommentPins({
     }
     wasWriting.current = writing
   }, [writing])
+  // A place asked for after the new thread's field already closed (Escape before the place was
+  // asked) is not asked any more.
+  useEffect(() => {
+    if (place && !writing) place.answer(null)
+  }, [place, writing])
   // Escape while a place is asked for cancels it, and the new thread with it.
   useEffect(() => {
     if (!place) return undefined

@@ -132,7 +132,8 @@ impl LayoutDocument {
     /// The selected text as the parts of a comment anchor on it: `{ ids: [owner], field: "text",
     /// range: { start, end }, quote, page? }`, the range in characters of the `text` of the story,
     /// table cell or footnote (`owner`, the object presence names for that text) and `page` the
-    /// page its first character is set on. Null without selected text.
+    /// page its first character is set on. With a caret, the word at the caret. Null without
+    /// text selected, and for a caret in no word.
     pub fn comment_selection(&self) -> Result<Value, String> {
         let state = self.active()?;
         let Some(t) = state.selection.text else { return Ok(Value::Null) };
@@ -146,7 +147,19 @@ impl LayoutDocument {
             }
             at
         };
-        let (from, to) = (floor(t.anchor.min(t.focus)), floor(t.anchor.max(t.focus)));
+        let (mut from, mut to) = (floor(t.anchor.min(t.focus)), floor(t.anchor.max(t.focus)));
+        // A caret: the word it is in or next to (H2); none in a space between words.
+        if from == to {
+            let word = |c: char| c.is_alphanumeric() || c == '\'' || c == '\u{2019}';
+            from = story
+                .text
+                .get(..from)
+                .map_or(from, |before| before.char_indices().rev().take_while(|(_, c)| word(*c)).last().map_or(from, |(at, _)| at));
+            to = story
+                .text
+                .get(to..)
+                .map_or(to, |after| to + after.char_indices().take_while(|(_, c)| word(*c)).last().map_or(0, |(at, c)| at + c.len_utf8()));
+        }
         let (Some(before), Some(quote)) = (story.text.get(..from), story.text.get(from..to)) else { return Ok(Value::Null) };
         if quote.is_empty() {
             return Ok(Value::Null);

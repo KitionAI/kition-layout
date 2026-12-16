@@ -1,5 +1,5 @@
 //! Comment threads on text (comments-by-hand-1216, H1, H5, H8): a thread on the exact characters a
-//! person selected in a story, its quote and page; the range follows edits (moves, widens,
+//! person selected in a story (or the word at the caret), its quote and page; the range follows edits (moves, widens,
 //! narrows), and with all its text gone the thread is kept and listed as having lost its place;
 //! one undo takes the edit and the range back together; saved and reopened as it was; its mark is
 //! wherever the story's text is set now, in a thread of frames too.
@@ -110,8 +110,14 @@ fn a_text_anchor_is_checked_and_its_quote_read_from_the_text() {
     for anchor in refused {
         assert!(doc.execute("comment.add", json!({"body": "x", "anchor": anchor})).is_err(), "refused: {anchor}");
     }
-    // Nothing selected, or a caret only: no text to comment on.
+    // A caret: the word at it; a caret between words: no text to comment on.
     select(&mut doc, &frame["story"], 3, 3);
+    let word = doc.comment_selection().unwrap();
+    assert_eq!((word["range"].clone(), word["quote"].clone()), (json!({"start": 0, "end": 5}), json!("Short")));
+    select(&mut doc, &frame["story"], 10, 10);
+    assert_eq!(doc.comment_selection().unwrap()["quote"], "text", "at the end of a word");
+    let spaced = doc.execute("frame.add", json!({"frame":{"x": 72, "y": 500, "width": 400, "height": 128},"content":"text","text":"a  b"})).unwrap();
+    select(&mut doc, &spaced["story"], 2, 2);
     assert_eq!(doc.comment_selection().unwrap(), Value::Null);
 }
 
