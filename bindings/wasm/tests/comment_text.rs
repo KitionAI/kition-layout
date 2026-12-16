@@ -31,7 +31,8 @@ fn a_thread_on_selected_text_follows_its_text_and_is_kept_when_the_text_goes() {
     let story = frame["story"].clone();
     // "charged" is bytes 20..27, characters 20..27.
     select(&mut doc, &story, 20, 27);
-    let selected = doc.comment_selection().unwrap();
+    let mut selected = doc.comment_selection().unwrap();
+    assert_eq!(selected.as_object_mut().unwrap().remove("pageNumber"), Some(json!(1)), "the page's number, for the label");
     assert_eq!(selected["field"], "text");
     assert_eq!(selected["range"], json!({"start": 20, "end": 27}));
     assert_eq!(selected["quote"], "charged");
@@ -131,7 +132,8 @@ fn a_thread_on_text_in_a_thread_of_frames_is_marked_where_that_text_is_set() {
     let story = first["story"].clone();
     let end = words.len() - 1;
     select(&mut doc, &story, end - 9, end);
-    let anchor = doc.comment_selection().unwrap();
+    let mut anchor = doc.comment_selection().unwrap();
+    anchor.as_object_mut().unwrap().remove("pageNumber");
     doc.execute("comment.add", json!({"body": "The last words", "anchor": anchor})).unwrap();
     let scene = doc.collaboration_scene().unwrap();
     let bounds = |local: &Value| -> Vec<f64> {

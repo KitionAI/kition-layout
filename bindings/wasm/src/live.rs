@@ -132,7 +132,9 @@ impl LayoutDocument {
     /// The selected text as the parts of a comment anchor on it: `{ ids: [owner], field: "text",
     /// range: { start, end }, quote, page? }`, the range in characters of the `text` of the story,
     /// table cell or footnote (`owner`, the object presence names for that text) and `page` the
-    /// page its first character is set on. With a caret, the word at the caret. Null without
+    /// page its first character is set on; beside them `pageNumber`, that page's place among the
+    /// document's pages (1 first), for the editor's label (not part of an anchor). With a caret,
+    /// the word at the caret. Null without
     /// text selected, and for a caret in no word.
     pub fn comment_selection(&self) -> Result<Value, String> {
         let state = self.active()?;
@@ -168,14 +170,17 @@ impl LayoutDocument {
         let end = start + quote.chars().count();
         let quote: String = quote.chars().take(kition_layout_kdm::comments::MAX_QUOTE).collect();
         let mut anchor = json!({"ids":[owner.as_str()],"field":"text","range":{"start":start,"end":end},"quote":quote});
-        if let Some(page) = self.page_of_text(t.story, t.cell, from) {
+        if let Some((page, number)) = self.page_of_text(t.story, t.cell, from) {
             anchor["page"] = json!(page);
+            if let Some(number) = number {
+                anchor["pageNumber"] = json!(number);
+            }
         }
         Ok(anchor)
     }
 
     /// The page (its object id) the character at byte `at` of a story, cell or footnote is set on.
-    fn page_of_text(&self, story: kition_layout_doc::StoryId, cell: Option<CellAddr>, at: usize) -> Option<String> {
+    fn page_of_text(&self, story: kition_layout_doc::StoryId, cell: Option<CellAddr>, at: usize) -> Option<(String, Option<usize>)> {
         let state = self.active().ok()?;
         let doc = &state.doc;
         let composed = self.session.cache.get(doc, story, None);
@@ -190,7 +195,9 @@ impl LayoutDocument {
         let spread = doc.spread(loc.spread)?;
         let x = doc.parent_xf(&loc).transform_rect_bbox(item.bounds()).center().x;
         let page = spread.pages.get(spread.page_at_x(x)?)?;
-        state.kdm()?.model().ids().pages.object(page.id.0).map(|id| id.as_str().to_owned())
+        // Its place among the document's pages (none on a parent spread).
+        let number = doc.spreads.iter().flat_map(|spread| &spread.pages).position(|p| p.id == page.id).map(|index| index + 1);
+        state.kdm()?.model().ids().pages.object(page.id.0).map(|id| (id.as_str().to_owned(), number))
     }
 
     /// Where a comment thread's text is set now, as rectangles in document pixels (every frame of a

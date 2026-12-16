@@ -60,13 +60,15 @@ export function around(rects: readonly Bounds[]): Bounds | null {
  * The anchor of a new thread: the selected text (its exact characters, quoted), else the selected
  * items, else null (nothing selected: the caller asks for a place).
  */
-export async function selectionAnchor(doc: KitEngine, scene: Scene, labels: AnchorLabels): Promise<CommentAnchor | null> {
-  const text = JSON.parse(await doc.invoke<string>('commentSelection')) as CommentAnchor | null
+export async function selectionAnchor(doc: KitEngine, scene: () => Promise<Scene>, labels: AnchorLabels): Promise<CommentAnchor | null> {
+  // The text first: one quick call, so the field shows its quote at once.
+  const text = JSON.parse(await doc.invoke<string>('commentSelection')) as (CommentAnchor & { pageNumber?: number }) | null
   if (text && onText(text)) {
-    const page = scene.rows.find((row) => row.kind === 'page' && row.id === text.page)
-    return { ...text, ...(page ? { label: labels.page((page.index ?? 0) + 1) } : {}) }
+    const { pageNumber, ...anchor } = text
+    return { ...anchor, ...(pageNumber ? { label: labels.page(pageNumber) } : {}) }
   }
-  const items = scene.rows.filter((row) => row.kind === 'item' && scene.presence.selection.includes(row.id)).slice(0, 100)
+  const { rows, presence } = await scene()
+  const items = rows.filter((row) => row.kind === 'item' && presence.selection.includes(row.id)).slice(0, 100)
   if (items.length) return { ids: items.map((row) => row.id), ...(items[0]?.page ? { page: items[0].page } : {}), label: labels.item(items[0]?.name ?? '') }
   return null
 }

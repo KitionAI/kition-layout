@@ -85,6 +85,12 @@ async function step(id, rule, title, run) {
     status = error instanceof Check ? error.status : 'fail'
     note = error instanceof Check ? error.message : `error: ${String(error?.message ?? error).split('\n')[0]}`
   }
+  // No step ends with an error shown to the person ("The command failed").
+  const failedToast = kit.locator('.kui-toast[data-level="error"]')
+  if (status === 'pass' && (await visible(failedToast))) {
+    status = 'fail'
+    note = `an error shows: ${(await failedToast.first().textContent())?.trim()}`
+  }
   let shot = current.shot
   if (record && !shot) {
     shot = `${id}.png`
@@ -246,8 +252,9 @@ async function panelNew() {
   if (await visible(start)) await start.click()
   return until(async () => visible(composer), 30)
 }
-/** Types a comment in the open field and sends it with Mod+Enter. */
+/** Types a comment in the open field and sends it with Mod+Enter, once the field says where it goes. */
 async function send(text) {
+  await until(async () => visible(kit.locator('[data-testid="layout-comments-panel-new-thread"] .kui-comment-anchor-label, [data-testid="layout-comments-panel-new-thread"] .kui-comment-quote')), 30)
   const focused = await composer.evaluate((node) => node === node.ownerDocument.activeElement).catch(() => false)
   if (!focused) await composer.click()
   await page.keyboard.type(text)

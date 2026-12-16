@@ -658,14 +658,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             markers: 'kit',
             revisionKey: change.revision,
             selectionAnchor: async () => {
-              const scene = await sceneOf(doc)
               const at = nextCommentAt.current
               nextCommentAt.current = null
               if (at) {
-                const anchor = pageAnchor(scene, at.x, at.y, commentLabels)
+                const anchor = pageAnchor(await sceneOf(doc), at.x, at.y, commentLabels)
                 if (anchor) return anchor
               }
-              return (await selectionAnchor(doc, scene, commentLabels)) ?? askPlace()
+              return (await selectionAnchor(doc, () => sceneOf(doc), commentLabels)) ?? askPlace()
             },
             onActivate: (thread) => {
               void (async () => {
