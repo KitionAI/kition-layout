@@ -33,6 +33,8 @@ const TABLE: &[(&str, &str, Class)] = &[
     ("change.acceptAll", "story", Id),
     ("change.reject", "story", Id),
     ("change.rejectAll", "story", Id),
+    ("comment.add", "anchor.range.end", Place),
+    ("comment.add", "anchor.range.start", Place),
     ("condition.apply", "story", Id),
     ("conveyor.collect", "ids", Id),
     ("conveyor.place", "index", Quantity), // an entry of the session conveyor, not an object of this document

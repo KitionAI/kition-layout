@@ -341,6 +341,8 @@ fn declaration(command: &KitCommand) -> Declaration {
         "path.moveAnchors" => places.push("anchors"),
         "file.render" => places.extend(["slide", "target.page", "target.spread"]),
         "story.replaceRange" | "spelling.change" => places.extend(["start", "end"]),
+        // A thread on text: characters of its story's, cell's or footnote's text.
+        "comment.add" => places.extend(["anchor.range.start", "anchor.range.end"]),
         "anchored.insert" => places.push("pos"),
         "transform.move" => places.push("toSpread"),
         "gap.move" => places.push("at"),

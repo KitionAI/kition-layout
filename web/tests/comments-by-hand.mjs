@@ -72,7 +72,11 @@ async function step(id, rule, title, run) {
     note = error instanceof Check ? error.message : `error: ${String(error?.message ?? error).split('\n')[0]}`
   }
   const shot = `${id}.png`
-  if (record) await page.screenshot({ path: join(record, shot) }).catch(() => undefined)
+  if (record) {
+    // What the step opened has finished appearing (a popover fades in).
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: join(record, shot) }).catch(() => undefined)
+  }
   steps.push({ id, rule, title, status, ...(note ? { note } : {}), ...(record ? { shot } : {}) })
   console.log(`${status.toUpperCase()} ${which} ${id}${note ? ` - ${note}` : ''}`)
 }
