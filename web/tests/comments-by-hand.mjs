@@ -159,6 +159,8 @@ async function scrollTo(box) {
 const panel = kit.getByTestId('layout-comments-panel')
 const composer = kit.getByTestId('layout-comments-panel-composer-input')
 const marker = (thread) => kit.getByTestId(`layout-comment-marker-${thread}`)
+/** The thread shown beside its mark: the kit's, under a text's lines, or Tessera's popover beside a pin. */
+const besideOf = (thread) => kit.locator(`[data-testid="layout-comment-beside"][data-thread="${thread}"], [data-testid="layout-comment-marker-${thread}-popover"]`)
 const visible = async (locator) => (await locator.count()) > 0 && (await locator.first().isVisible())
 /** A locator's screen box, or null at once when it is not there (no waiting). */
 const boxOf = async (locator) => ((await visible(locator)) ? locator.first().boundingBox() : null)
@@ -321,8 +323,12 @@ try {
     if (await visible(flag)) await flag.click()
     else if (await visible(pin)) await pin.click()
     else throw new Check('there is no mark to press', 'missing')
-    const popover = kit.getByTestId(`layout-comment-marker-${posted.id}-popover`)
+    const popover = besideOf(posted.id)
     check(await until(async () => visible(popover), 20), (await visible(panel)) ? 'the mark opens the panel, not the thread beside it' : 'nothing shows the thread')
+    // Beside the mark, not over the text it is about.
+    const [shown, mark] = [await boxOf(popover), await markBox(posted.id)]
+    const overlaps = shown && mark && shown.x < mark.x + mark.width && mark.x < shown.x + shown.width && shown.y < mark.y + mark.height && mark.y < shown.y + shown.height
+    check(!overlaps, `the thread covers the text it is about: ${JSON.stringify({ thread: shown, text: mark })}`)
     await snap('thread', true)
     check((await popover.textContent()).includes('Is this the right height for green?'), 'the thread beside the mark has not its comment')
   })
@@ -594,7 +600,7 @@ try {
     const flag = kit.getByTestId(`layout-comment-marker-${first.id}-flag`)
     if (await visible(flag)) await flag.click()
     else await marker(first.id).click()
-    check(await until(async () => visible(kit.getByTestId(`layout-comment-marker-${first.id}-popover`)) || visible(panel), 20), 'pressing a mark shows no thread')
+    check(await until(async () => visible(besideOf(first.id)) || visible(panel), 20), 'pressing a mark shows no thread')
     await snap('thread', true)
     await page.keyboard.press('Escape')
     await showPanel(true)

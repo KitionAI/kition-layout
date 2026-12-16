@@ -1033,6 +1033,25 @@
   pointer-events: auto;
 }
 
+/* A thread on text, shown under its lines (or over them near the bottom of the view). */
+.layout-comment-beside {
+  position: absolute;
+  z-index: 3;
+  width: 320px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-md);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+}
+
+.layout-comment-beside[data-above] {
+  transform: translateY(-100%);
+}
+
+.layout-comment-beside .kui-comment-thread {
+  border: 0;
+}
+
 /* The place of the comment being written: its text, or its point on a page. */
 .layout-comment-pending-text {
   position: absolute;

@@ -7,7 +7,8 @@
  *   frames), from the engine's geometry (`commentRects`), with a flag at its start.
  * - A thread on items sits at a point from the first item's top-left corner (its top-right corner
  *   without one), so it follows the item when it moves; a thread on a page sits at its point there.
- * - A press on a mark shows the thread beside it (`markers: 'kit'`); a selected thread's mark is
+ * - A press on a mark shows the thread beside it (`markers: 'kit'`): a pin's beside the pin, a
+ *   text's under (or over) its lines, never over the text it is about; a selected thread's mark is
  *   drawn stronger; a resolved thread has no mark unless it is the selected one.
  * - While a new comment is written its place stays marked (the panel's new thread).
  * - With a caret in text, New Comment goes on the word at the caret; with nothing selected it
@@ -17,6 +18,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommentMarker, useFrameComments, type CommentAnchor, type KitCanvasView, type KitEngine } from '@kition/sdk/editor'
+import { CommentThread, type CommentThreadProps } from '@kition/tessera/ui'
 import { sceneOf, type Bounds, type Row, type Scene } from './leases'
 
 /** A pin's size (Tessera's `CommentMarker`); pins on one spot step aside by this. */
@@ -167,6 +169,33 @@ export function CommentPins({
       active = false
     }
   }, [doc, revision, pendingKey])
+  // The thread on text shown under its lines (Tessera's popover would open over the text).
+  const [beside, setBeside] = useState<string | null>(null)
+  const besideBox = useRef<HTMLDivElement>(null)
+  const closeBeside = useRef<() => void>(() => undefined)
+  closeBeside.current = () => {
+    if (comments?.selected === beside) comments?.select(null)
+    setBeside(null)
+    onClosed()
+  }
+  useEffect(() => {
+    if (!beside) return undefined
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeBeside.current()
+    }
+    const press = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && besideBox.current?.contains(target)) return
+      if (target instanceof Element && target.closest('.layout-comment-range .kui-comment-flag')) return
+      closeBeside.current()
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('pointerdown', press, true)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('pointerdown', press, true)
+    }
+  }, [beside])
   const armed = useRef(place)
   armed.current = place
   const cancelNew = comments?.panelProps.onCancelNew
@@ -224,6 +253,19 @@ export function CommentPins({
   const closedBeside = (thread: string) => (open: boolean) => {
     if (!open && comments.selected === thread) comments.select(null)
   }
+  // Under the thread's last line, from its first character; over its first line when there is no
+  // room below.
+  const besideRanges = beside ? ranges.find((range) => range.thread === beside) : undefined
+  const besideThread = besideRanges ? comments.threadProps(besideRanges.thread) : null
+  const besideAt = (() => {
+    const boxes = besideRanges?.boxes
+    if (!boxes?.length) return null
+    const first = boxes[0]!
+    const last = boxes[boxes.length - 1]!
+    const x = Math.max(4, Math.min(first.x, view.width - 336))
+    const below = last.y + last.height + 8
+    return below + 200 <= view.height ? { x, y: below, above: false } : { x, y: first.y - 8, above: true }
+  })()
   const pendingSpot = pending && scene && !onText(pending) && !pending.ids?.length ? pinSpot(pending, scene.rows) : null
   const press = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!scene || !armed.current) return
@@ -239,7 +281,17 @@ export function CommentPins({
     <>
       <div className="layout-comment-pins" data-testid="layout-comment-pins">
         {ranges.map(({ thread, boxes }) => {
-          const props = comments.markerProps(thread, { rects: boxes, style: { position: 'absolute', left: 0, top: 0 }, onThreadOpenChange: closedBeside(thread) })
+          const own = comments.markerProps(thread)
+          const props = comments.markerProps(thread, {
+            rects: boxes,
+            style: { position: 'absolute', left: 0, top: 0 },
+            renderThread: undefined,
+            onPress: (event) => {
+              own?.onPress?.(event)
+              if (beside === thread) closeBeside.current()
+              else setBeside(thread)
+            },
+          })
           return props ? (
             <span key={thread} className="layout-comment-range" data-thread={thread} onPointerDown={(event) => event.stopPropagation()}>
               <CommentMarker {...props} />
@@ -265,6 +317,19 @@ export function CommentPins({
           <span className="layout-comment-pending layout-comment-pending-spot" data-testid="layout-comment-pending" style={{ left: (pendingSpot.x - view.x) * view.zoom, top: (pendingSpot.y - view.y) * view.zoom }} />
         ) : null}
       </div>
+      {besideThread && besideAt ? (
+        <div
+          ref={besideBox}
+          className="layout-comment-beside"
+          data-testid="layout-comment-beside"
+          data-thread={beside}
+          data-above={besideAt.above || undefined}
+          style={{ left: besideAt.x, top: besideAt.y }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <CommentThread {...(besideThread as unknown as CommentThreadProps)} onClose={() => closeBeside.current()} />
+        </div>
+      ) : null}
       {place ? (
         <div className="layout-comment-place" data-testid="layout-comment-place" onPointerDown={press}>
           <span className="layout-comment-place-hint">{hint}</span>
