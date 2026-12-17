@@ -46,13 +46,12 @@ fn write(s: &mut Session, id: &str, p: &Value, label: &str) -> Result<Value> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(query "comment.list", "Comments", [], None, "{} → {threads: [{id, anchor, resolved, orphaned, comments: [{id, author, name?, body, created}]}]}", has_doc, |s, _| s.comment_threads()),
-        // Cmd+Alt+M, the shared key of New Comment, is Drop Shadow's in a layout (`object.dropShadow`):
-        // New Comment has a key of its own beside it.
+        // Cmd/Ctrl+Alt+M is New Comment's in every kit (Drop Shadow took Cmd+Alt+Shift+M).
         cmd!(
             noundo "comment.add",
             "New Comment",
             [],
-            Some("Cmd+Alt+Shift+M"),
+            Some("Cmd+Alt+M"),
             "{body, anchor: {ids, page?, point?, quote?, label?} | {ids: [story, cell or footnote], field: text, range: {start, end} (characters), quote?, page?, label?} | {page, point, label?}, author?, name?, created?} → {thread, comment}",
             has_doc,
             |s, p| write(s, "comment.add", p, "New Comment")

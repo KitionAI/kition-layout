@@ -28,8 +28,8 @@ const commit = (() => {
     return 'unknown'
   }
 })()
-/** The key of New Comment in this kit (Cmd/Ctrl+Alt+M is Drop Shadow's here). */
-const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+Shift+KeyM'
+/** The key of New Comment, the same in every kit. */
+const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+KeyM'
 /** Whether the installed @kition/sdk has a shared button beside a text selection. */
 const sdkSelectionButton = (() => {
   try {

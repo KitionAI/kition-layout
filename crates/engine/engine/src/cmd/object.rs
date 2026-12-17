@@ -270,7 +270,8 @@ pub fn specs() -> Vec<CommandSpec> {
             "object.dropShadow",
             "Drop Shadow",
             ["Object", "Effects"],
-            Some("Cmd+Alt+M"),
+            // Cmd+Alt+M is New Comment's, the same key in every kit.
+            Some("Cmd+Alt+Shift+M"),
             "{on?: bool, distance? (pt), angle? (degrees, clockwise), globalLight?: bool, opacity? (0..1), size? (pt), spread? (0..1 of size), color? (swatch), ids?}",
             has_selection,
             |s, p| {

@@ -138,7 +138,7 @@ start; a pin for items and page points. A press on a mark shows the thread besid
 thread in the panel shows its place and draws its mark stronger. New Comment goes on the selected
 text (`commentSelection`; with a caret, the word at it), else the selected items, else asks for a
 press on a page (Escape cancels); its place stays marked while the comment is written. Its entries are the panel's New, the
-right-click menus on text, objects and the page, and Cmd+Alt+Shift+M (Cmd+Alt+M is Drop Shadow's).
+right-click menus on text, objects and the page, and Cmd/Ctrl+Alt+M, the same key in every kit (Drop Shadow is Cmd/Ctrl+Alt+Shift+M).
 A person who may only comment selects text by dragging over it (`textAt`, `text.select`) and has
 every entry; a person who may only view sees the marks and the threads. The layout's editorial notes
 (`note.*`, notes inside the text) are not comments and never reach the comments panel.

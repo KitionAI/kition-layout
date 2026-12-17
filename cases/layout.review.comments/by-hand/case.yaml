@@ -10,7 +10,7 @@ intent: >-
   a thread on an object whose object is deleted has no pin and is shown as having lost its place,
   and undo brings the pin back;
   a person who may only comment selects text and comments; the threads come back after reopening;
-  New Comment comes from the panel, Cmd+Alt+Shift+M and the menus on text, objects and the page;
+  New Comment comes from the panel, Cmd/Ctrl+Alt+M and the menus on text, objects and the page;
   with nothing selected it asks for a press on a page (Escape cancels); the keyboard goes back to
   the document after sending or Escape; a person who may only view sees the marks and threads and
   has no New Comment.
