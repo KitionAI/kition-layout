@@ -7,6 +7,9 @@ use serde_json::{Value, json};
 use super::{CommandSpec, bad, cmd, has_doc, ok, str_param};
 use crate::Result;
 
+/// The members of a page's margins, bleed and slug.
+const EDGES: [&str; 4] = ["top", "bottom", "inside", "outside"];
+
 /// Each page's margin box, by spread and page id.
 fn margin_boxes(d: &kition_layout_doc::Document) -> Vec<(kition_layout_doc::SpreadRef, kition_layout_doc::PageId, kition_layout_geom::Rect)> {
     d.spread_refs()
@@ -230,6 +233,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "{pages?: [index] (default all), margins?: number|{top,bottom,inside,outside}, columns?, gutter?, adjustLayout?: bool (objects follow the margins)}",
             has_doc,
             |s, p| {
+                let margins = super::sides_checked("layout.marginsAndColumns", p, "margins", EDGES)?.cloned();
                 let pages: Option<Vec<usize>> =
                     p.get("pages").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect());
                 let p = p.clone();
@@ -254,14 +258,11 @@ pub fn specs() -> Vec<CommandSpec> {
                         let spreads = if parents { &mut d.parents } else { &mut d.spreads };
                         let Some(spread) = spreads.get_mut(si) else { continue };
                         let Some(pg) = std::sync::Arc::make_mut(spread).pages.get_mut(pi) else { continue };
-                        match p.get("margins") {
-                            Some(Value::Number(n)) => pg.margins = Margins::uniform(n.as_f64().unwrap_or(36.0)),
-                            Some(v @ Value::Object(_)) => {
-                                if let Ok(m) = serde_json::from_value(v.clone()) {
-                                    pg.margins = m;
-                                }
+                        if let Some(m) = margins.as_ref() {
+                            let now = [pg.margins.top, pg.margins.bottom, pg.margins.inside, pg.margins.outside];
+                            if let Some([top, bottom, inside, outside]) = page_edges::param(m, now) {
+                                pg.margins = Margins { top, bottom, inside, outside };
                             }
-                            _ => {}
                         }
                         if let Some(c) = p.get("columns").and_then(Value::as_u64) {
                             pg.columns.count = (c as u32).clamp(1, 216);
@@ -289,10 +290,19 @@ pub fn specs() -> Vec<CommandSpec> {
                 if p.as_object().is_none_or(|o| o.is_empty()) {
                     return Ok(document_setup(&s.doc()?.doc));
                 }
+                const ID: &str = "layout.documentSetup";
                 let (bleed, slug) = s.doc().map(|st| (st.doc.settings.bleed, st.doc.settings.slug)).unwrap_or_default();
-                let edges = |k: &str, base: [f64; 4]| page_edges::param(p.get(k)?, base).map(|v| v.map(|e| e.max(0.0)));
-                let (bleed, slug) = (edges("bleed", bleed), edges("slug", slug));
-                let intent: Option<kition_layout_doc::Intent> = p.get("intent").and_then(|v| serde_json::from_value(v.clone()).ok());
+                let edges = |k: &str, base: [f64; 4]| -> Result<Option<[f64; 4]>> {
+                    Ok(super::sides_checked(ID, &p, k, EDGES)?.and_then(|v| page_edges::param(v, base)).map(|v| v.map(|e| e.max(0.0))))
+                };
+                let (bleed, slug) = (edges("bleed", bleed)?, edges("slug", slug)?);
+                let intent: Option<kition_layout_doc::Intent> = super::choice_param(ID, &p, "intent", "print, web, mobile")?;
+                let binding = match p.get("binding").filter(|v| !v.is_null()) {
+                    None => None,
+                    Some(v) if v == "leftToRight" => Some(false),
+                    Some(v) if v == "rightToLeft" => Some(true),
+                    Some(v) => return Err(bad(ID, format!("`binding` is one of leftToRight, rightToLeft, not {v}"))),
+                };
                 let pages = p.get("pages").and_then(Value::as_u64).map(|n| n.clamp(1, 9999) as usize);
                 let adjust = p.get("adjustLayout").and_then(Value::as_bool).unwrap_or(false);
                 s.edit(|d, _| {
@@ -301,8 +311,8 @@ pub fn specs() -> Vec<CommandSpec> {
                         d.settings.facing_pages = f;
                         d.refit_parents();
                     }
-                    if let Some(b) = p.get("binding").and_then(Value::as_str) {
-                        d.settings.right_to_left_binding = b == "rightToLeft";
+                    if let Some(b) = binding {
+                        d.settings.right_to_left_binding = b;
                     }
                     if let Some(b) = bleed {
                         d.settings.bleed = b;

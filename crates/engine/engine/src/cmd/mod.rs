@@ -305,6 +305,38 @@ pub(crate) fn frame_param(p: &Value, cmd: &str, key: &str) -> Result<Option<Rect
     Ok(Some(Rect::new(x, y, x + width, y + height)))
 }
 
+/// A four-sided parameter (`names`: its members, `{top, left, bottom, right}` or `{top, bottom,
+/// inside, outside}`), written as that object (a member left out keeps its value) or as one number
+/// every side takes. `None` when the call leaves `key` out; a value of another form (a list, a
+/// member it does not have, a member that is not a number) is refused before the command changes
+/// anything, naming the parameter, what was given and the form to write.
+pub(crate) fn sides_checked<'a>(cmd: &str, p: &'a Value, key: &str, names: [&str; 4]) -> Result<Option<&'a Value>> {
+    let Some(v) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
+    let form = format!("{{{}}} in points (a member left out keeps its value) or one number for every side", names.join(", "));
+    let number = |v: &Value| v.as_f64().is_some_and(f64::is_finite);
+    match v {
+        Value::Object(o) => {
+            if let Some(other) = o.keys().find(|k| !names.contains(&k.as_str())) {
+                return Err(bad(cmd, format!("`{key}` has no member `{other}`: write `{key}` as {form}")));
+            }
+            if let Some((name, value)) = o.iter().find(|(_, value)| !number(value)) {
+                return Err(bad(cmd, format!("`{key}.{name}` is a number of points, not {value}")));
+            }
+            Ok(Some(v))
+        }
+        v if number(v) => Ok(Some(v)),
+        v => Err(bad(cmd, format!("`{key}` is {form}, not {v}"))),
+    }
+}
+
+/// One of a parameter's named choices, read as `T` (`choices`: the words it takes, for the
+/// refusal). `None` when the call leaves `key` out; any other value is refused, never read as the
+/// default.
+pub(crate) fn choice_param<T: serde::de::DeserializeOwned>(cmd: &str, p: &Value, key: &str, choices: &str) -> Result<Option<T>> {
+    let Some(v) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
+    serde_json::from_value(v.clone()).map(Some).map_err(|_| bad(cmd, format!("`{key}` is one of {choices}, not {v}")))
+}
+
 /// An angle parameter in degrees, clockwise on the page (x+ toward y+), as the document stores
 /// it, in the engine's counter-clockwise sense.
 pub(crate) fn angle_param(p: &Value, key: &str) -> Option<f64> {

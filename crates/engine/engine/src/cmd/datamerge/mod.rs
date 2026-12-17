@@ -843,9 +843,12 @@ fn apply_options(opt: &mut MergeOptions, p: &Value) -> std::result::Result<(), S
         opt.arrange = v.to_string();
     }
     if let Some(raw) = p.get("insets") {
-        opt.insets = kition_layout_doc::stored::sides::param(raw, opt.insets)
-            .filter(|insets| insets.iter().all(|n| n.is_finite()))
-            .ok_or_else(|| "insets need a number or {top, left, bottom, right} in points".to_string())?;
+        opt.insets =
+            kition_layout_doc::stored::sides::param(raw, opt.insets).filter(|insets| insets.iter().all(|n| n.is_finite())).ok_or_else(|| {
+                format!(
+                    "`insets` is {{top, left, bottom, right}} in points (a member left out keeps its value) or one number for every side, not {raw}"
+                )
+            })?;
     }
     if let Some(n) = number_param(p, "columnSpacing")? {
         opt.column_spacing = n;
@@ -877,7 +880,7 @@ fn apply_options(opt: &mut MergeOptions, p: &Value) -> std::result::Result<(), S
 fn number_param(p: &Value, key: &str) -> std::result::Result<Option<f64>, String> {
     match p.get(key) {
         None => Ok(None),
-        Some(v) => v.as_f64().filter(|n| n.is_finite()).map(Some).ok_or_else(|| format!("{key} must be a number")),
+        Some(v) => v.as_f64().filter(|n| n.is_finite()).map(Some).ok_or_else(|| format!("`{key}` is a number of points, not {v}")),
     }
 }
 

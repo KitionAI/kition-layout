@@ -462,9 +462,85 @@
   },
   "params": {
    "color": {
-    "additionalProperties": true,
-    "description": "{kind: rgb, r, g, b} or {kind: cmyk, c, m, y, k}",
-    "type": "object"
+    "description": "{kind: rgb, r, g, b}, {kind: cmyk, c, m, y, k} or {kind: gray, k}, each component 0..1",
+    "oneOf": [
+     {
+      "type": "object",
+      "description": "{kind: rgb, r, g, b}, each 0..1",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "rgb",
+        "required": true
+       },
+       "r": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       },
+       "g": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       },
+       "b": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "description": "{kind: cmyk, c, m, y, k}, each 0..1",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "cmyk",
+        "required": true
+       },
+       "c": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       },
+       "m": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       },
+       "y": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       },
+       "k": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "description": "{kind: gray, k}, k 0..1",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "const": "gray",
+        "required": true
+       },
+       "k": {
+        "type": "number",
+        "description": "0..1",
+        "required": true
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
    }
   }
  },
@@ -1880,11 +1956,19 @@
    },
    "target": {
     "type": "object",
-    "description": "the part to draw, as a diagnostic's target names it: an object ({path: \"item:<id>\"}, an id layout_inspect lists), a page ({page}, counted from 1) or a spread ({spread}, counted from 0); without it, the whole canvas",
+    "description": "the part to draw, as a diagnostic's target names it, passed on unchanged: an object ({objectId: \"shape:<id>\", part: \"page:<id>\"} as layout_check reads it, or {path: \"item:<id>\", page}), a page ({part: \"page:<id>\"} or {page}, counted from 1) or a spread ({spread}, counted from 0); without it, the whole canvas",
     "properties": {
+     "objectId": {
+      "type": "string",
+      "description": "shape:<id>, the object to draw, as a diagnostic names it"
+     },
+     "part": {
+      "type": "string",
+      "description": "page:<id>, the page to draw, or the page the object is on, as a diagnostic names it"
+     },
      "path": {
       "type": "string",
-      "description": "item:<id>, the object to draw"
+      "description": "item:<id>, the object to draw (an agent: shape:<id>, page:<id> or spread:<id>)"
      },
      "page": {
       "type": "integer",
@@ -1897,7 +1981,7 @@
       "description": "a spread counted from 0"
      }
     },
-    "additionalProperties": true
+    "additionalProperties": false
    },
    "slide": {
     "type": "integer",
@@ -3693,7 +3777,15 @@
      "topLeft": {
       "properties": {
        "shape": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+         "none",
+         "rounded",
+         "inverseRounded",
+         "inset",
+         "bevel",
+         "fancy"
+        ]
        },
        "size": {
         "type": "number",
@@ -3706,7 +3798,15 @@
      "topRight": {
       "properties": {
        "shape": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+         "none",
+         "rounded",
+         "inverseRounded",
+         "inset",
+         "bevel",
+         "fancy"
+        ]
        },
        "size": {
         "type": "number",
@@ -3719,7 +3819,15 @@
      "bottomRight": {
       "properties": {
        "shape": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+         "none",
+         "rounded",
+         "inverseRounded",
+         "inset",
+         "bevel",
+         "fancy"
+        ]
        },
        "size": {
         "type": "number",
@@ -3732,7 +3840,15 @@
      "bottomLeft": {
       "properties": {
        "shape": {
-        "type": "string"
+        "type": "string",
+        "enum": [
+         "none",
+         "rounded",
+         "inverseRounded",
+         "inset",
+         "bevel",
+         "fancy"
+        ]
        },
        "size": {
         "type": "number",
@@ -4293,7 +4409,15 @@
   "description": "Sets text frames' columns, gutter, insets, vertical justification, first baseline, auto-size and column rules.",
   "params": {
    "autoSize": {
-    "type": "boolean"
+    "type": "string",
+    "enum": [
+     "off",
+     "heightOnly",
+     "widthOnly",
+     "heightAndWidth",
+     "heightAndWidthProportionally"
+    ],
+    "description": "which sides of the frame grow with its text; off for none"
    },
    "balanceColumns": {
     "type": "boolean"
@@ -4319,7 +4443,14 @@
     "type": "number"
    },
    "firstBaseline": {
-    "type": "string"
+    "type": "string",
+    "enum": [
+     "ascent",
+     "capHeight",
+     "leading",
+     "xHeight",
+     "fixed"
+    ]
    },
    "gutter": {
     "description": "points",

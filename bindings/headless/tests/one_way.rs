@@ -741,3 +741,37 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
     }
     ws.close().await;
 }
+
+// A check's target, previewed as given.
+
+/// regressions/issue-check-target-preview: each target `layout_check` reports on the conformance
+/// fixtures with known problems, passed to `layout_inspect` with `preview: true` unchanged, draws a
+/// preview; before, the kit's render command did not declare `objectId` and `part`, so the
+/// preview refused the check's own targets.
+#[tokio::test(flavor = "multi_thread")]
+async fn each_check_target_previews_as_given() {
+    let ws = Workspace::new("check-preview");
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance"));
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.starts_with("check-") && name.ends_with(".klayout"))
+        .collect();
+    names.sort();
+    let mut previewed = 0;
+    for name in &names {
+        std::fs::copy(dir.join(name), ws.dir.join(name)).unwrap();
+        let checked = ws.ok("layout_check", json!({ "path": name })).await;
+        for found in checked["diagnostics"].as_array().unwrap() {
+            let Some(target) = found.get("target").filter(|target| target.as_object().is_some_and(|members| !members.is_empty())) else { continue };
+            let output = ws
+                .call("layout_inspect", &json!({ "path": name, "preview": true, "target": target }))
+                .await
+                .unwrap_or_else(|error| panic!("{name}: {target}: {}", error.structured()));
+            assert!(!output.previews.is_empty(), "{name}: {target}: a preview");
+            previewed += 1;
+        }
+    }
+    assert!(previewed >= 3, "the fixtures' problems have targets: {previewed}");
+    ws.close().await;
+}

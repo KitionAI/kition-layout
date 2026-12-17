@@ -1,6 +1,6 @@
 format: 1
 kit: layout
-updated: "2026-12-02"
+updated: "2026-12-16"
 gate_budget_s: 600
 protected: []
 features:
@@ -127,7 +127,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [layout.agent.recover/overset-note, regressions/issue-unknown-params, regressions/issue-overflow-tag]
+    cases: [layout.agent.recover/overset-note, regressions/issue-unknown-params, regressions/issue-overflow-tag, regressions/issue-refused-param-forms]
     since: "2026-11-17"
   - id: layout.agent.draft
     title: An agent works in a draft of the layout, opened from its replica with its images
@@ -145,7 +145,7 @@ features:
     status: has
     paths: [bindings/wasm/src/render.rs, bindings/wasm/tests/render.rs, bindings/headless/tests/render.rs]
     requirements: [AX13]
-    cases: [layout.agent.render/targets, layout.agent.render/headless]
+    cases: [layout.agent.render/targets, layout.agent.render/headless, regressions/issue-check-target-preview]
     since: "2026-11-17"
   - id: layout.agent.converse
     title: An agent follows up on its own edit over a conversation

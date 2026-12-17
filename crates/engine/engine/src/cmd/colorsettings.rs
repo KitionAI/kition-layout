@@ -56,10 +56,27 @@ pub fn specs() -> Vec<CommandSpec> {
             }
         }),
         cmd!(query "color.convert", "Convert Color", [], None, "{color: {kind: rgb, r, g, b} | {kind: cmyk, c, m, y, k} | {kind: gray, k}, to: rgb|cmyk|gray|lab} — through the working spaces", always, |_s, p| {
-            let c: kition_layout_color::Color = serde_json::from_value(p.get("color").cloned().unwrap_or_default()).map_err(|e| bad("color.convert", e.to_string()))?;
+            const ID: &str = "color.convert";
+            const FORM: &str = "{kind: rgb, r, g, b}, {kind: cmyk, c, m, y, k} or {kind: gray, k}, each component 0..1";
+            let given = p.get("color").filter(|v| !v.is_null()).ok_or_else(|| bad(ID, format!("`color` is required: write it as {FORM}")))?;
+            let members: &[&str] = match given.get("kind").and_then(Value::as_str) {
+                Some("rgb") => &["kind", "r", "g", "b"],
+                Some("cmyk") => &["kind", "c", "m", "y", "k"],
+                Some("gray") => &["kind", "k"],
+                _ => return Err(bad(ID, format!("`color` is {FORM}, not {given}"))),
+            };
+            if let Some(other) = given.as_object().and_then(|o| o.keys().find(|k| !members.contains(&k.as_str()))) {
+                return Err(bad(ID, format!("`color` has no member `{other}`: write it as {FORM}")));
+            }
+            let c: kition_layout_color::Color =
+                serde_json::from_value(given.clone()).map_err(|e| bad(ID, format!("`color` is {FORM}, not {given} ({e})")))?;
             let a = cms::active();
             let intent = a.settings().intent;
-            Ok(match str_param(p, "to").unwrap_or("rgb") {
+            let to = match p.get("to").filter(|v| !v.is_null()) {
+                None => "rgb",
+                Some(v) => v.as_str().filter(|t| matches!(*t, "rgb" | "cmyk" | "gray" | "lab")).ok_or_else(|| bad(ID, format!("`to` is one of rgb, cmyk, gray, lab, not {v}")))?,
+            };
+            Ok(match to {
                 "lab" => {
                     let l = a.lab(&c);
                     json!({"l": l.l, "a": l.a, "b": l.b, "outOfGamut": a.out_of_gamut(&c)})

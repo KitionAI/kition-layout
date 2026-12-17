@@ -16,7 +16,7 @@ async fn same_server_derived_composition_frames() {
             )],
         )
         .remove(0);
-        prepare_steps(&f, &[("object.textWrap", json!({"ids":[f.c],"mode":"bounds"}))]);
+        prepare_steps(&f, &[("object.textWrap", json!({"ids":[f.c],"mode":"boundingBox"}))]);
         let basis = f.basis().await;
         same_server(
             &f,
@@ -105,7 +105,7 @@ async fn derived_composition_departures_and_other_stories() {
                 )],
             )
             .remove(0);
-            prepare_steps(&f, &[("object.textWrap", json!({"ids":[f.b],"mode":"bounds"}))]);
+            prepare_steps(&f, &[("object.textWrap", json!({"ids":[f.b],"mode":"boundingBox"}))]);
             let basis = f.basis().await;
             let other =
                 f.disk().inspect().unwrap()["stories"].as_array().unwrap().iter().find(|story| story["id"] == f.story).unwrap()["frames"][0].clone();

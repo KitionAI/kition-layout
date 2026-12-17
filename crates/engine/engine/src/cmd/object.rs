@@ -17,6 +17,12 @@ use super::{
 };
 use crate::{Result, Session};
 
+/// The members of a `{top, left, bottom, right}` parameter.
+const SIDES: [&str; 4] = ["top", "left", "bottom", "right"];
+
+/// The corner shapes `object.cornerOptions` takes.
+const CORNER_SHAPES: &str = "none, rounded, inverseRounded, inset, bevel, fancy";
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(
@@ -491,6 +497,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "{on?: bool, widths?: {top, left, bottom, right} (a side left out keeps its value) | number, ids?}",
             has_selection,
             |s, p| {
+                let widths = super::sides_checked("object.directionalFeather", p, "widths", SIDES)?.cloned();
                 let p2 = p.clone();
                 set_flag(
                     s,
@@ -498,7 +505,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     move |i| {
                         let e = &mut i.effects.directional_feather;
                         e.on = p2.get("on").and_then(Value::as_bool).unwrap_or(!e.on);
-                        if let Some(w) = p2.get("widths").and_then(|v| sides::param(v, e.widths)) {
+                        if let Some(w) = widths.as_ref().and_then(|v| sides::param(v, e.widths)) {
                             e.widths = w.map(|x| x.max(0.0));
                         }
                         if e.on && e.widths.iter().all(|w| *w <= 0.0) {
@@ -536,9 +543,15 @@ pub fn specs() -> Vec<CommandSpec> {
                         .map_err(|_| bad("object.cornerOptions", "`corners` is {topLeft, topRight, bottomRight, bottomLeft}, each {shape, size}"))?;
                     return set_flag(s, p, move |i| i.corners = corners, false);
                 }
-                let shape =
-                    p.get("shape").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or(kition_layout_geom::corners::CornerShape::Rounded);
-                let size = f64_or(p, "size", 12.0);
+                let shape = super::choice_param("object.cornerOptions", p, "shape", CORNER_SHAPES)?
+                    .unwrap_or(kition_layout_geom::corners::CornerShape::Rounded);
+                let size = match p.get("size").filter(|v| !v.is_null()) {
+                    None => 12.0,
+                    Some(v) => v
+                        .as_f64()
+                        .filter(|n| n.is_finite())
+                        .ok_or_else(|| bad("object.cornerOptions", format!("`size` is a number of points, not {v}")))?,
+                };
                 set_flag(s, p, move |i| i.corners = kition_layout_geom::corners::CornerOptions::uniform(shape, size), false)
             }
         ),
@@ -550,8 +563,10 @@ pub fn specs() -> Vec<CommandSpec> {
             "{mode: none|boundingBox|contour|jumpObject|jumpToNextColumn, offset?: number|{top, left, bottom, right} (a side left out keeps its value), invert?: bool, ids?}",
             has_selection,
             |s, p| {
-                let mode = p.get("mode").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or(kition_layout_doc::WrapMode::BoundingBox);
-                let off = p.get("offset").cloned();
+                const ID: &str = "object.textWrap";
+                let mode = super::choice_param(ID, p, "mode", "none, boundingBox, contour, jumpObject, jumpToNextColumn")?
+                    .unwrap_or(kition_layout_doc::WrapMode::BoundingBox);
+                let off = super::sides_checked(ID, p, "offset", SIDES)?.cloned();
                 let invert = p.get("invert").and_then(Value::as_bool);
                 set_flag(
                     s,
@@ -1620,6 +1635,14 @@ fn text_frame_options(s: &mut Session, p: &Value) -> Result<Value> {
     let rule_offset = ranged("columnRuleOffset", -1440.0, 1440.0, "a number of points")?;
     let rule_top = ranged("columnRuleTopInset", -1440.0, 1440.0, "a number of points")?;
     let rule_bottom = ranged("columnRuleBottomInset", -1440.0, 1440.0, "a number of points")?;
+    let inset = super::sides_checked(ID, p, "inset", SIDES)?.cloned();
+    let justification: Option<kition_layout_doc::VerticalJustification> =
+        super::choice_param(ID, p, "verticalJustification", "top, center, bottom, justify")?;
+    let first_baseline: Option<kition_layout_doc::FirstBaseline> =
+        super::choice_param(ID, p, "firstBaseline", "ascent, capHeight, leading, xHeight, fixed")?;
+    let auto_size: Option<kition_layout_doc::AutoSize> =
+        super::choice_param(ID, p, "autoSize", "off, heightOnly, widthOnly, heightAndWidth, heightAndWidthProportionally")?;
+    let columns_kind: Option<kition_layout_doc::ColumnsKind> = super::choice_param(ID, p, "columnsKind", "fixedNumber, fixedWidth, flexibleWidth")?;
     let rule_color = match p.get("columnRuleColor") {
         None | Some(Value::Null) => None,
         Some(Value::String(c)) if st.doc.swatch(c).is_some() => Some(c.clone()),
@@ -1636,18 +1659,20 @@ fn text_frame_options(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = p.get("gutter").and_then(Value::as_f64) {
                 o.gutter = v.max(0.0);
             }
-            if let Some(inset) = p.get("inset").and_then(|v| sides::param(v, o.inset)) {
+            if let Some(inset) = inset.as_ref().and_then(|v| sides::param(v, o.inset)) {
                 o.inset = inset;
             }
-            for (k, which) in [("verticalJustification", 0), ("firstBaseline", 1), ("autoSize", 2), ("columnsKind", 3)] {
-                if let Some(v) = p.get(k).cloned() {
-                    let _ = match which {
-                        0 => serde_json::from_value(v).map(|x| o.vertical_justification = x),
-                        1 => serde_json::from_value(v).map(|x| o.first_baseline = x),
-                        2 => serde_json::from_value(v).map(|x| o.auto_size = x),
-                        _ => serde_json::from_value(v).map(|x| o.columns_kind = x),
-                    };
-                }
+            if let Some(x) = justification {
+                o.vertical_justification = x;
+            }
+            if let Some(x) = first_baseline {
+                o.first_baseline = x;
+            }
+            if let Some(x) = auto_size {
+                o.auto_size = x;
+            }
+            if let Some(x) = columns_kind {
+                o.columns_kind = x;
             }
             if let Some(v) = p.get("ignoreWrap").and_then(Value::as_bool) {
                 o.ignore_wrap = v;
@@ -1860,11 +1885,7 @@ fn fitting_options(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let auto = p.get("autoFit").and_then(Value::as_bool);
     let align = p.get("align").and_then(Value::as_u64).map(|v| v.min(8) as u8);
-    let crop = match p.get("crop") {
-        Some(v) if sides::param(v, [0.0; 4]).is_some() => Some(v.clone()),
-        Some(v) => return Err(bad(ID, format!("bad `crop`: {v} (n or {{top, left, bottom, right}})"))),
-        None => None,
-    };
+    let crop = super::sides_checked(ID, p, "crop", SIDES)?.cloned();
     s.edit(|d, _| {
         let mut n = 0;
         for id in &ids {

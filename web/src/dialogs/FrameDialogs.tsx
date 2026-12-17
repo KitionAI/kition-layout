@@ -38,6 +38,8 @@ export function TextFrameOptionsDialog({ info, onClose }: { info: DocumentInfo; 
     ...(inset.some((side) => side !== null) ? { inset: Object.fromEntries(SIDES.flatMap((name, at) => (inset[at] !== null ? [[name, inset[at]]] : []))) } : {}),
     ...(justification ? { verticalJustification: justification } : {}),
     ...flags,
+    // Auto-Size is one of the engine's choices: checked, the frame grows downward with its text.
+    ...(flags.autoSize !== undefined ? { autoSize: flags.autoSize ? 'heightOnly' : 'off' } : {}),
   }
   const preview = useCommandPreview('object.textFrameOptions', params)
   const side = (index: number, key: string) => (

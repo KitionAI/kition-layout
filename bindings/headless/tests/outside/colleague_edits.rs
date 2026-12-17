@@ -225,7 +225,7 @@ async fn reflow_holds_wrap_geometry() {
             )],
         )
         .remove(0);
-        prepare(&f, &[("object.textWrap", json!({"ids":[f.b],"mode":"bounds"}))]);
+        prepare(&f, &[("object.textWrap", json!({"ids":[f.b],"mode":"boundingBox"}))]);
         let basis = f.basis().await;
         f.colleague(&[if needed {
             ("transform.move", json!({"ids":[f.b],"dx":20,"dy":80}))

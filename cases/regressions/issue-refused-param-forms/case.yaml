@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-refused-param-forms
+feature: layout.agent.recover
+intent: >-
+  A command never answers as if it did what it did not: a parameter in a form the command does not
+  take (a list for {top, left, bottom, right}, a word that is not one of its choices, a member a
+  value does not have) is refused before anything changes, naming the parameter, what was given
+  and the form to write, in the person's editor and in a script as in the headless kit. Before,
+  object.textWrap with offset [12, 0, 12, 0] answered changed and stored nothing, and a bad mode,
+  shape or intent became the default. A parameter left out still takes its default.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: silent-parameter audit of the published kits (macOS arm64, 0.2.4)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: refused_forms }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

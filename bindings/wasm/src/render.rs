@@ -3,9 +3,11 @@
 //!
 //! - `scale`: device pixels per point, above 0 and at most 2 (default 1);
 //! - `maxSize`: at most this many pixels on the longer side, 1 to 4096;
-//! - `target`: the shape of a diagnostic's target: `{ path: "item:<id>" }` draws that object (its
-//!   bounds with its stroke, on its spread), `{ page }` (counted from 1) that page, `{ spread }`
-//!   (counted from 0) that spread;
+//! - `target`: a diagnostic's target as the check gives it: `{ objectId: "shape:<id>", part:
+//!   "page:<id>" }` (as an agent reads the check) or `{ path: "item:<id>", page }` (as the editor's
+//!   preflight gives it) draws that object (its bounds with its stroke, on its spread); `{ part }`
+//!   or `{ page }` (counted from 1) alone that page, `{ spread }` (counted from 0) that spread. A
+//!   member that names nothing drawable, or a member a target does not have, is refused naming it;
 //! - `slide`: a page counted from 0, as the host names a part by number, when there is no `target`.
 //!
 //! Without a target it draws the whole canvas, the spreads on their pasteboard, exactly as
@@ -59,28 +61,136 @@ fn item_area(d: &Document, id: ItemId, on_canvas: &dyn Fn(kition_layout_doc::Spr
     on_canvas(loc.spread, xf.transform_rect_bbox(item.visible_bounds()))
 }
 
+/// The members a `target` may have: what the kit's check names (`objectId` and `part` as an agent
+/// reads it, `path` and `page` as the editor's preflight does) and `spread`.
+const TARGET_MEMBERS: [&str; 5] = ["objectId", "part", "path", "page", "spread"];
+
+/// What a `target` names, resolved: an object, a page (its spread and its place on it) or a spread.
+enum Named {
+    Object(ItemId),
+    Page(usize, usize),
+    Spread(usize),
+}
+
+/// The page whose id is `n`, as its spread and its place on that spread.
+fn page_by_id(d: &Document, n: u64) -> Option<(usize, usize)> {
+    (0..d.page_count())
+        .filter_map(|abs| d.page_loc(abs))
+        .find(|(si, pi)| d.spreads.get(*si).and_then(|s| s.pages.get(*pi)).is_some_and(|p| p.id.0 == n))
+}
+
+/// A typed id `<kind>:<n>` of one of `kinds`.
+fn typed_id<'a>(value: &Value, kinds: &[&'a str]) -> Option<(&'a str, u64)> {
+    let (kind, n) = value.as_str()?.split_once(':')?;
+    Some((*kinds.iter().find(|k| **k == kind)?, n.parse().ok()?))
+}
+
+/// What `target` names, each member checked: `objectId` (`shape:…`) or `path` names an object,
+/// `part` (`page:…`) or `page` a page, `spread` a spread. An object and a page together must agree
+/// (the object is on that page's spread), and the object is drawn. A member that names nothing
+/// drawable is refused, naming the member.
+fn named(d: &Document, target: &Value) -> Result<Named, String> {
+    let members = target.as_object().ok_or_else(|| format!("`target` is {target}: give an object such as {{\"objectId\": \"shape:…\"}}"))?;
+    if let Some(other) = members.keys().find(|key| !TARGET_MEMBERS.contains(&key.as_str())) {
+        return Err(format!("`target.{other}` is not a member of `target`: its members are objectId, part, path, page and spread"));
+    }
+    let given = |key: &str| members.get(key).filter(|v| !v.is_null());
+    let face = crate::agent::face();
+    let mut object = None;
+    let mut page = None;
+    let mut spread = None;
+    if let Some(value) = given("objectId") {
+        let (_, n) = typed_id(value, &["shape"])
+            .ok_or_else(|| format!("`target.objectId` is {value}: give a `shape:…` id, as the check and the inspect read it"))?;
+        d.find(ItemId(n)).ok_or_else(|| format!("`target.objectId` is {value}: no object has that id"))?;
+        object = Some(ItemId(n));
+    }
+    if let Some(value) = given("part") {
+        let (_, n) = typed_id(value, &["page"]).ok_or_else(|| format!("`target.part` is {value}: give a `page:…` id, as the check reads it"))?;
+        page = Some(page_by_id(d, n).ok_or_else(|| format!("`target.part` is {value}: the layout has no page with that id"))?);
+    }
+    if let Some(value) = given("path") {
+        if object.is_some() || page.is_some() {
+            return Err(format!("`target.path` is {value}: name the object with `objectId` and the page with `part`, not with `path` as well"));
+        }
+        if face {
+            // An agent names what it looks at by its typed id: an item, a page or a spread.
+            let wrong = || format!("`target.path` is {value}: give a `shape:…`, `page:…` or `spread:…` id, as layout_inspect reads it");
+            match typed_id(value, &["shape", "page", "spread"]).ok_or_else(wrong)? {
+                ("page", n) => page = Some(page_by_id(d, n).ok_or_else(wrong)?),
+                ("spread", n) => spread = Some(d.spreads.iter().position(|s| s.id.0 == n).ok_or_else(wrong)?),
+                (_, n) => {
+                    d.find(ItemId(n)).ok_or_else(wrong)?;
+                    object = Some(ItemId(n));
+                }
+            }
+        } else {
+            let path = value.as_str().ok_or_else(|| format!("`target.path` is {value}: give a string, `item:<id>`"))?;
+            let id = path
+                .strip_prefix("item:")
+                .and_then(|id| id.parse::<u64>().ok())
+                .ok_or_else(|| format!("`target.path` {path:?} names no object: give `item:<id>`, an id layout_inspect lists"))?;
+            d.find(ItemId(id)).ok_or_else(|| format!("`target.path` {path:?}: no object has id {id} on a spread"))?;
+            object = Some(ItemId(id));
+        }
+    }
+    for key in ["page", "spread"] {
+        if let Some(value) = given(key)
+            && face
+        {
+            return Err(format!(
+                "`target.{key}` is {value}: name a page or a spread by its id, as layout_inspect reads it (`part: \"page:…\"` or `path: \"spread:…\"`)"
+            ));
+        }
+    }
+    if let Some(value) = given("page") {
+        if page.is_some() {
+            return Err(format!("`target.page` is {value}: the page is named twice; give `part` or `page`, not both"));
+        }
+        let n = value.as_u64().ok_or_else(|| format!("`target.page` is {value}: give a whole number, counted from 1"))?;
+        let abs = n.checked_sub(1).ok_or("`target.page` counts from 1")?;
+        let abs = usize::try_from(abs).map_err(|_| "no such page")?;
+        page = Some(d.page_loc(abs).ok_or_else(|| format!("`target.page` is {value}: the layout has {} pages", d.page_count()))?);
+    }
+    if let Some(value) = given("spread") {
+        let n = value.as_u64().ok_or_else(|| format!("`target.spread` is {value}: give a whole number, counted from 0"))?;
+        let si = usize::try_from(n).ok().filter(|si| *si < d.spreads.len());
+        spread = Some(si.ok_or_else(|| format!("`target.spread` is {value}: the layout has {} spreads, counted from 0", d.spreads.len()))?);
+    }
+    match (object, page, spread) {
+        (Some(id), page, spread) => {
+            let on = d.find(id).map(|loc| loc.spread);
+            if let Some((si, _)) = page
+                && on != Some(kition_layout_doc::SpreadRef::Doc(si))
+            {
+                return Err(format!("`target.objectId`: object {} is not on the page `target.part` names", id.0));
+            }
+            if let Some(si) = spread
+                && on != Some(kition_layout_doc::SpreadRef::Doc(si))
+            {
+                return Err(format!("`target.spread`: object {} is not on that spread", id.0));
+            }
+            Ok(Named::Object(id))
+        }
+        (None, Some((si, pi)), None) => Ok(Named::Page(si, pi)),
+        (None, Some(_), Some(_)) => Err("`target` names a page and a spread: give one".into()),
+        (None, None, Some(si)) => Ok(Named::Spread(si)),
+        (None, None, None) => Err(if face {
+            "`target` names nothing: give `objectId: \"shape:…\"`, `part: \"page:…\"` or `path: \"shape:…\" | \"page:…\" | \"spread:…\"`, as layout_check and layout_inspect read them".into()
+        } else {
+            "`target` names an object (`objectId: \"shape:…\"` or `path: \"item:<id>\"`), a page (`part: \"page:…\"` or `page`, counted from 1) or a `spread` (counted from 0)".into()
+        }),
+    }
+}
+
 /// The part to draw, in document pixels (the canvas the editor shows, its origin at the top left
 /// of the pasteboard); `None`: the whole canvas.
 fn area(doc: &LayoutDocument, params: &Value) -> Result<Option<Rect>, String> {
     let target = params.get("target").filter(|t| !t.is_null());
     let slide = params.get("slide").filter(|s| !s.is_null());
-    let Some((kind, value)) = (match (target, slide) {
-        (Some(target), _) => {
-            if let Some(path) = target.get("path").filter(|p| !p.is_null()) {
-                Some(("path", path))
-            } else if let Some(page) = target.get("page").filter(|p| !p.is_null()) {
-                Some(("page", page))
-            } else if let Some(spread) = target.get("spread").filter(|s| !s.is_null()) {
-                Some(("spread", spread))
-            } else {
-                return Err("`target` names an object (`path: \"item:<id>\"`), a `page` (counted from 1) or a `spread` (counted from 0)".into());
-            }
-        }
-        (None, Some(slide)) => Some(("slide", slide)),
-        (None, None) => None,
-    }) else {
+    if target.is_none() && slide.is_none() {
         return Ok(None);
-    };
+    }
     let state = doc.active()?;
     let d: &Document = &state.doc;
     let layout = doc.session.layout();
@@ -90,52 +200,26 @@ fn area(doc: &LayoutDocument, params: &Value) -> Result<Option<Rect>, String> {
         let placed = slot.xf.transform_rect_bbox(rect);
         Ok(Rect::new(placed.x0 - origin.x, placed.y0 - origin.y, placed.x1 - origin.x, placed.y1 - origin.y))
     };
-    let number = |value: &Value, what: &str| value.as_u64().ok_or_else(|| format!("`{what}` is a whole number"));
-    let rect = match kind {
-        "path" if crate::agent::face() => {
-            // An agent names what it looks at by its typed id: an item, a page or a spread.
-            let path = value.as_str().unwrap_or_default();
-            let wrong = || format!("`target.path` is {value}: give a `shape:…`, `page:…` or `spread:…` id, as layout_inspect reads it");
-            let (kind, n) = path.split_once(':').and_then(|(k, n)| Some((k, n.parse::<u64>().ok()?))).ok_or_else(wrong)?;
-            match kind {
-                "page" => {
-                    let abs = (0..d.page_count())
-                        .find(|abs| d.page_loc(*abs).and_then(|(si, pi)| d.spreads.get(si)?.pages.get(pi)).is_some_and(|p| p.id.0 == n))
-                        .ok_or_else(wrong)?;
-                    let (si, pi) = d.page_loc(abs).ok_or_else(wrong)?;
-                    let page = d.spreads.get(si).and_then(|s| s.pages.get(pi)).ok_or_else(wrong)?;
-                    on_canvas(kition_layout_doc::SpreadRef::Doc(si), page.bounds())?
-                }
-                "spread" => {
-                    let si = d.spreads.iter().position(|s| s.id.0 == n).ok_or_else(wrong)?;
-                    on_canvas(kition_layout_doc::SpreadRef::Doc(si), d.spreads[si].bounds())?
-                }
-                "shape" => item_area(d, ItemId(n), &on_canvas)?,
-                _ => return Err(wrong()),
-            }
+    let page_area = |si: usize, pi: usize| -> Result<Rect, String> {
+        let page = d.spreads.get(si).and_then(|s| s.pages.get(pi)).ok_or("no such page")?;
+        on_canvas(kition_layout_doc::SpreadRef::Doc(si), page.bounds())
+    };
+    let rect = match (target, slide) {
+        (Some(target), _) => match named(d, target)? {
+            Named::Object(id) => item_area(d, id, &on_canvas)?,
+            Named::Page(si, pi) => page_area(si, pi)?,
+            Named::Spread(si) => on_canvas(kition_layout_doc::SpreadRef::Doc(si), d.spreads.get(si).ok_or("no such spread")?.bounds())?,
+        },
+        (None, Some(_)) if crate::agent::face() => {
+            return Err("`target` is {objectId: \"shape:…\"}, {part: \"page:…\"} or {path: \"shape:…\" | \"page:…\" | \"spread:…\"}, as layout_check and layout_inspect read them".into());
         }
-        _ if crate::agent::face() => return Err("`target` is {path: \"shape:…\" | \"page:…\" | \"spread:…\"}, an id layout_inspect reads".into()),
-        "path" => {
-            let path = value.as_str().ok_or("`target.path` is a string, `item:<id>`")?;
-            let id = path
-                .strip_prefix("item:")
-                .and_then(|id| id.parse::<u64>().ok())
-                .ok_or_else(|| format!("`target.path` {path:?} names no object: give `item:<id>`, an id layout_inspect lists"))?;
-            item_area(d, ItemId(id), &on_canvas)?
+        (None, Some(slide)) => {
+            let n = slide.as_u64().ok_or_else(|| format!("`slide` is {slide}: give a whole number, a page counted from 0"))?;
+            let abs = usize::try_from(n).map_err(|_| "no such page")?;
+            let (si, pi) = d.page_loc(abs).ok_or_else(|| format!("`slide` is {slide}: the layout has {} pages", d.page_count()))?;
+            page_area(si, pi)?
         }
-        "page" | "slide" => {
-            let n = number(value, if kind == "page" { "target.page" } else { "slide" })?;
-            let abs = if kind == "page" { n.checked_sub(1).ok_or("`target.page` counts from 1")? } else { n };
-            let abs = usize::try_from(abs).map_err(|_| "no such page")?;
-            let (si, pi) = d.page_loc(abs).ok_or_else(|| format!("the layout has {} pages", d.page_count()))?;
-            let page = d.spreads.get(si).and_then(|s| s.pages.get(pi)).ok_or("no such page")?;
-            on_canvas(kition_layout_doc::SpreadRef::Doc(si), page.bounds())?
-        }
-        _ => {
-            let si = usize::try_from(number(value, "target.spread")?).map_err(|_| "no such spread")?;
-            let spread = d.spreads.get(si).ok_or_else(|| format!("the layout has {} spreads, counted from 0", d.spreads.len()))?;
-            on_canvas(kition_layout_doc::SpreadRef::Doc(si), spread.bounds())?
-        }
+        (None, None) => return Ok(None),
     };
     Ok(Some(rect))
 }

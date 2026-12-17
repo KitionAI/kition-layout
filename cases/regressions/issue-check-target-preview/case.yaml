@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-check-target-preview
+feature: layout.agent.render
+intent: >-
+  A diagnostic's target, given to file.render unchanged as layout_check answers it
+  ({objectId: "shape:N", part: "page:…"}, or {path: "item:N", page} as the editor's preflight gives
+  it), draws the object or page it names; the two forms of one diagnostic draw the same picture. A
+  member that names nothing drawable, an object named on a page it is not on, or a member a target
+  does not have, is refused naming the member.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: layout_inspect with preview true refused layout_check's own targets (objectId and part were not declared)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: render, filter: the_render_command_declares_the_check_target }
+  - cargo-test: { package: kition-layout-kit, test: render, filter: a_checks_target_draws_what_it_names }
+  - cargo-test: { package: kition-layout-kit, test: render, filter: a_target_that_names_nothing_drawable_is_refused_naming_the_member }
+  - cargo-test: { package: kition-layout, test: one_way, filter: each_check_target_previews_as_given }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

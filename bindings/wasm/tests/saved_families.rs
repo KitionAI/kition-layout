@@ -168,7 +168,7 @@ fn writes(doc: &mut LayoutDocument) -> Vec<(&'static str, Value)> {
         ("object.align", json!({"ids":[a["id"],b["id"]],"edge":"left"})),
         ("arrange.ungroup", json!({"ids":[group["id"]]})),
         ("object.textFrameOptions", json!({"ids":[a["id"]],"columns":2})),
-        ("object.textWrap", json!({"ids":[b["id"]],"mode":"bounds","offset":5})),
+        ("object.textWrap", json!({"ids":[b["id"]],"mode":"boundingBox","offset":5})),
         ("object.dropShadow", json!({"ids":[b["id"]],"on":true,"opacity":0.6})),
         ("object.cornerOptions", json!({"ids":[b["id"]],"size":12})),
         ("object.qrCode", json!({"content":"https://saved.example","frame":{"x": 420, "y": 420, "width": 80, "height": 80}})),

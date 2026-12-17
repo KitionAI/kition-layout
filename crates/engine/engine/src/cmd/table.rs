@@ -653,7 +653,7 @@ fn set_cell(s: &mut Session, p: &Value) -> Result<Value> {
     let g = target(s, p, "table.setCell")?;
     let fill = color_param(p, "fill");
     let tint = p.get("tint").and_then(Value::as_f64).map(|t| t.clamp(0.0, 1.0) as f32);
-    let insets = p.get("insets").filter(|v| sides::param(v, [0.0; 4]).is_some()).cloned();
+    let insets = super::sides_checked("table.setCell", p, "insets", ["top", "left", "bottom", "right"])?.cloned();
     let vj = match str_param(p, "vj").or_else(|| str_param(p, "verticalJustification")) {
         Some("top") => Some(VerticalJustification::Top),
         Some("center") => Some(VerticalJustification::Center),
@@ -1189,7 +1189,8 @@ fn cell_style_fields(cs: &mut kition_layout_doc::CellStyle, p: &Value, cmd: &str
     if let Some(t) = p.get("tint").and_then(Value::as_f64) {
         cs.fill_tint = Some(t.clamp(0.0, 1.0) as f32);
     }
-    if let Some(insets) = p.get("insets").and_then(|v| sides::param(v, cs.insets.unwrap_or([0.0; 4]))) {
+    let insets = super::sides_checked(cmd, p, "insets", ["top", "left", "bottom", "right"])?;
+    if let Some(insets) = insets.and_then(|v| sides::param(v, cs.insets.unwrap_or([0.0; 4]))) {
         cs.insets = Some(insets.map(|v| v.max(0.0)));
         cs.inset_overrides = Default::default();
     }
