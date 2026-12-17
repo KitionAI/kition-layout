@@ -55,7 +55,9 @@ export const THUMB_IDLE_MS = 600
 /**
  * The thumbnails are drawn one at a time, each after the document has been still for
  * `THUMB_IDLE_MS`: a change while one waits drops it (the next pause draws it again), so a burst
- * of changes costs no thumbnail at all, and only the thumbnails in view are queued.
+ * of changes costs no thumbnail at all, and only the thumbnails in view are queued. A key going
+ * down counts as a change at once: its change reaches the panel only after the engine has drawn
+ * it, and a thumbnail whose pause ended in between would be drawn in the middle of typing.
  */
 const thumbQueue = (() => {
   let tail: Promise<void> = Promise.resolve()
@@ -145,6 +147,11 @@ function SpreadThumb({ spread, box }: { spread: Spread; box: number }) {
 export function PagesSection({ info, onShow, onSetup, sizes }: { info: DocumentInfo; onShow: (spread: Spread) => void; onSetup: () => void; sizes?: ReactNode }) {
   const { run, phrase: p, t, session } = useKitEditor()
   const { settle } = useEditorView()
+  useEffect(() => {
+    const key = () => thumbQueue.changed()
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [])
   const readOnly = useReadOnly()
   const [chosen, setChosenPage] = useState(0)
   // The pages chosen together (Shift and Cmd/Ctrl clicks), from 0, with the anchor of a Shift run.
