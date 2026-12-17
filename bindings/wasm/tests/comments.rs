@@ -56,9 +56,14 @@ fn threads_on_items_and_page_points_round_trip_and_undo_one_step_each() {
     assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread.as_str()).unwrap()["resolved"], false);
     assert_eq!(doc.inspect().unwrap()["spreads"], before);
 
-    // The item gone, its thread is orphaned, not lost.
+    // The item gone, its thread is orphaned, not lost, though its page is still there (H8); undo
+    // brings the item and the thread's place back.
+    let orphaned = |doc: &mut LayoutDocument| threads(doc).iter().find(|t| t["id"] == thread.as_str()).unwrap()["orphaned"].clone();
     doc.execute("edit.delete", json!({"ids":[frame["id"]]})).unwrap();
-    assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread.as_str()).unwrap()["orphaned"], false, "the page is still there");
+    assert_eq!(orphaned(&mut doc), true, "the item is gone, though the page is still there");
+    doc.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(orphaned(&mut doc), false, "undo brings the item back");
+    doc.execute("edit.delete", json!({"ids":[frame["id"]]})).unwrap();
     doc.execute("comment.delete", json!({"id": thread})).unwrap();
     assert_eq!(threads(&mut doc).len(), 1);
 }

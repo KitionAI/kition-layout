@@ -121,7 +121,8 @@ layout_check {"path": "Zine.klayout"}
 A comment can be on exact words of a story: `comment.add` with `{"body": "…", "anchor": {"ids":
 ["story:10"], "field": "text", "range": {"start": 4, "end": 11}}}` (characters of the story's text;
 the quote is read from the text). The thread follows those words as the text is edited, and
-`comment.list` gives the anchor back, `orphaned` once all of the words are deleted.
+`comment.list` gives the anchor back, `orphaned` once all of the words are deleted. A thread on
+items is `orphaned` once its items are deleted, even while their page stays.
 
 ## Checks
 

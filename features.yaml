@@ -677,7 +677,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/cmd/comments.rs, bindings/wasm/src/live.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/menus/contextRows.ts, kit.json]
-    gap: "A thread on items whose items are deleted while their page stays has no mark and is not listed as orphaned. A person who may only comment selects story text, not a table cell's or a footnote's. No comment button beside a text selection."
+    gap: "A person who may only comment selects story text, not a table cell's or a footnote's. No comment button beside a text selection."
     cases: [layout.review.comments/threads, regressions/issue-comment-navigation, layout.review.comments/editor, layout.review.comments/text-anchor, layout.review.comments/by-hand]
     since: "2026-12-03"
   - id: layout.editor.view-state

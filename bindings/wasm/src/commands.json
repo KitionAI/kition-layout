@@ -1,6 +1,6 @@
 {
  "comment.list": {
-  "description": "Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items and page are gone, or all of its text is) and its comments. Editorial notes (note.*) are not comments.",
+  "description": "Lists the comment threads, oldest first: each with its anchor, whether it is resolved or orphaned (its items are gone, its page is, or all of its text is) and its comments. Editorial notes (note.*) are not comments.",
   "output": {
    "type": "object",
    "additionalProperties": false,

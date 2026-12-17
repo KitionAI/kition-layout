@@ -6,7 +6,8 @@ intent: >-
   comments; a reply and resolve change only the thread; a page anchor without a point, an unknown
   item and an empty comment are refused. Comments are an unsaved change, saved with the content and
   back after reopening; each write is one undo step and the layout's content is untouched; a
-  thread is planned as its own lease and a new one takes none. An editorial note is no comment.
+  thread on an item whose item is deleted is orphaned though its page stays, and undo of the
+  deletion gives it its place back; a thread is planned as its own lease and a new one takes none. An editorial note is no comment.
 layer: gate
 source:
   kind: synthetic

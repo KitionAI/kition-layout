@@ -7,6 +7,8 @@ intent: >-
   while written; the mark is a tint over that text, a press on it shows the thread beside it, and
   selecting the thread in the panel brings the view back and marks it stronger; the mark follows
   typing and deleting, and with all its text gone the thread stays, shown as having lost its place;
+  a thread on an object whose object is deleted has no pin and is shown as having lost its place,
+  and undo brings the pin back;
   a person who may only comment selects text and comments; the threads come back after reopening;
   New Comment comes from the panel, Cmd+Alt+Shift+M and the menus on text, objects and the page;
   with nothing selected it asks for a press on a page (Escape cancels); the keyboard goes back to

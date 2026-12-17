@@ -126,8 +126,9 @@ on), or on a point of a page (`page`, `point`). A thread on text follows its tex
 the content (`LayoutSession::record`, a reread) maps the range through what changed in that text in
 the same transaction, so one undo takes both back; typing before it moves it, typing inside widens
 it, deleting in it narrows it, and once all of it is gone the range is empty and the thread is
-listed `orphaned`, kept with its quote. A thread whose items and page are gone is listed `orphaned`
-too. A thread is leased as `object(layout, <thread>)` with the comment permission; a new thread
+listed `orphaned`, kept with its quote. A thread on items whose items are all gone is listed `orphaned`
+too, even while their page stays, and has no pin (undo of the deletion brings the pin back), as
+is a thread on a point of a page whose page is gone. A thread is leased as `object(layout, <thread>)` with the comment permission; a new thread
 takes no lease.
 
 The editor gives the frame's comments button and panel (`commentOptions`, `web/src/App.tsx`) and

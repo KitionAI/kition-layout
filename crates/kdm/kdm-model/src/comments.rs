@@ -132,9 +132,10 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
 }
 
 /// The threads, oldest first, as `comment.list` answers them: `{ threads: [{ id, anchor, resolved,
-/// orphaned, comments: [{ id, author, name?, body, created }] }] }`. A thread whose items and page
-/// are all gone is `orphaned`, and so is a thread on text whose text is all gone (its range is
-/// empty) or whose story, cell or footnote is.
+/// orphaned, comments: [{ id, author, name?, body, created }] }] }`. A thread on items whose items
+/// are all gone is `orphaned` (even while their page stays), a thread on a page whose page is gone,
+/// and a thread on text whose text is all gone (its range is empty) or whose story, cell or
+/// footnote is. Undo of the deletion brings the place back, and the thread is not orphaned again.
 pub fn list(replica: &Replica) -> Result<Value> {
     let threads = comment::threads(replica).map_err(|error| error.to_string())?;
     let alive = |id: &str| replica.exists(&ObjectId::from_string(id));
@@ -145,8 +146,11 @@ pub fn list(replica: &Replica) -> Result<Value> {
             let orphaned = anchor.as_ref().is_none_or(|anchor| {
                 if anchor.field.is_some() {
                     !anchor.ids.first().is_some_and(|id| alive(id)) || anchor.range.is_none_or(|range| range.start >= range.end)
+                } else if anchor.ids.is_empty() {
+                    !anchor.page.as_deref().is_some_and(alive)
                 } else {
-                    !anchor.ids.iter().any(|id| alive(id)) && !anchor.page.as_deref().is_some_and(alive)
+                    // On items: their page staying does not keep the place (its point is on the items).
+                    !anchor.ids.iter().any(|id| alive(id))
                 }
             });
             json!({

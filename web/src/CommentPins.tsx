@@ -30,7 +30,11 @@ export type AnchorLabels = { item: (name: string) => string; page: (page: number
 /** Whether an anchor is on text (a range of a story's, a cell's or a footnote's characters). */
 export const onText = (anchor: CommentAnchor | null | undefined): boolean => anchor?.field === 'text' && anchor.range !== undefined
 
-/** Where a thread's anchor on items or a page is, in document pixels; null when its items and page are gone, and for text. */
+/**
+ * Where a thread's anchor on items or a page is, in document pixels; null for text, and when its
+ * place is gone: a thread on items whose items are all deleted has no pin even while their page
+ * stays (the panel lists it as having lost its place; undo brings the items and the pin back).
+ */
 export function pinSpot(anchor: CommentAnchor, rows: readonly Row[]): { x: number; y: number } | null {
   if (onText(anchor)) return null
   const bounds = (id: string): Bounds | undefined => rows.find((row) => row.id === id)?.bounds
@@ -40,6 +44,7 @@ export function pinSpot(anchor: CommentAnchor, rows: readonly Row[]): { x: numbe
     if (!box) continue
     return point ? { x: box[0] + point.x, y: box[1] + point.y } : { x: box[2], y: box[1] }
   }
+  if (anchor.ids?.length) return null
   const page = anchor.page ? bounds(anchor.page) : undefined
   if (page && point) return { x: page[0] + point.x, y: page[1] + point.y }
   return null

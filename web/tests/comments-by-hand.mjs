@@ -360,7 +360,7 @@ try {
     check(selected !== null, 'the mark is not drawn stronger')
   })
 
-  await step('6-edit-follows', ['H8'], 'Type inside the commented text, delete part of it, type before it, then delete all of it', async () => {
+  await step('6-edit-follows', ['H8'], 'Type inside the commented text, delete part of it, type before it, then delete all of it; delete an object with a thread', async () => {
     check(posted, 'no thread to follow')
     await showPanel(false)
     await scrollTo(doc.frame)
@@ -400,6 +400,42 @@ try {
     // Undo brings the text back, and the thread is on it again.
     await page.keyboard.press('ControlOrMeta+z')
     check(await until(async () => (await range())?.orphaned === false), 'undo does not put the thread back on its text')
+    // A thread on an object: the object deleted (its page stays), the thread stays without a pin,
+    // shown as having lost its place; undo brings the object and the pin back.
+    await kit.locator('[data-kit-ui-id="tool:selection"]').first().click()
+    const rect = await frameOf((await details()).spreads[0].items.find((item) => item.kind === 'rectangle').id)
+    // Its top-right corner in view, where its pin goes.
+    const corner = { x: rect.x + rect.width - 80, y: rect.y, width: 80, height: 80 }
+    await scrollTo(corner)
+    const inside = await screen(corner.x + 30, corner.y + 50)
+    await page.mouse.click(...inside)
+    const before = new Set((await threads()).map((t) => t.id))
+    const row = await contextRow(...inside)
+    check(row, 'the object menu has no New Comment')
+    await row.click()
+    check(await until(async () => visible(composer), 30), 'no comment field opened on the object')
+    await send('Does this box stay?')
+    check(await until(async () => (await threads()).some((t) => !before.has(t.id))), 'the comment on the object was not posted')
+    const onObject = (await threads()).find((t) => !before.has(t.id))
+    check(onObject.anchor.ids?.length && onObject.anchor.field === undefined, `the thread is not on the object: ${JSON.stringify(onObject.anchor)}`)
+    await showPanel(false)
+    await scrollTo(corner)
+    await snap('object-posted')
+    check(await until(async () => visible(marker(onObject.id)), 30), `the object has no pin: ${JSON.stringify(onObject.anchor)}`)
+    await page.mouse.click(...(await screen(corner.x + 30, corner.y + 50)))
+    await until(async () => (await details()).selection.items.length > 0, 20)
+    await page.keyboard.press('Delete')
+    const objectThread = async () => (await threads()).find((t) => t.id === onObject.id)
+    check(await until(async () => (await objectThread())?.orphaned === true), `with its object deleted the thread is not marked as having lost its place: ${JSON.stringify(await objectThread())}`)
+    check(await until(async () => !(await visible(marker(onObject.id))), 20), 'the deleted object\'s thread still has a pin')
+    await showPanel(true)
+    check(await until(async () => visible(kit.locator(`[data-testid="layout-comments-panel-thread"][data-thread="${onObject.id}"][data-orphaned]`)), 30), 'the panel does not show the object\'s thread as having lost its place')
+    await snap('object-gone')
+    await showPanel(false)
+    await page.keyboard.press('ControlOrMeta+z')
+    check(await until(async () => (await objectThread())?.orphaned === false), 'undo does not give the object\'s thread its place back')
+    check(await until(async () => visible(marker(onObject.id)), 30), 'undo does not bring the object\'s pin back')
+    await snap('object-back')
   })
 
   // Saved now, for the next people to open.
