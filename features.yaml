@@ -337,6 +337,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/liquid.rs, crates/engine/engine/src/cmd/guides.rs, crates/engine/engine/src/cmd/templates.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.layout.pages/save-reopen]
     since: "2026-11-17"
   - id: layout.text.frames
     title: "Text frames, threading, stories, text editing, anchored objects and math"
@@ -347,7 +348,7 @@ features:
     paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/tools/src/text.rs, crates/engine/engine/src/cmd/anchored.rs, crates/engine/engine/src/cmd/linked.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-3, regressions/issue-2]
+    cases: [regressions/issue-3, regressions/issue-2, layout.text.frames/save-reopen]
     since: "2026-11-17"
   - id: layout.type.format
     title: "Character and paragraph formats, fonts, composite fonts, CJK and hyphenation"
@@ -358,7 +359,7 @@ features:
     paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/style.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1]
+    cases: [regressions/issue-1, layout.type.format/save-reopen]
     since: "2026-11-17"
   - id: layout.table.edit
     title: "Tables, cells, table and cell styles"
@@ -379,6 +380,7 @@ features:
     paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/templates.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.style.text/save-reopen]
     since: "2026-11-17"
   - id: layout.color.swatches
     title: "Swatches, colour settings and inks"
@@ -389,6 +391,7 @@ features:
     paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/colorsettings.rs, bindings/wasm/src/files.rs, bindings/wasm/src/conformance.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.color.swatches/save-reopen]
     since: "2026-11-17"
   - id: layout.notes.footnotes
     title: "Footnotes and endnotes"
