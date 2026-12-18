@@ -678,7 +678,7 @@ features:
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/cmd/comments.rs, bindings/wasm/src/live.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/menus/contextRows.ts, kit.json]
     gap: "A person who may only comment selects story text, not a table cell's or a footnote's. No comment button beside a text selection."
-    cases: [layout.review.comments/threads, regressions/issue-comment-navigation, layout.review.comments/editor, layout.review.comments/text-anchor, layout.review.comments/by-hand]
+    cases: [layout.review.comments/threads, regressions/issue-comment-navigation, layout.review.comments/editor, layout.review.comments/text-anchor, layout.review.comments/by-hand, regressions/issue-commenter-reopen]
     since: "2026-12-03"
   - id: layout.editor.view-state
     title: "The person's view (the page in the middle of the view and the camera) is kept by the host per person and device, never in the file, and comes back when the layout opens again; view options stay personal preferences in the browser"
