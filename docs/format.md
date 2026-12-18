@@ -42,19 +42,23 @@ Kition Layout edits one kind of file and imports another:
 
 ## The kit's own value types
 
-The layout's values are the engine's own types, written as the engine's model serializes them:
-nothing in a layout is a shared type of `KitDrawing`. Every member a value holds is written; a
+The layout's values are the engine's own types, written as the engine's model serializes them;
+its colours are the shared `kdm.Color`. Every member a value holds is written; a
 member that is not set is left out. Colours and swatches, page geometry, items, text and tables
 are described member by member under "Definitions"; this section shows the ones that differ from
 the other kits.
 
-**Colour.** A layout prints, so its colours are print colours of its own: a colour is one of three
-kinds, each component a fraction from 0 to 1 (`InkColor`):
+**Colour.** A colour is the shared `kdm.Color`, in the forms a layout prints: CMYK (each amount
+a fraction from 0 to 1), RGB (`#RRGGBB`, or `rgbFloat` for a value between the 8-bit steps) or a
+grey level (0 black, 1 white). It is opaque and has no transforms: an opacity is the object's, a
+gradient stop's or an effect's, and a tint is a tint swatch's. A spot colour is a colour swatch
+whose `colorType` is `spot`.
 
 ```json
-{ "kind": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }
-{ "kind": "rgb", "r": 0.2, "g": 0.4, "b": 0.6 }
-{ "kind": "gray", "k": 0.5 }
+{ "cmyk": [0, 1, 1, 0] }
+{ "rgb": "#336699" }
+{ "rgbFloat": [0.2, 0.4, 0.61] }
+{ "gray": 0.7 }
 ```
 
 Colours are kept in **swatches** (`Swatch` objects, whose `value` is a `SwatchValue`: `none`,
@@ -123,8 +127,8 @@ feather's angle as the direction it runs, a cell's text `rotation`); a page tran
 
 - `tracking`, manual `kerning` and the diacritic offsets are in thousandths of an em, the unit of
   type; `leadingAki`, `trailingAki` and a mojikumi table's spacing are in ems;
-- a print colour is `{"kind": "rgb" | "cmyk" | "gray", …}` with each component a fraction
-  (`InkColor`), the colour a press or a screen is given, not a display colour;
+- a print colour is a `kdm.Color` (`cmyk`, `rgb`, `rgbFloat` or `gray`, the grey a level from 0
+  black to 1 white), the colour a press or a screen is given, not a display colour;
 - a skew (`skew`) is the slant of the letters from the vertical, positive leaning them to the right;
 - an image's size in `Asset.pixels` is in pixels;
 - a data source's `fingerprint.modified` is the linked file's modification time as the file
@@ -1517,7 +1521,7 @@ A PDF form field.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `offset` | number | fraction | required | Where along the gradient. |
-| `color` | [`InkColor`](#inkcolor) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `midpoint` | number | fraction | required | Where the blend to the next stop is half way. |
 
@@ -1569,18 +1573,6 @@ An index entry.
 | `topics` | array of string |  | required | The topic and its subtopics, outermost first. |
 | `sort` | array of string |  |  | How each level sorts. |
 | `range` | [`IndexRange`](#indexrange) |  | required |  |
-
-### `InkColor`
-
-A colour in its model; every component a fraction, 0 to 1.
-
-Value: object tagged by `kind`: `rgb`, `cmyk`, `gray`.
-
-Told apart by `kind`:
-
-- `rgb`: `r`: number; `g`: number; `b`: number
-- `cmyk`: `c`: number; `m`: number; `y`: number; `k`: number
-- `gray`: `k`: number
 
 ### `InkGradient`
 
@@ -2515,9 +2507,9 @@ Value: object tagged by `kind`: `none`, `paper`, `registration`, `color`, `tint`
 Told apart by `kind`:
 
 - `none`: no further members
-- `paper`: `color`: [`InkColor`](#inkcolor)
+- `paper`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `registration`: no further members
-- `color`: `color`: [`InkColor`](#inkcolor); `colorType`: one of `process`, `spot`
+- `color`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor); `colorType`: one of `process`, `spot`
 - `tint`: `base`: [`SwatchName`](#swatchname); `tint`: number
 - `gradient`: `gradient`: [`InkGradient`](#inkgradient)
 
@@ -2663,6 +2655,7 @@ Told apart by `kind`:
 
 The shared types this format stores, defined in kition-sdk:
 
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides)
 
 ## Not yet described

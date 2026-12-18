@@ -112,7 +112,7 @@ fn paragraph_and_character_styles_survive_save_and_reopen() {
 #[test]
 fn paths_fills_strokes_and_effects_survive_save_and_reopen() {
     let mut s = session();
-    s.execute("swatch.add", &json!({"name": "Brand Teal", "color": "#108080"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Brand Teal", "color": {"rgb": "#108080"}})).unwrap();
     let shape = s
         .execute(
             "path.add",
@@ -164,7 +164,7 @@ fn pages_guides_and_backgrounds_survive_save_and_reopen() {
     s.execute("layout.pages.insert", &json!({"count": 2})).unwrap();
     s.execute("guide.add", &json!({"orientation": "vertical", "position": 200, "page": 0})).unwrap();
     s.execute("layout.addGuides", &json!({"spread": 0, "columns": 3, "rows": 2, "rowGutter": 0.0})).unwrap();
-    s.execute("page.background", &json!({"color": "#f8f5e8"})).unwrap();
+    s.execute("page.background", &json!({"color": {"rgb": "#F8F5E8"}})).unwrap();
     assert_eq!(s.doc().unwrap().doc.page_count(), 4);
     let d = norm(&s);
     assert!(d["spreads"][0]["pages"][0]["guides"].as_array().unwrap().len() > 1, "the added guide and the grid's");
@@ -191,4 +191,37 @@ fn tables_survive_save_and_reopen() {
     assert!(["Name", "Alpha", "Beta", "12"].iter().all(|t| texts.contains(t)), "{texts:?}");
     assert!(cells.iter().any(|c| c["columnSpan"] == 2), "the merged cell");
     survives_save_and_reopen(&mut s, "tables");
+}
+
+/// A grey is black ink in the engine and a grey level in the file, the shared `kdm.Color`
+/// (vocab-1218): a swatch of 30% black is stored as `{"gray": 0.7}`, opens as the same ink, and its
+/// frame renders to the same pixels after the file as before.
+#[test]
+fn a_grey_swatch_keeps_its_ink_and_its_pixels_through_the_file() {
+    use kition_layout_doc::color::{ColorType, InkColor, SwatchValue};
+    let mut s = session();
+    s.execute("swatch.add", &json!({"name": "Grey 30", "color": {"gray": 0.7}})).unwrap();
+    let ink = |s: &Session| s.doc().unwrap().doc.swatch("Grey 30").map(|w| w.value.clone());
+    let thirty = Some(SwatchValue::Color { color: InkColor::gray(0.3), color_type: ColorType::Process });
+    assert_eq!(ink(&s), thirty, "the grey level 0.7 is 30% black ink");
+    let f = s
+        .execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 200, "height": 200}, "shape": "rectangle", "content": "graphic"}))
+        .unwrap();
+    s.execute("object.fill", &json!({"ids": [id(&f)], "swatch": "Grey 30"})).unwrap();
+    let png = |s: &mut Session| s.execute("file.export", &json!({"format": "png", "dpi": 36})).unwrap()["files"][0]["data"].clone();
+    let before = png(&mut s);
+    assert!(before.as_str().is_some_and(|data| !data.is_empty()), "a picture");
+
+    let path = std::env::temp_dir().join(format!("kition-layout-grey-{}.klayout", std::process::id()));
+    s.execute("file.saveAs", &json!({"path": path.to_str().unwrap()})).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    std::fs::remove_file(&path).ok();
+    let content: Value = serde_json::from_slice(&kition_layout_format::container::read(&bytes).unwrap().content).unwrap();
+    let swatch = content["objects"].as_object().unwrap().values().find(|o| o["$type"] == "Swatch" && o["name"] == "Grey 30").unwrap();
+    assert_eq!(swatch["value"]["color"].as_object().map(|o| o.len()), Some(1), "{swatch}");
+    assert_eq!(swatch["value"]["color"]["gray"].as_f64(), Some(0.7), "{swatch}");
+
+    survives_save_and_reopen(&mut s, "grey-ink");
+    assert_eq!(ink(&s), thirty, "read back as the same ink");
+    assert_eq!(png(&mut s), before, "the same pixels");
 }

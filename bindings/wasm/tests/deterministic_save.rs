@@ -18,7 +18,7 @@ const OUT: &str = "KITION_LAYOUT_DETERMINISM_OUT";
 
 fn build() -> Vec<u8> {
     let mut doc = LayoutDocument::create("folio.klayout", 400, 600).unwrap();
-    doc.execute("swatch.add", json!({ "name": "Coral", "color": { "c": 0, "m": 66, "y": 62, "k": 0 } })).unwrap();
+    doc.execute("swatch.add", json!({ "name": "Coral", "color": { "cmyk": [0, 0.66, 0.62, 0] } })).unwrap();
     doc.execute("frame.add", json!({ "spread": 0, "frame": {"x": 40, "y": 40, "width": 320, "height": 160}, "text": "Spring issue" })).unwrap();
     doc.execute("frame.add", json!({ "spread": 0, "frame": {"x": 40, "y": 240, "width": 320, "height": 160}, "content": "graphic" })).unwrap();
     doc.save(Some("folio.klayout")).unwrap()

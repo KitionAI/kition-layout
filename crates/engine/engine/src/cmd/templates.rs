@@ -121,7 +121,7 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
     run("file.new", json!({"width": t.width, "height": t.height, "pages": 1, "facingPages": false, "margins": 0, "title": title}))?;
     run("layout.documentSetup", json!({"intent": "web"}))?;
     for (name, color) in &t.swatches {
-        run("swatch.add", json!({"name": name, "color": color}))?;
+        run("swatch.add", json!({"name": name, "color": {"rgb": color.to_uppercase()}}))?;
     }
     if let Some(background) = &t.background {
         run("page.background", json!({"color": background}))?;

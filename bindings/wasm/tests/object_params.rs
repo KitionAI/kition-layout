@@ -157,8 +157,8 @@ fn name_gaps(commands: &[kition_kit::KitCommand]) -> Vec<String> {
     // These strings are values or new names, never lookups. Each exception follows parse_color
     // or the new-name assignment in cmd/style.rs, rather than the schema's imprecise wording.
     const VALUES: &[(&str, &str, &str)] = &[
-        ("swatch.add", "color", "parse_color accepts a literal hex colour, never a swatch name"),
-        ("object.color", "color", "parse_color accepts a literal hex colour, never a swatch name"),
+        ("swatch.add", "color", "parse_color takes a kdm.Color, never a swatch name"),
+        ("object.color", "color", "parse_color takes a kdm.Color, never a swatch name"),
         ("swatch.addToSwatches", "name", "the new name assigned to the selected swatch, not a lookup"),
     ];
     fn walk(command: &kition_kit::KitCommand, path: &str, node: &Value, gaps: &mut Vec<String>) {

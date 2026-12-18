@@ -23,7 +23,7 @@ fn layout() -> (LayoutDocument, Value, Value) {
 fn a_value_in_a_form_the_command_does_not_take_is_refused_and_changes_nothing() {
     let (mut doc, text, graphic) = layout();
     let before = doc.save(None).unwrap();
-    let rgb = json!({ "kind": "rgb", "r": 1, "g": 0, "b": 0 });
+    let rgb = json!({ "rgb": "#FF0000" });
     let calls = [
         ("object.textWrap", json!({ "ids": [graphic], "mode": "boundingBox", "offset": [12, 0, 12, 0] }), "offset", "[12,0,12,0]"),
         ("object.textWrap", json!({ "ids": [graphic], "mode": "bounds" }), "mode", "\"bounds\""),
@@ -40,7 +40,7 @@ fn a_value_in_a_form_the_command_does_not_take_is_refused_and_changes_nothing() 
         ("layout.documentSetup", json!({ "intent": "printer" }), "intent", "\"printer\""),
         ("layout.documentSetup", json!({ "binding": "rtl" }), "binding", "\"rtl\""),
         ("layout.marginsAndColumns", json!({ "margins": [10, 20, 30, 40] }), "margins", "[10,20,30,40]"),
-        ("color.convert", json!({ "color": { "kind": "rgb", "r": 1, "g": 0, "b": 0, "alpha": 0.5 }, "to": "cmyk" }), "alpha", "kind"),
+        ("color.convert", json!({ "color": { "rgb": "#FF0000", "alpha": 0.5 }, "to": "cmyk" }), "alpha", "{rgb: "),
         ("color.convert", json!({ "color": rgb, "to": "hsv" }), "to", "\"hsv\""),
         ("data.options", json!({ "insets": [1, 2, 3, 4] }), "insets", "[1,2,3,4]"),
     ];
@@ -73,11 +73,7 @@ fn a_script_step_in_a_wrong_form_is_refused() {
         (format!("object.directionalFeather {{\"ids\": [{graphic}], \"on\": true, \"widths\": [0, 40, 0, 0]}}"), "widths", "[0,40,0,0]"),
         ("layout.documentSetup {\"intent\": \"printer\"}".to_owned(), "intent", "\"printer\""),
         ("layout.documentSetup {\"bleed\": [9, 9, 9, 9]}".to_owned(), "bleed", "[9,9,9,9]"),
-        (
-            "color.convert {\"color\": {\"kind\": \"rgb\", \"r\": 1, \"g\": 0, \"b\": 0, \"alpha\": 0.5}, \"to\": \"cmyk\"}".to_owned(),
-            "alpha",
-            "color",
-        ),
+        ("color.convert {\"color\": {\"rgb\": \"#FF0000\", \"alpha\": 0.5}, \"to\": \"cmyk\"}".to_owned(), "alpha", "color"),
     ] {
         let error = doc.execute("script.run", json!({ "text": step })).unwrap_err();
         assert!(error.contains(path) && error.contains(given), "{step}: {error}");
@@ -101,7 +97,7 @@ fn a_parameter_left_out_keeps_its_default_and_the_declared_forms_work() {
         ("object.directionalFeather", json!({ "ids": [graphic], "on": true, "widths": { "left": 40 } })),
         ("layout.documentSetup", json!({ "bleed": { "top": 9 }, "intent": "web", "binding": "rightToLeft" })),
         ("layout.marginsAndColumns", json!({ "margins": { "top": 50 } })),
-        ("color.convert", json!({ "color": { "kind": "gray", "k": 0.5 } })),
+        ("color.convert", json!({ "color": { "gray": 0.5 } })),
     ] {
         doc.execute(command, params.clone()).unwrap_or_else(|error| panic!("{command} {params}: {error}"));
     }

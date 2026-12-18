@@ -36,7 +36,7 @@ fn filled(s: &mut Session, swatch: &str) -> u64 {
 #[test]
 fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
     let mut s = session();
-    s.execute("swatch.add", &json!({"name": "Brand", "color": "#336699"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Brand", "color": {"rgb": "#336699"}})).unwrap();
     let rect = filled(&mut s, "Brand");
     let text =
         s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 264, "height": 100}, "content": "text", "text": "Coloured"})).unwrap();
@@ -47,7 +47,7 @@ fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
     let steps = s.doc().unwrap().undo_steps();
 
     // CMYK and spot, one undo step.
-    s.execute("swatch.set", &json!({"name": "Brand", "color": {"c": 10, "m": 20, "y": 30, "k": 40}, "spot": true})).unwrap();
+    s.execute("swatch.set", &json!({"name": "Brand", "color": {"cmyk": [0.1, 0.2, 0.3, 0.4]}, "spot": true})).unwrap();
     assert_eq!(s.doc().unwrap().undo_steps(), steps + 1);
     match swatch(&mut s, "Brand").unwrap().value {
         kition_layout_color::SwatchValue::Color { color, color_type } => {
@@ -67,10 +67,10 @@ fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
     let lead = s.doc().unwrap().doc.styles.para("Lead").unwrap().chars.fill.clone();
     assert_eq!(lead.as_deref(), Some("Ocean"));
     // No two swatches share a name; special swatches keep theirs.
-    s.execute("swatch.add", &json!({"name": "Sand", "color": "#c2b280"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Sand", "color": {"rgb": "#C2B280"}})).unwrap();
     assert!(s.execute("swatch.set", &json!({"name": "Sand", "rename": "Ocean"})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "[Black]", "rename": "Ink"})).is_err());
-    assert!(s.execute("swatch.set", &json!({"name": "[Black]", "color": "#101010"})).is_err());
+    assert!(s.execute("swatch.set", &json!({"name": "[Black]", "color": {"rgb": "#101010"}})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "Sand", "tint": 0.5})).is_err(), "a colour swatch has no tint");
     // Undo takes the rename back everywhere.
     s.execute("edit.undo", &json!({})).unwrap();
@@ -81,7 +81,7 @@ fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
 #[test]
 fn a_swatch_named_for_its_values_follows_them() {
     let mut s = session();
-    let made = s.execute("swatch.add", &json!({"color": "#ff0000"})).unwrap()["name"].as_str().unwrap().to_string();
+    let made = s.execute("swatch.add", &json!({"color": {"rgb": "#FF0000"}})).unwrap()["name"].as_str().unwrap().to_string();
     assert_eq!(made, "R=255 G=0 B=0");
     s.edit(|d, _| {
         d.swatches.iter_mut().find(|w| w.name == made).unwrap().named = false;
@@ -89,7 +89,7 @@ fn a_swatch_named_for_its_values_follows_them() {
     })
     .unwrap();
     let rect = filled(&mut s, &made);
-    let answer = s.execute("swatch.set", &json!({"name": made, "color": "#00ff00"})).unwrap();
+    let answer = s.execute("swatch.set", &json!({"name": made, "color": {"rgb": "#00FF00"}})).unwrap();
     assert_eq!(answer["name"], "R=0 G=255 B=0");
     assert_eq!(item_fill(&mut s, rect), "R=0 G=255 B=0");
 }
@@ -97,8 +97,8 @@ fn a_swatch_named_for_its_values_follows_them() {
 #[test]
 fn a_deleted_swatch_hands_its_uses_to_the_one_chosen() {
     let mut s = session();
-    s.execute("swatch.add", &json!({"name": "Old", "color": "#884422"})).unwrap();
-    s.execute("swatch.add", &json!({"name": "New", "color": "#224488"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Old", "color": {"rgb": "#884422"}})).unwrap();
+    s.execute("swatch.add", &json!({"name": "New", "color": {"rgb": "#224488"}})).unwrap();
     let rect = filled(&mut s, "Old");
     let text =
         s.execute("frame.add", &json!({"frame": {"x": 36, "y": 200, "width": 264, "height": 100}, "content": "text", "text": "Words"})).unwrap();
@@ -123,7 +123,7 @@ fn a_deleted_swatch_hands_its_uses_to_the_one_chosen() {
 #[test]
 fn a_tint_swatch_changes_its_tint() {
     let mut s = session();
-    s.execute("swatch.add", &json!({"name": "Base", "color": "#0000ff"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Base", "color": {"rgb": "#0000FF"}})).unwrap();
     s.edit(|d, _| {
         d.swatches.push(kition_layout_color::Swatch {
             name: "Base 50%".into(),
@@ -137,7 +137,7 @@ fn a_tint_swatch_changes_its_tint() {
     .unwrap();
     s.execute("swatch.set", &json!({"name": "Base 50%", "tint": 0.25})).unwrap();
     assert!(matches!(swatch(&mut s, "Base 50%").unwrap().value, kition_layout_color::SwatchValue::Tint { tint, .. } if (tint - 0.25).abs() < 1e-6));
-    assert!(s.execute("swatch.set", &json!({"name": "Base 50%", "color": "#ffffff"})).is_err());
+    assert!(s.execute("swatch.set", &json!({"name": "Base 50%", "color": {"rgb": "#FFFFFF"}})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "Base 50%", "tint": 2})).is_err());
     // Renaming the base renames the tint's base too.
     s.execute("swatch.set", &json!({"name": "Base", "rename": "Blue"})).unwrap();

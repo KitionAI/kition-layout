@@ -5,17 +5,18 @@
  * with the colour the gradient has there; drag one along; drag one off to remove it). Pure, so it
  * is tested in Node.
  */
-import { cmykToRgb, colorParam, hexToRgb, pickedRgb, rgbToHex, type PickedColor } from './colors.ts'
+import { cmykPercent, cmykToRgb, colorParam, hexToRgb, pickedRgb, rgbToHex, type KdmColor, type PickedColor } from './colors.ts'
 
 export type GradientKind = 'linear' | 'radial'
 export type GradientStop = { location: number; color: PickedColor; midpoint: number }
 export type GradientDraft = { name: string; kind: GradientKind; stops: GradientStop[] }
 /** A gradient swatch as `inspect().colors` reads it. */
-export type GradientEntry = { kind?: string; stops?: Array<{ hex?: string; cmyk?: number[]; location?: number; midpoint?: number }> }
+export type GradientEntry = { kind?: string; stops?: Array<{ hex?: string; color?: KdmColor; location?: number; midpoint?: number }> }
 
 /** The colour a stop reads back as: CMYK when defined so, else RGB. */
-function stopColor(stop: { hex?: string; cmyk?: number[] }): PickedColor {
-  if (stop.cmyk && stop.cmyk.length === 4) return { model: 'cmyk', cmyk: [stop.cmyk[0], stop.cmyk[1], stop.cmyk[2], stop.cmyk[3]] }
+function stopColor(stop: { hex?: string; color?: KdmColor }): PickedColor {
+  const cmyk = cmykPercent(stop.color)
+  if (cmyk) return { model: 'cmyk', cmyk }
   return { model: 'rgb', rgb: hexToRgb(stop.hex ?? '') ?? [0, 0, 0] }
 }
 
@@ -109,8 +110,10 @@ export function cssGradient(entry: GradientEntry | undefined, { asOnPage = false
   if (stops.length < 2) return undefined
   // `asOnPage`: each stop as the engine draws it on the page (its `hex`, the document's colour
   // conversion), so a CMYK cyan chip matches the page (it once showed #00ffff).
-  const color = (stop: NonNullable<GradientEntry['stops']>[number]) =>
-    asOnPage && stop.hex ? stop.hex : stop.cmyk && stop.cmyk.length === 4 ? rgbToHex(cmykToRgb([stop.cmyk[0], stop.cmyk[1], stop.cmyk[2], stop.cmyk[3]])) : (stop.hex ?? '#000000')
+  const color = (stop: NonNullable<GradientEntry['stops']>[number]) => {
+    const cmyk = cmykPercent(stop.color)
+    return asOnPage && stop.hex ? stop.hex : cmyk ? rgbToHex(cmykToRgb(cmyk)) : (stop.hex ?? '#000000')
+  }
   const parts = stops.map((stop) => `${color(stop)} ${round((stop.location ?? 0) * 100)}%`)
   return entry?.kind === 'radial' ? `radial-gradient(circle, ${parts.join(', ')})` : `linear-gradient(to right, ${parts.join(', ')})`
 }

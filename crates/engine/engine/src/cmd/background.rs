@@ -19,26 +19,39 @@ pub fn specs() -> Vec<CommandSpec> {
         "Page Background",
         [],
         None,
-        "{color: \"#rrggbb\" | swatch name | null (no background: transparent in PNG export), pages?: [1-based] (default: every page)} — a locked rectangle at the back of each page's parent (a parent is made for pages without one), covering the page and its bleed → {parents, swatch}",
+        "{color: a swatch name | a kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat}|{cmyk}|{gray} | null (no background: transparent in PNG export), pages?: [1-based] (default: every page)} — a locked rectangle at the back of each page's parent (a parent is made for pages without one), covering the page and its bleed → {parents, swatch}",
         has_doc,
         page_background
     )]
 }
 
-/// The swatch a background colour names: a swatch by name, or one with the hex colour (made
-/// when the document has none).
-fn swatch_for(d: &mut Document, color: &str) -> Result<String> {
+/// What a background's `color` names: a swatch, or a colour.
+enum Background {
+    Swatch(String),
+    Color(kition_layout_color::InkColor),
+}
+
+/// The swatch a background colour names: a swatch by name, or one with the colour (made when the
+/// document has none).
+fn swatch_for(d: &mut Document, color: &Background) -> Result<String> {
     const ID: &str = "page.background";
-    if d.swatch(color).is_some() {
-        return Ok(color.to_string());
-    }
-    let c = kition_layout_color::InkColor::from_hex(color).ok_or_else(|| bad(ID, format!("`{color}` is neither a swatch nor a #rrggbb colour")))?;
+    let c = match color {
+        Background::Swatch(name) if d.swatch(name).is_some() => return Ok(name.clone()),
+        Background::Swatch(name) => return Err(bad(ID, format!("`color` is {name:?}, which no swatch is named: give a swatch's name or a colour"))),
+        Background::Color(c) => *c,
+    };
     let same = |w: &Swatch| matches!(&w.value, SwatchValue::Color { color, .. } if color.to_rgba8(1.0) == c.to_rgba8(1.0));
     if let Some(w) = d.swatches.iter().find(|w| !w.hidden && same(w)) {
         return Ok(w.name.clone());
     }
-    let [r, g, b, _] = c.to_rgba8(1.0);
-    let name = kition_layout_doc::Styles::unique_name(|n| d.swatch(n).is_some(), &format!("R={r} G={g} B={b}"));
+    let base = match c {
+        kition_layout_color::InkColor::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
+        _ => {
+            let [r, g, b, _] = c.to_rgba8(1.0);
+            format!("R={r} G={g} B={b}")
+        }
+    };
+    let name = kition_layout_doc::Styles::unique_name(|n| d.swatch(n).is_some(), &base);
     d.swatches.push(Swatch {
         name: name.clone(),
         value: SwatchValue::Color { color: c, color_type: kition_layout_color::ColorType::Process },
@@ -66,8 +79,9 @@ fn page_background(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "page.background";
     let color = match p.get("color") {
         Some(Value::Null) => None,
-        Some(Value::String(c)) => Some(c.trim().to_string()),
-        _ => return Err(bad(ID, "`color` is \"#rrggbb\", a swatch name, or null")),
+        Some(Value::String(c)) => Some(Background::Swatch(c.trim().to_string())),
+        Some(v @ Value::Object(_)) => Some(Background::Color(super::style::parse_color(v).map_err(|e| bad(ID, format!("`color` is {e}")))?)),
+        _ => return Err(bad(ID, "`color` is a swatch's name, a kdm.Color or null")),
     };
     let n = s.doc()?.doc.page_count();
     let pages: Vec<usize> = match p.get("pages") {
@@ -87,7 +101,7 @@ fn page_background(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => return Err(bad(ID, "`pages` is a list of 1-based page numbers")),
     };
     s.edit(|d, _| {
-        let swatch = color.as_deref().map(|c| swatch_for(d, c)).transpose()?;
+        let swatch = color.as_ref().map(|c| swatch_for(d, c)).transpose()?;
         // Pages without a parent get one (only when there is a colour to show).
         let bare: Vec<usize> = pages.iter().copied().filter(|abs| d.page(*abs).is_some_and(|pg| pg.parent.is_none())).collect();
         if !bare.is_empty() && swatch.is_some() {
@@ -154,7 +168,7 @@ mod tests {
     fn a_background_is_a_locked_rectangle_on_the_parent() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 1080, "height": 1440, "pages": 2, "facingPages": false})).unwrap();
-        let r = s.execute("page.background", &json!({"color": "#f8f5e8"})).unwrap();
+        let r = s.execute("page.background", &json!({"color": {"rgb": "#F8F5E8"}})).unwrap();
         assert_eq!(r["parents"], json!(["A-Parent"]), "{r}");
         let swatch = r["swatch"].as_str().unwrap().to_string();
         assert_eq!(background(&mut s, 0).as_deref(), Some(swatch.as_str()));
@@ -165,7 +179,7 @@ mod tests {
         assert_eq!(d.parents[0].items[0].id, rect.id, "at the back");
         assert!((rect.bounds().width() - 1080.0).abs() < 1e-6 && (rect.bounds().height() - 1440.0).abs() < 1e-6);
         // Again with the same colour: the swatch is reused and the rectangle replaced.
-        let again = s.execute("page.background", &json!({"color": "#f8f5e8"})).unwrap();
+        let again = s.execute("page.background", &json!({"color": {"rgb": "#F8F5E8"}})).unwrap();
         assert_eq!(again["swatch"], json!(swatch));
         assert_eq!(s.doc().unwrap().doc.parents[0].items.iter().filter(|it| super::is_background(it)).count(), 1);
         // A swatch by name.
@@ -176,7 +190,7 @@ mod tests {
         assert_eq!(background(&mut s, 0), None);
         // A page that had no parent gets one.
         s.execute("layout.pages.applyParent", &json!({"pages": [2], "parent": null})).unwrap();
-        s.execute("page.background", &json!({"color": "#102030", "pages": [2]})).unwrap();
+        s.execute("page.background", &json!({"color": {"rgb": "#102030"}, "pages": [2]})).unwrap();
         assert!(background(&mut s, 1).is_some());
         assert_eq!(background(&mut s, 0), None, "page 1 keeps its own parent's (none)");
         // One undo step each.
@@ -188,11 +202,11 @@ mod tests {
     fn png_export_shows_the_background_unless_transparent_and_bad_input_errs() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"width": 40, "height": 30, "pages": 1, "facingPages": false})).unwrap();
-        s.execute("page.background", &json!({"color": "#ff0000"})).unwrap();
+        s.execute("page.background", &json!({"color": {"rgb": "#FF0000"}})).unwrap();
         let out = s.execute("file.export", &json!({"format": "png"})).unwrap();
         assert_eq!(out["files"][0]["width"], 40);
         assert!(s.execute("page.background", &json!({"color": "nope"})).is_err());
-        assert!(s.execute("page.background", &json!({"color": "#00ff00", "pages": [9]})).is_err());
+        assert!(s.execute("page.background", &json!({"color": {"rgb": "#00FF00"}, "pages": [9]})).is_err());
         assert!(s.execute("page.background", &json!({})).is_err());
     }
 }

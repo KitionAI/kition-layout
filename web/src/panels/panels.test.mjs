@@ -67,7 +67,7 @@ test('Swatch Options set only what changed; a deleted swatch\'s uses may take an
   const opened = { name: 'Ink', spot: false, color: { model: 'rgb', rgb: [0x33, 0x66, 0x99] }, tint: null }
   assert.equal(swatchEdit('Ink', opened, opened), null)
   assert.deepEqual(swatchEdit('Ink', opened, { ...opened, name: 'Ocean', spot: true }), { name: 'Ink', rename: 'Ocean', spot: true })
-  assert.deepEqual(swatchEdit('Ink', opened, { ...opened, color: { model: 'cmyk', cmyk: [10, 20, 30, 40] } }), { name: 'Ink', color: { c: 10, m: 20, y: 30, k: 40 } })
+  assert.deepEqual(swatchEdit('Ink', opened, { ...opened, color: { model: 'cmyk', cmyk: [10, 20, 30, 40] } }), { name: 'Ink', color: { cmyk: [0.1, 0.2, 0.3, 0.4] } })
   const tint = { name: 'Ink 50%', spot: false, color: null, tint: 50 }
   assert.deepEqual(swatchEdit('Ink 50%', tint, { ...tint, tint: 25 }), { name: 'Ink 50%', tint: 0.25 })
   assert.equal(swatchEdit('Ink 50%', tint, { ...tint, tint: 140 }), null)
@@ -166,10 +166,10 @@ test('the engine takes every edit the dialogs make and reads it back', { skip },
   for (const [key, value] of Object.entries(values)) assert.equal(back[key], value, key)
   assert.equal(def().nextStyle, '[Basic Paragraph]')
   // Swatch Options: CMYK, spot, rename.
-  run('swatch.add', { name: 'Ink', color: '#336699' })
+  run('swatch.add', { name: 'Ink', color: { rgb: '#336699' } })
   const color = { model: 'cmyk', cmyk: [10, 20, 30, 40] }
   run('swatch.set', swatchEdit('Ink', { name: 'Ink', spot: false, color: { model: 'rgb', rgb: [0x33, 0x66, 0x99] }, tint: null }, { name: 'Ocean', spot: true, color, tint: null }))
-  assert.deepEqual(inspected().colors.Ocean.cmyk, [10, 20, 30, 40])
+  assert.deepEqual(inspected().colors.Ocean.color, { cmyk: [0.1, 0.2, 0.3, 0.4] })
   assert.equal(inspected().colors.Ocean.spot, true)
   // Every effect the dialog turns on, read back on.
   const frame = run('frame.add', { spread: 0, frame: { x: 40, y: 40, width: 200, height: 100 }, content: 'graphic' })

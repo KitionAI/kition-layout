@@ -47,10 +47,7 @@
  "color.convert": {
   "params": {
    "color": {
-    "kind": "rgb",
-    "r": 255,
-    "g": 0,
-    "b": 0
+    "rgb": "#FF0000"
    },
    "to": "cmyk"
   }

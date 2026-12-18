@@ -11,7 +11,7 @@ use kition_layout_color::{GradientKind, InkColor, SwatchValue};
 fn session() -> Session {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    s.execute("swatch.add", &json!({"name": "Ink", "color": {"c": 100, "m": 0, "y": 0, "k": 0}})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Ink", "color": {"cmyk": [1.0, 0.0, 0.0, 0.0]}})).unwrap();
     s
 }
 
@@ -22,7 +22,8 @@ fn gradient(s: &mut Session, name: &str) -> kition_layout_color::InkGradient {
     }
 }
 
-const SUNSET: &str = r##"{"kind": "linear", "stops": [{"location": 0, "color": "Ink", "midpoint": 0.3}, {"location": 1, "color": "#ff0000"}]}"##;
+const SUNSET: &str =
+    r##"{"kind": "linear", "stops": [{"location": 0, "color": "Ink", "midpoint": 0.3}, {"location": 1, "color": {"rgb": "#FF0000"}}]}"##;
 
 #[test]
 fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
@@ -55,7 +56,7 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     // Swatch Options: radial, three stops; the object follows (it names the swatch).
     s.execute(
         "swatch.set",
-        &json!({"name": "Sunset", "gradient": {"kind": "radial", "stops": [{"location": 0, "color": "#ffffff"}, {"location": 0.4, "color": "#00ff00", "midpoint": 0.7}, {"location": 1, "color": "#000000"}]}}),
+        &json!({"name": "Sunset", "gradient": {"kind": "radial", "stops": [{"location": 0, "color": {"rgb": "#FFFFFF"}}, {"location": 0.4, "color": {"rgb": "#00FF00"}, "midpoint": 0.7}, {"location": 1, "color": {"rgb": "#000000"}}]}}),
     )
     .unwrap();
     let g = gradient(&mut s, "Sunset");
@@ -67,11 +68,11 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     assert_eq!((it.fill.swatch.as_str(), it.stroke.swatch.as_str()), ("Dawn", "Dawn"));
 
     // Refusals: one stop, a midpoint out of range, a colour on a gradient, a gradient on a colour.
-    let one = json!({"stops": [{"location": 0, "color": "#000000"}]});
+    let one = json!({"stops": [{"location": 0, "color": {"rgb": "#000000"}}]});
     assert!(s.execute("swatch.add", &json!({"gradient": one})).is_err());
-    let bad_mid = json!({"stops": [{"location": 0, "color": "#000000", "midpoint": 0.95}, {"location": 1, "color": "#ffffff"}]});
+    let bad_mid = json!({"stops": [{"location": 0, "color": {"rgb": "#000000"}, "midpoint": 0.95}, {"location": 1, "color": {"rgb": "#FFFFFF"}}]});
     assert!(s.execute("swatch.set", &json!({"name": "Dawn", "gradient": bad_mid})).is_err());
-    assert!(s.execute("swatch.set", &json!({"name": "Dawn", "color": "#123456"})).is_err());
+    assert!(s.execute("swatch.set", &json!({"name": "Dawn", "color": {"rgb": "#123456"}})).is_err());
     assert!(s.execute("swatch.set", &json!({"name": "Ink", "gradient": serde_json::from_str::<serde_json::Value>(SUNSET).unwrap()})).is_err());
 
     // Deleted with a replacement: the fill and stroke take it.

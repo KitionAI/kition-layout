@@ -198,13 +198,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` value, required, the object style: a `style:…` id, as layout_inspect reads it
   - `replaceWith` value, the style that takes its place (left out: none): a `style:…` id, as layout_inspect reads it
 - `swatch.add` (writes): Makes a colour swatch. A spot colour's swatch is named by its ink. Answers {id}. A fill or stroke names the swatch by this id.
-  - `color` object, required, its colour, a kdm.Color: {rgb: "#RRGGBB"}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: "<ink>", fallback: {rgb} | {cmyk}}
+  - `color` object, required, its colour, a kdm.Color: {rgb: "#RRGGBB"}, {rgbFloat: [r, g, b]}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: "<ink>", fallback: one of those}, opaque and without mods
   - `name` string, its name (left out: from its colour values; not given for a spot colour)
 - `swatch.delete` (writes): Deletes the swatch `id`; what used it takes `replaceWith`.
   - `id` value, required, the swatch: a `swatch:…` id, as layout_inspect reads it
   - `replaceWith` value, the swatch that takes its place (left out: [None]): a `swatch:…` id, as layout_inspect reads it
 - `swatch.set` (writes): Changes the colour swatch `id`; everything using it follows.
-  - `color` object, its colour, a kdm.Color: {rgb: "#RRGGBB"}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: "<ink>", fallback: {rgb} | {cmyk}}
+  - `color` object, its colour, a kdm.Color: {rgb: "#RRGGBB"}, {rgbFloat: [r, g, b]}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: "<ink>", fallback: one of those}, opaque and without mods
   - `id` value, required, the swatch: a `swatch:…` id, as layout_inspect reads it
   - `name` string, its new name
 - `table.insert` (writes): Inserts a table at `at` in the story `id`. Answers {id}, the table.

@@ -20,15 +20,15 @@ fn swatch_hex(doc: &LayoutDocument, name: &str) -> String {
 #[test]
 fn cmyk_components_are_percentages() {
     let mut doc = LayoutDocument::create("swatches.klayout", 600, 800).unwrap();
-    run(&mut doc, "swatch.add", json!({ "name": "Faint", "color": { "c": 1, "m": 0, "y": 0, "k": 0 } }));
-    run(&mut doc, "swatch.add", json!({ "name": "Cyan", "color": { "c": 100, "m": 0, "y": 0, "k": 0 } }));
-    run(&mut doc, "swatch.add", json!({ "name": "Half", "color": { "c": 0, "m": 0, "y": 0, "k": 50 } }));
+    run(&mut doc, "swatch.add", json!({ "name": "Faint", "color": { "cmyk": [0.01, 0, 0, 0] } }));
+    run(&mut doc, "swatch.add", json!({ "name": "Cyan", "color": { "cmyk": [1, 0, 0, 0] } }));
+    run(&mut doc, "swatch.add", json!({ "name": "Half", "color": { "cmyk": [0, 0, 0, 0.5] } }));
     let red = |hex: &str| u8::from_str_radix(&hex[1..3], 16).unwrap();
     assert!(red(&swatch_hex(&doc, "Faint")) > 240, "1 % cyan is almost white: {}", swatch_hex(&doc, "Faint"));
     assert!(red(&swatch_hex(&doc, "Cyan")) < 60, "100 % cyan: {}", swatch_hex(&doc, "Cyan"));
     let half = red(&swatch_hex(&doc, "Half"));
     assert!((100..200).contains(&half), "50 % black: {half}");
-    assert!(doc.execute("swatch.add", json!({ "name": "Over", "color": { "c": 120, "m": 0, "y": 0, "k": 0 } })).is_err(), "components are 0 to 100");
+    assert!(doc.execute("swatch.add", json!({ "name": "Over", "color": { "cmyk": [1.2, 0, 0, 0] } })).is_err(), "components are 0 to 1");
 }
 
 #[test]

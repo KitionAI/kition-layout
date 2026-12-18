@@ -109,7 +109,7 @@ fn fixture(code: &str) -> LayoutDocument {
             frame(&mut document, [72.0, 300.0, 540.0, 360.0], "");
         }
         "layout.rgb-in-print" => {
-            run(&mut document, "swatch.add", json!({ "name": "Screen Blue", "color": "#0066ff" }));
+            run(&mut document, "swatch.add", json!({ "name": "Screen Blue", "color": { "rgb": "#0066FF" } }));
         }
         other => panic!("no fixture for {other}"),
     }

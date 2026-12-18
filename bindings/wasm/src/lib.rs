@@ -1666,7 +1666,7 @@ mod tests {
     /// A Letter page with a red rectangle near its top-left.
     fn fixture() -> Vec<u8> {
         let mut doc = LayoutDocument::create("Flyer.klayout", 612, 792).unwrap();
-        doc.execute("swatch.add", json!({ "name": "Red", "color": "#ff0000" })).unwrap();
+        doc.execute("swatch.add", json!({ "name": "Red", "color": { "rgb": "#FF0000" } })).unwrap();
         let frame = doc.execute("frame.add", json!({ "frame": {"x": 72, "y": 72, "width": 144, "height": 72}, "content": "unassigned" })).unwrap();
         doc.execute("object.fill", json!({ "swatch": "Red", "ids": [frame["id"]] })).unwrap();
         doc.save(None).unwrap()
@@ -1865,7 +1865,7 @@ mod tests {
             json!({ "ids": [frame], "gutter": 18, "inset": {"top": 1, "left": 2, "bottom": 3, "right": 4}, "verticalJustification": "center" }),
         )
         .unwrap();
-        doc.execute("object.color", json!({ "ids": [frame], "color": {"c": 10, "m": 20, "y": 30, "k": 40} })).unwrap();
+        doc.execute("object.color", json!({ "ids": [frame], "color": {"cmyk": [0.1, 0.2, 0.3, 0.4]} })).unwrap();
         let inspected = doc.inspect().unwrap();
         let item = inspected["spreads"][0]["items"].as_array().unwrap().iter().find(|item| item["id"] == json!(frame)).unwrap().clone();
         assert_eq!(item["strokeDetail"]["cap"], json!("round"), "{item}");
@@ -1878,7 +1878,7 @@ mod tests {
         assert_eq!(item["textFrame"]["inset"], json!({"top": 1.0, "left": 2.0, "bottom": 3.0, "right": 4.0}));
         assert_eq!(item["textFrame"]["verticalJustification"], json!("center"));
         let fill = item["fill"].as_str().unwrap();
-        assert_eq!(inspected["colors"][fill]["cmyk"], json!([10.0, 20.0, 30.0, 40.0]), "{}", inspected["colors"]);
+        assert_eq!(inspected["colors"][fill]["color"], json!({"cmyk": [0.1, 0.2, 0.3, 0.4]}), "{}", inspected["colors"]);
         let story = inspected["stories"].as_array().unwrap().iter().find(|story| story["frames"] == json!([frame])).unwrap();
         assert_eq!(story["words"], json!(12 * 11));
         assert!(story["oversetChars"].as_u64().unwrap() > 0, "{story}");
@@ -2386,7 +2386,7 @@ mod tests {
         doc.execute("style.paragraph.add", json!({ "name": "Head", "chars": { "fontSize": 24 }, "para": { "spaceAfter": 9 } })).unwrap();
         doc.execute("style.paragraph.add", json!({ "name": "Sub", "basedOn": "Head", "chars": { "tracking": 20 } })).unwrap();
         doc.execute("style.character.add", json!({ "name": "Em", "chars": { "fontStyle": "Italic" } })).unwrap();
-        doc.execute("swatch.add", json!({ "name": "Spot Red", "color": { "c": 0, "m": 100, "y": 100, "k": 0 }, "spot": true })).unwrap();
+        doc.execute("swatch.add", json!({ "name": "Spot Red", "color": { "cmyk": [0, 1, 1, 0] }, "spot": true })).unwrap();
         let id =
             doc.execute("frame.add", json!({ "frame": {"x": 10, "y": 10, "width": 100, "height": 100}, "content": "unassigned" })).unwrap()["id"]
                 .as_u64()
@@ -2403,7 +2403,7 @@ mod tests {
         let em = inspected["styleDefs"]["character"].as_array().unwrap().iter().find(|style| style["name"] == "Em").unwrap().clone();
         assert_eq!(em["chars"]["fontStyle"], "Italic");
         assert_eq!(inspected["colors"]["Spot Red"]["spot"], true);
-        assert_eq!(inspected["colors"]["Spot Red"]["cmyk"], json!([0.0, 100.0, 100.0, 0.0]));
+        assert_eq!(inspected["colors"]["Spot Red"]["color"], json!({"cmyk": [0.0, 1.0, 1.0, 0.0]}));
         assert_eq!(inspected["colors"]["Spot Red"]["uses"], 0, "nothing uses it yet");
         assert_eq!(sub["uses"], 0);
         doc.execute("object.fill", json!({ "ids": [id], "swatch": "Spot Red" })).unwrap();

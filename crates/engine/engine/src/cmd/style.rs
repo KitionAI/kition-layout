@@ -162,7 +162,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "New Color Swatch…",
             [],
             None,
-            "{name?, color: \"#rrggbb\"|{c,m,y,k}(0..100)|[r,g,b], spot?: bool, gradient?: {kind?: linear|radial, stops: [{location: 0..1, color: \"#rrggbb\"|{c,m,y,k}|colour swatch name, midpoint?: 0.13..0.87}]} (a gradient swatch instead of a colour)}",
+            "{name?, color: kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat: [r,g,b]}|{cmyk: [c,m,y,k]}|{gray} (0..1), spot?: bool, gradient?: {kind?: linear|radial, stops: [{location: 0..1, color: kdm.Color|colour swatch name, midpoint?: 0.13..0.87}]} (a gradient swatch instead of a colour)}",
             has_doc,
             create_swatch
         ),
@@ -171,7 +171,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Gradient",
             [],
             None,
-            "{kind?: linear|radial, stops?: [{location: 0..1, color: \"#rrggbb\"|{c,m,y,k}|[r,g,b], opacity?: 0..1, midpoint?: 0.13..0.87}], reverse?: bool, angle?: degrees (clockwise), from?: [x,y], to?: [x,y] (spread coords: the Gradient Swatch tool's drag), ids?} → {swatch, kind, stops} — edits the fill's gradient (an unnamed gradient unless it equals a gradient swatch)",
+            "{kind?: linear|radial, stops?: [{location: 0..1, color: kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat: [r,g,b]}|{cmyk: [c,m,y,k]}|{gray}, opacity?: 0..1, midpoint?: 0.13..0.87}], reverse?: bool, angle?: degrees (clockwise), from?: [x,y], to?: [x,y] (spread coords: the Gradient Swatch tool's drag), ids?} → {swatch, kind, stops} — edits the fill's gradient (an unnamed gradient unless it equals a gradient swatch)",
             super::has_selection,
             apply_gradient
         ),
@@ -207,7 +207,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Color",
             [],
             None,
-            "{color: \"#rrggbb\"|{c,m,y,k}(0..100)|[r,g,b](0..255), target?: fill|stroke, ids?} — an unnamed colour (not in the Swatches panel until Add to Swatches) on the selection",
+            "{color: kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat: [r,g,b]}|{cmyk: [c,m,y,k]}|{gray} (0..1), target?: fill|stroke, ids?} — an unnamed colour (not in the Swatches panel until Add to Swatches) on the selection",
             super::has_selection,
             apply_color
         ),
@@ -246,7 +246,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Swatch Options…",
             [],
             None,
-            "{name, rename?, color?: \"#rrggbb\"|{c,m,y,k}(0..100)|[r,g,b], spot?: bool, tint?: 0..1 (a tint swatch), gradient?: {kind?, stops: [{location, color, midpoint?}]} (a gradient swatch)} — changes a swatch; everything using it follows (renaming updates every use)",
+            "{name, rename?, color?: kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat: [r,g,b]}|{cmyk: [c,m,y,k]}|{gray} (0..1), spot?: bool, tint?: 0..1 (a tint swatch), gradient?: {kind?, stops: [{location, color, midpoint?}]} (a gradient swatch)} — changes a swatch; everything using it follows (renaming updates every use)",
             has_doc,
             set_swatch
         ),
@@ -856,8 +856,8 @@ fn edit_char(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// A gradient swatch's gradient from `{kind?: linear|radial, stops: [{location: 0..1, color:
-/// "#rrggbb" | {c,m,y,k} | a colour swatch's name (its colour is copied), midpoint?: 0.13..0.87 (to the
-/// next stop)}]}`: two to 64 stops, sorted by location.
+/// a kdm.Color | a colour swatch's name (its colour is copied), midpoint?: 0.13..0.87 (to the next
+/// stop)}]}`: two to 64 stops, sorted by location.
 fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Result<kition_layout_color::InkGradient> {
     use kition_layout_color::{GradientKind, GradientStop};
     let kind = match v.get("kind").and_then(Value::as_str) {
@@ -872,12 +872,12 @@ fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Resul
     let mut stops = Vec::with_capacity(list.len());
     for stop in list {
         let color = match stop.get("color") {
-            Some(Value::String(name)) if !name.starts_with('#') => d
+            Some(Value::String(name)) => d
                 .swatch(name)
                 .filter(|w| !matches!(w.value, SwatchValue::Gradient { .. } | SwatchValue::None))
                 .and_then(|_| kition_layout_color::swatch::resolve(&d.swatches, name, 1.0))
                 .ok_or_else(|| bad(id, format!("no colour swatch `{name}`")))?,
-            Some(c) => parse_color(c).ok_or_else(|| bad(id, "a stop needs a colour"))?,
+            Some(c) => parse_color(c).map_err(|e| bad(id, format!("a stop's `color` is a colour swatch's name or a colour: {e}")))?,
             None => return Err(bad(id, "a stop needs a colour")),
         };
         let number = |k: &str, default: f64, min: f64, max: f64| -> Result<f32> {
@@ -911,7 +911,7 @@ fn create_swatch(s: &mut Session, p: &Value) -> Result<Value> {
         });
     }
     let c = p.get("color").ok_or_else(|| bad("swatch.add", "missing color"))?;
-    let color = parse_color(c).ok_or_else(|| bad("swatch.add", "bad color"))?;
+    let color = parse_color(c).map_err(|e| bad("swatch.add", format!("`color` is {e}")))?;
     let spot = p.get("spot").and_then(Value::as_bool).unwrap_or(false);
     let name = str_param(p, "name").map(str::to_string).unwrap_or_else(|| match color {
         kition_layout_color::InkColor::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
@@ -971,7 +971,7 @@ fn set_swatch(s: &mut Session, p: &Value) -> Result<Value> {
     let rename = str_param(p, "rename").map(|n| n.trim().to_string()).filter(|n| *n != name);
     let color = match p.get("color") {
         None | Some(Value::Null) => None,
-        Some(c) => Some(parse_color(c).ok_or_else(|| bad(ID, "bad color"))?),
+        Some(c) => Some(parse_color(c).map_err(|e| bad(ID, format!("`color` is {e}")))?),
     };
     let spot = p.get("spot").and_then(Value::as_bool);
     let tint = match p.get("tint") {
@@ -1130,24 +1130,13 @@ fn replace_swatch_uses(d: &mut kition_layout_doc::Document, from: &str, to: &str
     }
 }
 
-pub fn parse_color(v: &Value) -> Option<kition_layout_color::InkColor> {
-    use kition_layout_color::InkColor;
-    match v {
-        Value::String(s) => InkColor::from_hex(s),
-        Value::Array(a) if a.len() >= 3 => {
-            let f = |i: usize| a[i].as_f64().map(|x| if x > 1.0 { x / 255.0 } else { x } as f32);
-            Some(InkColor::rgb(f(0)?, f(1)?, f(2)?))
-        }
-        // The stored form (`{"kind": "cmyk", "c": 0.1, …}`, fractions), as the kit's agent face
-        // writes a `kdm.Color`: the exact components, with no 8-bit or percent step between.
-        Value::Object(o) if o.contains_key("kind") => serde_json::from_value(v.clone()).ok(),
-        Value::Object(o) => {
-            // Percentages, 0 to 100 (`c: 1` is 1 %), as the Swatches panel shows them.
-            let g = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| (0.0..=100.0).contains(x)).map(|x| (x / 100.0) as f32);
-            Some(InkColor::cmyk(g("c")?, g("m")?, g("y")?, g("k")?))
-        }
-        _ => None,
-    }
+/// A colour parameter: the shared `kdm.Color`, read by its own reader, in the forms a layout
+/// prints ([`kition_layout_color::KDM_FORMS`]); the refusal says what was given and those forms.
+pub fn parse_color(v: &Value) -> std::result::Result<kition_layout_color::InkColor, String> {
+    serde_json::from_value(v.clone()).map_err(|e| {
+        let e = e.to_string();
+        if e.contains(kition_layout_color::KDM_FORMS) { format!("{v}: {e}") } else { format!("{v}: {e}; {}", kition_layout_color::KDM_FORMS) }
+    })
 }
 
 fn apply_object(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1563,7 +1552,7 @@ fn gradient_json(name: &str, g: &kition_layout_color::InkGradient) -> Value {
     let stops: Vec<Value> = g
         .stops
         .iter()
-        .map(|s| json!({"location": super::short(s.offset), "color": s.color.to_hex(), "opacity": super::short(s.opacity), "midpoint": super::short(s.midpoint)}))
+        .map(|s| json!({"location": super::short(s.offset), "color": s.color, "opacity": super::short(s.opacity), "midpoint": super::short(s.midpoint)}))
         .collect();
     json!({"swatch": name, "kind": if g.kind == kition_layout_color::GradientKind::Radial { "radial" } else { "linear" }, "stops": stops})
 }
@@ -1580,7 +1569,8 @@ fn apply_gradient(s: &mut Session, p: &Value) -> Result<Value> {
         Some(a) => {
             let mut v = Vec::new();
             for st in a {
-                let color = st.get("color").and_then(parse_color).ok_or_else(|| bad("object.gradient", "a stop needs a color"))?;
+                let color =
+                    parse_color(st.get("color").unwrap_or(&Value::Null)).map_err(|e| bad("object.gradient", format!("a stop's `color` is {e}")))?;
                 let ratio = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(0.0, 1.0) as f32;
                 v.push(GradientStop {
                     offset: ratio("location", 0.0),
@@ -1657,7 +1647,7 @@ fn apply_gradient(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn apply_color(s: &mut Session, p: &Value) -> Result<Value> {
-    let color = p.get("color").and_then(parse_color).ok_or_else(|| bad("object.color", "missing or bad color"))?;
+    let color = parse_color(p.get("color").unwrap_or(&Value::Null)).map_err(|e| bad("object.color", format!("`color` is {e}")))?;
     let stroke = str_param(p, "target") == Some("stroke");
     let ids = super::targets(s, p)?;
     s.edit(|d, _| {
@@ -1891,7 +1881,7 @@ mod color_tests {
     fn swatches_save_and_load_ase() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("swatch.add", &json!({"name": "Brand Teal", "color": "#108080"})).unwrap();
+        s.execute("swatch.add", &json!({"name": "Brand Teal", "color": {"rgb": "#108080"}})).unwrap();
         let b64 = s.execute("swatch.save", &json!({"names": ["Brand Teal"]})).unwrap()["base64"].as_str().unwrap().to_string();
         s.execute("file.new", &json!({})).unwrap();
         let r = s.execute("swatch.load", &json!({"base64": b64})).unwrap();
@@ -1910,12 +1900,12 @@ mod color_tests {
         s.execute("select.set", &json!({"ids": [id]})).unwrap();
         let listed = |s: &Session| s.doc().unwrap().doc.swatches.iter().filter(|w| !w.hidden).count();
         let before = listed(&s);
-        let r = s.execute("object.color", &json!({"color": {"c": 10, "m": 20, "y": 30, "k": 0}})).unwrap();
+        let r = s.execute("object.color", &json!({"color": {"cmyk": [0.1, 0.2, 0.3, 0.0]}})).unwrap();
         assert_eq!(r["swatch"], "C=10 M=20 Y=30 K=0");
         assert_eq!(listed(&s), before, "unnamed: not in the Swatches panel");
         // The same colour again reuses it; the stroke target works too.
         let n = s.doc().unwrap().doc.swatches.len();
-        s.execute("object.color", &json!({"color": {"c": 10, "m": 20, "y": 30, "k": 0}, "target": "stroke"})).unwrap();
+        s.execute("object.color", &json!({"color": {"cmyk": [0.1, 0.2, 0.3, 0.0]}, "target": "stroke"})).unwrap();
         assert_eq!(s.doc().unwrap().doc.swatches.len(), n);
         let d = &s.doc().unwrap().doc;
         let it = d.item(kition_layout_doc::ItemId(id)).unwrap();
@@ -1926,7 +1916,7 @@ mod color_tests {
         let d = &s.doc().unwrap().doc;
         assert_eq!(d.item(kition_layout_doc::ItemId(id)).unwrap().fill.swatch, "Sand");
         // A colour equal to an existing swatch applies that swatch.
-        s.execute("object.color", &json!({"color": {"c": 10, "m": 20, "y": 30, "k": 0}})).unwrap();
+        s.execute("object.color", &json!({"color": {"cmyk": [0.1, 0.2, 0.3, 0.0]}})).unwrap();
         assert_eq!(s.doc().unwrap().doc.item(kition_layout_doc::ItemId(id)).unwrap().fill.swatch, "Sand");
     }
 }
@@ -1959,11 +1949,11 @@ mod color_group_tests {
     fn color_groups_hold_swatches_and_round_trip() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        let a = s.execute("swatch.add", &json!({"name": "Brand Red", "color": {"c": 0, "m": 100, "y": 100, "k": 0}})).unwrap()["name"]
+        let a = s.execute("swatch.add", &json!({"name": "Brand Red", "color": {"cmyk": [0.0, 1.0, 1.0, 0.0]}})).unwrap()["name"]
             .as_str()
             .unwrap()
             .to_string();
-        let b = s.execute("swatch.add", &json!({"name": "Brand Blue", "color": {"c": 100, "m": 60, "y": 0, "k": 0}})).unwrap()["name"]
+        let b = s.execute("swatch.add", &json!({"name": "Brand Blue", "color": {"cmyk": [1.0, 0.6, 0.0, 0.0]}})).unwrap()["name"]
             .as_str()
             .unwrap()
             .to_string();
@@ -1995,8 +1985,8 @@ mod ink_tests {
     fn ink_manager_converts_and_aliases_spots_in_pdf() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        for (n, c) in [("Pantone A", [0, 50, 100, 0]), ("Pantone B", [100, 0, 0, 0])] {
-            s.execute("swatch.add", &json!({"name": n, "spot": true, "color": {"c": c[0], "m": c[1], "y": c[2], "k": c[3]}})).unwrap();
+        for (n, c) in [("Pantone A", [0.0, 0.5, 1.0, 0.0]), ("Pantone B", [1.0, 0.0, 0.0, 0.0])] {
+            s.execute("swatch.add", &json!({"name": n, "spot": true, "color": {"cmyk": c}})).unwrap();
         }
         let id = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 128}})).unwrap()["id"].clone();
         s.execute("object.fill", &json!({"swatch": "Pantone A", "ids": [id]})).unwrap();

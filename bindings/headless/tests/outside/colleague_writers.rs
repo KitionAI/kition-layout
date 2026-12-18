@@ -196,7 +196,7 @@ async fn scanner_places_by_counted_page_or_spread_are_refused_to_an_agent() {
         ("button.set", json!({"action":"page","page":3})),
         ("frame.add", json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned","spread":3})),
         ("liquid.pageRule", json!({"rule":"scale","pages":[4]})),
-        ("page.background", json!({"color":"#102030","pages":[4]})),
+        ("page.background", json!({"color":{"rgb":"#102030"},"pages":[4]})),
     ] {
         for needed in [true, false] {
             let f = Fixture::new(Guard::Premise);
@@ -251,8 +251,8 @@ async fn identical_spelling_in_another_folder_write_by_name_is_refused_to_an_age
             let f = Fixture::new(Guard::Premise);
             let mut doc = f.disk();
             if family == "swatches" {
-                doc.execute("swatch.add", json!({"name":"Brand","color":{"c":70,"m":75,"y":0,"k":0}})).unwrap();
-                doc.execute("swatch.add", json!({"name":"Other","color":{"c":0,"m":75,"y":70,"k":0}})).unwrap();
+                doc.execute("swatch.add", json!({"name":"Brand","color":{"cmyk":[0.7,0.75,0,0]}})).unwrap();
+                doc.execute("swatch.add", json!({"name":"Other","color":{"cmyk":[0,0.75,0.7,0]}})).unwrap();
                 doc.execute("swatch.newColorGroup", json!({"name":"Folder","swatches":["Other"]})).unwrap();
             } else {
                 doc.execute("style.paragraph.add", json!({"name":"Head"})).unwrap();
@@ -288,8 +288,8 @@ async fn identical_spelling_already_observed_refuses_a_write_by_name() {
         let f = Fixture::new(Guard::Premise);
         let mut doc = f.disk();
         if family == "swatches" {
-            doc.execute("swatch.add", json!({"name":"Brand","color":{"c":70,"m":75,"y":0,"k":0}})).unwrap();
-            doc.execute("swatch.add", json!({"name":"Other","color":{"c":0,"m":75,"y":70,"k":0}})).unwrap();
+            doc.execute("swatch.add", json!({"name":"Brand","color":{"cmyk":[0.7,0.75,0,0]}})).unwrap();
+            doc.execute("swatch.add", json!({"name":"Other","color":{"cmyk":[0,0.75,0.7,0]}})).unwrap();
             doc.execute("swatch.newColorGroup", json!({"name":"Folder","swatches":["Other"]})).unwrap();
         } else {
             doc.execute("style.paragraph.add", json!({"name":"Head"})).unwrap();

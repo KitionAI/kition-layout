@@ -11,8 +11,8 @@ use kition_layout_doc::ItemId;
 fn session() -> Session {
     let mut s = Session::new();
     s.execute("file.new", &json!({"pages": 1})).unwrap();
-    s.execute("swatch.add", &json!({"name": "Ink", "color": "#108080"})).unwrap();
-    s.execute("swatch.add", &json!({"name": "Rust", "color": "#a04020"})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Ink", "color": {"rgb": "#108080"}})).unwrap();
+    s.execute("swatch.add", &json!({"name": "Rust", "color": {"rgb": "#A04020"}})).unwrap();
     s
 }
 

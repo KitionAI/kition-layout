@@ -1529,18 +1529,18 @@ fn eyedropper(s: &mut Session, p: &Value, from: ItemId) -> Result<Option<Value>>
     };
     if src.graphic().is_some() {
         let Some(color) = super::content::sample(&s.doc()?.doc, from, at) else { return Ok(None) };
-        let hex = color.to_hex();
+        let sampled = json!(color);
         if text {
             let name = s.edit(|d, _| Ok(super::style::color_swatch(d, color)))?;
             super::text::format_chars(s, &json!({ if stroke { "stroke" } else { "fill" }: name }))?;
-            return Ok(Some(json!({"color": hex, "swatch": name})));
+            return Ok(Some(json!({"color": sampled, "swatch": name})));
         }
-        let mut params = json!({"color": hex, "target": if stroke { "stroke" } else { "fill" }});
+        let mut params = json!({"color": sampled, "target": if stroke { "stroke" } else { "fill" }});
         if let Some(ids) = p.get("ids") {
             params["ids"] = ids.clone();
         }
         let r = s.execute("object.color", &params)?;
-        return Ok(Some(json!({"color": hex, "swatch": r.get("swatch").cloned().unwrap_or(Value::Null)})));
+        return Ok(Some(json!({"color": sampled, "swatch": r.get("swatch").cloned().unwrap_or(Value::Null)})));
     }
     if text && src.is_text_frame() {
         return super::text::pick_up_format(s, from, at).map(Some);
@@ -2429,7 +2429,7 @@ mod gradient_tests {
         // The default White→Black gradient, dragged from the left edge to the middle.
         let r = s.execute("object.gradient", &json!({"from": [100, 150], "to": [200, 150]})).unwrap();
         assert_eq!(r["kind"], "linear");
-        assert_eq!(r["stops"][1]["color"], "#000000");
+        assert_eq!(r["stops"][1]["color"], json!({"rgb": "#000000"}));
         assert_eq!(swatches(&s), n + 1, "an unnamed gradient");
         let fill = |s: &Session| s.doc().unwrap().doc.item(id).unwrap().fill.clone();
         assert_eq!(fill(&s).gradient_vector, Some([100.0, 150.0, 200.0, 150.0]));
@@ -2438,16 +2438,16 @@ mod gradient_tests {
         assert_eq!(swatches(&s), n + 1);
         let r = s.execute("object.gradient", &json!({"kind": "radial", "reverse": true})).unwrap();
         assert_eq!(r["kind"], "radial");
-        assert_eq!(r["stops"][0]["color"], "#000000");
+        assert_eq!(r["stops"][0]["color"], json!({"rgb": "#000000"}));
         let r = s
             .execute(
                 "object.gradient",
-                &json!({"stops": [{"location": 0, "color": "#ff0000"}, {"location": 0.6, "color": "#0000ff", "midpoint": 0.3}]}),
+                &json!({"stops": [{"location": 0, "color": {"rgb": "#FF0000"}}, {"location": 0.6, "color": {"rgb": "#0000FF"}, "midpoint": 0.3}]}),
             )
             .unwrap();
         assert_eq!(r["stops"][1]["location"], 0.6);
         assert_eq!(r["stops"][1]["midpoint"], 0.3);
-        assert!(s.execute("object.gradient", &json!({"stops": [{"location": 0, "color": "#ff0000"}]})).is_err());
+        assert!(s.execute("object.gradient", &json!({"stops": [{"location": 0, "color": {"rgb": "#FF0000"}}]})).is_err());
         // Scaling moves the vector with the shape.
         s.execute("transform.scale", &json!({"sx": 2.0})).unwrap();
         assert_eq!(fill(&s).gradient_vector, Some([0.0, 150.0, 200.0, 150.0]));

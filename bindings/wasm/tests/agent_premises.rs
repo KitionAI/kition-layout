@@ -41,7 +41,7 @@ fn layout() -> LayoutDocument {
     let group = run("arrange.group", json!({"ids":[g1, g2]}))["id"].clone();
     run("object.rename", json!({"id": group, "name": "Group"}));
     for name in ["S1", "S2"] {
-        run("swatch.add", json!({"name": name, "color": {"c": 10, "m": 20, "y": 30, "k": 0}}));
+        run("swatch.add", json!({"name": name, "color": {"cmyk": [0.1, 0.2, 0.3, 0.0]}}));
     }
     run("style.paragraph.add", json!({"name": "P1"}));
     run("style.character.add", json!({"name": "C1"}));

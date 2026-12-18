@@ -498,7 +498,7 @@ const SECTIONS = {
     const w = await opened()
     const { page, kit, until, details, agent } = w
     try {
-      await agent([{ command: 'swatch.add', params: { name: 'Ink Test', color: '#336699' } }])
+      await agent([{ command: 'swatch.add', params: { name: 'Ink Test', color: { rgb: '#336699' } } }])
       const item = (await details()).spreads[0].items[0]
       await kit.getByTestId('layout-dock-tab-swatches').click()
       await kit.getByTestId('layout-swatch-Ink Test').dblclick()
@@ -883,7 +883,7 @@ const SECTIONS = {
       await page.keyboard.press(`${MOD}+Alt+3`)
       step('Cmd+Alt+3 shows everything on the spread again', await until(async () => (await itemOf(id))?.hidden === false, 30), JSON.stringify(await itemOf(id)))
       // 8b. A gradient from CMYK cyan to red: its chip starts with the colour the page shows.
-      await agent([{ command: 'swatch.add', params: { name: 'Sea', gradient: { kind: 'linear', stops: [{ location: 0, color: { c: 100, m: 0, y: 0, k: 0 } }, { location: 1, color: '#ff0000' }] } } }])
+      await agent([{ command: 'swatch.add', params: { name: 'Sea', gradient: { kind: 'linear', stops: [{ location: 0, color: { cmyk: [1, 0, 0, 0] } }, { location: 1, color: { rgb: '#FF0000' } }] } } }])
       const shown = (await page.evaluate(async () => (await window.devHost.connection().ai.inspect({ origin: 'system' })).details?.colors?.Sea))?.gradient?.stops?.[0]?.hex
       const chip = kit.getByTestId('layout-swatch-Sea')
       await until(async () => (await chip.count()) === 1)

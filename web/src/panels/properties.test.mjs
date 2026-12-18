@@ -21,10 +21,10 @@ test('colours go between hex, RGB and CMYK as the picker shows them', () => {
   assert.deepEqual(cmykToRgb([0, 100, 100, 0]), [255, 0, 0])
   assert.deepEqual(rgbToCmyk([255, 0, 0]), [0, 100, 100, 0])
   assert.deepEqual(rgbToCmyk([0, 0, 0]), [0, 0, 0, 100])
-  // A colour chosen in CMYK reaches the engine as CMYK percentages, kept as CMYK.
-  assert.deepEqual(colorParam({ model: 'cmyk', cmyk: [10, 20, 30, 40] }), { c: 10, m: 20, y: 30, k: 40 })
-  assert.equal(colorParam({ model: 'rgb', rgb: [255, 0, 0] }), '#ff0000')
-  assert.deepEqual(swatchColor({ hex: '#ff0000', cmyk: [0, 100, 100, 0] }), { model: 'cmyk', cmyk: [0, 100, 100, 0] })
+  // A colour chosen in CMYK reaches the engine as a kdm.Color in CMYK (fractions), kept as CMYK.
+  assert.deepEqual(colorParam({ model: 'cmyk', cmyk: [10, 20, 30, 40] }), { cmyk: [0.1, 0.2, 0.3, 0.4] })
+  assert.deepEqual(colorParam({ model: 'rgb', rgb: [255, 0, 0] }), { rgb: '#FF0000' })
+  assert.deepEqual(swatchColor({ hex: '#ff0000', color: { cmyk: [0, 1, 1, 0] } }), { model: 'cmyk', cmyk: [0, 100, 100, 0] })
   assert.deepEqual(swatchColor({ hex: '#00ff00' }), { model: 'rgb', rgb: [0, 255, 0] })
   assert.equal(swatchColor(undefined), null)
   assert.ok(sameColor({ model: 'rgb', rgb: [1, 2, 3] }, { model: 'rgb', rgb: [1, 2, 3] }))

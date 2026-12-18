@@ -224,7 +224,7 @@ impl Fixture {
         tokens.insert("$STORY".to_owned(), member(&frame, "story")?);
         let other = doc.execute("layer.new", json!({"name":"Other"}))?;
         tokens.insert("$OTHER_LAYER".to_owned(), member(&other, "id")?);
-        doc.execute("swatch.add", json!({"name":"Ink","color":"#108080"}))?;
+        doc.execute("swatch.add", json!({"name":"Ink","color":{"rgb":"#108080"}}))?;
         doc.execute("style.paragraph.add", json!({"name":"Body"}))?;
         doc.execute("style.character.add", json!({"name":"Em","chars":{"fontSize":14}}))?;
         let table_frame = doc.execute(

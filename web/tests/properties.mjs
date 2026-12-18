@@ -169,8 +169,8 @@ try {
     await field.press('Enter')
     await page.waitForTimeout(150)
   }
-  const cmykOf = async () => (await details()).colors?.[(await itemOf(box.id))?.fill]?.cmyk
-  step('the colour picker sets a CMYK fill, kept as CMYK', await until(async () => JSON.stringify(await cmykOf()) === JSON.stringify([0, 60, 90, 10])), JSON.stringify(await cmykOf()))
+  const cmykOf = async () => (await details()).colors?.[(await itemOf(box.id))?.fill]?.color?.cmyk
+  step('the colour picker sets a CMYK fill, kept as CMYK', await until(async () => JSON.stringify(await cmykOf()) === JSON.stringify([0, 0.6, 0.9, 0.1])), JSON.stringify(await cmykOf()))
   await kit.getByTestId('layout-fill-well-add').click()
   step('Add to Swatches makes the colour a swatch', await until(async () => (await details()).swatchColors.length === swatchesBefore + 1))
   await page.keyboard.press('Escape')

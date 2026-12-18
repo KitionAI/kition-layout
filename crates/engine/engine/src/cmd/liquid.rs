@@ -491,7 +491,7 @@ mod tests {
     fn alternate_layouts_are_size_variants_with_their_own_backgrounds() {
         let mut s = Session::new();
         s.execute("file.new", &json!({"pages": 1, "width": 1080, "height": 1440, "facingPages": false})).unwrap();
-        s.execute("page.background", &json!({"color": "#e6e0f5"})).unwrap();
+        s.execute("page.background", &json!({"color": {"rgb": "#E6E0F5"}})).unwrap();
         s.execute("liquid.pageRule", &json!({"rule": "scale"})).unwrap();
         s.execute(
             "frame.add",

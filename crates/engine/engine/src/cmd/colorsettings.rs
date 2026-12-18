@@ -55,21 +55,10 @@ pub fn specs() -> Vec<CommandSpec> {
                 Err(bad("color.loadProfile", "no file system on the web"))
             }
         }),
-        cmd!(query "color.convert", "Convert Color", [], None, "{color: {kind: rgb, r, g, b} | {kind: cmyk, c, m, y, k} | {kind: gray, k}, to: rgb|cmyk|gray|lab} — through the working spaces", always, |_s, p| {
+        cmd!(query "color.convert", "Convert Color", [], None, "{color: kdm.Color {rgb: \"#RRGGBB\"}|{rgbFloat: [r,g,b]}|{cmyk: [c,m,y,k]}|{gray}, to: rgb|cmyk|gray|lab} → the colour as a kdm.Color, or {l, a, b, outOfGamut} for lab — through the working spaces", always, |_s, p| {
             const ID: &str = "color.convert";
-            const FORM: &str = "{kind: rgb, r, g, b}, {kind: cmyk, c, m, y, k} or {kind: gray, k}, each component 0..1";
-            let given = p.get("color").filter(|v| !v.is_null()).ok_or_else(|| bad(ID, format!("`color` is required: write it as {FORM}")))?;
-            let members: &[&str] = match given.get("kind").and_then(Value::as_str) {
-                Some("rgb") => &["kind", "r", "g", "b"],
-                Some("cmyk") => &["kind", "c", "m", "y", "k"],
-                Some("gray") => &["kind", "k"],
-                _ => return Err(bad(ID, format!("`color` is {FORM}, not {given}"))),
-            };
-            if let Some(other) = given.as_object().and_then(|o| o.keys().find(|k| !members.contains(&k.as_str()))) {
-                return Err(bad(ID, format!("`color` has no member `{other}`: write it as {FORM}")));
-            }
-            let c: kition_layout_color::InkColor =
-                serde_json::from_value(given.clone()).map_err(|e| bad(ID, format!("`color` is {FORM}, not {given} ({e})")))?;
+            let given = p.get("color").filter(|v| !v.is_null()).ok_or_else(|| bad(ID, format!("`color` is required: {}", kition_layout_color::KDM_FORMS)))?;
+            let c = super::style::parse_color(given).map_err(|e| bad(ID, format!("`color` is {e}")))?;
             let a = cms::active();
             let intent = a.settings().intent;
             let to = match p.get("to").filter(|v| !v.is_null()) {
@@ -102,11 +91,13 @@ mod tests {
         let mut s = Session::new();
         let before = s.execute("color.settings", &json!({})).unwrap();
         assert!(before["profiles"].as_array().unwrap().len() >= 6);
-        let cyan = json!({"color": {"kind": "cmyk", "c": 1.0, "m": 0.0, "y": 0.0, "k": 0.0}, "to": "rgb"});
+        let cyan = json!({"color": {"cmyk": [1.0, 0.0, 0.0, 0.0]}, "to": "rgb"});
         let rgb = s.execute("color.convert", &cyan).unwrap();
-        assert_eq!(rgb["kind"], "rgb");
-        assert!(rgb["r"].as_f64().unwrap() < 0.3 && rgb["b"].as_f64().unwrap() > 0.7, "{rgb}");
-        let lab = s.execute("color.convert", &json!({"color": {"kind": "rgb", "r": 0.0, "g": 1.0, "b": 0.0}, "to": "lab"})).unwrap();
+        // Answered as a kdm.Color, read back by the same reader.
+        assert!(rgb.get("rgb").is_some() || rgb.get("rgbFloat").is_some(), "an RGB kdm.Color: {rgb}");
+        let [r, _, b] = serde_json::from_value::<kition_layout_color::InkColor>(rgb.clone()).unwrap().to_rgb_uncalibrated();
+        assert!(r < 0.3 && b > 0.7, "{rgb}");
+        let lab = s.execute("color.convert", &json!({"color": {"rgb": "#00FF00"}, "to": "lab"})).unwrap();
         assert_eq!(lab["outOfGamut"], true, "pure RGB green is outside the press gamut");
         let again = s
             .execute("color.settings", &json!({"rgb": before["rgb"], "cmyk": before["cmyk"], "intent": before["intent"], "bpc": before["bpc"]}))

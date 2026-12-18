@@ -175,7 +175,7 @@ async fn ungroup_color_group_is_refused_to_an_agent_naming_the_kept_way() {
         prepare(
             &f,
             &[
-                ("swatch.add", json!({"name":"Red","color":[255,0,0]})),
+                ("swatch.add", json!({"name":"Red","color":{"rgb":"#FF0000"}})),
                 ("swatch.newColorGroup", json!({"name":"Read"})),
                 ("swatch.newColorGroup", json!({"name":"Other"})),
             ],
@@ -196,7 +196,7 @@ async fn rename_color_group_is_refused_to_an_agent_naming_the_kept_way() {
         prepare(
             &f,
             &[
-                ("swatch.add", json!({"name":"Red","color":[255,0,0]})),
+                ("swatch.add", json!({"name":"Red","color":{"rgb":"#FF0000"}})),
                 ("swatch.newColorGroup", json!({"name":"Read"})),
                 ("swatch.newColorGroup", json!({"name":"Other"})),
             ],

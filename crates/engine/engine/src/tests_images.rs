@@ -149,11 +149,11 @@ fn the_eyedropper_samples_an_image_and_picks_up_text_formatting() {
     s.execute("select.set", &json!({"ids": [shape]})).unwrap();
     // The left half is red, the right blue.
     let r = s.execute("object.matchAttributes", &json!({"from": img, "point": [120, 150]})).unwrap();
-    assert_eq!(r["color"], "#ff0000", "{r}");
+    assert_eq!(r["color"], json!({"rgb": "#FF0000"}), "{r}");
     let fill = |s: &Session| s.doc().unwrap().doc.item(ItemId(shape)).unwrap().fill.swatch.clone();
     assert_eq!(fill(&s), r["swatch"].as_str().unwrap());
     let r = s.execute("object.matchAttributes", &json!({"from": img, "point": [280, 150], "target": "stroke"})).unwrap();
-    assert_eq!(r["color"], "#0000ff");
+    assert_eq!(r["color"], json!({"rgb": "#0000FF"}));
     assert_eq!(s.doc().unwrap().doc.item(ItemId(shape)).unwrap().stroke.swatch, r["swatch"].as_str().unwrap());
     // Outside the graphic: the object's attributes, as without a point.
     s.execute("object.matchAttributes", &json!({"from": img, "point": [10, 10]})).unwrap();

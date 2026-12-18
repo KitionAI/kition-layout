@@ -248,7 +248,7 @@ fn red_and_two_groups(doc: &mut LayoutDocument) {
     run(
         doc,
         &[
-            ("swatch.add", json!({"name":"Red","color":[255,0,0]})),
+            ("swatch.add", json!({"name":"Red","color":{"rgb":"#FF0000"}})),
             ("swatch.newColorGroup", json!({"name":"Read"})),
             ("swatch.newColorGroup", json!({"name":"Other"})),
         ],

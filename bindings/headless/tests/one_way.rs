@@ -592,7 +592,7 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
     let b = doc.execute("frame.add", json!({"frame": {"x": 20, "y": 200, "width": 200, "height": 80}, "text": "Beta text", "caret": false})).unwrap();
     let c = doc.execute("frame.add", json!({"frame": {"x": 300, "y": 200, "width": 100, "height": 80}, "content": "unassigned"})).unwrap();
     for name in ["S1", "S2"] {
-        doc.execute("swatch.add", json!({"name": name, "color": {"c": 10, "m": 20, "y": 30, "k": 0}})).unwrap();
+        doc.execute("swatch.add", json!({"name": name, "color": {"cmyk": [0.1, 0.2, 0.3, 0.0]}})).unwrap();
     }
     for name in ["L1", "L2"] {
         doc.execute("layer.new", json!({"name": name})).unwrap();
@@ -686,8 +686,8 @@ async fn each_kept_write_holds_what_it_reads_by_its_typed_id() {
             "swatch.set",
             json!({"id": swatch("S1"), "color": cmyk}),
             swatch("S1"),
-            ("swatch.set", json!({"name": "S1", "color": {"c": 90, "m": 0, "y": 0, "k": 0}})),
-            ("swatch.set", json!({"name": "S2", "color": {"c": 90, "m": 0, "y": 0, "k": 0}})),
+            ("swatch.set", json!({"name": "S1", "color": {"cmyk": [0.9, 0.0, 0.0, 0.0]}})),
+            ("swatch.set", json!({"name": "S2", "color": {"cmyk": [0.9, 0.0, 0.0, 0.0]}})),
         ),
         (
             "style.paragraph.edit",

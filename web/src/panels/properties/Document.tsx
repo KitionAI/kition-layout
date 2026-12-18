@@ -3,7 +3,7 @@ import { Checkbox, Choice, NumberField, Segmented, useKitEditor } from '@kition/
 import type { DocumentInfo } from '../../layout'
 import { useEditorView } from '../../viewContext'
 import { ColorWell } from '../ColorWell'
-import { rgbToHex, pickedRgb, swatchColor } from '../colors'
+import { pickedRgb, rgbParam, swatchColor } from '../colors'
 import { LengthField, PropertyGroup } from '../fields'
 import { nameChoice } from '../../strings'
 
@@ -66,7 +66,7 @@ function PageBackground({ info }: { info: DocumentInfo }) {
     <div className="layout-stack" data-testid="layout-page-background">
       <span className="layout-color">
         <Choice label={t('pageBackground')} value={current} choices={choices} onChange={(color) => void run('page.background', { color: color || null })} testId="layout-background" />
-        <ColorWell label={t('backgroundColor')} color={current ? swatchColor(info.colors[current]) : null} onChange={(color, final) => final && void run('page.background', { color: rgbToHex(pickedRgb(color)) })} testId="layout-background-color" />
+        <ColorWell label={t('backgroundColor')} color={current ? swatchColor(info.colors[current]) : null} onChange={(color, final) => final && void run('page.background', { color: rgbParam(pickedRgb(color)) })} testId="layout-background-color" />
       </span>
     </div>
   )

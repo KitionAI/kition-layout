@@ -192,7 +192,7 @@ async fn alternate_layouts_are_refused_to_an_agent_naming_the_kept_way() {
                     ("edit.delete", json!({"ids":[f.a]}))
                 }
             } else {
-                ("swatch.add", json!({"name":"Unrelated","color":{"c":0,"m":0,"y":100,"k":0}}))
+                ("swatch.add", json!({"name":"Unrelated","color":{"cmyk":[0,0,1,0]}}))
             }],
         )
         .await;

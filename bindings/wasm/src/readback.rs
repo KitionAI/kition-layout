@@ -10,7 +10,7 @@
 //! definition (`styleDefs.object`) and each object's object style and whether it overrides it
 //! (`objectStyle`, `styleOverride`).
 
-use kition_layout_doc::color::{InkColor, SwatchValue, swatch};
+use kition_layout_doc::color::{SwatchValue, swatch};
 use kition_layout_doc::{Content, Document, Item, ItemId};
 use kition_layout_engine::Session;
 use serde_json::{Map, Value, json};
@@ -278,7 +278,7 @@ fn is_cjk(c: char) -> bool {
 }
 
 /// Every swatch's colour by name, hidden (unnamed) ones too: `hex` as the screen shows it, and
-/// `cmyk` (percentages) for a colour defined in CMYK.
+/// `color` as the document stores it (the shared `kdm.Color`).
 fn colors(doc: &Document) -> Value {
     let uses = swatch_uses(doc);
     let mut out = Map::new();
@@ -289,7 +289,7 @@ fn colors(doc: &Document) -> Value {
             _ => None,
         };
         // A gradient swatch: its kind and stops, each stop's colour as the screen shows
-        // it (and its CMYK), location and midpoint to the next stop as ratios (1 for 100%), as
+        // it and as stored, location and midpoint to the next stop as ratios (1 for 100%), as
         // `swatch.add` and `swatch.set` take them.
         if let SwatchValue::Gradient { gradient } = &swatch_entry.value {
             let stops: Vec<Value> = gradient
@@ -297,12 +297,9 @@ fn colors(doc: &Document) -> Value {
                 .iter()
                 .map(|stop| {
                     let [r, g, b, _] = stop.color.to_rgba8(1.0);
-                    let mut value =
-                        json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "location": ratio(stop.offset), "midpoint": ratio(stop.midpoint) });
-                    if let InkColor::Cmyk { c, m, y, k } = stop.color {
-                        value["cmyk"] = json!([percent(c), percent(m), percent(y), percent(k)]);
-                    }
-                    value
+                    json!({
+                        "hex": format!("#{r:02x}{g:02x}{b:02x}"), "color": stop.color, "location": ratio(stop.offset), "midpoint": ratio(stop.midpoint)
+                    })
                 })
                 .collect();
             let kind = if gradient.kind == kition_layout_doc::color::GradientKind::Radial { "radial" } else { "linear" };
@@ -314,10 +311,7 @@ fn colors(doc: &Document) -> Value {
         }
         let Some(color) = defined else { continue };
         let [r, g, b, _] = color.to_rgba8(1.0);
-        let mut value = json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}") });
-        if let InkColor::Cmyk { c, m, y, k } = color {
-            value["cmyk"] = json!([percent(c), percent(m), percent(y), percent(k)]);
-        }
+        let mut value = json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "color": color });
         // What uses it (Delete Swatch asks for a replacement only then).
         value["uses"] = json!(uses.get(swatch_entry.name.as_str()).copied().unwrap_or(0));
         // How the swatch is made (Swatch Options): process or spot, a tint's base and tint.
@@ -397,10 +391,6 @@ fn swatch_uses(doc: &Document) -> HashMap<&str, usize> {
         }
     }
     uses
-}
-
-fn percent(part: f32) -> f64 {
-    (f64::from(part) * 1000.0).round() / 10.0
 }
 
 /// A ratio the engine keeps as `f32`, as its shortest decimal (0.4, not 0.4000000059604645).

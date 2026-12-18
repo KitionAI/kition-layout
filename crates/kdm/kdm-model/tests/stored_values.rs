@@ -246,11 +246,13 @@ fn every_stored_value() -> Document {
     // Swatches: a gradient, a spot colour and a grey.
     let swatches = v["swatches"].as_array_mut().unwrap();
     swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "linear", "stops": [
-        { "offset": 0, "color": { "kind": "rgb", "r": 1, "g": 0.5, "b": 0 }, "opacity": 1, "midpoint": 0.5 },
-        { "offset": 1, "color": { "kind": "cmyk", "c": 0, "m": 1, "y": 0, "k": 0 }, "opacity": 0.5, "midpoint": 0.4 }
+        { "offset": 0, "color": { "rgbFloat": [1, 0.5, 0] }, "opacity": 1, "midpoint": 0.5 },
+        { "offset": 1, "color": { "cmyk": [0, 1, 0, 0] }, "opacity": 0.5, "midpoint": 0.4 }
     ] } }, "locked": false, "named": true }));
-    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "kind": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
-    swatches.push(json!({ "name": "Grey", "value": { "kind": "color", "color": { "kind": "gray", "k": 0.5 }, "colorType": "process" }, "locked": true, "named": true }));
+    swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "cmyk": [0, 1, 1, 0] }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
+    swatches.push(
+        json!({ "name": "Grey", "value": { "kind": "color", "color": { "gray": 0.3 }, "colorType": "process" }, "locked": true, "named": true }),
+    );
 
     // Text variables of every kind.
     let variables = v["textVariables"].as_array_mut().unwrap();
@@ -450,6 +452,21 @@ fn stored_values_take_the_forms_of_the_value_rules() {
     assert_eq!(page["props"]["transition"]["duration"], json!(1500));
     let spot = of("Swatch").find(|w| w["name"] == "Spot Red").unwrap();
     assert_eq!(spot["value"]["colorType"], json!("spot"));
+    // A colour is the shared kdm.Color (vocab-1218): CMYK fractions, a grey level (0 black, 1
+    // white) for the engine's black ink, RGB off the 8-bit grid as rgbFloat.
+    let numbers = |v: &Value| v.as_array().map(|list| list.iter().map(Value::as_f64).collect::<Vec<_>>());
+    assert_eq!(spot["value"]["color"].as_object().map(|o| o.len()), Some(1), "{spot}");
+    assert_eq!(numbers(&spot["value"]["color"]["cmyk"]), Some(vec![Some(0.0), Some(1.0), Some(1.0), Some(0.0)]), "{spot}");
+    let grey = of("Swatch").find(|w| w["name"] == "Grey").unwrap();
+    assert_eq!(grey["value"]["color"].as_object().map(|o| o.len()), Some(1), "{grey}");
+    assert_eq!(grey["value"]["color"]["gray"].as_f64(), Some(0.3), "{grey}");
+    let grey_ink = doc.swatches.iter().find(|w| w.name == "Grey").map(|w| w.value.clone());
+    assert!(
+        matches!(grey_ink, Some(kition_layout_doc::color::SwatchValue::Color { color: kition_layout_doc::color::InkColor::Gray { k }, .. }) if k == 0.7),
+        "the grey level 0.3 is 70% black ink: {grey_ink:?}"
+    );
+    let sunset = of("Swatch").find(|w| w["name"] == "Sunset").unwrap();
+    assert_eq!(numbers(&sunset["value"]["gradient"]["stops"][0]["color"]["rgbFloat"]), Some(vec![Some(1.0), Some(0.5), Some(0.0)]), "{sunset}");
     let variable = of("TextVariable").find(|v| v["name"] == "Last page").unwrap();
     assert_eq!(variable["value"]["kind"], json!("lastPageNumber"));
     assert_eq!(doc.settings.global_light, 120.0, "the engine's own angle stays counter-clockwise");

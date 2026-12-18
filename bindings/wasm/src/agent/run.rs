@@ -934,12 +934,16 @@ pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
                 }
             }
             if let Some(v) = get(p, "color") {
-                let (color, _) = color_in("color", v)
+                // A layer's colour is shown on screen only: an opaque `{rgb}` kdm.Color.
+                let color = serde_json::from_value::<kition_kit::kdm::color::Color>(v.clone())
                     .ok()
-                    .filter(|(c, ink)| c["kind"] == "rgb" && ink.is_none())
+                    .filter(|c| c.alpha.is_none() && c.mods.is_empty())
+                    .and_then(|c| match c.base {
+                        kition_kit::kdm::color::ColorBase::Rgb(rgb) => Some(rgb),
+                        _ => None,
+                    })
                     .ok_or_else(|| wrong("color", v, "{rgb: \"#RRGGBB\"}"))?;
-                let b = |k: &str| (color[k].as_f64().unwrap_or(0.0) * 255.0).round() as u64;
-                params["color"] = json!([b("r"), b("g"), b("b")]);
+                params["color"] = json!([color.0, color.1, color.2]);
             }
             plain(vec![step("layer.set", params)])
         }

@@ -165,54 +165,31 @@ impl Named<'_> {
 
 // ---------- colours ----------
 
-pub const COLOR_FORM: &str = "a kdm.Color: {rgb: \"#RRGGBB\"}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: \"<ink>\", fallback: {rgb} | {cmyk}}";
+pub const COLOR_FORM: &str = "a kdm.Color: {rgb: \"#RRGGBB\"}, {rgbFloat: [r, g, b]}, {cmyk: [c, m, y, k]} (each 0 to 1), {gray: g} (0 black to 1 white) or {spot: \"<ink>\", fallback: one of those}, opaque and without mods";
 
-/// A `kdm.Color` as the document's colour (`{kind, …}`, fractions), and the ink's name for a spot colour.
+/// A `kdm.Color` as the document's colour (the same shared form, read by its own reader), and the
+/// ink's name for a spot colour (a swatch of its own in a layout: named by its ink, its colour the
+/// fallback).
 pub fn color_in(param: &str, v: &Value) -> Res<(Value, Option<String>)> {
-    let bad = || wrong(param, v, COLOR_FORM);
-    let o = v.as_object().filter(|o| o.len() == 1 || (o.len() == 2 && o.contains_key("spot") && o.contains_key("fallback"))).ok_or_else(bad)?;
-    let unit = |x: &Value| x.as_f64().filter(|x| (0.0..=1.0).contains(x));
-    if let Some(hex) = o.get("rgb") {
-        let t = hex.as_str().filter(|t| t.len() == 7 && t.starts_with('#')).ok_or_else(bad)?;
-        let c = |i: usize| u8::from_str_radix(&t[i..i + 2], 16).map(|b| f64::from(b) / 255.0).map_err(|_| bad());
-        return Ok((json!({"kind": "rgb", "r": c(1)?, "g": c(3)?, "b": c(5)?}), None));
-    }
-    if let Some(list) = o.get("cmyk") {
-        let l = list.as_array().filter(|l| l.len() == 4).ok_or_else(bad)?;
-        let c = |i: usize| unit(&l[i]).ok_or_else(bad);
-        return Ok((json!({"kind": "cmyk", "c": c(0)?, "m": c(1)?, "y": c(2)?, "k": c(3)?}), None));
-    }
-    if let Some(g) = o.get("gray") {
-        let g = unit(g).ok_or_else(bad)?;
-        return Ok((json!({"kind": "gray", "k": 1.0 - g}), None));
-    }
-    if let Some(ink) = o.get("spot") {
-        let ink = ink.as_str().filter(|t| !t.is_empty()).ok_or_else(bad)?;
-        let fallback = o.get("fallback").ok_or_else(bad)?;
-        if fallback.get("spot").is_some() || fallback.get("gray").is_some() {
-            return Err(bad());
-        }
-        let (color, _) = color_in(&format!("{param}.fallback"), fallback)?;
-        return Ok((color, Some(ink.to_owned())));
-    }
-    Err(bad())
+    use kition_kit::kdm::color::{Color, ColorBase};
+    use kition_layout_doc::color::InkColor;
+    let refuse = |why: String| format!("invalid-params: `{param}` is {v}: {why}; it takes {COLOR_FORM}");
+    let color: Color = serde_json::from_value(v.clone()).map_err(|e| refuse(e.to_string()))?;
+    let (ink, color) = match color.base {
+        ColorBase::Spot { name, fallback } if color.alpha.is_none() && color.mods.is_empty() => (Some(name), *fallback),
+        _ => (None, color),
+    };
+    let ink_color = InkColor::from_kdm(&color).map_err(refuse)?;
+    Ok((json!(ink_color), ink))
+}
+
+/// The document's colour as a `kdm.Color`, as the document stores it.
+pub fn color_out(c: &kition_layout_doc::color::InkColor) -> Value {
+    json!(c)
 }
 
 fn round(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
-}
-
-/// The document's colour as a `kdm.Color`.
-pub fn color_out(c: &kition_layout_doc::color::InkColor) -> Value {
-    use kition_layout_doc::color::InkColor;
-    match *c {
-        InkColor::Rgb { r, g, b } => {
-            let h = |x: f32| (f64::from(x).clamp(0.0, 1.0) * 255.0).round() as u8;
-            json!({"rgb": format!("#{:02X}{:02X}{:02X}", h(r), h(g), h(b))})
-        }
-        InkColor::Cmyk { c, m, y, k } => json!({"cmyk": [round(c.into()), round(m.into()), round(y.into()), round(k.into())]}),
-        InkColor::Gray { k } => json!({"gray": round(1.0 - f64::from(k))}),
-    }
 }
 
 /// A swatch's value as an agent reads it: `color` (with `spot` for an ink), `tint` of another

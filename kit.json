@@ -117,7 +117,7 @@
     "on": "ranges",
     "layout": true,
     "values": {
-      "kdm.Color": ["rgb", "cmyk", "gray", "spot"]
+      "kdm.Color": ["rgb", "rgbFloat", "cmyk", "gray", "spot"]
     },
     "render": "file.render",
     "editorOnly": {

@@ -6,7 +6,7 @@ import { findItem, type DocumentInfo, type Item, type SwatchInfo } from '../layo
 import { DialogFrame, useRunInDialog } from '../dialogs/DialogFrame'
 import { useCommandPreview } from '../dialogs/preview'
 import { ColorEditor } from './ColorWell'
-import { colorParam, hexToRgb, pickedRgb, rgbToHex, swatchColor, type PickedColor } from './colors'
+import { cmykPercent, colorParam, hexToRgb, pickedRgb, rgbToHex, swatchColor, type PickedColor } from './colors'
 import { swatchEdit, swatchReplacements, type SwatchDraft } from './swatchRules'
 import { nameChoice, shownName } from '../strings'
 import { addStop, cssGradient, gradientDraft, gradientEdit, gradientParam, moveStop, newGradientDraft, removeStop, type GradientDraft } from './gradientRules'
@@ -91,7 +91,7 @@ export function SwatchesSection({ info }: { info: DocumentInfo }) {
                   ◉
                 </span>
               ) : null}
-              {info.colors[swatch.name]?.cmyk ? <span className="layout-swatch-mark kui-muted">CMYK</span> : swatch.kind === 'color' ? <span className="layout-swatch-mark kui-muted">RGB</span> : null}
+              {cmykPercent(info.colors[swatch.name]?.color) ? <span className="layout-swatch-mark kui-muted">CMYK</span> : swatch.kind === 'color' ? <span className="layout-swatch-mark kui-muted">RGB</span> : null}
             </>
           ),
         }))}

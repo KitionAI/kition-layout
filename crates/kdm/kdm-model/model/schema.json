@@ -1423,7 +1423,7 @@
     "GradientStop": {
       "members": {
         "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
-        "color": { "type": "InkColor" },
+        "color": { "type": "kdm.Color" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "midpoint": { "kind": "number", "unit": "ratio", "description": "Where the blend to the next stop is half way." }
       }
@@ -1468,28 +1468,6 @@
         "range": { "type": "IndexRange" }
       },
       "description": "An index entry."
-    },
-    "InkColor": {
-      "tag": "kind",
-      "variants": {
-        "rgb": {
-          "members": {
-            "r": { "kind": "number", "unit": "ratio" },
-            "g": { "kind": "number", "unit": "ratio" },
-            "b": { "kind": "number", "unit": "ratio" }
-          }
-        },
-        "cmyk": {
-          "members": {
-            "c": { "kind": "number", "unit": "ratio" },
-            "m": { "kind": "number", "unit": "ratio" },
-            "y": { "kind": "number", "unit": "ratio" },
-            "k": { "kind": "number", "unit": "ratio" }
-          }
-        },
-        "gray": { "members": { "k": { "kind": "number", "unit": "ratio", "description": "The black ink, 0 white to 1 black." } } }
-      },
-      "description": "A colour in its model; every component a fraction, 0 to 1."
     },
     "InkGradient": { "members": { "kind": { "values": [ "linear", "radial", "freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
     "InlineData": {
@@ -2504,11 +2482,11 @@
       "tag": "kind",
       "variants": {
         "none": {},
-        "paper": { "members": { "color": { "type": "InkColor" } } },
+        "paper": { "members": { "color": { "type": "kdm.Color" } } },
         "registration": {},
         "color": {
           "members": {
-            "color": { "type": "InkColor" },
+            "color": { "type": "kdm.Color" },
             "colorType": { "values": [ "process", "spot" ], "description": "Process or spot." }
           }
         },

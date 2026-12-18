@@ -1,6 +1,7 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
 import type { StyleDefs } from './panels/styleRules'
 import type { SectionInfo } from './dialogs/pages'
+import type { KdmColor } from './panels/colors'
 
 /** A page in spread coordinates (points), as the engine reports it. */
 export type Page = {
@@ -48,10 +49,10 @@ export type Spread = {
 export type Layer = { id: number; name: string; hidden?: boolean; locked: boolean; color: number[]; printable?: boolean }
 /** A story; `words` and `oversetChars` (the characters that do not fit) for the status bar. */
 export type Story = { id: number; frames: number[]; overset: boolean; preview: string; length: number; words?: number; oversetChars?: number }
-/** A swatch's colour (`inspect().colors`, unnamed ones too): as the screen shows it, and its CMYK percentages when defined so. */
+/** A swatch's colour (`inspect().colors`, unnamed ones too): as the screen shows it (`hex`), and as stored (`color`, a `kdm.Color`). */
 export type ColorValue = {
   hex?: string
-  cmyk?: number[]
+  color?: KdmColor
   /** A colour swatch printed as a spot ink (Swatch Options). */
   spot?: boolean
   /** A tint swatch's base swatch and tint (0 to 1). */
@@ -60,7 +61,7 @@ export type ColorValue = {
   /** How many objects and runs of text use it. */
   uses?: number
   /** A gradient swatch's kind and stops: each stop's colour, location and midpoint to the next, as ratios (1 for 100%). */
-  gradient?: { kind: string; stops: Array<{ hex?: string; cmyk?: number[]; location: number; midpoint: number }> }
+  gradient?: { kind: string; stops: Array<{ hex?: string; color?: KdmColor; location: number; midpoint: number }> }
 }
 export type SwatchInfo = { name: string; kind: string; color: string | null; locked: boolean }
 /** A parent spread: its label (`A-Parent`), prefix and name, the parent it is based on (a label), its page and object counts. */

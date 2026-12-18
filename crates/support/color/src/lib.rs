@@ -18,9 +18,10 @@ pub use swatch::{ColorType, Swatch, SwatchValue, default_swatches};
 
 use serde::{Deserialize, Serialize};
 
-/// A colour in its authoring model. Components are 0..=1.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+/// A colour in its authoring model. Components are 0..=1. Stored, taken and read as the shared
+/// `kdm.Color` ([`InkColor::to_kdm`], [`InkColor::from_kdm`]); grey is black ink here (`k`, 0 white
+/// to 1 black) and a grey level there.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum InkColor {
     Rgb { r: f32, g: f32, b: f32 },
     Cmyk { c: f32, m: f32, y: f32, k: f32 },
@@ -184,6 +185,112 @@ impl InkColor {
     }
 }
 
+/// The forms of the shared `kdm.Color` a layout takes and keeps: what a refused colour is told.
+pub const KDM_FORMS: &str = "a kdm.Color a layout prints: {rgb: \"#RRGGBB\"}, {rgbFloat: [r, g, b]}, {cmyk: [c, m, y, k]} (each 0 to 1) or {gray: level} (0 black to 1 white), opaque (no `alpha`) and without `mods`; a spot colour is a swatch whose `colorType` is spot";
+
+/// `v` as the `f64` of its shortest decimal (`0.3f32` is `0.3`, not `0.30000001192092896`), which
+/// reads back as the same `f32`.
+fn wide(v: f32) -> f64 {
+    if !v.is_finite() {
+        return 0.0;
+    }
+    v.to_string().parse().unwrap_or(f64::from(v))
+}
+
+/// The 8-bit step `v` lies on exactly (`n / 255` as the engine computes it), if any.
+fn byte_of(v: f32) -> Option<u8> {
+    let n = (v * 255.0).round();
+    if !(0.0..=255.0).contains(&n) {
+        return None;
+    }
+    let n = n as u8;
+    (f32::from(n) / 255.0 == v).then_some(n)
+}
+
+/// The shared grey level (0 black, 1 white) of black ink `k` (0 none, 1 full): `1 − k`, as the
+/// shortest decimal that reads back as the same ink.
+fn level_of(k: f32) -> f64 {
+    let k = if k.is_finite() { k.clamp(0.0, 1.0) } else { 0.0 };
+    let exact = 1.0 - f64::from(k);
+    for digits in 1..=17 {
+        let scale = 10f64.powi(digits);
+        let level = (exact * scale).round() / scale;
+        if (0.0..=1.0).contains(&level) && ink_of(level) == k {
+            return level;
+        }
+    }
+    exact
+}
+
+/// The black ink (0 none, 1 full) of the shared grey level `level` (0 black, 1 white).
+#[allow(clippy::cast_possible_truncation)]
+fn ink_of(level: f64) -> f32 {
+    (1.0 - level) as f32
+}
+
+impl InkColor {
+    /// This colour as the shared `kdm.Color`, the form a layout stores, takes and reads its colours
+    /// in. An RGB colour on the 8 bits of `#RRGGBB` is `rgb`, any other `rgbFloat` (the engine's
+    /// number as it is); CMYK is `cmyk`, each amount clamped to 0 to 1; grey, which the engine keeps
+    /// as black ink (`k`), is the shared grey level `1 − k` (0 black, 1 white). Each number is the
+    /// shortest decimal that reads back as the engine's, so a colour written and read is the same.
+    pub fn to_kdm(&self) -> kition_kdm::color::Color {
+        use kition_kdm::color::{Color as Kdm, Rgb};
+        let unit = |v: f32| wide(if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 });
+        match *self {
+            InkColor::Rgb { r, g, b } => match (byte_of(r), byte_of(g), byte_of(b)) {
+                (Some(r), Some(g), Some(b)) => Kdm::rgb(Rgb(r, g, b)),
+                _ => Kdm::rgb_float(wide(r), wide(g), wide(b)),
+            },
+            InkColor::Cmyk { c, m, y, k } => Kdm::cmyk(unit(c), unit(m), unit(y), unit(k)),
+            InkColor::Gray { k } => Kdm::gray(level_of(k)),
+        }
+    }
+
+    /// The colour a `kdm.Color` names, or why a layout cannot keep it ([`KDM_FORMS`]): a layout's
+    /// colour is RGB, CMYK or grey, opaque (the opacity is the object's, a gradient stop's or an
+    /// effect's) and without transforms (a tint is a swatch's).
+    pub fn from_kdm(c: &kition_kdm::color::Color) -> Result<InkColor, String> {
+        use kition_kdm::color::{ColorBase, Rgb};
+        #[allow(clippy::cast_possible_truncation)]
+        let narrow = |v: f64| v as f32;
+        if c.alpha.is_some() {
+            return Err(format!(
+                "a layout's colour is opaque: give the opacity to the object, the gradient stop or the effect, not the colour's `alpha`; {KDM_FORMS}"
+            ));
+        }
+        if !c.mods.is_empty() {
+            return Err(format!("a layout's colour has no `mods` (a tint is a tint swatch's); {KDM_FORMS}"));
+        }
+        match &c.base {
+            ColorBase::Rgb(Rgb(r, g, b)) => Ok(InkColor::rgb8(*r, *g, *b)),
+            ColorBase::RgbFloat([r, g, b]) => Ok(InkColor::rgb(narrow(*r), narrow(*g), narrow(*b))),
+            ColorBase::Cmyk([cyan, m, y, k]) => Ok(InkColor::cmyk(narrow(*cyan), narrow(*m), narrow(*y), narrow(*k))),
+            ColorBase::Gray(level) => Ok(InkColor::gray(ink_of(*level))),
+            ColorBase::Spot { .. } => {
+                Err(format!("a spot colour in a layout is a swatch: its ink's name, its colour and `colorType` spot; {KDM_FORMS}"))
+            }
+            _ => Err(format!("a layout prints RGB, CMYK and grey colours; {KDM_FORMS}")),
+        }
+    }
+}
+
+/// Written as the shared `kdm.Color` ([`InkColor::to_kdm`]).
+impl Serialize for InkColor {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.to_kdm().serialize(s)
+    }
+}
+
+/// Read from the shared `kdm.Color` by its own reader, then the forms a layout keeps
+/// ([`InkColor::from_kdm`]).
+impl<'de> Deserialize<'de> for InkColor {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let c = kition_kdm::color::Color::deserialize(d)?;
+        InkColor::from_kdm(&c).map_err(serde::de::Error::custom)
+    }
+}
+
 /// What fills or strokes an object.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -277,6 +384,56 @@ mod tests {
     fn complement_and_invert() {
         assert_eq!(InkColor::rgb(1.0, 0.0, 0.0).complement().to_hex(), "#00ffff");
         assert_eq!(InkColor::rgb(1.0, 0.0, 0.0).invert().to_hex(), "#00ffff");
+    }
+
+    /// A layout's colour is written as the shared `kdm.Color` and reads back as the same engine
+    /// numbers (vocab-1218): RGB on the 8-bit grid as `rgb`, off it as `rgbFloat`, CMYK as `cmyk`,
+    /// and the engine's black ink as the shared grey level.
+    #[test]
+    fn colours_are_written_as_the_shared_type_and_read_back_the_same() {
+        let same = |c: InkColor, text: &str| {
+            assert_eq!(serde_json::to_string(&c).unwrap(), text, "{c:?}");
+            assert_eq!(serde_json::from_str::<InkColor>(text).unwrap(), c, "{text}");
+        };
+        same(InkColor::rgb8(0x2E, 0x6F, 0xD8), r##"{"rgb":"#2E6FD8"}"##);
+        same(InkColor::BLACK, r##"{"rgb":"#000000"}"##);
+        same(InkColor::rgb(0.123, 0.5, 1.0), r#"{"rgbFloat":[0.123,0.5,1.0]}"#);
+        same(InkColor::cmyk(0.1, 0.2, 0.3, 0.4), r#"{"cmyk":[0.1,0.2,0.3,0.4]}"#);
+        same(InkColor::cmyk(0.0, 1.0, 1.0, 0.0), r#"{"cmyk":[0.0,1.0,1.0,0.0]}"#);
+        // 30% black ink is the grey level 0.7 (0 black, 1 white); no ink is white.
+        same(InkColor::gray(0.3), r#"{"gray":0.7}"#);
+        same(InkColor::gray(0.0), r#"{"gray":1.0}"#);
+        same(InkColor::gray(1.0), r#"{"gray":0.0}"#);
+        // Every ink a grey can hold reads back exactly, however many digits it needs.
+        for k in [0.05f32, 0.15, 0.333_333_34, 1e-5, 0.999_99, 0.123_456_79] {
+            let back: InkColor = serde_json::from_value(serde_json::to_value(InkColor::gray(k)).unwrap()).unwrap();
+            assert_eq!(back, InkColor::gray(k), "{k}");
+        }
+        // A colour another kit writes in the same form reads the same.
+        assert_eq!(serde_json::from_str::<InkColor>(r##"{"rgb":"#ff8000"}"##).unwrap(), InkColor::from_hex("#ff8000").unwrap());
+    }
+
+    /// What a layout cannot print or keep is refused, naming the forms it takes: an opacity,
+    /// transforms, the bases it does not draw (theme, auto, Lab, an index, by layer), a spot colour
+    /// (a swatch of its own), and the old `{kind, …}` form.
+    #[test]
+    fn a_colour_a_layout_does_not_keep_is_refused_naming_its_forms() {
+        for text in [
+            r##"{"rgb":"#FF0000","alpha":0.5}"##,
+            r##"{"rgb":"#FF0000","mods":[{"kind":"tint","amount":0.5}]}"##,
+            r#"{"theme":"accent1"}"#,
+            r#"{"auto":true}"#,
+            r#"{"lab":[50,0,0]}"#,
+            r#"{"index":1}"#,
+            r#"{"byLayer":true}"#,
+            r#"{"spot":"Ink","fallback":{"cmyk":[1,0,0,0]}}"#,
+        ] {
+            let error = serde_json::from_str::<InkColor>(text).unwrap_err().to_string();
+            assert!(error.contains("{cmyk: [c, m, y, k]}"), "{text}: {error}");
+        }
+        for text in [r#"{"kind":"gray","k":0.5}"#, r#"{"kind":"rgb","r":1,"g":0,"b":0}"#, r##""#ff0000""##, r#"{"cmyk":[10,20,30,40]}"#] {
+            assert!(serde_json::from_str::<InkColor>(text).is_err(), "{text}");
+        }
     }
 
     #[test]

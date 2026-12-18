@@ -159,7 +159,7 @@ try {
   step('… and its text takes the replacement', await until(async () => !(await details()).paragraphStyles.includes('Body Test') && ((await styleDef('Body Test copy'))?.uses ?? 0) > 0))
 
   // ---- Swatch Options and Delete Swatch. ----
-  await one('swatch.add', { name: 'Ink Test', color: '#336699' })
+  await one('swatch.add', { name: 'Ink Test', color: { rgb: '#336699' } })
   await one('object.fill', { ids: [11], swatch: 'Ink Test' })
   await deselect()
   await tab('swatches')

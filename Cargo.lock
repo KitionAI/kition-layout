@@ -1289,6 +1289,7 @@ dependencies = [
 name = "kition-layout-color"
 version = "0.2.6"
 dependencies = [
+ "kition-kdm",
  "kurbo",
  "moxcms",
  "serde",

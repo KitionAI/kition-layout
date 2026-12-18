@@ -485,85 +485,9 @@
   },
   "params": {
    "color": {
-    "description": "{kind: rgb, r, g, b}, {kind: cmyk, c, m, y, k} or {kind: gray, k}, each component 0..1",
-    "oneOf": [
-     {
-      "type": "object",
-      "description": "{kind: rgb, r, g, b}, each 0..1",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "const": "rgb",
-        "required": true
-       },
-       "r": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       },
-       "g": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       },
-       "b": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       }
-      },
-      "additionalProperties": false
-     },
-     {
-      "type": "object",
-      "description": "{kind: cmyk, c, m, y, k}, each 0..1",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "const": "cmyk",
-        "required": true
-       },
-       "c": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       },
-       "m": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       },
-       "y": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       },
-       "k": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       }
-      },
-      "additionalProperties": false
-     },
-     {
-      "type": "object",
-      "description": "{kind: gray, k}, k 0..1",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "const": "gray",
-        "required": true
-       },
-       "k": {
-        "type": "number",
-        "description": "0..1",
-        "required": true
-       }
-      },
-      "additionalProperties": false
-     }
-    ]
+    "type": "object",
+    "additionalProperties": true,
+    "description": "a kdm.Color: {\"rgb\": \"#RRGGBB\"}, {\"rgbFloat\": [r, g, b]}, {\"cmyk\": [c, m, y, k]} (each 0 to 1) or {\"gray\": level} (0 black, 1 white); opaque, without mods"
    }
   }
  },
@@ -3767,8 +3691,9 @@
   "description": "Applies a colour (hex, CMYK or RGB) to objects' fill or stroke without making a swatch.",
   "params": {
    "color": {
-    "description": "#rrggbb or a swatch name",
-    "type": "string"
+    "type": "object",
+    "additionalProperties": true,
+    "description": "a kdm.Color: {\"rgb\": \"#RRGGBB\"}, {\"rgbFloat\": [r, g, b]}, {\"cmyk\": [c, m, y, k]} (each 0 to 1) or {\"gray\": level} (0 black, 1 white); opaque, without mods (an unnamed colour; a swatch is applied with object.fill)"
    }
   }
  },
@@ -4451,7 +4376,7 @@
     "type": "number"
    },
    "columnRuleColor": {
-    "description": "#rrggbb or a swatch name",
+    "description": "a swatch name",
     "type": "string"
    },
    "columnRuleOffset": {
@@ -4561,10 +4486,16 @@
   "description": "Sets the page background colour (hex or swatch), or none for transparent.",
   "params": {
    "color": {
+    "description": "a swatch's name, a colour or null (no background)",
     "oneOf": [
      {
-      "description": "#rrggbb or a swatch name",
-      "type": "string"
+      "type": "string",
+      "description": "a swatch's name"
+     },
+     {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "a kdm.Color: {\"rgb\": \"#RRGGBB\"}, {\"rgbFloat\": [r, g, b]}, {\"cmyk\": [c, m, y, k]} (each 0 to 1) or {\"gray\": level} (0 black, 1 white); opaque, without mods"
      },
      {
       "type": "null"
@@ -5663,11 +5594,12 @@
   "description": "Creates a colour swatch from hex, CMYK (0 to 100) or RGB, process or spot; or, with gradient, a named gradient swatch.",
   "params": {
    "color": {
-    "description": "#rrggbb or a swatch name",
-    "type": "string"
+    "type": "object",
+    "additionalProperties": true,
+    "description": "a kdm.Color: {\"rgb\": \"#RRGGBB\"}, {\"rgbFloat\": [r, g, b]}, {\"cmyk\": [c, m, y, k]} (each 0 to 1) or {\"gray\": level} (0 black, 1 white); opaque, without mods"
    },
    "gradient": {
-    "description": "{kind: linear|radial, stops: [{location: 0 to 1, color: #rrggbb, {c,m,y,k} or a colour swatch's name, midpoint: 0.13 to 0.87, to the next stop}]}",
+    "description": "{kind: linear|radial, stops: [{location: 0 to 1, color: a kdm.Color or a colour swatch's name, midpoint: 0.13 to 0.87, to the next stop}]}",
     "type": "object",
     "additionalProperties": true
    }
@@ -5686,8 +5618,9 @@
   "description": "Changes a swatch's name, colour, process or spot, a tint swatch's tint, or a gradient swatch's kind and stops; everything using it follows.",
   "params": {
    "color": {
-    "description": "#rrggbb, or CMYK as {c,m,y,k} from 0 to 100",
-    "type": "string"
+    "type": "object",
+    "additionalProperties": true,
+    "description": "a kdm.Color: {\"rgb\": \"#RRGGBB\"}, {\"rgbFloat\": [r, g, b]}, {\"cmyk\": [c, m, y, k]} (each 0 to 1) or {\"gray\": level} (0 black, 1 white); opaque, without mods"
    },
    "rename": {
     "description": "the new name (every use follows)",

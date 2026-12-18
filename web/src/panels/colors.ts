@@ -1,15 +1,17 @@
 /**
  * Colours as the Properties panel's colour picker reads and writes them:
  * RGB bytes for the picker, CMYK percentages as a printer reads them, and the colour value the
- * engine's commands take (`#rrggbb`, or `{c, m, y, k}` in percent, kept as CMYK). The screen shows
- * CMYK by the simple conversion (no colour profile), as the picker's preview. Pure, so it is
- * tested in Node.
+ * engine's commands take and read, the shared `kdm.Color` (`{rgb: "#RRGGBB"}`, or
+ * `{cmyk: [c, m, y, k]}` with each amount 0 to 1, kept as CMYK). The screen shows CMYK by the
+ * simple conversion (no colour profile), as the picker's preview. Pure, so it is tested in Node.
  */
 
 export type Rgb = readonly [number, number, number]
 export type Cmyk = readonly [number, number, number, number]
 /** A colour the person chose, in the model they chose it in. */
 export type PickedColor = { model: 'rgb'; rgb: Rgb } | { model: 'cmyk'; cmyk: Cmyk }
+/** A colour as the engine stores, takes and reads it: the shared `kdm.Color`, in the forms a layout prints. */
+export type KdmColor = { rgb: string } | { rgbFloat: readonly number[] } | { cmyk: readonly number[] } | { gray: number }
 
 const byte = (value: number) => Math.max(0, Math.min(255, Math.round(value)))
 const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value * 10) / 10))
@@ -46,17 +48,29 @@ export function pickedRgb(color: PickedColor): Rgb {
   return color.model === 'rgb' ? color.rgb : cmykToRgb(color.cmyk)
 }
 
-/** The colour as the engine's commands take it (`object.color`, `swatch.add`). */
-export function colorParam(color: PickedColor): string | { c: number; m: number; y: number; k: number } {
-  if (color.model === 'rgb') return rgbToHex(color.rgb)
-  const [c, m, y, k] = color.cmyk.map(percent)
-  return { c, m, y, k }
+/** RGB bytes as the `kdm.Color` the engine takes (`{rgb: "#RRGGBB"}`). */
+export function rgbParam(rgb: Rgb): KdmColor {
+  return { rgb: rgbToHex(rgb).toUpperCase() }
 }
 
-/** A swatch's colour as the engine reports it (`inspect().colors`): CMYK when defined so, else RGB. */
-export function swatchColor(entry: { hex?: string; cmyk?: readonly number[] } | undefined): PickedColor | null {
+/** The colour as the engine's commands take it (`object.color`, `swatch.add`): a `kdm.Color`, CMYK as fractions to a thousandth of a percent's tenth. */
+export function colorParam(color: PickedColor): KdmColor {
+  if (color.model === 'rgb') return rgbParam(color.rgb)
+  return { cmyk: color.cmyk.map((part) => Math.round(percent(part) * 10) / 1000) }
+}
+
+/** A `kdm.Color`'s CMYK as percentages (to a tenth), or null when it is not a CMYK colour. */
+export function cmykPercent(color: KdmColor | undefined): Cmyk | null {
+  if (!color || !('cmyk' in color) || color.cmyk.length !== 4) return null
+  const [c, m, y, k] = color.cmyk.map((part) => Math.round(part * 1000) / 10)
+  return [c, m, y, k]
+}
+
+/** A swatch's colour as the engine reports it (`inspect().colors`: `hex` as the screen shows it, `color` as stored): CMYK when defined so, else RGB. */
+export function swatchColor(entry: { hex?: string; color?: KdmColor } | undefined): PickedColor | null {
   if (!entry) return null
-  if (entry.cmyk && entry.cmyk.length === 4) return { model: 'cmyk', cmyk: [entry.cmyk[0], entry.cmyk[1], entry.cmyk[2], entry.cmyk[3]] }
+  const cmyk = cmykPercent(entry.color)
+  if (cmyk) return { model: 'cmyk', cmyk }
   const rgb = entry.hex ? hexToRgb(entry.hex) : null
   return rgb ? { model: 'rgb', rgb } : null
 }

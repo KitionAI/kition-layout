@@ -261,11 +261,11 @@ try {
   await peers({}, JSON.stringify({ type: 'object', page: groupId, id: child.id }))
   await refuses('arrange.ungroup', { ids: [group.id] })
   await peers(null, null)
-  await run('swatch.add', { name: 'Rose', color: '#ff3355' })
+  await run('swatch.add', { name: 'Rose', color: { rgb: '#FF3355' } })
   await run('style.paragraph.add', { name: 'Caption' })
   const defs = await f.evaluate(async () => JSON.parse(await window.workerCall({ method: 'invoke', name: 'collaborationScene', args: [] })).rows)
   for (const [kind, name, command, params] of [
-    ['swatch', 'Rose', 'swatch.set', { name: 'Rose', color: '#112233' }],
+    ['swatch', 'Rose', 'swatch.set', { name: 'Rose', color: { rgb: '#112233' } }],
     ['paragraph', 'Caption', 'style.paragraph.edit', { name: 'Caption', to: 'Changed' }],
   ]) {
     const definition = defs.find((r) => r.kind === kind && r.name === name)
