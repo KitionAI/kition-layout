@@ -173,7 +173,9 @@ async function showPanel(shown) {
   await until(async () => (await visible(panel)) === shown, 30)
 }
 async function openDocument(role) {
-  const query = new URLSearchParams({ locale: 'en-US', ...(role ? { role } : {}) })
+  // The host keeps the document's replica, as Kition Desktop does (`?replica=1`): a commenter's
+  // thread lives there alone, and step 8 opens the file with it again.
+  const query = new URLSearchParams({ locale: 'en-US', replica: '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
     await page.evaluate(async (search) => {
       history.replaceState(null, '', `${location.pathname}?${search}`)
