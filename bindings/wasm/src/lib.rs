@@ -1630,9 +1630,17 @@ pub mod web {
 
         /// Opens a file with the replica a host stored for it: a `.klayout` file of the same
         /// document is taken into the stored replica, and empty `bytes` open the replica alone.
+        /// `fileUnchanged`: the file is as it was when the replica was stored, so the replica's
+        /// comments (a commenter's among them) stay.
         #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            crate::LayoutDocument::open_with_replica(name, bytes, snapshot, blobs).map(Self).map_err(error)
+        pub fn open_with_replica(
+            name: &str,
+            bytes: &[u8],
+            snapshot: &[u8],
+            blobs: &[u8],
+            file_unchanged: Option<bool>,
+        ) -> Result<WebDocument, JsError> {
+            crate::LayoutDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
         #[wasm_bindgen(getter, js_name = hasReplica)]

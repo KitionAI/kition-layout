@@ -445,6 +445,9 @@ try {
   await until(async () => (await page.evaluate(() => window.devHost.files.get('Sample.klayout').version)) > saved, 50)
   const kept = (await threads()).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned }))
 
+  // The thread the commenter posts in step 7: it lives in the host's stored replica alone (a
+  // read-only document's file is never written), and is there again after reopening (step 8).
+  let theirs = null
   await step('7-commenter', ['H9'], 'Reopen as a person who may only comment; select text, start a comment from its menu, send it', async () => {
     await openDocument('commenter')
     doc = await body()
@@ -460,6 +463,7 @@ try {
     await send('A commenter asks about this title.')
     check(await until(async () => (await threads()).length === before + 1), 'the comment was not posted')
     const mine = (await threads()).at(-1)
+    theirs = mine
     // The panel closed and the text no longer selected, so the new thread's mark shows.
     await showPanel(false)
     await page.mouse.click(...(await screen(doc.headlineFrame.x + doc.headlineFrame.width / 2, doc.headlineFrame.y + doc.headlineFrame.height + 8)))
@@ -472,10 +476,17 @@ try {
   await step('8-reopen', ['H5', 'H8'], 'Reopen the saved layout as its editor', async () => {
     await openDocument(null)
     doc = await body()
-    // The editor's threads as saved (a commenter's thread of step 7 is the host's to keep).
+    // The editor's threads as saved (a commenter's thread of step 7 is in the host's stored replica).
     const keptIds = new Set(kept.map((t) => t.id))
     const back = (await threads()).filter((t) => keptIds.has(t.id)).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned }))
     check(JSON.stringify(back) === JSON.stringify(kept), `the threads differ after reopening: ${JSON.stringify(back)} != ${JSON.stringify(kept)}`)
+    // The commenter's thread of step 7 too: the file is unchanged since, so the stored replica's
+    // comments stay.
+    if (theirs) {
+      const again = (await threads()).find((t) => t.id === theirs.id)
+      check(again, `the commenter's thread is lost after reopening: ${JSON.stringify(theirs.anchor)}`)
+      check(JSON.stringify(again.anchor) === JSON.stringify(theirs.anchor), `the commenter's thread moved after reopening: ${JSON.stringify(again.anchor)} != ${JSON.stringify(theirs.anchor)}`)
+    }
     if (posted) {
       await scrollTo(doc.frame)
       check(await until(async () => (await markBox(posted.id)) !== null || (await visible(marker(posted.id))), 30), 'the mark is not drawn after reopening')

@@ -444,9 +444,25 @@ impl LayoutSession {
     /// first. Then the result is repaired and the view patched, as after an import. Refuses a file
     /// of another document.
     pub fn take_file(&mut self, file: &LayoutSession) -> Result<Damage> {
+        self.take_file_with(file, false)
+    }
+
+    /// [`Self::take_file`], but this replica's comment threads and comments stay
+    /// (`kition_kit::session::take_file_keeping_comments`): for a file unchanged since this replica
+    /// was stored, whose comments are this replica's, a commenter's among them (a read-only
+    /// document's file is never written, Kit UI protocol UI-R7).
+    pub fn take_file_keeping_comments(&mut self, file: &LayoutSession) -> Result<Damage> {
+        self.take_file_with(file, true)
+    }
+
+    fn take_file_with(&mut self, file: &LayoutSession, keep_comments: bool) -> Result<Damage> {
         self.end_undo_group();
         self.add_blobs(file.blobs())?;
-        kition_kit::session::take_file(&mut self.replica, &file.replica)?;
+        if keep_comments {
+            kition_kit::session::take_file_keeping_comments(&mut self.replica, &file.replica)?;
+        } else {
+            kition_kit::session::take_file(&mut self.replica, &file.replica)?;
+        }
         self.settle()
     }
 

@@ -42,7 +42,20 @@ impl LayoutDocument {
     /// layout from its sync room): the layout is the replica's alone, and a replica that does not
     /// open is an error. For any other file (IDML) a replica that does not open is ignored and the
     /// file opens as [`KitDocument::open`] opens it.
+    ///
+    /// The file wins in the comments too: [`Self::open_with_replica_keeping`] keeps the stored
+    /// ones when the file is unchanged since.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithReplica`): the `.klayout` file is as it was when the replica was
+    /// stored, so the replica's comment threads and comments are the document's and stay
+    /// ([`kition_layout_kdm::LayoutSession::take_file_keeping_comments`]). A commenter's live
+    /// there alone, since a read-only document's file is never written (Kit UI protocol UI-R7). A
+    /// file changed since wins whole, its comments with it.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         check_no_blobs(blobs)?;
         if kition_layout_kdm::is_klayout(bytes) {
             let (file, base) = kition_layout_kdm::open_file(bytes).map_err(engine_error)?;
@@ -53,7 +66,8 @@ impl LayoutDocument {
             if stored.doc_id() != file.doc_id() {
                 return Self::open(name, bytes);
             }
-            stored.take_file(&file).map_err(|error| format!("damaged: {error}"))?;
+            if file_unchanged { stored.take_file_keeping_comments(&file) } else { stored.take_file(&file) }
+                .map_err(|error| format!("damaged: {error}"))?;
             let mut session = crate::files::session();
             session.add_document(kition_layout_engine::DocState::with_kdm(stored, Some(base), None));
             let document = Self::from_session(session);

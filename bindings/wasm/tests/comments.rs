@@ -114,3 +114,29 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     assert_eq!(doc.execute("comment.list", json!({}))?, before);
     Ok(())
 }
+
+/// A commenter's thread lives in the stored replica alone (a read-only document's file is never
+/// written, Kit UI protocol UI-R7): opened again with the file unchanged since (`fileUnchanged`),
+/// the replica's threads stay; with a file changed since, the file wins, its comments with it.
+#[test]
+fn a_commenters_thread_in_the_stored_replica_stays_while_the_file_is_unchanged() {
+    let mut doc = LayoutDocument::create("Review.klayout", 612, 792).unwrap();
+    let page = scene_id(&doc, "page", None);
+    doc.execute("comment.add", json!({"body":"In the file","anchor":{"page":page,"point":{"x":10,"y":10}}})).unwrap();
+    let file = doc.save(None).unwrap();
+    let mut commenter = LayoutDocument::open("Review.klayout", &file).unwrap();
+    let theirs = commenter.execute("comment.add", json!({"body":"Can it wait?","anchor":{"page":page,"point":{"x":20,"y":20}}})).unwrap();
+    let (snapshot, blobs) = (commenter.snapshot().unwrap(), commenter.blobs().unwrap());
+    let bodies = |doc: &mut LayoutDocument| {
+        let mut bodies = threads(doc).iter().map(|thread| thread["comments"][0]["body"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        bodies.sort();
+        bodies
+    };
+
+    let mut kept = LayoutDocument::open_with_replica_keeping("Review.klayout", &file, &snapshot, &blobs, true).unwrap();
+    assert_eq!(bodies(&mut kept), ["Can it wait?", "In the file"]);
+    assert!(threads(&mut kept).iter().any(|thread| thread["id"] == theirs["thread"]));
+
+    let mut file_wins = LayoutDocument::open_with_replica_keeping("Review.klayout", &file, &snapshot, &blobs, false).unwrap();
+    assert_eq!(bodies(&mut file_wins), ["In the file"]);
+}

@@ -336,6 +336,7 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
         page,
         quote,
         label,
+        ..CommentAnchor::default()
     })
 }
 
