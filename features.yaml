@@ -241,6 +241,7 @@ features:
     paths: [crates/engine/engine/src/cmd/book.rs, bindings/wasm/src/files.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.book.manage/save-reopen]
     since: "2026-11-17"
   - id: layout.edit.history
     title: "Undo, redo, select, cut, copy, paste, duplicate and step and repeat"
@@ -370,6 +371,7 @@ features:
     paths: [crates/engine/engine/src/cmd/table.rs, crates/engine/tools/src/text.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.table.edit/save-reopen]
     since: "2026-11-17"
   - id: layout.style.text
     title: "Paragraph, character and object styles"
@@ -402,6 +404,7 @@ features:
     paths: [crates/engine/engine/src/cmd/notes.rs, crates/engine/engine/src/cmd/endnotes.rs, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/style.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.notes.footnotes/save-reopen]
     since: "2026-11-17"
   - id: layout.reference.navigation
     title: "Index, table of contents, cross-references, lists, anchors, bookmarks and hyperlinks"
@@ -410,7 +413,7 @@ features:
     status: partial
     commands: [list.define, list.delete, toc.generate, toc.update, toc.entries, xref.insert, anchor.add, xref.list, anchor.list, xref.formats, xref.defineFormat, xref.setFormat, index.addReference, index.list, index.generate, index.update, link.add, link.delete, link.list, link.edit, link.goToSource, bookmark.rename, bookmark.add, bookmark.delete, bookmark.list]
     paths: [crates/engine/engine/src/cmd/interactive.rs, crates/engine/engine/src/cmd/xref.rs, crates/engine/engine/src/cmd/index.rs, crates/engine/engine/src/cmd/toc.rs]
-    cases: [regressions/issue-schema-freeze-text-ranges]
+    cases: [regressions/issue-schema-freeze-text-ranges, layout.reference.navigation/save-reopen]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -423,6 +426,7 @@ features:
     paths: [crates/engine/engine/src/cmd/articles.rs, crates/engine/engine/src/cmd/buttons.rs, crates/engine/engine/src/cmd/states.rs, crates/engine/engine/src/cmd/media.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.interactive.elements/save-reopen]
     since: "2026-11-17"
   - id: layout.xml.structure
     title: "XML tags, structure and DTDs"
@@ -433,6 +437,7 @@ features:
     paths: [crates/engine/engine/src/cmd/xml.rs, web/src/commandIcons.ts]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.xml.structure/save-reopen]
     since: "2026-11-17"
   - id: layout.data.merge
     title: "Data merge and text variables"
@@ -453,6 +458,7 @@ features:
     paths: [crates/engine/engine/src/cmd/changes.rs, crates/engine/engine/src/cmd/conditions.rs, crates/engine/engine/src/cmd/editorial.rs, crates/engine/engine/src/cmd/find.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [layout.review.text/save-reopen]
     since: "2026-11-17"
   - id: layout.app.preferences
     title: "Preferences, scripts, preflight and view"

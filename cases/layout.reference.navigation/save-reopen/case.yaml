@@ -1,0 +1,20 @@
+format: 1
+id: layout.reference.navigation/save-reopen
+feature: layout.reference.navigation
+intent: >-
+  Numbered lists, bookmarks, a generated and updated table of contents, cross-references to paragraphs and text anchors in defined formats, index page references with a generated and updated index, and hyperlinks from text and frames stay as they are after saving and reopening the .klayout file (id-blind document equality, web and desktop save paths).
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/src/tests_roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::numbered_lists_bookmarks_and_table_of_contents_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::cross_references_anchors_and_formats_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::index_references_and_the_generated_index_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::hyperlinks_survive_save_and_reopen" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

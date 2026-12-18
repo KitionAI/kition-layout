@@ -1329,3 +1329,868 @@ fn color_groups_and_inks_survive_save_and_reopen() {
     survives_save_and_reopen(&mut s, "color-groups-inks");
     assert_eq!(s.execute("ink.list", &json!({})).unwrap(), inks);
 }
+
+/// The id of the only table in the story of text frame `frame`.
+fn table_id(s: &Session, frame: u64) -> u64 {
+    let d = s.doc().unwrap().doc.clone();
+    let tables: Vec<u64> = d.stories[&doc::StoryId(frame_story(s, frame))].tables.keys().copied().collect();
+    assert_eq!(tables.len(), 1, "one table in the story");
+    tables[0]
+}
+
+/// The only table in the story of text frame `frame`.
+fn table_in(s: &Session, frame: u64) -> doc::Table {
+    let d = s.doc().unwrap().doc.clone();
+    (*d.stories[&doc::StoryId(frame_story(s, frame))].tables[&table_id(s, frame)]).clone()
+}
+
+/// The text of each cell in column `c`, top to bottom.
+fn column_texts(t: &doc::Table, c: usize) -> Vec<String> {
+    (0..t.nrows()).map(|r| t.cell(r, c).map_or(String::new(), |x| x.text.text.clone())).collect()
+}
+
+/// A read's answer as a list without the members that hold ids, in a fixed order: reads that walk
+/// the stories go in story-id order, and reopening a file numbers the stories again.
+fn sorted_without(v: &Value, keys: &[&str]) -> Vec<String> {
+    let mut items: Vec<String> = without(v, keys).as_array().unwrap().iter().map(Value::to_string).collect();
+    items.sort();
+    items
+}
+
+/// Where each object of `ids` is among the first spread's top-level objects.
+fn positions(s: &Session, ids: &Value) -> Vec<usize> {
+    let stack = stack(s);
+    ids.as_array().unwrap().iter().map(|i| stack.iter().position(|x| Some(*x) == i.as_u64()).unwrap()).collect()
+}
+
+/// An 8 × 8 red PNG picture made here, base64-encoded.
+fn red_png() -> String {
+    cmd::base64_encode(&kition_layout_render::Rendered { width: 8, height: 8, pixels: [255u8, 0, 0, 255].repeat(64) }.to_png())
+}
+
+/// A new text frame holding `text` (no caret in it): (frame id, story id).
+fn text_frame(s: &mut Session, x: f64, y: f64, width: f64, height: f64, text: &str) -> (u64, u64) {
+    let r = s
+        .execute("frame.add", &json!({"frame": {"x": x, "y": y, "width": width, "height": height}, "content": "text", "text": text, "caret": false}))
+        .unwrap();
+    (id(&r), r["story"].as_u64().unwrap())
+}
+
+#[test]
+fn table_rows_columns_and_merged_cells_survive_save_and_reopen() {
+    let mut s = session();
+    let f = id(&s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 500, "height": 700}, "content": "text"})).unwrap());
+    let t = s.execute("table.insert", &json!({"rows": 3, "columns": 3, "headerRows": 1})).unwrap()["table"].as_u64().unwrap();
+    let rows = [["Name", "Qty", "Note"], ["pear", "10", "p"], ["Apple", "9", "a"], ["fig", "100", "f"]];
+    for (r, texts) in rows.iter().enumerate() {
+        for (c, text) in texts.iter().enumerate() {
+            s.execute("table.setCell", &json!({"table": t, "row": r, "column": c, "text": text})).unwrap();
+        }
+    }
+    // Sort the body rows by quantity, largest first; then move a row and a column.
+    assert_eq!(s.execute("table.sortRows", &json!({"table": t, "column": 1, "descending": true})).unwrap()["sorted"], 3);
+    assert_eq!(column_texts(&table_in(&s, f), 0), ["Name", "fig", "pear", "Apple"]);
+    s.execute("table.moveRow", &json!({"table": t, "from": 3, "to": 1})).unwrap();
+    s.execute("table.moveColumn", &json!({"table": t, "from": 2, "to": 0})).unwrap();
+    let tb = table_in(&s, f);
+    assert_eq!(column_texts(&tb, 0), ["Note", "a", "f", "p"]);
+    assert_eq!(column_texts(&tb, 1), ["Name", "Apple", "fig", "pear"]);
+    // Drag the selected last row onto the first body row.
+    let centre = |s: &Session, r: usize| {
+        let d = s.doc().unwrap().doc.clone();
+        let cs = s.cache.get(&d, doc::StoryId(frame_story(s, f)), None);
+        let c = cs.frames[0].tables[0].cells.iter().find(|c| c.row == r && c.col == 0).unwrap().rect.center();
+        let p = d.text_xf(d.item(doc::ItemId(f)).unwrap()) * c;
+        json!([p.x, p.y])
+    };
+    let (from, to) = (centre(&s, 3), centre(&s, 1));
+    s.execute("table.select", &json!({"table": t, "rows": [3, 3], "what": "row"})).unwrap();
+    assert_eq!(s.execute("table.dropCells", &json!({"id": f, "from": from, "to": to})).unwrap()["moved"], 1);
+    assert_eq!(column_texts(&table_in(&s, f), 1), ["Name", "pear", "Apple", "fig"]);
+    // Rows: one above the first body row, one below the last, two inside; one of them deleted.
+    s.execute("table.insertRowAbove", &json!({"table": t, "row": 1})).unwrap();
+    s.execute("table.insertRowBelow", &json!({"table": t, "row": 4})).unwrap();
+    assert_eq!(s.execute("table.insertRow", &json!({"table": t, "row": 2, "where": "below", "count": 2})).unwrap()["rows"], 8);
+    assert_eq!(s.execute("table.deleteRow", &json!({"table": t, "rows": [1, 1]})).unwrap()["rows"], 7);
+    assert_eq!(column_texts(&table_in(&s, f), 1), ["Name", "pear", "", "", "Apple", "fig", ""]);
+    // Row heights: one exact height, two rows made even.
+    s.execute("table.setRowHeight", &json!({"table": t, "row": 2, "height": 30, "mode": "exactly"})).unwrap();
+    let even = s.execute("table.distributeRows", &json!({"table": t, "rows": [4, 5]})).unwrap();
+    let tb = table_in(&s, f);
+    assert_eq!((tb.rows[2].height, tb.rows[2].mode), (30.0, doc::RowHeightMode::Exactly));
+    assert!(near(tb.rows[4].height, tb.rows[5].height) && tb.rows[5].mode == doc::RowHeightMode::Exactly, "{even}");
+    // Columns: one at each side, one inside with its own width; the new first one deleted again.
+    s.execute("table.insertColumnLeft", &json!({"table": t, "column": 0})).unwrap();
+    s.execute("table.insertColumnRight", &json!({"table": t, "column": 3})).unwrap();
+    assert_eq!(s.execute("table.insertColumn", &json!({"table": t, "column": 2, "where": "left", "width": 60})).unwrap()["columns"], 6);
+    assert_eq!(s.execute("table.deleteColumn", &json!({"table": t, "columns": [0, 0]})).unwrap()["columns"], 5);
+    s.execute("table.setColumnWidth", &json!({"table": t, "columns": [0, 4], "width": 90})).unwrap();
+    s.execute("table.setColumnWidth", &json!({"table": t, "column": 1, "width": 50})).unwrap();
+    s.execute("table.distributeColumns", &json!({"table": t, "columns": [0, 1]})).unwrap();
+    let tb = table_in(&s, f);
+    assert_eq!(tb.columns.iter().map(|c| c.width).collect::<Vec<_>>(), [70.0, 70.0, 90.0, 90.0, 90.0]);
+    let heads: Vec<String> = (0..5).map(|c| column_texts(&tb, c)[0].clone()).collect();
+    assert_eq!(heads, ["Note", "", "Name", "Qty", ""]);
+    // Merges: the header's first three cells, split again side by side (two and one); the last two
+    // cells of two body rows, one of them unmerged again.
+    s.execute("table.merge", &json!({"table": t, "rows": [0, 0], "columns": [0, 2]})).unwrap();
+    assert_eq!(table_in(&s, f).cell(0, 0).unwrap().column_span, 3);
+    s.execute("table.splitVertically", &json!({"table": t, "row": 0, "column": 0})).unwrap();
+    s.execute("table.merge", &json!({"table": t, "rows": [2, 2], "columns": [3, 4]})).unwrap();
+    s.execute("table.merge", &json!({"table": t, "rows": [3, 3], "columns": [3, 4]})).unwrap();
+    s.execute("table.unmerge", &json!({"table": t, "row": 3, "column": 3})).unwrap();
+    let tb = table_in(&s, f);
+    let spans: Vec<(u32, u32)> =
+        [(0, 0), (0, 2), (2, 3), (3, 3), (3, 4)].iter().map(|&(r, c)| tb.cell(r, c).map(|x| (x.row_span, x.column_span)).unwrap()).collect();
+    assert_eq!(spans, [(1, 2), (1, 1), (1, 2), (1, 1), (1, 1)]);
+    // Table Options: border, spacing, no repeated header, alternating fills, a footer row.
+    s.execute(
+        "table.options",
+        &json!({"table": t, "border": {"width": 2, "color": "[Black]"}, "spaceBefore": 6, "spaceAfter": 8, "repeatHeader": false,
+            "altRows": {"first": 1, "firstColor": "[Black]", "firstTint": 0.1, "next": 2, "nextColor": "[Paper]"}, "footerRows": 1}),
+    )
+    .unwrap();
+    let tb = table_in(&s, f);
+    let o = &tb.options;
+    assert_eq!((o.border.width, o.space_before, o.space_after, o.repeat_header), (2.0, 6.0, 8.0, false));
+    assert_eq!(o.alt_rows.as_ref().map(|a| (a.first, a.next, a.first_color.clone())), Some((1, 2, "[Black]".to_string())));
+    assert_eq!((tb.header_rows(), tb.footer_rows()), (1, 1));
+    // Splitting a single cell one above the other adds a row that the cells beside it span.
+    assert_eq!(s.execute("table.splitHorizontally", &json!({"table": t, "row": 1, "column": 0})).unwrap()["rows"], 8);
+    assert_eq!(table_in(&s, f).cell(1, 1).unwrap().row_span, 2);
+    // Tab in the last cell adds a row.
+    s.execute("table.select", &json!({"table": t, "rows": [7, 7], "columns": [4, 4]})).unwrap();
+    assert_eq!(s.execute("table.nextCell", &json!({})).unwrap(), json!({"row": 8, "column": 0}));
+    assert_eq!(table_in(&s, f).nrows(), 9);
+    let got = s.execute("table.get", &json!({"table": t})).unwrap();
+    survives_save_and_reopen(&mut s, "table-rows-columns");
+    // Get Table reads the same after reopening (ids aside).
+    let t = table_id(&s, stack(&s)[0]);
+    assert_eq!(without(&s.execute("table.get", &json!({"table": t})).unwrap(), &["story", "table"]), without(&got, &["story", "table"]));
+}
+
+#[test]
+fn table_and_cell_styles_and_cell_options_survive_save_and_reopen() {
+    let mut s = session();
+    let f = id(&s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 400, "height": 400}, "content": "text"})).unwrap());
+    let t = s.execute("table.insert", &json!({"rows": 2, "columns": 2, "headerRows": 1})).unwrap()["table"].as_u64().unwrap();
+    s.execute("style.paragraph.add", &json!({"name": "Cell Head"})).unwrap();
+    s.execute("style.cell.add", &json!({"name": "Head", "fill": "[Black]", "paragraphStyle": "Cell Head", "insets": 6})).unwrap();
+    s.execute("style.cell.add", &json!({"name": "Body", "fill": "[Paper]", "vj": "center"})).unwrap();
+    s.execute("style.table.add", &json!({"name": "Data", "header": "Head", "body": "Body", "border": {"width": 2, "color": "[Black]"}})).unwrap();
+    s.execute("style.table.apply", &json!({"table": t, "name": "Data"})).unwrap();
+    let tb = table_in(&s, f);
+    let head = tb.cell(0, 0).unwrap();
+    assert_eq!((tb.style.as_str(), head.style.as_str(), head.fill.as_str(), head.insets), ("Data", "Head", "[Black]", [6.0; 4]));
+    assert_eq!(head.text.paras[0].style, "Cell Head");
+    assert_eq!((tb.cell(2, 1).unwrap().style.as_str(), tb.cell(2, 1).unwrap().vj), ("Body", doc::VerticalJustification::Center));
+    // Editing the styles updates the cells and the table that use them.
+    s.execute("style.cell.edit", &json!({"name": "Head", "fill": "C=100 M=0 Y=0 K=0"})).unwrap();
+    s.execute("style.table.edit", &json!({"name": "Data", "border": {"width": 4}})).unwrap();
+    let tb = table_in(&s, f);
+    assert_eq!((tb.cell(0, 1).unwrap().fill.as_str(), tb.options.border.width), ("C=100 M=0 Y=0 K=0", 4.0));
+    // A cell style taken from a cell's look, and one applied to a single cell.
+    s.execute("style.cell.add", &json!({"name": "Copied", "fromSelection": true, "table": t, "row": 1, "column": 0})).unwrap();
+    s.execute("style.cell.add", &json!({"name": "Accent", "fill": "[Black]", "tint": 0.3, "stroke": {"width": 1.5, "color": "[Black]"}})).unwrap();
+    assert_eq!(s.execute("style.cell.apply", &json!({"name": "Accent", "table": t, "row": 2, "column": 1})).unwrap()["cells"], 1);
+    let d = s.doc().unwrap().doc.clone();
+    let copied = d.styles.cell.iter().find(|c| c.name == "Copied").unwrap();
+    assert_eq!((copied.fill.as_deref(), copied.vj), (Some("[Paper]"), Some(doc::VerticalJustification::Center)));
+    let accent = table_in(&s, f).cell(2, 1).unwrap().clone();
+    assert_eq!((accent.style.as_str(), accent.fill.as_str(), accent.fill_tint), ("Accent", "[Black]", 0.3));
+    // Cell Options on one cell: fill, tint, two insets, vertical justification, text and a dashed outer stroke.
+    s.execute(
+        "table.setCell",
+        &json!({"table": t, "row": 2, "column": 0, "fill": "[Black]", "tint": 0.5, "insets": {"top": 8, "left": 4}, "vj": "bottom", "text": "Total",
+            "stroke": {"width": 2, "color": "[Black]", "type": "dashed", "edges": "outer"}}),
+    )
+    .unwrap();
+    let c = table_in(&s, f).cell(2, 0).unwrap().clone();
+    assert_eq!((c.fill.as_str(), c.fill_tint, c.text.text.as_str(), c.vj), ("[Black]", 0.5, "Total", doc::VerticalJustification::Bottom));
+    assert_eq!((c.insets[0], c.insets[1]), (8.0, 4.0));
+    assert!(c.strokes.iter().any(|st| st.width == 2.0 && matches!(st.kind, doc::StrokeType::Dashed { .. })), "{:?}", c.strokes);
+    survives_save_and_reopen(&mut s, "table-styles");
+}
+
+#[test]
+fn graphic_cells_survive_save_and_reopen() {
+    let mut s = session();
+    let f = id(&s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 300, "height": 300}, "content": "text"})).unwrap());
+    let t = s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap()["table"].as_u64().unwrap();
+    s.execute("table.setRowHeight", &json!({"table": t, "row": 0, "height": 100})).unwrap();
+    // Two cells take a picture made here; one of them goes back to a text cell.
+    let png = red_png();
+    s.execute("table.placeGraphic", &json!({"table": t, "row": 0, "column": 0, "base64": png, "name": "red.png", "fit": "fill"})).unwrap();
+    s.execute("table.placeGraphic", &json!({"table": t, "row": 0, "column": 1, "base64": png, "name": "red.png"})).unwrap();
+    s.execute("table.textCell", &json!({"table": t, "row": 0, "column": 1})).unwrap();
+    let tb = table_in(&s, f);
+    assert_eq!(tb.cell(0, 0).unwrap().graphic.as_ref().map(|g| g.auto_fit), Some(doc::Fitting::FillProportionally));
+    assert!(tb.cell(0, 1).unwrap().graphic.is_none());
+    survives_save_and_reopen(&mut s, "graphic-cells");
+}
+
+#[test]
+fn tables_made_from_text_turned_into_text_and_deleted_survive_save_and_reopen() {
+    let mut s = session();
+    // Text to table: three lines of comma-separated values.
+    let (from_text, story) = text_frame(&mut s, 36.0, 36.0, 400.0, 150.0, "a,b\nc,d\ne,f");
+    let n = story_text(&s, story).len();
+    select(&mut s, story, 0, n);
+    assert_eq!(s.execute("table.convertFromText", &json!({"columnSeparator": "comma"})).unwrap()["rows"], 3);
+    let tb = table_in(&s, from_text);
+    assert_eq!(
+        (column_texts(&tb, 0), column_texts(&tb, 1)),
+        (vec!["a".to_string(), "c".into(), "e".into()], vec!["b".to_string(), "d".into(), "f".into()])
+    );
+    // Table to text: the cells become tab-separated text.
+    let r = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 220, "width": 400, "height": 100}, "content": "text"})).unwrap();
+    let to_text = r["story"].as_u64().unwrap();
+    let t = s.execute("table.insert", &json!({"rows": 1, "columns": 2})).unwrap()["table"].as_u64().unwrap();
+    s.execute("table.setCell", &json!({"table": t, "row": 0, "column": 0, "text": "left"})).unwrap();
+    s.execute("table.setCell", &json!({"table": t, "row": 0, "column": 1, "text": "right"})).unwrap();
+    s.execute("table.convertToText", &json!({"table": t})).unwrap();
+    assert!(story_text(&s, to_text).contains("left\tright"), "{:?}", story_text(&s, to_text));
+    assert!(s.doc().unwrap().doc.stories[&doc::StoryId(to_text)].tables.is_empty());
+    // A story with two tables: the first one deleted.
+    let (_, two) = text_frame(&mut s, 36.0, 360.0, 400.0, 300.0, "Two tables");
+    let mut tables = vec![];
+    for rows in [1, 2] {
+        let n = story_text(&s, two).len();
+        select(&mut s, two, n, n);
+        tables.push(s.execute("table.insert", &json!({"rows": rows, "columns": 1})).unwrap()["table"].as_u64().unwrap());
+    }
+    s.execute("table.select", &json!({"table": tables[0]})).unwrap();
+    s.execute("table.delete", &json!({"table": tables[0]})).unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    let st = &d.stories[&doc::StoryId(two)];
+    assert_eq!(st.tables.keys().copied().collect::<Vec<_>>(), [tables[1]]);
+    assert_eq!(st.tables[&tables[1]].nrows(), 2);
+    assert!(st.text.starts_with("Two tables"), "{:?}", st.text);
+    survives_save_and_reopen(&mut s, "tables-text-delete");
+}
+
+#[test]
+fn footnotes_and_their_options_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 300.0, 400.0, "Body text with a note here and another one there.");
+    let o = s
+        .execute(
+            "footnote.options",
+            &json!({"style": "lowerRoman", "startAt": 2, "restart": "page", "prefix": "[", "suffix": "]", "rule": {"width": 100.0}}),
+        )
+        .unwrap();
+    assert_eq!((o["style"].clone(), o["startAt"].clone(), o["rule"]["width"].clone()), (json!("lowerRoman"), json!(2), json!(100.0)));
+    let at = |s: &Session, word: &str| story_text(s, story).find(word).unwrap();
+    let p = at(&s, " here");
+    select(&mut s, story, p, p);
+    s.execute("footnote.insert", &json!({"text": "First source."})).unwrap();
+    let p = at(&s, " there");
+    select(&mut s, story, p, p);
+    let second = s.execute("footnote.insert", &json!({})).unwrap()["id"].as_u64().unwrap();
+    s.execute("footnote.setText", &json!({"story": story, "id": second, "text": "Second source."})).unwrap();
+    // A third footnote, deleted again.
+    let p = at(&s, " text");
+    select(&mut s, story, p, p);
+    let dropped = s.execute("footnote.insert", &json!({"text": "Dropped."})).unwrap()["id"].as_u64().unwrap();
+    s.execute("footnote.delete", &json!({"story": story, "id": dropped})).unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    let st = &d.stories[&doc::StoryId(story)];
+    assert_eq!(st.notes.iter().map(|n| n.text.text.as_str()).collect::<Vec<_>>(), ["First source.", "Second source."]);
+    assert_eq!(st.text.matches(doc::FOOTNOTE_REF).count(), 2);
+    assert_eq!((d.footnote_options.start_at, d.footnote_options.prefix.as_str()), (2, "["));
+    let list = s.execute("footnote.list", &json!({})).unwrap();
+    survives_save_and_reopen(&mut s, "footnotes");
+    // The list and the options (Document Footnote Options with no parameters) read the same after reopening.
+    assert_eq!(without(&s.execute("footnote.list", &json!({})).unwrap(), &["story", "id"]), without(&list, &["story", "id"]));
+    assert_eq!(s.execute("footnote.options", &json!({})).unwrap(), o);
+}
+
+#[test]
+fn endnotes_and_their_options_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 300.0, 300.0, "Endnotes go here and there.");
+    let o = s.execute("endnote.options", &json!({"style": "upperRoman", "startAt": 3, "prefix": "(", "suffix": ")", "heading": "Notes"})).unwrap();
+    assert_eq!((o["style"].clone(), o["startAt"].clone(), o["heading"].clone()), (json!("upperRoman"), json!(3), json!("Notes")));
+    // The first endnote makes the endnote frame on a new last page.
+    let n = story_text(&s, story).len();
+    select(&mut s, story, n, n);
+    let first = s.execute("endnote.insert", &json!({"text": "End one."})).unwrap();
+    assert!(first["textFrame"].is_u64(), "{first}");
+    assert_eq!(s.doc().unwrap().doc.page_count(), 3);
+    select(&mut s, story, 0, 0);
+    let edited = s.execute("endnote.insert", &json!({})).unwrap()["id"].as_u64().unwrap();
+    s.execute("endnote.edit", &json!({"story": story, "id": edited, "text": "Edited."})).unwrap();
+    let p = story_text(&s, story).find(" there").unwrap();
+    select(&mut s, story, p, p);
+    let gone = s.execute("endnote.insert", &json!({"text": "Gone."})).unwrap()["id"].as_u64().unwrap();
+    s.execute("endnote.delete", &json!({"story": story, "id": gone})).unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    let st = &d.stories[&doc::StoryId(story)];
+    assert_eq!(st.endnotes.iter().map(|n| n.text.text.as_str()).collect::<Vec<_>>(), ["Edited.", "End one."]);
+    assert_eq!(st.text.matches(doc::ENDNOTE_REF).count(), 2);
+    assert!(d.endnote_story.is_some());
+    let list = s.execute("endnote.list", &json!({})).unwrap();
+    let texts: Vec<Value> = list.as_array().unwrap().iter().map(|e| e["text"].clone()).collect();
+    assert_eq!(texts, [json!("Edited."), json!("End one.")], "{list}");
+    survives_save_and_reopen(&mut s, "endnotes");
+    assert_eq!(without(&s.execute("endnote.list", &json!({})).unwrap(), &["story", "id"]), without(&list, &["story", "id"]));
+    assert_eq!(s.execute("endnote.options", &json!({})).unwrap(), o);
+}
+
+#[test]
+fn numbered_lists_bookmarks_and_table_of_contents_survive_save_and_reopen() {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"pages": 3, "facingPages": false})).unwrap();
+    s.execute("style.paragraph.add", &json!({"name": "Head"})).unwrap();
+    let mut heads = vec![];
+    for (page, text) in [(1, "Methods\nHow it was done"), (2, "Results\nWhat we found")] {
+        let spread = s.doc().unwrap().doc.page_loc(page).unwrap().0;
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"spread": spread, "frame": {"x": 72, "y": 72, "width": 300, "height": 200}, "content": "text", "text": text, "caret": false}),
+            )
+            .unwrap();
+        let story = r["story"].as_u64().unwrap();
+        select(&mut s, story, 0, 0);
+        s.execute("style.paragraph.apply", &json!({"name": "Head"})).unwrap();
+        heads.push(story);
+    }
+    // Define Lists: two lists, one renamed and one deleted; a paragraph joins the renamed one.
+    s.execute("list.define", &json!({"name": "Steps", "continueAcrossStories": false})).unwrap();
+    s.execute("list.define", &json!({"name": "Figures"})).unwrap();
+    s.execute("list.define", &json!({"name": "Steps", "rename": "Procedure"})).unwrap();
+    s.execute("list.delete", &json!({"name": "Figures"})).unwrap();
+    let lists: Vec<(String, bool)> = s.doc().unwrap().doc.settings.lists.iter().map(|l| (l.name.clone(), l.continue_across_stories)).collect();
+    assert_eq!(lists, [("Procedure".to_string(), false)]);
+    let p = story_text(&s, heads[0]).find("How").unwrap();
+    select(&mut s, heads[0], p, p);
+    s.execute("text.para", &json!({"attrs": {"listType": "numbers", "listName": "Procedure"}})).unwrap();
+    assert_eq!(paragraph_at(&s, heads[0], p)["para"]["listName"], "Procedure");
+    // Table of contents from the Head paragraphs on page 1; a heading changes and it is updated.
+    let toc = s.execute("toc.generate", &json!({"styles": ["Head"], "title": "Contents", "page": 1})).unwrap();
+    assert_eq!(toc["entries"], 2);
+    let toc = toc["story"].as_u64().unwrap();
+    let text = story_text(&s, toc);
+    assert!(text.starts_with("Contents") && text.contains("Methods\t2") && text.contains("Results\t3"), "{text:?}");
+    select(&mut s, heads[0], 0, 0);
+    s.execute("text.insert", &json!({"text": "Our "})).unwrap();
+    s.execute("toc.update", &json!({})).unwrap();
+    let text = story_text(&s, toc);
+    assert!(text.contains("Our Methods\t2") && text.contains("Results\t3"), "{text:?}");
+    let entries = s.execute("toc.entries", &json!({"styles": ["Head"]})).unwrap();
+    // Bookmarks: three made, one renamed, one deleted.
+    s.execute("bookmark.add", &json!({"name": "Start", "page": 1})).unwrap();
+    s.execute("bookmark.add", &json!({"page": 3})).unwrap();
+    s.execute("bookmark.add", &json!({"name": "Drop", "page": 2})).unwrap();
+    s.execute("bookmark.rename", &json!({"index": 1, "name": "Results page"})).unwrap();
+    s.execute("bookmark.delete", &json!({"index": 2})).unwrap();
+    let marks = s.execute("bookmark.list", &json!({})).unwrap();
+    let names: Vec<(Value, Value)> = marks.as_array().unwrap().iter().map(|b| (b["name"].clone(), b["page"].clone())).collect();
+    assert_eq!(names, [(json!("Start"), json!(0)), (json!("Results page"), json!(2))]);
+    survives_save_and_reopen(&mut s, "lists-bookmarks-toc");
+    assert_eq!(s.execute("toc.entries", &json!({"styles": ["Head"]})).unwrap(), entries);
+    assert_eq!(s.execute("bookmark.list", &json!({})).unwrap(), marks);
+}
+
+#[test]
+fn cross_references_anchors_and_formats_survive_save_and_reopen() {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"pages": 3, "facingPages": false})).unwrap();
+    let on_page = |s: &mut Session, page: usize, y: f64, text: &str| {
+        let spread = s.doc().unwrap().doc.page_loc(page).unwrap().0;
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"spread": spread, "frame": {"x": 72, "y": y, "width": 300, "height": 100}, "content": "text", "text": text, "caret": false}),
+            )
+            .unwrap();
+        r["story"].as_u64().unwrap()
+    };
+    on_page(&mut s, 2, 72.0, "Results: what we found\nDetails");
+    let methods = on_page(&mut s, 1, 72.0, "Methods used");
+    let src = on_page(&mut s, 0, 400.0, "See . Also .");
+    // A cross-reference to the paragraph that contains "Results".
+    let p = story_text(&s, src).find('.').unwrap();
+    select(&mut s, src, p, p);
+    s.execute("xref.insert", &json!({"paragraph": "Results"})).unwrap();
+    // A named text anchor, and a cross-reference to it in a format defined here.
+    let p = story_text(&s, methods).find("used").unwrap();
+    select(&mut s, methods, p, p);
+    let anchor = s.execute("anchor.add", &json!({"name": "methods"})).unwrap()["id"].as_u64().unwrap();
+    s.execute("xref.defineFormat", &json!({"name": "Short", "definition": "(page <pageNum />)"})).unwrap();
+    s.execute("xref.defineFormat", &json!({"name": "Short", "definition": "(p. <pageNum />)"})).unwrap();
+    s.execute("xref.defineFormat", &json!({"name": "Named", "definition": "<txtAnchrName /> on page <pageNum />"})).unwrap();
+    let p = story_text(&s, src).rfind('.').unwrap();
+    select(&mut s, src, p, p);
+    s.execute("xref.insert", &json!({"anchor": anchor, "format": "Named"})).unwrap();
+    s.execute("xref.setFormat", &json!({"story": src, "index": 0, "format": "Short"})).unwrap();
+    let xrefs = s.execute("xref.list", &json!({})).unwrap();
+    let texts: Vec<(Value, Value)> = xrefs.as_array().unwrap().iter().map(|x| (x["format"].clone(), x["text"].clone())).collect();
+    assert_eq!(texts, [(json!("Short"), json!("(p. 3)")), (json!("Named"), json!("methods on page 2"))]);
+    let anchors = s.execute("anchor.list", &json!({})).unwrap();
+    assert!(anchors.as_array().unwrap().iter().any(|a| a["name"] == "methods" && a["page"] == "2"), "{anchors}");
+    let formats = s.execute("xref.formats", &json!({})).unwrap();
+    let short = formats.as_array().unwrap().iter().find(|f| f["name"] == "Short").map(|f| f["definition"].clone());
+    assert_eq!(short, Some(json!("(p. <pageNum />)")));
+    survives_save_and_reopen(&mut s, "cross-references");
+    // The reads answer the same after reopening (ids aside).
+    assert_eq!(without(&s.execute("xref.list", &json!({})).unwrap(), &["story", "target"]), without(&xrefs, &["story", "target"]));
+    assert_eq!(sorted_without(&s.execute("anchor.list", &json!({})).unwrap(), &["id", "story"]), sorted_without(&anchors, &["id", "story"]));
+    assert_eq!(s.execute("xref.formats", &json!({})).unwrap(), formats);
+}
+
+#[test]
+fn index_references_and_the_generated_index_survive_save_and_reopen() {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({"pages": 3, "facingPages": false})).unwrap();
+    let mut stories = vec![];
+    for (page, text) in ["Kerning adjusts pairs.", "Leading sets line spacing. Kerning again.", "Grids organise pages."].iter().enumerate() {
+        let spread = s.doc().unwrap().doc.page_loc(page).unwrap().0;
+        let r = s
+            .execute(
+                "frame.add",
+                &json!({"spread": spread, "frame": {"x": 72, "y": 72, "width": 300, "height": 200}, "content": "text", "text": text, "caret": false}),
+            )
+            .unwrap();
+        stories.push(r["story"].as_u64().unwrap());
+    }
+    // Page references: a topic from the selected word, nested topics with sort keys, and a See reference.
+    select(&mut s, stories[0], 0, 7);
+    s.execute("index.addReference", &json!({})).unwrap();
+    select(&mut s, stories[1], 0, 0);
+    s.execute("index.addReference", &json!({"topic": "Type > Leading", "sort": ["Type", "Leading"]})).unwrap();
+    let p = story_text(&s, stories[1]).find("Kerning").unwrap();
+    select(&mut s, stories[1], p, p);
+    s.execute("index.addReference", &json!({"topic": "Kerning"})).unwrap();
+    select(&mut s, stories[2], 0, 0);
+    s.execute("index.addReference", &json!({"topic": "Line spacing", "range": "see", "seeTopic": "Type: Leading"})).unwrap();
+    let r = s.execute("index.generate", &json!({"title": "Index", "page": 3, "frame": {"x": 72, "y": 300, "width": 300, "height": 400}})).unwrap();
+    let index = r["story"].as_u64().unwrap();
+    let text = story_text(&s, index);
+    assert!(text.starts_with("Index\n") && text.contains("Kerning  1, 2") && text.contains("Line spacing  See Type: Leading"), "{text:?}");
+    // One more reference to the end of its story, then Update Index.
+    let p = story_text(&s, stories[2]).find("Grids").unwrap();
+    select(&mut s, stories[2], p, p + 5);
+    s.execute("index.addReference", &json!({"range": "toEndOfStory"})).unwrap();
+    s.execute("index.update", &json!({})).unwrap();
+    let text = story_text(&s, index);
+    assert!(text.contains("Grids") && text.contains("Kerning  1, 2"), "{text:?}");
+    let refs = s.execute("index.list", &json!({})).unwrap();
+    assert_eq!(refs.as_array().unwrap().len(), 5, "{refs}");
+    survives_save_and_reopen(&mut s, "index");
+    assert_eq!(sorted_without(&s.execute("index.list", &json!({})).unwrap(), &["story"]), sorted_without(&refs, &["story"]));
+}
+
+#[test]
+fn hyperlinks_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 300.0, 100.0, "Visit our site or write to us.");
+    let button = frame(&mut s, 300.0, 300.0, 100.0, 100.0);
+    let p = story_text(&s, story).find("site").unwrap();
+    select(&mut s, story, p, p + 4);
+    let site = s.execute("link.add", &json!({"url": "https://a.example"})).unwrap()["ids"][0].as_u64().unwrap();
+    s.execute("link.edit", &json!({"id": site, "url": "https://b.example", "name": "Site"})).unwrap();
+    s.execute("link.add", &json!({"page": 2, "ids": [button]})).unwrap();
+    // A link to an email address, deleted again.
+    let p = story_text(&s, story).find("write").unwrap();
+    select(&mut s, story, p, p + 5);
+    let mail = s.execute("link.add", &json!({"email": "team@example.com"})).unwrap()["ids"][0].as_u64().unwrap();
+    s.execute("link.delete", &json!({"id": mail})).unwrap();
+    let links = s.execute("link.list", &json!({})).unwrap();
+    let names: Vec<Value> = links.as_array().unwrap().iter().map(|l| l["name"].clone()).collect();
+    assert_eq!(names, [json!("Site"), json!("Page 2")], "{links}");
+    assert!(links[0].to_string().contains("https://b.example"), "{links}");
+    survives_save_and_reopen(&mut s, "hyperlinks");
+    assert_eq!(without(&s.execute("link.list", &json!({})).unwrap(), &["id", "story"]), without(&links, &["id", "story"]));
+}
+
+#[test]
+fn buttons_and_form_fields_survive_save_and_reopen() {
+    let mut s = session();
+    let ids: Vec<u64> = (0..6).map(|i| frame(&mut s, 72.0, 72.0 + 100.0 * i as f64, 120.0, 40.0)).collect();
+    s.execute("select.set", &json!({"ids": [ids[0]]})).unwrap();
+    s.execute("button.set", &json!({"ids": [ids[0]], "action": "page", "page": 1})).unwrap();
+    s.execute("button.set", &json!({"ids": [ids[1]], "action": "url", "url": "https://example.com"})).unwrap();
+    s.execute("button.set", &json!({"ids": [ids[2]], "action": "nextPage"})).unwrap();
+    s.execute("button.clear", &json!({"ids": [ids[2]]})).unwrap();
+    s.execute(
+        "form.set",
+        &json!({"ids": [ids[3]], "kind": "textField", "name": "Your name", "value": "Ada", "multiline": true, "required": true, "fontSize": 10}),
+    )
+    .unwrap();
+    s.execute("form.set", &json!({"ids": [ids[4]], "kind": "comboBox", "options": ["One", "Two"], "value": "Two"})).unwrap();
+    s.execute("form.set", &json!({"ids": [ids[5]], "kind": "checkBox"})).unwrap();
+    s.execute("form.clear", &json!({"ids": [ids[5]]})).unwrap();
+    let buttons = s.execute("button.list", &json!({})).unwrap();
+    let kinds: Vec<Value> = buttons.as_array().unwrap().iter().map(|b| b["action"]["kind"].clone()).collect();
+    assert_eq!(kinds, [json!("goToPage"), json!("goToUrl")], "{buttons}");
+    assert!(item(&s, ids[2]).button.is_none() && item(&s, ids[5]).form_field.is_none());
+    let field = item(&s, ids[3]).form_field.unwrap();
+    assert_eq!((field.name.as_str(), field.value.as_str(), field.multiline, field.required, field.font_size), ("Your name", "Ada", true, true, 10.0));
+    let fields = s.execute("form.list", &json!({})).unwrap();
+    let combo = &fields.as_array().unwrap()[1];
+    assert_eq!(
+        (combo["name"].clone(), combo["value"].clone(), combo["options"].clone()),
+        (json!("Combo Box 1"), json!("Two"), json!(["One", "Two"]))
+    );
+    survives_save_and_reopen(&mut s, "buttons-forms");
+    assert_eq!(without(&s.execute("button.list", &json!({})).unwrap(), &["id"]), without(&buttons, &["id"]));
+    assert_eq!(without(&s.execute("form.list", &json!({})).unwrap(), &["id"]), without(&fields, &["id"]));
+}
+
+/// 10 ms of a 440 Hz tone: 8-bit mono PCM at 8 kHz in a WAV file.
+fn short_tone() -> Vec<u8> {
+    let samples: Vec<u8> = (0..80).map(|i| (128.0 + 100.0 * (f64::from(i) * 440.0 * std::f64::consts::TAU / 8000.0).sin()) as u8).collect();
+    let mut w = b"RIFF".to_vec();
+    w.extend_from_slice(&(36 + samples.len() as u32).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    // PCM, one channel, 8000 samples and bytes a second, one byte a sample, 8 bits.
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&8000u32.to_le_bytes());
+    w.extend_from_slice(&8000u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&8u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&(samples.len() as u32).to_le_bytes());
+    w.extend_from_slice(&samples);
+    w
+}
+
+#[test]
+fn media_options_survive_save_and_reopen() {
+    let mut s = session();
+    // A video (the first bytes of an MP4 file) and a short tone, both made here.
+    let clip = id(&s
+        .execute("file.place", &json!({"base64": cmd::base64_encode(b"\x00\x00\x00\x18ftypmp42"), "name": "clip.mp4", "x": 100, "y": 100}))
+        .unwrap());
+    s.execute("edit.deselectAll", &json!({})).unwrap();
+    let tone = id(&s.execute("file.place", &json!({"base64": cmd::base64_encode(&short_tone()), "name": "tone.wav", "x": 100, "y": 400})).unwrap());
+    s.execute("object.label", &json!({"ids": [clip], "label": "clip"})).unwrap();
+    s.execute("object.label", &json!({"ids": [tone], "label": "tone"})).unwrap();
+    s.execute("select.set", &json!({"ids": [clip, tone]})).unwrap();
+    s.execute("media.options", &json!({"ids": [clip, tone], "playOnPageLoad": true, "loop": true, "controls": false})).unwrap();
+    s.execute("media.options", &json!({"ids": [clip], "poster": {"base64": red_png(), "name": "poster.png"}})).unwrap();
+    let m = item(&s, clip).media.unwrap();
+    assert!(m.play_on_page_load && m.looping && !m.controls && m.poster.is_some(), "{m:?}");
+    let t = item(&s, tone).media.unwrap();
+    assert!(t.play_on_page_load && t.looping && !t.controls && t.poster.is_none(), "{t:?}");
+    let got: Vec<Value> = [clip, tone].iter().map(|i| s.execute("media.get", &json!({"id": i})).unwrap()).collect();
+    assert_eq!((got[0]["kind"].clone(), got[1]["kind"].clone()), (json!("video"), json!("audio")));
+    survives_save_and_reopen(&mut s, "media");
+    // Media reads the same after reopening; the poster is another asset id but still there.
+    for (label, before) in ["clip", "tone"].iter().zip(&got) {
+        let m = s.execute("object.findByLabel", &json!({"label": label})).unwrap()["ids"][0].as_u64().unwrap();
+        s.execute("select.set", &json!({"ids": [m]})).unwrap();
+        let after = s.execute("media.get", &json!({"id": m})).unwrap();
+        assert_eq!(without(&after, &["poster"]), without(before, &["poster"]));
+        assert_eq!(after["poster"].is_u64(), before["poster"].is_u64());
+    }
+}
+
+#[test]
+fn object_states_survive_save_and_reopen() {
+    let mut s = session();
+    let [a, b, c, e] = [(100.0, 100.0), (100.0, 100.0), (300.0, 100.0), (300.0, 100.0)].map(|(x, y)| frame(&mut s, x, y, 100.0, 100.0));
+    s.execute("object.fill", &json!({"ids": [a], "swatch": "[Black]"})).unwrap();
+    s.execute("select.set", &json!({"ids": [a, b]})).unwrap();
+    let r = s.execute("state.add", &json!({"ids": [a, b]})).unwrap();
+    assert_eq!(r["states"], json!(["State 1", "State 2"]));
+    let group = r["id"].as_u64().unwrap();
+    s.execute("state.rename", &json!({"id": group, "index": 1, "name": "Hover"})).unwrap();
+    assert_eq!(s.execute("state.show", &json!({"id": group, "name": "Hover"})).unwrap()["active"], 1);
+    s.execute("object.label", &json!({"ids": [group], "label": "button states"})).unwrap();
+    // Two more objects become states, then are released to a plain group again.
+    s.execute("select.set", &json!({"ids": [c, e]})).unwrap();
+    let other = s.execute("state.add", &json!({})).unwrap()["id"].as_u64().unwrap();
+    s.execute("state.release", &json!({"id": other})).unwrap();
+    let g = item(&s, group);
+    assert_eq!((g.states.clone(), g.active_state), (vec!["State 1".to_string(), "Hover".to_string()], 1));
+    let o = item(&s, other);
+    assert!(o.states.is_empty() && o.children().len() == 2);
+    s.execute("select.set", &json!({"ids": [group]})).unwrap();
+    let list = s.execute("state.list", &json!({"id": group})).unwrap();
+    survives_save_and_reopen(&mut s, "object-states");
+    let group = s.execute("object.findByLabel", &json!({"label": "button states"})).unwrap()["ids"][0].as_u64().unwrap();
+    s.execute("select.set", &json!({"ids": [group]})).unwrap();
+    assert_eq!(s.execute("state.list", &json!({"id": group})).unwrap(), list);
+}
+
+#[test]
+fn articles_survive_save_and_reopen() {
+    let mut s = session();
+    let ids: Vec<u64> = (0..4).map(|i| frame(&mut s, 72.0, 72.0 + 150.0 * i as f64, 200.0, 100.0)).collect();
+    assert_eq!(s.execute("article.new", &json!({"name": "Main", "ids": [ids[0], ids[1]]})).unwrap()["name"], "Main");
+    s.execute("article.add", &json!({"name": "Main", "ids": [ids[2]]})).unwrap();
+    s.execute("article.remove", &json!({"name": "Main", "ids": [ids[0]]})).unwrap();
+    s.execute("article.options", &json!({"name": "Main", "to": "Story", "order": [ids[2], ids[1]], "export": false})).unwrap();
+    assert_eq!(s.execute("article.new", &json!({"ids": [ids[3]]})).unwrap()["name"], "Article 1");
+    s.execute("article.new", &json!({"name": "Drop", "ids": [ids[0]]})).unwrap();
+    s.execute("article.delete", &json!({"name": "Drop"})).unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    let articles: Vec<(String, Vec<u64>, bool)> =
+        d.articles.iter().map(|a| (a.name.clone(), a.items.iter().map(|i| i.0).collect(), a.export)).collect();
+    assert_eq!(articles, [("Story".to_string(), vec![ids[2], ids[1]], false), ("Article 1".to_string(), vec![ids[3]], true)]);
+    let read = |s: &Session, v: &Value| -> Vec<(Value, Vec<usize>, Value)> {
+        v.as_array().unwrap().iter().map(|a| (a["name"].clone(), positions(s, &a["items"]), a["export"].clone())).collect()
+    };
+    let list = s.execute("article.list", &json!({})).unwrap();
+    let before = read(&s, &list);
+    survives_save_and_reopen(&mut s, "articles");
+    // The articles read the same after reopening, their objects at the same places.
+    let after = s.execute("article.list", &json!({})).unwrap();
+    assert_eq!(read(&s, &after), before);
+}
+
+#[test]
+fn xml_tags_structure_and_dtd_survive_save_and_reopen() {
+    let mut s = session();
+    s.execute("style.paragraph.add", &json!({"name": "Head"})).unwrap();
+    for name in ["story", "aside", "drop"] {
+        s.execute("xml.newTag", &json!({ "name": name })).unwrap();
+    }
+    let (a, story) = text_frame(&mut s, 72.0, 72.0, 328.0, 78.0, "Title A\nBody & more");
+    select(&mut s, story, 0, 0);
+    s.execute("style.paragraph.apply", &json!({"name": "Head"})).unwrap();
+    let (b, note) = text_frame(&mut s, 72.0, 300.0, 328.0, 50.0, "See the glossary entry");
+    let c = frame(&mut s, 72.0, 400.0, 100.0, 100.0);
+    s.execute("xml.tag", &json!({"tag": "story", "ids": [a]})).unwrap();
+    s.execute("xml.tag", &json!({"tag": "note", "ids": [b]})).unwrap();
+    s.execute("xml.tag", &json!({"tag": "drop", "ids": [c]})).unwrap();
+    // Deleting a tag untags its frame; the frame is tagged again with another one.
+    s.execute("xml.deleteTag", &json!({"name": "drop"})).unwrap();
+    assert!(item(&s, c).xml_tag.is_empty());
+    s.execute("xml.tag", &json!({"tag": "figure", "ids": [c]})).unwrap();
+    s.execute("xml.mapStyle", &json!({"style": "Head", "tag": "title"})).unwrap();
+    let p = story_text(&s, note).find("glossary").unwrap();
+    select(&mut s, note, p, p + 8);
+    s.execute("xml.tagText", &json!({"tag": "term"})).unwrap();
+    assert_eq!(chars_at(&s, note, p + 8)["over"]["xmlTag"], "term");
+    let d = s.doc().unwrap().doc.clone();
+    assert_eq!([a, b, c].map(|i| item(&s, i).xml_tag), ["story", "note", "figure"]);
+    assert_eq!(d.xml.style_map, [("Head".to_string(), "title".to_string())]);
+    // A DTD loaded and validated, deleted, then a second one loaded that also declares the figure.
+    let dtd = "<!ELEMENT doc (story, note)><!ELEMENT story (#PCDATA | title)*><!ELEMENT title (#PCDATA)><!ELEMENT note (#PCDATA | term)*><!ELEMENT term (#PCDATA)>";
+    assert_eq!(s.execute("xml.loadDtd", &json!({ "text": dtd })).unwrap()["elements"], 5);
+    let first = s.execute("xml.validate", &json!({})).unwrap();
+    assert_eq!(first["valid"], false, "the figure is not declared: {first}");
+    s.execute("xml.deleteDtd", &json!({})).unwrap();
+    assert_eq!(s.execute("xml.tags", &json!({})).unwrap()["dtd"], false);
+    let dtd = format!("{}<!ELEMENT figure (#PCDATA)>", dtd.replace("(story, note)", "(story, note, figure)"));
+    assert_eq!(s.execute("xml.loadDtd", &json!({ "text": dtd })).unwrap()["elements"], 6);
+    let tags = s.execute("xml.tags", &json!({})).unwrap();
+    let names: Vec<&str> = tags["tags"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(["story", "aside", "note", "figure", "title", "term", "doc"].iter().all(|n| names.contains(n)) && !names.contains(&"drop"), "{tags}");
+    assert_eq!((tags["root"].clone(), tags["dtd"].clone()), (json!("doc"), json!(true)));
+    let structure = s.execute("xml.structure", &json!({})).unwrap();
+    let elements: Vec<Value> = structure["elements"].as_array().unwrap().iter().map(|e| e["tag"].clone()).collect();
+    assert_eq!(elements, [json!("story"), json!("note"), json!("figure")]);
+    let valid = s.execute("xml.validate", &json!({})).unwrap();
+    survives_save_and_reopen(&mut s, "xml-structure");
+    assert_eq!(s.execute("xml.tags", &json!({})).unwrap(), tags);
+    assert_eq!(without(&s.execute("xml.structure", &json!({})).unwrap(), &["id"]), without(&structure, &["id"]));
+    assert_eq!(s.execute("xml.validate", &json!({})).unwrap(), valid);
+}
+
+#[test]
+fn editorial_notes_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 300.0, 100.0, "The cat sat on the mat.");
+    let at = |s: &Session, word: &str| story_text(s, story).find(word).unwrap();
+    let p = at(&s, " sat");
+    select(&mut s, story, p, p);
+    let kept = s.execute("note.new", &json!({"text": "Check this", "author": "Ann"})).unwrap()["id"].as_u64().unwrap();
+    s.execute("note.edit", &json!({"story": story, "id": kept, "text": "Checked", "author": "Bob"})).unwrap();
+    let p = at(&s, " on");
+    select(&mut s, story, p, p);
+    let gone = s.execute("note.new", &json!({"text": "Remove me"})).unwrap()["id"].as_u64().unwrap();
+    s.execute("note.delete", &json!({"story": story, "id": gone})).unwrap();
+    // A note whose text becomes part of the story.
+    let p = at(&s, " mat");
+    select(&mut s, story, p, p);
+    let inline = s.execute("note.new", &json!({"text": " big"})).unwrap()["id"].as_u64().unwrap();
+    s.execute("note.convertToText", &json!({"story": story, "id": inline})).unwrap();
+    assert_eq!(story_text(&s, story).replace(doc::NOTE_MARK, ""), "The cat sat on the big mat.");
+    let d = s.doc().unwrap().doc.clone();
+    let notes: Vec<(String, String)> = d.stories[&doc::StoryId(story)].editorial.iter().map(|n| (n.text.clone(), n.author.clone())).collect();
+    assert_eq!(notes, [("Checked".to_string(), "Bob".to_string())]);
+    let list = s.execute("note.list", &json!({})).unwrap();
+    survives_save_and_reopen(&mut s, "editorial-notes");
+    assert_eq!(without(&s.execute("note.list", &json!({})).unwrap(), &["story", "id"]), without(&list, &["story", "id"]));
+}
+
+#[test]
+fn tracked_changes_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, one) = text_frame(&mut s, 72.0, 72.0, 400.0, 60.0, "The cat sat");
+    let (_, two) = text_frame(&mut s, 72.0, 200.0, 400.0, 60.0, "Alpha beta");
+    let (_, three) = text_frame(&mut s, 72.0, 320.0, 400.0, 60.0, "Red green blue");
+    assert_eq!(s.execute("change.track", &json!({"on": true})).unwrap()["on"], true);
+    // One: "cat" replaced by "dog"; the deletion accepted; " down" typed; the "dog" insertion rejected.
+    select(&mut s, one, 4, 7);
+    s.execute("text.insert", &json!({"text": "dog"})).unwrap();
+    assert_eq!(story_text(&s, one), "The catdog sat");
+    s.execute("change.accept", &json!({"story": one, "start": 4})).unwrap();
+    let n = story_text(&s, one).len();
+    select(&mut s, one, n, n);
+    s.execute("text.insert", &json!({"text": " down"})).unwrap();
+    s.execute("change.reject", &json!({"story": one, "start": 4})).unwrap();
+    assert_eq!(story_text(&s, one), "The  sat down");
+    // Two: "beta" replaced by "gamma", every change accepted.
+    select(&mut s, two, 6, 10);
+    s.execute("text.insert", &json!({"text": "gamma"})).unwrap();
+    assert_eq!(s.execute("change.acceptAll", &json!({ "story": two })).unwrap()["changes"], 2);
+    assert_eq!(story_text(&s, two), "Alpha gamma");
+    // Three: "green " deleted and " violet" added; the addition accepted, the rest rejected.
+    select(&mut s, three, 4, 10);
+    s.execute("text.delete", &json!({})).unwrap();
+    let n = story_text(&s, three).len();
+    select(&mut s, three, n, n);
+    s.execute("text.insert", &json!({"text": " violet"})).unwrap();
+    let p = story_text(&s, three).find(" violet").unwrap();
+    s.execute("change.accept", &json!({"story": three, "start": p})).unwrap();
+    assert_eq!(s.execute("change.rejectAll", &json!({ "story": three })).unwrap()["changes"], 1);
+    assert_eq!(story_text(&s, three), "Red green blue violet");
+    // Still tracking, " down" is a pending insertion.
+    let changes = s.execute("change.list", &json!({})).unwrap();
+    let pending: Vec<(Value, Value)> = changes.as_array().unwrap().iter().map(|c| (c["kind"].clone(), c["text"].clone())).collect();
+    assert_eq!(pending, [(json!("inserted"), json!(" down"))]);
+    assert!(s.doc().unwrap().doc.settings.track_changes);
+    survives_save_and_reopen(&mut s, "tracked-changes");
+    assert_eq!(without(&s.execute("change.list", &json!({})).unwrap(), &["story"]), without(&changes, &["story"]));
+}
+
+#[test]
+fn conditional_text_and_conditions_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 400.0, 100.0, "Print only. Web only. Draft only. Always.");
+    s.execute("condition.new", &json!({"name": "Print", "color": [255, 0, 0]})).unwrap();
+    s.execute("condition.new", &json!({"name": "Web", "hidden": true})).unwrap();
+    s.execute("condition.new", &json!({"name": "Draft"})).unwrap();
+    s.execute("condition.options", &json!({"name": "Print", "to": "Paper", "color": [0, 0, 255]})).unwrap();
+    s.execute("condition.options", &json!({"name": "Web", "to": "Online"})).unwrap();
+    let range = |s: &Session, words: &str| {
+        let p = story_text(s, story).find(words).unwrap();
+        (p, p + words.len())
+    };
+    for (words, condition) in [("Print only.", "Paper"), ("Web only.", "Online"), ("Draft only.", "Draft")] {
+        let (a, b) = range(&s, words);
+        select(&mut s, story, a, b);
+        s.execute("condition.apply", &json!({ "name": condition })).unwrap();
+    }
+    // A condition deleted: its text stays, without the condition.
+    s.execute("condition.delete", &json!({"name": "Draft"})).unwrap();
+    let conditions = |s: &Session, words: &str| chars_at(s, story, range(s, words).1)["over"].get("conditions").cloned().unwrap_or(Value::Null);
+    assert_eq!(
+        ["Print only.", "Web only.", "Draft only.", "Always."].map(|w| conditions(&s, w)),
+        [json!(["Paper"]), json!(["Online"]), Value::Null, Value::Null]
+    );
+    let list = s.execute("condition.list", &json!({})).unwrap();
+    assert_eq!(list, json!([{"name": "Paper", "color": [0, 0, 255]}, {"name": "Online", "color": list[1]["color"].clone(), "hidden": true}]));
+    survives_save_and_reopen(&mut s, "conditional-text");
+    assert_eq!(s.execute("condition.list", &json!({})).unwrap(), list);
+}
+
+#[test]
+fn spelling_dictionary_and_corrections_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, story) = text_frame(&mut s, 72.0, 72.0, 400.0, 100.0, "Teh quick brwon fox met a zorp and a kitionese.");
+    assert_eq!(s.execute("spelling.setWords", &json!({"words": ["Zorp", "blorf"]})).unwrap()["words"], 2);
+    s.execute("spelling.addWord", &json!({"word": "Kitionese"})).unwrap();
+    let p = story_text(&s, story).find("brwon").unwrap();
+    s.execute("spelling.change", &json!({"story": story, "start": p, "end": p + 5, "to": "brown"})).unwrap();
+    assert_eq!(story_text(&s, story), "Teh quick brown fox met a zorp and a kitionese.");
+    let words = s.execute("spelling.words", &json!({})).unwrap();
+    assert_eq!(words, json!(["blorf", "zorp", "kitionese"]));
+    let check = s.execute("spelling.check", &json!({})).unwrap();
+    let flagged: Vec<Value> = check.as_array().unwrap().iter().map(|w| w["word"].clone()).collect();
+    assert_eq!(flagged, [json!("Teh")], "{check}");
+    survives_save_and_reopen(&mut s, "spelling");
+    assert_eq!(s.execute("spelling.words", &json!({})).unwrap(), words);
+    assert_eq!(without(&s.execute("spelling.check", &json!({})).unwrap(), &["story", "frame"]), without(&check, &["story", "frame"]));
+}
+
+#[test]
+fn find_and_change_of_text_and_objects_survive_save_and_reopen() {
+    let mut s = session();
+    let (_, a) = text_frame(&mut s, 72.0, 72.0, 400.0, 100.0, "The cat sat on the mat. The cat ran.");
+    let (_, b) = text_frame(&mut s, 72.0, 200.0, 400.0, 100.0, "A cat and a dog.");
+    let shapes: Vec<u64> = (0..3).map(|i| frame(&mut s, 72.0 + 120.0 * i as f64, 400.0, 100.0, 100.0)).collect();
+    s.execute("object.fill", &json!({"ids": [shapes[0], shapes[1]], "swatch": "[Black]"})).unwrap();
+    // Change All in text: every "cat" becomes "dog"; "mat" becomes "rug" at 18 pt.
+    assert_eq!(s.execute("edit.replace", &json!({"text": "cat", "replacement": "dog", "all": true, "scope": "document"})).unwrap()["replaced"], 3);
+    s.execute("edit.replace", &json!({"text": "mat", "replacement": "rug", "all": true, "scope": "document", "attrs": {"fontSize": 18}})).unwrap();
+    assert_eq!((story_text(&s, a), story_text(&s, b)), ("The dog sat on the rug. The dog ran.".to_string(), "A dog and a dog.".to_string()));
+    let p = story_text(&s, a).find("rug").unwrap();
+    assert_eq!(chars_at(&s, a, p + 3)["over"]["fontSize"], 18.0);
+    // Change All for objects: the black ones become paper-filled, 50% opaque, with a 3 pt stroke.
+    let changed =
+        s.execute("edit.replaceObjects", &json!({"fill": "[Black]", "change": {"fill": "[Paper]", "strokeWidth": 3, "opacity": 0.5}})).unwrap();
+    assert_eq!(changed["changed"], 2);
+    let it = item(&s, shapes[1]);
+    assert_eq!((it.fill.swatch.as_str(), it.stroke.width, it.opacity), ("[Paper]", 3.0, 0.5));
+    // Find and Find Object read the document: the matches and the objects found, before and after reopening.
+    s.execute("edit.deselectAll", &json!({})).unwrap();
+    let found = s.execute("edit.find", &json!({"text": "dog", "scope": "document"})).unwrap();
+    assert_eq!(found["count"], 4);
+    let objects = s.execute("edit.findObjects", &json!({"fill": "[Paper]", "select": false})).unwrap();
+    let at = positions(&s, &objects["ids"]);
+    assert_eq!(at, [2, 3]);
+    survives_save_and_reopen(&mut s, "find-change");
+    s.execute("edit.deselectAll", &json!({})).unwrap();
+    let again = s.execute("edit.find", &json!({"text": "dog", "scope": "document"})).unwrap();
+    assert_eq!(again["count"], found["count"]);
+    assert_eq!(sorted_without(&again["matches"], &["story"]), sorted_without(&found["matches"], &["story"]));
+    let objects = s.execute("edit.findObjects", &json!({"fill": "[Paper]", "select": false})).unwrap();
+    assert_eq!(positions(&s, &objects["ids"]), at);
+}
+
+#[test]
+fn book_chapters_numbering_and_synchronized_styles_survive_save_and_reopen() {
+    let dir = std::env::temp_dir().join(format!("kition-layout-roundtrip-book-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = |n: &str| dir.join(n).to_string_lossy().to_string();
+    let mut s = Session::new();
+    // Three chapters made with commands; the second holds the styles and the swatch the book shares.
+    for (name, pages) in [("one.klayout", 3), ("two.klayout", 2), ("three.klayout", 1)] {
+        s.execute("file.new", &json!({ "pages": pages })).unwrap();
+        if name == "two.klayout" {
+            s.execute("style.paragraph.add", &json!({"name": "Chapter Head", "chars": {"fontSize": 20}})).unwrap();
+            s.execute("style.character.add", &json!({"name": "Term", "chars": {"fontStyle": "Italic"}})).unwrap();
+            s.execute("swatch.add", &json!({"name": "Book Blue", "color": "#2050a0"})).unwrap();
+        }
+        s.execute("file.saveAs", &json!({"path": path(name)})).unwrap();
+    }
+    // The book: chapters added (one at the front), one removed, the second made the style source.
+    s.execute("book.new", &json!({"path": path("book.dcbook")})).unwrap();
+    s.execute("book.add", &json!({"path": path("two.klayout")})).unwrap();
+    s.execute("book.add", &json!({"path": path("three.klayout")})).unwrap();
+    s.execute("book.add", &json!({"path": path("one.klayout"), "at": 0})).unwrap();
+    s.execute("book.remove", &json!({"index": 2})).unwrap();
+    s.execute("book.styleSource", &json!({"index": 1})).unwrap();
+    let list = s.execute("book.list", &json!({})).unwrap();
+    let docs: Vec<(Value, Value)> = list["documents"].as_array().unwrap().iter().map(|d| (d["pages"].clone(), d["firstPage"].clone())).collect();
+    assert_eq!((list["styleSource"].clone(), docs), (json!(1), vec![(json!(3), json!(1)), (json!(2), json!(4))]));
+    assert_eq!(s.execute("book.paginate", &json!({})).unwrap()["pages"], 5);
+    assert_eq!(s.execute("book.syncStyles", &json!({})).unwrap()["synced"], 1);
+    assert_eq!(s.execute("book.exportPdf", &json!({})).unwrap()["pages"], 5);
+    // Closing the book and opening its file again: the same chapters, order and style source.
+    s.execute("book.close", &json!({})).unwrap();
+    assert!(s.book.is_none());
+    assert_eq!(s.execute("book.open", &json!({"path": path("book.dcbook")})).unwrap()["documents"], 2);
+    assert_eq!(s.execute("book.list", &json!({})).unwrap(), list);
+    assert_eq!(s.execute("book.exportPdf", &json!({})).unwrap()["pages"], 5);
+    // The chapters the book wrote: the synchronized styles and the continued numbering, each
+    // surviving save and reopen.
+    s.execute("file.open", &json!({"path": path("one.klayout")})).unwrap();
+    let d = s.doc().unwrap().doc.clone();
+    assert!(d.styles.para("Chapter Head").is_some() && d.styles.character.iter().any(|c| c.name == "Term"));
+    assert!(d.swatches.iter().any(|w| w.name == "Book Blue"));
+    survives_save_and_reopen(&mut s, "book-chapter-one");
+    s.execute("file.open", &json!({"path": path("two.klayout")})).unwrap();
+    assert_eq!(s.doc().unwrap().doc.page_name(0), "4");
+    survives_save_and_reopen(&mut s, "book-chapter-two");
+    std::fs::remove_dir_all(&dir).ok();
+}

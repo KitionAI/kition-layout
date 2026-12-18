@@ -1,0 +1,21 @@
+format: 1
+id: layout.review.text/save-reopen
+feature: layout.review.text
+intent: >-
+  Editorial notes, tracked changes accepted, rejected and still pending, conditions and conditional text, the user dictionary and spelling corrections, and text and objects changed with Find/Change stay as they are after saving and reopening the .klayout file (id-blind document equality, web and desktop save paths).
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/src/tests_roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::editorial_notes_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::tracked_changes_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::conditional_text_and_conditions_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::spelling_dictionary_and_corrections_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::find_and_change_of_text_and_objects_survive_save_and_reopen" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

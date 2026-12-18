@@ -1,0 +1,20 @@
+format: 1
+id: layout.interactive.elements/save-reopen
+feature: layout.interactive.elements
+intent: >-
+  Buttons and their actions, form fields, media options with a poster, multi-state objects with a renamed and shown state, and articles with their reading order and export setting stay as they are after saving and reopening the .klayout file (id-blind document equality, web and desktop save paths).
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/src/tests_roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::buttons_and_form_fields_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::media_options_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::object_states_survive_save_and_reopen" }
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::articles_survive_save_and_reopen" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
