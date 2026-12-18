@@ -438,7 +438,7 @@ pub struct TableStyle {
     #[serde(skip_serializing_if = "no_edge_attrs", with = "crate::stored::sides")]
     pub borders: [CellStrokeAttrs; 4],
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub alt_rows: Option<crate::table::AltFills>,
+    pub alternate_rows: Option<crate::table::AltFills>,
     #[serde(skip_serializing_if = "AltFillsAttrs::is_empty")]
     pub row_fills: AltFillsAttrs,
     #[serde(skip_serializing_if = "AltFillsAttrs::is_empty")]
@@ -516,11 +516,11 @@ impl TableStyle {
             t.options.border = borders[0].clone();
             t.options.borders = borders.map(Some);
         }
-        if self.alt_rows.is_some() {
-            t.options.alt_rows = self.alt_rows.clone();
+        if self.alternate_rows.is_some() {
+            t.options.alternate_rows = self.alternate_rows.clone();
         }
-        self.row_fills.apply_to(&mut t.options.alt_rows);
-        self.column_fills.apply_to(&mut t.options.alt_cols);
+        self.row_fills.apply_to(&mut t.options.alternate_rows);
+        self.column_fills.apply_to(&mut t.options.alternate_columns);
         self.row_strokes.apply_to(&mut t.options.row_strokes);
         self.column_strokes.apply_to(&mut t.options.column_strokes);
         if let Some(v) = self.space_before {
@@ -596,7 +596,7 @@ impl TableStyle {
         for (edge, value) in self.borders.iter_mut().zip(&other.borders) {
             edge.merge(value);
         }
-        if let Some(fills) = &other.alt_rows {
+        if let Some(fills) = &other.alternate_rows {
             self.row_fills = AltFillsAttrs::from_fills(fills);
         }
         self.row_fills.merge(&other.row_fills);
@@ -884,12 +884,13 @@ mod tests {
         assert_eq!(serde_json::from_value::<CellStyle>(json).unwrap(), cell);
 
         let table: TableStyle =
-            serde_json::from_str(r#"{"name":"Legacy","body":"Legacy","border":{"width":3},"altRows":{"first":2,"firstColor":"Brand"}}"#).unwrap();
+            serde_json::from_str(r#"{"name":"Legacy","body":"Legacy","border":{"width":3},"alternateRows":{"first":2,"firstColor":"Brand"}}"#)
+                .unwrap();
         let styles = Styles { cell: vec![cell], table: vec![table.clone()], ..Styles::default() };
         let mut target = crate::table::Table::new(1, 1, 2, 0, 0, 100.0);
         styles.resolve_table_style("Legacy").apply_to(&mut target, &styles.cell);
         assert_eq!(target.options.border_for(3).width, 3.0);
-        assert_eq!(target.options.alt_rows.as_ref().unwrap().first, 2);
+        assert_eq!(target.options.alternate_rows.as_ref().unwrap().first, 2);
         assert_eq!(target.cell(0, 0).unwrap().strokes[0].width, 2.0);
         assert_eq!(serde_json::from_str::<TableStyle>(&serde_json::to_string(&table).unwrap()).unwrap(), table);
     }

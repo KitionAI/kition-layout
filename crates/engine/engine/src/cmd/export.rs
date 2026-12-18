@@ -554,8 +554,13 @@ pub(super) fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
             None => r.warnings.push("the PDF view options couldn't be set".into()),
         }
     }
-    // Flip pages every N seconds (presentation).
-    if let Some(secs) = p.get("advanceSeconds").and_then(Value::as_f64).filter(|s| *s > 0.0) {
+    // Turn the page every `advance` milliseconds (a presentation); PDF writes the time in seconds.
+    let advance = match p.get("advance") {
+        None | Some(Value::Null) => 0,
+        Some(v) => v.as_u64().ok_or_else(|| bad("file.export", format!("`advance` is whole milliseconds, not {v}")))?,
+    };
+    if advance > 0 {
+        let secs = advance as f64 / 1000.0;
         let n = kition_layout_pdf::sheet_spreads(doc, &opts).len();
         let dur: Vec<Option<String>> = (0..n).map(|_| Some(format!("/Dur {secs:.2}"))).collect();
         match kition_layout_pdf::add_page_entries(&r.bytes, &dur) {
@@ -700,7 +705,7 @@ mod text_tests {
         assert!(s.execute("file.export", &json!({"format": "pdf", "flatten": 5})).is_err());
         // Interactive view options land in the catalog and on the pages.
         let r = s
-            .execute("file.export", &json!({"format": "pdf", "fullScreen": true, "pageLayout": "single", "view": "fitPage", "advanceSeconds": 5}))
+            .execute("file.export", &json!({"format": "pdf", "fullScreen": true, "pageLayout": "single", "view": "fitPage", "advance": 5000}))
             .unwrap();
         let t = String::from_utf8_lossy(&super::super::file::base64_decode(r["data"].as_str().unwrap())).to_string();
         assert!(

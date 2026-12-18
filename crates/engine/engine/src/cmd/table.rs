@@ -57,7 +57,7 @@ fn style_specs() -> Vec<CommandSpec> {
             "New Table Style…",
             [],
             None,
-            "{name, header?, body?, footer?, leftColumn?, rightColumn?: cell style names, border?: {width, color}, altRows?: {first, firstColor, next, nextColor}, spaceBefore?, spaceAfter?} → {name}",
+            "{name, header?, body?, footer?, leftColumn?, rightColumn?: cell style names, border?: {width, color}, alternateRows?: {first, firstColor, next, nextColor}, spaceBefore?, spaceAfter?} → {name}",
             has_doc,
             table_style_create
         ),
@@ -227,7 +227,7 @@ fn table_specs() -> Vec<CommandSpec> {
             "Table Options",
             [],
             None,
-            "{direction?: leftToRight|rightToLeft, border?: {width?, color?, tint?, type?}, spaceBefore?, spaceAfter?, headerRows?, footerRows?, repeatHeader?, repeatFooter?, altRows?: {first, firstColor, firstTint, next, nextColor, nextTint, skipFirst, skipLast} | null, altCols?: … | null}",
+            "{direction?: leftToRight|rightToLeft, border?: {width?, color?, tint?, type?}, spaceBefore?, spaceAfter?, headerRows?, footerRows?, repeatHeader?, repeatFooter?, alternateRows?: {first, firstColor, firstTint, next, nextColor, nextTint, skipFirst, skipLast} | null, alternateColumns?: … | null}",
             in_table,
             options
         ),
@@ -1053,11 +1053,11 @@ fn options(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(b) = p.get("repeatFooter").and_then(Value::as_bool) {
             o.repeat_footer = b;
         }
-        if let Some(v) = p.get("altRows") {
-            o.alt_rows = parse_alt(v);
+        if let Some(v) = p.get("alternateRows") {
+            o.alternate_rows = parse_alt(v);
         }
-        if let Some(v) = p.get("altCols") {
-            o.alt_cols = parse_alt(v);
+        if let Some(v) = p.get("alternateColumns") {
+            o.alternate_columns = parse_alt(v);
         }
         let h = p.get("headerRows").and_then(Value::as_u64).map(|v| v as usize);
         let f = p.get("footerRows").and_then(Value::as_u64).map(|v| v as usize);
@@ -1332,11 +1332,11 @@ fn table_style_fields(ts: &mut kition_layout_doc::TableStyle, p: &Value) {
         ts.border = Some(b);
         ts.borders = Default::default();
     }
-    if let Some(a) = p.get("altRows").and_then(Value::as_object) {
+    if let Some(a) = p.get("alternateRows").and_then(Value::as_object) {
         let n = |k: &str, d: u32| a.get(k).and_then(Value::as_u64).map_or(d, |v| v as u32);
         let c = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or(kition_layout_color::swatch::NONE).to_string();
         let t = |k: &str| a.get(k).and_then(Value::as_f64).map_or(1.0, |v| v.clamp(0.0, 1.0) as f32);
-        ts.alt_rows = Some(kition_layout_doc::AltFills {
+        ts.alternate_rows = Some(kition_layout_doc::AltFills {
             first: n("first", 1),
             first_color: c("firstColor"),
             first_tint: t("firstTint"),

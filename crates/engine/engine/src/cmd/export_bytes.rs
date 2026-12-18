@@ -35,7 +35,7 @@ pub const PARAMETERS: &[(&str, &[&str])] = &[
     ("bookmarksPanel", &["pdf"]),
     ("pageLayout", &["pdf"]),
     ("view", &["pdf"]),
-    ("advanceSeconds", &["pdf"]),
+    ("advance", &["pdf"]),
     ("media", &["pdf"]),
     ("title", &["pdf", "epub", "html"]),
     ("author", &["pdf", "epub"]),
@@ -47,7 +47,7 @@ pub const PARAMETERS: &[(&str, &[&str])] = &[
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(query "file.export", "Export…", [], None,
-        "{format: pdf|png|jpg|html|idml|epub, path?, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advanceSeconds?: number, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — writes a native destination or returns the file → {format, extension, path? (written), data? (base64), bytes, files?: [{page, layout, data, width, height}] (pictures)}",
+        "{format: pdf|png|jpg|html|idml|epub, path?, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advance?: whole milliseconds, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — writes a native destination or returns the file → {format, extension, path? (written), data? (base64), bytes, files?: [{page, layout, data, width, height}] (pictures)}",
         has_doc, export)]
 }
 

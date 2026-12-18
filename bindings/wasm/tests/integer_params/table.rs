@@ -87,6 +87,7 @@ const TABLE: &[(&str, &str, Class)] = &[
     ("endnote.options", "startAt", Quantity),
     ("file.activate", "index", Quantity), // an open document in the session, not an object of this one
     ("file.close", "index", Quantity),    // an open document in the session, not an object of this one
+    ("file.export", "advance", Quantity), // milliseconds a page stays
     ("file.export", "pages", Place),
     ("file.export", "quality", Quantity),
     ("file.exportText", "id", Id),
@@ -389,10 +390,10 @@ const TABLE: &[(&str, &str, Class)] = &[
     ("style.table.apply", "story", Id),
     ("style.table.apply", "table", Place),
     ("style.table.add", "border.color", Id),
-    ("style.table.add", "altRows.first", Quantity),
-    ("style.table.add", "altRows.firstColor", Id),
-    ("style.table.add", "altRows.next", Quantity),
-    ("style.table.add", "altRows.nextColor", Id),
+    ("style.table.add", "alternateRows.first", Quantity),
+    ("style.table.add", "alternateRows.firstColor", Id),
+    ("style.table.add", "alternateRows.next", Quantity),
+    ("style.table.add", "alternateRows.nextColor", Id),
     ("swatch.load", "base64", Other),
     ("swatch.newColorGroup", "swatches", Id),
     ("swatch.save", "story", Id),

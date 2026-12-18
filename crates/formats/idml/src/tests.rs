@@ -521,7 +521,7 @@ fn round_trips_tables() {
     t.rows[2].height = 30.0;
     t.columns[0].width = 50.0;
     t.merge(kition_layout_doc::CellRange::new(2, 1, 3, 2)).unwrap();
-    t.options.alt_rows = Some(kition_layout_doc::AltFills { first: 1, first_color: "Brand".into(), first_tint: 0.2, ..Default::default() });
+    t.options.alternate_rows = Some(kition_layout_doc::AltFills { first: 1, first_color: "Brand".into(), first_tint: 0.2, ..Default::default() });
     d.story_mut(sid).unwrap().insert_table(5, t.clone());
     d.check().unwrap();
     let back = import_idml(&export_idml(&d)).unwrap();
@@ -538,7 +538,7 @@ fn round_trips_tables() {
     assert_eq!(bt.rows[2].mode, kition_layout_doc::RowHeightMode::Exactly);
     assert!((bt.rows[2].height - 30.0).abs() < 1e-6);
     assert!((bt.columns[0].width - 50.0).abs() < 1e-6);
-    assert_eq!(bt.options.alt_rows.as_ref().map(|a| a.first_color.as_str()), Some("Brand"));
+    assert_eq!(bt.options.alternate_rows.as_ref().map(|a| a.first_color.as_str()), Some("Brand"));
 }
 
 #[test]
@@ -1002,7 +1002,7 @@ fn table_style_cascade_preserves_sparse_edges_and_local_overrides() {
     assert_eq!(table.options.space_before, 19.0);
     assert_eq!(std::array::from_fn::<_, 4, _>(|i| table.options.border_for(i).width), [7.0, 8.0, 9.0, 10.0]);
     assert_eq!(table.options.border_for(3).color, "Brand");
-    let fills = table.options.alt_rows.as_ref().unwrap();
+    let fills = table.options.alternate_rows.as_ref().unwrap();
     assert_eq!((fills.first, fills.next, fills.first_tint), (1, 1, 0.2));
     assert_eq!(fills.first_color, "Brand");
     let header = table.cell(0, 0).unwrap();
@@ -1106,8 +1106,8 @@ fn table_local_alternating_fill_off_survives_named_style_roundtrip() {
     let document = import_idml(&fixture_with_table_styles(&styles, &story)).unwrap();
     for document in [&document, &import_idml(&export_idml(&document)).unwrap()] {
         let table = document.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
-        assert!(table.options.alt_rows.is_none());
-        assert!(table.options.alt_cols.is_none());
+        assert!(table.options.alternate_rows.is_none());
+        assert!(table.options.alternate_columns.is_none());
     }
 }
 
@@ -1117,7 +1117,7 @@ fn table_local_fill_counts_enable_inherited_disabled_pattern_colors() {
         CASCADE_STORY.replace("AppliedTableStyle=\"ts-child\"", "AppliedTableStyle=\"ts-base\" StartRowFillCount=\"1\" EndRowFillCount=\"1\"");
     let document = import_idml(&fixture_with_table_styles(CASCADE_STYLES, &story)).unwrap();
     let table = document.stories.values().flat_map(|s| s.tables.values()).next().unwrap();
-    let fills = table.options.alt_rows.as_ref().unwrap();
+    let fills = table.options.alternate_rows.as_ref().unwrap();
     assert_eq!((fills.first, fills.next), (1, 1));
     assert_eq!(fills.first_color, "Brand");
     assert_eq!(fills.first_tint, 0.2);

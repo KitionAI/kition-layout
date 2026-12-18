@@ -1444,7 +1444,7 @@
     "description": "a paragraph style name",
     "type": "string"
    },
-   "paraStyle": {
+   "paragraphStyle": {
     "description": "a paragraph style name",
     "type": "string"
    },
@@ -1680,10 +1680,11 @@
     ],
     "description": "Formats: pdf. The first page's view."
    },
-   "advanceSeconds": {
-    "type": "number",
+   "advance": {
+    "type": "integer",
     "minimum": 0,
-    "description": "Formats: pdf. Turn the page every this many seconds (a presentation)."
+    "unit": "ms",
+    "description": "Formats: pdf. Turn the page every this many milliseconds (a presentation)."
    },
    "media": {
     "type": "boolean",
@@ -2353,7 +2354,7 @@
     "description": "points",
     "type": "number"
    },
-   "paraStyle": {
+   "paragraphStyle": {
     "description": "a paragraph style name",
     "type": "string"
    },
@@ -5869,7 +5870,7 @@
  "table.options": {
   "description": "Sets table options: direction, border, spacing before and after, header and footer rows and repeats, alternating fills.",
   "params": {
-   "altCols": {
+   "alternateColumns": {
     "oneOf": [
      {
       "additionalProperties": true,
@@ -5880,7 +5881,7 @@
      }
     ]
    },
-   "altRows": {
+   "alternateRows": {
     "oneOf": [
      {
       "additionalProperties": true,
@@ -7194,7 +7195,7 @@
   "description": "Inserts a text variable at the text insertion point."
  },
  "variable.list": {
-  "description": "Lists the text variables with their types and values.",
+  "description": "Lists the text variables with their kinds and values.",
   "output": {
    "items": {
     "additionalProperties": true,
@@ -7211,6 +7212,9 @@
      "index": {
       "type": "number"
      },
+     "kind": {
+      "type": "string"
+     },
      "name": {
       "type": "string"
      },
@@ -7218,9 +7222,6 @@
       "type": "boolean"
      },
      "style": {
-      "type": "string"
-     },
-     "type": {
       "type": "string"
      },
      "use": {

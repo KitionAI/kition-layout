@@ -213,7 +213,7 @@ fn typed_parameters_follow_the_implementation() {
         ("text.para", "attrs.nestedStyles[].style", &["Style"][..]),
         ("object.caption", "style", &["Style"][..]),
         ("style.table.add", "body", &["Style"][..]),
-        ("style.table.edit", "altRows.firstColor", &["Swatch"][..]),
+        ("style.table.edit", "alternateRows.firstColor", &["Swatch"][..]),
     ] {
         let command = commands.iter().find(|command| command.id == id).unwrap();
         assert!(command.object_types.contains(&(parameter, types)), "{id} {parameter}: {:?}", command.object_types);

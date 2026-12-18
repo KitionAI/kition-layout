@@ -77,7 +77,9 @@ impl Delimiter {
 #[serde(rename_all = "camelCase")]
 pub struct Fingerprint {
     pub size: u64,
-    pub mtime: i64,
+    /// When the file was last changed (Unix seconds, UTC; stored as an ISO 8601 UTC date).
+    #[serde(with = "crate::stored::date")]
+    pub modified: i64,
 }
 
 /// Whether the file on disk still matches the cache.

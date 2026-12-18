@@ -76,7 +76,7 @@ fn rows_columns_merge_and_options() {
     s.execute("table.setColumnWidth", &json!({"columns": [0, 0], "width": 40})).unwrap();
     s.execute(
         "table.options",
-        &json!({"headerRows": 1, "altRows": {"first": 1, "firstColor": "[Black]", "firstTint": 0.1, "next": 1}, "border": {"width": 2}}),
+        &json!({"headerRows": 1, "alternateRows": {"first": 1, "firstColor": "[Black]", "firstTint": 0.1, "next": 1}, "border": {"width": 2}}),
     )
     .unwrap();
     check(&s);

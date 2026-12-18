@@ -286,9 +286,9 @@ pub struct TableOptions {
     pub repeat_header: bool,
     pub repeat_footer: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub alt_rows: Option<AltFills>,
+    pub alternate_rows: Option<AltFills>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub alt_cols: Option<AltFills>,
+    pub alternate_columns: Option<AltFills>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row_strokes: Option<AltStrokes>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -349,8 +349,8 @@ impl Default for TableOptions {
             space_after: -4.0,
             repeat_header: true,
             repeat_footer: true,
-            alt_rows: None,
-            alt_cols: None,
+            alternate_rows: None,
+            alternate_columns: None,
             row_strokes: None,
             column_strokes: None,
         }
@@ -1230,7 +1230,7 @@ mod tests {
         assert_eq!(back, s);
         back.check().unwrap();
         // Old files without tables still load.
-        let old = r#"{"id":1,"text":"a","paras":[{"style":"[Basic Paragraph]"}],"chars":[{"len":1,"style":"[None]"}],"frames":[]}"#;
+        let old = r#"{"id":1,"text":"a","paragraphs":[{"style":"[Basic Paragraph]"}],"chars":[{"len":1,"style":"[None]"}],"frames":[]}"#;
         let st: Story = serde_json::from_str(old).unwrap();
         assert!(st.tables.is_empty());
     }

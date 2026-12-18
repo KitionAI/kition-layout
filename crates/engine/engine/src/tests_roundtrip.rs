@@ -102,8 +102,8 @@ fn paragraph_and_character_styles_survive_save_and_reopen() {
     s.execute("text.para", &json!({"attrs": {"listType": "numbers", "listName": "Steps"}})).unwrap();
     let d = norm(&s);
     let story = d["stories"].as_object().unwrap().values().next().unwrap().clone();
-    assert_eq!(story["paras"][0]["style"], "Head");
-    assert_eq!(story["paras"][1]["para"]["listType"], "numbers");
+    assert_eq!(story["paragraphs"][0]["style"], "Head");
+    assert_eq!(story["paragraphs"][1]["paragraph"]["listType"], "numbers");
     assert_eq!(story["chars"][1], json!({"len": 8, "style": "Emphasis"}));
     assert!(d["styles"]["character"].as_array().unwrap().iter().any(|c| c["name"] == "Emphasis" && c["chars"]["fontStyle"] == "Italic"));
     survives_save_and_reopen(&mut s, "text-styles");

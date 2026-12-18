@@ -957,7 +957,7 @@ impl<'a> Ex<'a> {
             for (side, attrs) in ["TopBorder", "LeftBorder", "BottomBorder", "RightBorder"].iter().zip(&ts.borders) {
                 self.partial_cell_stroke_attrs(&mut el, side, attrs);
             }
-            if let Some(a) = &ts.alt_rows {
+            if let Some(a) = &ts.alternate_rows {
                 el.set("StartRowFillColor", self.sw(&a.first_color));
                 el.set("StartRowFillCount", a.first);
                 el.set("StartRowFillTint", pct(a.first_tint as f64));
@@ -1858,7 +1858,7 @@ impl<'a> Ex<'a> {
             .attr("StartAt", o.start_at)
             .attr("Prefix", &o.prefix)
             .attr("Suffix", &o.suffix)
-            .attr("FootnoteTextStyle", names::style_self("ParagraphStyle", PARA_BUILTINS, &o.para_style))
+            .attr("FootnoteTextStyle", names::style_self("ParagraphStyle", PARA_BUILTINS, &o.paragraph_style))
             .attr("FootnoteMarkerStyle", marker)
             .attr("SeparatorText", &o.separator)
             .attr("SpaceBetween", num(o.space_between))
@@ -2284,7 +2284,7 @@ impl<'a> Ex<'a> {
         for (i, side) in ["Top", "Left", "Bottom", "Right"].iter().enumerate() {
             self.cell_stroke_attrs(&mut el, &format!("{side}Border"), t.options.border_for(i));
         }
-        for (kind, alt) in [("Row", &t.options.alt_rows), ("Column", &t.options.alt_cols)] {
+        for (kind, alt) in [("Row", &t.options.alternate_rows), ("Column", &t.options.alternate_columns)] {
             if let Some(a) = alt {
                 el.set(&format!("Start{kind}FillColor"), self.sw(&a.first_color));
                 el.set(&format!("Start{kind}FillCount"), a.first);

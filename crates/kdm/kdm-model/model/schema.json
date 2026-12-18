@@ -56,7 +56,7 @@
                 "suffix": { "kind": "string" },
                 "heading": { "kind": "string" },
                 "headingStyle": { "kind": "string" },
-                "paraStyle": { "kind": "string" },
+                "paragraphStyle": { "kind": "string" },
                 "separator": { "kind": "string" }
               },
               "optional": true
@@ -84,7 +84,7 @@
                 "affixIn": { "values": [ "none", "reference", "text", "both" ] },
                 "refPosition": { "values": [ "normal", "superscript", "subscript", "otSuperscript", "otSubscript", "otNumerator", "otDenominator" ] },
                 "refCharStyle": { "kind": "string" },
-                "paraStyle": { "kind": "string" },
+                "paragraphStyle": { "kind": "string" },
                 "separator": { "kind": "string" },
                 "spaceBefore": { "kind": "number", "unit": "pt" },
                 "spaceBetween": { "kind": "number", "unit": "pt" },
@@ -822,7 +822,7 @@
             "rightColumn": { "kind": "string", "optional": true },
             "border": { "type": "CellStroke", "description": "Table styles.", "optional": true },
             "borders": { "type": "StrokeAttrsSides", "description": "Table styles.", "optional": true },
-            "altRows": { "type": "AltFills", "optional": true },
+            "alternateRows": { "type": "AltFills", "optional": true },
             "rowFills": { "type": "AltFillsAttrs", "optional": true },
             "columnFills": { "type": "AltFillsAttrs", "optional": true },
             "rowStrokes": { "type": "AltStrokesAttrs", "optional": true },
@@ -1296,7 +1296,7 @@
         "fingerprint": {
           "members": {
             "size": { "kind": "integer", "minimum": 0, "description": "Bytes." },
-            "mtime": { "kind": "integer", "description": "When the source was last changed, in seconds since 1970." }
+            "modified": { "kind": "string", "description": "When the source was last changed: an ISO 8601 UTC date and time (`2026-12-06T10:00:00Z`)." }
           },
           "optional": true
         },
@@ -2212,11 +2212,11 @@
       "members": {
         "id": { "kind": "integer", "minimum": 0, "description": "The story's engine number." },
         "text": { "kind": "string", "description": "The text; left out where the `text` field holds it.", "optional": true },
-        "paras": {
+        "paragraphs": {
           "items": {
             "members": {
               "style": { "kind": "string", "description": "The paragraph style, by name." },
-              "para": { "type": "ParaAttrs", "optional": true },
+              "paragraph": { "type": "ParaAttrs", "optional": true },
               "chars": { "type": "CharAttrs", "optional": true },
               "table": { "kind": "integer", "minimum": 0, "description": "The table anchored at the paragraph, by its number.", "optional": true }
             }
@@ -2235,7 +2235,7 @@
           "description": "Character runs; left out where the `text` field holds them.",
           "optional": true
         },
-        "rev": { "kind": "integer", "minimum": 0, "description": "The engine's revision counter.", "optional": true },
+        "revision": { "kind": "integer", "minimum": 0, "description": "The engine's revision counter.", "optional": true },
         "frames": { "items": { "kind": "integer", "minimum": 0 }, "description": "The frames the story flows through, by engine number." },
         "direction": { "values": [ "leftToRight", "rightToLeft" ] },
         "vertical": { "kind": "boolean", "optional": true },
@@ -2539,8 +2539,8 @@
         "spaceAfter": { "kind": "number", "unit": "pt" },
         "repeatHeader": { "kind": "boolean" },
         "repeatFooter": { "kind": "boolean" },
-        "altRows": { "type": "AltFills", "optional": true },
-        "altCols": { "type": "AltFills", "optional": true },
+        "alternateRows": { "type": "AltFills", "optional": true },
+        "alternateColumns": { "type": "AltFills", "optional": true },
         "rowStrokes": { "type": "AltStrokes", "optional": true },
         "columnStrokes": { "type": "AltStrokes", "optional": true },
         "styleName": { "kind": "string", "description": "A table style no object of the document has, by name.", "optional": true }
@@ -2556,8 +2556,8 @@
         "spaceAfter": { "kind": "number", "unit": "pt" },
         "repeatHeader": { "kind": "boolean" },
         "repeatFooter": { "kind": "boolean" },
-        "altRows": { "type": "AltFills", "optional": true },
-        "altCols": { "type": "AltFills", "optional": true },
+        "alternateRows": { "type": "AltFills", "optional": true },
+        "alternateColumns": { "type": "AltFills", "optional": true },
         "rowStrokes": { "type": "AltStrokes", "optional": true },
         "columnStrokes": { "type": "AltStrokes", "optional": true }
       },

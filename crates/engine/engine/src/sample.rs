@@ -123,7 +123,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         ..Default::default()
     });
     d.title = "Quarterly — Spring Issue".into();
-    d.footnote_options.para_style = "Footnote".into();
+    d.footnote_options.paragraph_style = "Footnote".into();
     // Swatches.
     d.swatches.push(Swatch::color("Ink Plum", InkColor::cmyk(0.62, 0.95, 0.30, 0.25)));
     d.swatches.push(Swatch::color("Sunset", InkColor::cmyk(0.0, 0.62, 0.78, 0.0)));
@@ -441,7 +441,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         }
         t.options.border = kition_layout_doc::CellStroke { width: 1.0, color: "Ink Plum".into(), ..Default::default() };
         t.options.space_before = 0.0;
-        t.options.alt_rows = Some(kition_layout_doc::AltFills {
+        t.options.alternate_rows = Some(kition_layout_doc::AltFills {
             first: 1,
             first_color: "Paper Warm".into(),
             first_tint: 1.0,

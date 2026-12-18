@@ -753,8 +753,22 @@ pub(crate) fn style_names(styles: &kition_layout_doc::Styles) -> [Vec<&String>; 
 // Stories, tables, cells
 
 /// The keys of a serialized top-level story the bridge models as fields or objects.
-const STORY_MODELLED: &[&str] =
-    &["id", "text", "paras", "chars", "frames", "rev", "tables", "notes", "endnotes", "anchors", "xrefs", "indexRefs", "objects", "editorial"];
+const STORY_MODELLED: &[&str] = &[
+    "id",
+    "text",
+    "paragraphs",
+    "chars",
+    "frames",
+    "revision",
+    "tables",
+    "notes",
+    "endnotes",
+    "anchors",
+    "xrefs",
+    "indexRefs",
+    "objects",
+    "editorial",
+];
 
 /// A top-level story's `options`: its direction and the rest, the `link` to the story it copies
 /// as that story's object.
@@ -794,7 +808,7 @@ pub(crate) fn story_from_options(id: u64, options: &Value, inn: &In) -> KdmResul
     }
     map.insert("id".into(), Value::from(id));
     map.insert("text".into(), json!(""));
-    map.insert("paras".into(), json!([]));
+    map.insert("paragraphs".into(), json!([]));
     map.insert("chars".into(), json!([]));
     map.insert("frames".into(), json!([]));
     from_map(map)

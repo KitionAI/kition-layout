@@ -806,7 +806,7 @@ fn table_cells_hit_test_and_place_carets() {
 #[test]
 fn table_fills_and_merged_cells() {
     let mut t = filled(4, 3, 1, 300.0);
-    t.options.alt_rows = Some(kition_layout_doc::AltFills { first: 1, next: 1, ..Default::default() });
+    t.options.alternate_rows = Some(kition_layout_doc::AltFills { first: 1, next: 1, ..Default::default() });
     t.cell_mut(0, 0).unwrap().fill = "[Black]".into();
     t.merge(kition_layout_doc::CellRange::new(1, 1, 2, 2)).unwrap();
     let (d, sid, _) = table_doc(Rect::new(0.0, 0.0, 300.0, 1000.0), t);

@@ -99,7 +99,7 @@ pub struct FootnoteOptions {
     pub ref_position: Position,
     pub ref_char_style: String,
     /// Footnote text formatting.
-    pub para_style: String,
+    pub paragraph_style: String,
     /// Between the number and the footnote text.
     pub separator: String,
     /// Minimum space between the text and the first footnote.
@@ -124,7 +124,7 @@ impl Default for FootnoteOptions {
             affix_in: AffixIn::None,
             ref_position: Position::Superscript,
             ref_char_style: NO_CHAR_STYLE.into(),
-            para_style: BASIC_PARAGRAPH.into(),
+            paragraph_style: BASIC_PARAGRAPH.into(),
             separator: "\t".into(),
             space_before: 0.0,
             space_between: 0.0,

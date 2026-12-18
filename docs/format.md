@@ -127,9 +127,9 @@ feather's angle as the direction it runs, a cell's text `rotation`); a page tran
   (`InkColor`), the colour a press or a screen is given, not a display colour;
 - a skew (`skew`) is the slant of the letters from the vertical, positive leaning them to the right;
 - an image's size in `Asset.pixels` is in pixels;
-- a data source's `fingerprint.mtime` is the linked file's modification time as the file system
-  gives it, in seconds since 1970 (UTC): a fingerprint the kit compares with the file, not a date
-  of the layout;
+- a data source's `fingerprint.modified` is the linked file's modification time as the file
+  system gives it, an ISO 8601 UTC date and time to the second: a fingerprint the kit compares
+  with the file, not a date of the layout;
 - the engine's numbers (`number` fields, and the ids inside a story kept as data) are the ids the
   kit's tools name objects by (`item:<number>`); they are whole numbers, never measurements.
 
@@ -202,7 +202,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | --- | --- | --- | --- | --- |
 | `created` | string |  |  | When the document was made: an ISO 8601 UTC date and time (`2026-12-06T10:00:00Z`). |
 | `styleDefaults` | object: `defaultParagraph`, `defaultCharacter`, `defaultTextFrame`, `defaultGraphicFrame` |  |  | The styles new text and frames take, by name. |
-| `endnoteOptions` | object: `style`, `startAt`, `prefix`, `suffix`, `heading`, `headingStyle`, `paraStyle`, `separator` |  |  |  |
+| `endnoteOptions` | object: `style`, `startAt`, `prefix`, `suffix`, `heading`, `headingStyle`, `paragraphStyle`, `separator` |  |  |  |
 | `endnoteStory` | string |  |  | The story the endnotes are set in, by its object id. |
 | `footnoteOptions` | object: `style`, `startAt`, `restart`, `prefix`, `suffix`, `affixIn`, `refPosition`, `refCharStyle` and 8 more |  |  |  |
 | `colorGroups` | array of object: `name`, `swatches` |  |  | Swatch groups. |
@@ -239,7 +239,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | `suffix` | string |  | required |  |
 | `heading` | string |  | required |  |
 | `headingStyle` | string |  | required |  |
-| `paraStyle` | string |  | required |  |
+| `paragraphStyle` | string |  | required |  |
 | `separator` | string |  | required |  |
 
 `Layout.settings.footnoteOptions` members:
@@ -254,7 +254,7 @@ Generated from the kit's `model/schema.json` (`kit.layout`, schema version 1). T
 | `affixIn` | one of `none`, `reference`, `text`, `both` |  | required |  |
 | `refPosition` | one of `normal`, `superscript`, `subscript`, `otSuperscript`, `otSubscript`, `otNumerator`, `otDenominator` |  | required |  |
 | `refCharStyle` | string |  | required |  |
-| `paraStyle` | string |  | required |  |
+| `paragraphStyle` | string |  | required |  |
 | `separator` | string |  | required |  |
 | `spaceBefore` | number | points | required |  |
 | `spaceBetween` | number | points | required |  |
@@ -920,7 +920,7 @@ tool id `style:` + `address`.
 | `rightColumn` | string |  |  |  |
 | `border` | [`CellStroke`](#cellstroke) |  |  | Table styles. |
 | `borders` | [`StrokeAttrsSides`](#strokeattrssides) |  |  | Table styles. |
-| `altRows` | [`AltFills`](#altfills) |  |  |  |
+| `alternateRows` | [`AltFills`](#altfills) |  |  |  |
 | `rowFills` | [`AltFillsAttrs`](#altfillsattrs) |  |  |  |
 | `columnFills` | [`AltFillsAttrs`](#altfillsattrs) |  |  |  |
 | `rowStrokes` | [`AltStrokesAttrs`](#altstrokesattrs) |  |  |  |
@@ -1374,7 +1374,7 @@ A data merge source with its records.
 | `sheet` | string |  |  |  |
 | `fields` | array of object: `name`, `kind` |  | required |  |
 | `rows` | array of array of string |  | required | The records, each its values in field order. |
-| `fingerprint` | object: `size`, `mtime` |  |  |  |
+| `fingerprint` | object: `size`, `modified` |  |  |  |
 | `status` | one of `ok`, `missing`, `modified` |  | required |  |
 | `warnings` | array of string |  |  |  |
 
@@ -1390,7 +1390,7 @@ A data merge source with its records.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `size` | integer (≥ 0) |  | required | Bytes. |
-| `mtime` | integer |  | required | When the source was last changed, in seconds since 1970. |
+| `modified` | string |  | required | When the source was last changed: an ISO 8601 UTC date and time (`2026-12-06T10:00:00Z`). |
 
 ### `DirectionalFeather`
 
@@ -2310,9 +2310,9 @@ A story kept as data inside a value (a cell's, a footnote's), in the engine's fo
 | --- | --- | --- | --- | --- |
 | `id` | integer (≥ 0) |  | required | The story's engine number. |
 | `text` | string |  |  | The text; left out where the `text` field holds it. |
-| `paras` | array of object: `style`, `para`, `chars`, `table` |  |  | One format per paragraph; left out where the `text` field holds them. |
+| `paragraphs` | array of object: `style`, `paragraph`, `chars`, `table` |  |  | One format per paragraph; left out where the `text` field holds them. |
 | `chars` | array of object: `len`, `style`, `over` |  |  | Character runs; left out where the `text` field holds them. |
-| `rev` | integer (≥ 0) |  |  | The engine's revision counter. |
+| `revision` | integer (≥ 0) |  |  | The engine's revision counter. |
 | `frames` | array of integer (≥ 0) |  | required | The frames the story flows through, by engine number. |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `vertical` | boolean |  |  |  |
@@ -2326,12 +2326,12 @@ A story kept as data inside a value (a cell's, a footnote's), in the engine's fo
 | `editorial` | array of object: `id`, `author`, `text` |  |  | Editorial notes. |
 | `link` | object: `story`, `revision` |  |  |  |
 
-`StoryData.paras[]` members:
+`StoryData.paragraphs[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `style` | string |  | required | The paragraph style, by name. |
-| `para` | [`ParaAttrs`](#paraattrs) |  |  |  |
+| `paragraph` | [`ParaAttrs`](#paraattrs) |  |  |  |
 | `chars` | [`CharAttrs`](#charattrs) |  |  |  |
 | `table` | integer (≥ 0) |  |  | The table anchored at the paragraph, by its number. |
 
@@ -2556,8 +2556,8 @@ A table's options.
 | `spaceAfter` | number | points | required |  |
 | `repeatHeader` | boolean |  | required |  |
 | `repeatFooter` | boolean |  | required |  |
-| `altRows` | [`AltFills`](#altfills) |  |  |  |
-| `altCols` | [`AltFills`](#altfills) |  |  |  |
+| `alternateRows` | [`AltFills`](#altfills) |  |  |  |
+| `alternateColumns` | [`AltFills`](#altfills) |  |  |  |
 | `rowStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
 | `columnStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
 | `styleName` | string |  |  | A table style no object of the document has, by name. |
@@ -2575,8 +2575,8 @@ A table's options.
 | `spaceAfter` | number | points | required |  |
 | `repeatHeader` | boolean |  | required |  |
 | `repeatFooter` | boolean |  | required |  |
-| `altRows` | [`AltFills`](#altfills) |  |  |  |
-| `altCols` | [`AltFills`](#altfills) |  |  |  |
+| `alternateRows` | [`AltFills`](#altfills) |  |  |  |
+| `alternateColumns` | [`AltFills`](#altfills) |  |  |  |
 | `rowStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
 | `columnStrokes` | [`AltStrokes`](#altstrokes) |  |  |  |
 

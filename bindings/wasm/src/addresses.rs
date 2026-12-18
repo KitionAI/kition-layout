@@ -471,7 +471,7 @@ fn declaration(command: &KitCommand) -> Declaration {
         for field in ["header", "body", "footer", "leftColumn", "rightColumn"] {
             name(field, &["Style"]);
         }
-        for field in ["border.color", "altRows.firstColor", "altRows.nextColor"] {
+        for field in ["border.color", "alternateRows.firstColor", "alternateRows.nextColor"] {
             name(field, &["Swatch"]);
         }
         if id == "style.table.edit" {
@@ -489,10 +489,10 @@ fn declaration(command: &KitCommand) -> Declaration {
         }
         "endnote.options" => {
             name("headingStyle", &["Style"]);
-            name("paraStyle", &["Style"]);
+            name("paragraphStyle", &["Style"]);
         }
         "footnote.options" => {
-            name("paraStyle", &["Style"]);
+            name("paragraphStyle", &["Style"]);
             name("refCharStyle", &["Style"]);
             name("rule.color", &["Swatch"]);
         }
@@ -501,7 +501,9 @@ fn declaration(command: &KitCommand) -> Declaration {
             name("stroke.color", &["Swatch"]);
         }
         "table.options" => {
-            for path in ["border.color", "altRows.firstColor", "altRows.nextColor", "altCols.firstColor", "altCols.nextColor"] {
+            for path in
+                ["border.color", "alternateRows.firstColor", "alternateRows.nextColor", "alternateColumns.firstColor", "alternateColumns.nextColor"]
+            {
                 name(path, &["Swatch"]);
             }
         }
@@ -806,7 +808,7 @@ pub(crate) fn style_family(command: &str, path: &str, params: &Value) -> Option<
     if command == "object.caption" && path == "style" {
         return Some("paragraphStyles");
     }
-    if matches!(path, "paragraphStyle" | "paraStyle" | "headingStyle") {
+    if matches!(path, "paragraphStyle" | "headingStyle") {
         return Some("paragraphStyles");
     }
     if path == "refCharStyle" {

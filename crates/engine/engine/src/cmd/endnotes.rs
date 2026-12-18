@@ -22,7 +22,7 @@ pub fn specs() -> Vec<CommandSpec> {
             let (sid, id) = target(p)?;
             let text = str_param(p, "text").unwrap_or("").to_string();
             s.edit(|d, _| {
-                let style = d.endnote_options.para_style.clone();
+                let style = d.endnote_options.paragraph_style.clone();
                 let st = d.story_mut(sid).ok_or_else(|| bad("endnote.edit", "no such story"))?;
                 let n = st.endnote_mut(id).ok_or_else(|| bad("endnote.edit", format!("no endnote {id}")))?;
                 n.text = kition_layout_doc::Story::with_text(StoryId(0), &text, ParaFormat { style, ..Default::default() });
@@ -61,7 +61,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Document Endnote Options…",
             ["Type"],
             None,
-            "{style?: arabic|upperRoman|lowerRoman|upperLetters|lowerLetters, startAt?, prefix?, suffix?, heading?, headingStyle?, paraStyle?, separator?} → the options",
+            "{style?: arabic|upperRoman|lowerRoman|upperLetters|lowerLetters, startAt?, prefix?, suffix?, heading?, headingStyle?, paragraphStyle?, separator?} → the options",
             has_doc,
             |s, p| {
                 let cur = serde_json::to_value(&s.doc()?.doc.endnote_options).map_err(|e| bad("endnote.options", e.to_string()))?;
@@ -120,7 +120,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
             d.endnote_story = Some(esid);
             frame = Some(fid.0);
         }
-        let style = d.endnote_options.para_style.clone();
+        let style = d.endnote_options.paragraph_style.clone();
         let story = d.story_mut(ts.story).ok_or_else(|| bad(ID, "no such story"))?;
         let id = story.insert_endnote(at, &text, ParaFormat { style, ..Default::default() });
         let caret = at + kition_layout_doc::ENDNOTE_REF.len_utf8();

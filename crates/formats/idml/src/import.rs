@@ -1024,7 +1024,7 @@ impl<'r> Importer<'r> {
         o.prefix = e.get("Prefix").unwrap_or("").into();
         o.suffix = e.get("Suffix").unwrap_or("").into();
         if let Some(r) = e.get("FootnoteTextStyle") {
-            o.para_style = self.para_style_ref(r);
+            o.paragraph_style = self.para_style_ref(r);
         }
         if let Some(r) = e.get("FootnoteMarkerStyle") {
             o.ref_char_style = self.char_style_ref(r);
@@ -1604,10 +1604,10 @@ impl<'r> Importer<'r> {
         // materialization so the parent's colors/tints are still available in that case.
         let mut row_fills = style.row_fills.clone();
         row_fills.merge(&self.alt_fill_attrs(e, "Row"));
-        row_fills.apply_to(&mut t.options.alt_rows);
+        row_fills.apply_to(&mut t.options.alternate_rows);
         let mut column_fills = style.column_fills.clone();
         column_fills.merge(&self.alt_fill_attrs(e, "Column"));
-        column_fills.apply_to(&mut t.options.alt_cols);
+        column_fills.apply_to(&mut t.options.alternate_columns);
         let mut row_strokes = style.row_strokes.clone();
         row_strokes.merge(&self.alt_stroke_attrs(e, "Row"));
         row_strokes.apply_to(&mut t.options.row_strokes);

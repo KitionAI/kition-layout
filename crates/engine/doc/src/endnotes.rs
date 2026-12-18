@@ -43,7 +43,7 @@ pub struct EndnoteOptions {
     pub heading: String,
     pub heading_style: String,
     /// Endnote entries' paragraph style.
-    pub para_style: String,
+    pub paragraph_style: String,
     /// Between the number and the endnote text.
     pub separator: String,
 }
@@ -57,7 +57,7 @@ impl Default for EndnoteOptions {
             suffix: String::new(),
             heading: "Endnotes".into(),
             heading_style: BASIC_PARAGRAPH.into(),
-            para_style: BASIC_PARAGRAPH.into(),
+            paragraph_style: BASIC_PARAGRAPH.into(),
             separator: "\t".into(),
         }
     }
@@ -152,7 +152,7 @@ impl crate::Document {
                     out.insert(at, "\n");
                 }
                 let pi = out.paras.len() - 1;
-                out.paras[pi] = para(&o.para_style);
+                out.paras[pi] = para(&o.paragraph_style);
                 let at = out.len();
                 out.insert_with(at, &format!("{}{}", o.label(n), o.separator), CharFormat::default());
                 for (r, f) in note.text.runs() {

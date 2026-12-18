@@ -331,7 +331,7 @@ pub(crate) fn decode(runs: &[TextRun], names: &NamesIn, table: &dyn Fn(&Value) -
 }
 
 /// The keys of a serialized story the bridge models itself.
-const STORY_TEXT: &[&str] = &["text", "paras", "chars", "rev"];
+const STORY_TEXT: &[&str] = &["text", "paragraphs", "chars", "revision"];
 
 /// What a nested story (a cell's or a footnote's) holds beyond its text, runs and paragraphs: kept
 /// as data.
@@ -355,7 +355,7 @@ pub(crate) fn nested_story(runs: &[TextRun], extras: &Value, names: &NamesIn) ->
     map.entry("id").or_insert(Value::from(0));
     map.entry("frames").or_insert(Value::Array(Vec::new()));
     map.insert("text".into(), Value::String(String::new()));
-    map.insert("paras".into(), Value::Array(Vec::new()));
+    map.insert("paragraphs".into(), Value::Array(Vec::new()));
     map.insert("chars".into(), Value::Array(Vec::new()));
     let mut story: Story = serde_json::from_value(Value::Object(map)).map_err(kdm_err)?;
     story.text = decoded.text;

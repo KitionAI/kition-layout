@@ -370,10 +370,10 @@ fn emit(
                 Some((cell.fill.clone(), cell.fill_tint))
             } else if body.contains(&r) {
                 let i = r - header;
-                o.alt_rows
+                o.alternate_rows
                     .as_ref()
                     .and_then(|a| a.fill_for(i, nbody))
-                    .or_else(|| o.alt_cols.as_ref().and_then(|a| a.fill_for(c, nc)))
+                    .or_else(|| o.alternate_columns.as_ref().and_then(|a| a.fill_for(c, nc)))
                     .map(|(s, t)| (s.to_string(), t))
             } else {
                 None

@@ -192,7 +192,7 @@ fn every_stored_value() -> Document {
     v["dataMerge"]["sources"] = json!([{
         "id": 0, "path": "data.csv", "relativePath": "data.csv", "name": "data.csv", "delimiter": "semicolon", "sheet": "Sheet1",
         "fields": [{ "name": "Name", "kind": "text" }, { "name": "Photo", "kind": "image" }], "rows": [["Ada", "ada.png"]],
-        "fingerprint": { "size": 20, "mtime": 1_700_000_000 }, "status": "modified", "warnings": ["Row 2 is short"]
+        "fingerprint": { "size": 20, "modified": "2023-11-14T22:13:20Z" }, "status": "modified", "warnings": ["Row 2 is short"]
     }]);
     v["dataMerge"]["options"] = json!({
         "records": "range", "one": 1, "range": "1-3", "perPage": "multiple", "arrange": "columns", "insets": { "top": 1, "left": 4, "bottom": 3, "right": 2 },
@@ -233,7 +233,7 @@ fn every_stored_value() -> Document {
         "name": "Every table", "headerSameAsBody": false, "footerSameAsBody": true, "leftColumnSameAsBody": true, "rightColumnSameAsBody": false,
         "header": "Every cell", "body": "Every cell", "footer": "Every cell", "leftColumn": "Every cell", "rightColumn": "Every cell",
         "border": cell_stroke(), "borders": { "top": { "width": 2 }, "left": {}, "bottom": { "color": "Brand" }, "right": { "kind": { "kind": "dotted" } } },
-        "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 1, "skipLast": 0 },
+        "alternateRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 1, "skipLast": 0 },
         "rowFills": { "first": 2, "firstColor": "Brand" }, "columnFills": { "next": 1 },
         "rowStrokes": { "first": 1, "firstStroke": { "width": 1 } }, "columnStrokes": { "next": 1, "nextStroke": { "tint": 0.5 } },
         "spaceBefore": 3, "spaceAfter": 3
@@ -306,7 +306,7 @@ fn every_stored_value() -> Document {
     // note, an index entry's range, a table with every option and a cell with every member.
     let story = &mut v["stories"][&s];
     story["chars"][0]["over"] = every_char_attr();
-    story["paras"][0]["para"] = every_para_attr();
+    story["paragraphs"][0]["paragraph"] = every_para_attr();
     story["objects"][0]["position"] = json!({
         "kind": "custom", "xRelative": "pageMargin", "yRelative": "anchor", "xOffset": -6, "yOffset": 2, "objectPoint": 2, "refPoint": 0,
         "keepWithinColumn": true
@@ -322,8 +322,8 @@ fn every_stored_value() -> Document {
     table["options"] = json!({
         "direction": "rightToLeft", "border": cell_stroke(), "borders": { "top": cell_stroke(), "right": cell_stroke() }, "spaceBefore": 4,
         "spaceAfter": 4, "repeatHeader": true, "repeatFooter": true,
-        "altRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 0, "skipLast": 0 },
-        "altCols": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 2, "nextColor": "Paper", "nextTint": 1, "skipFirst": 1, "skipLast": 1 },
+        "alternateRows": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 1, "nextColor": "Brand 30", "nextTint": 0.1, "skipFirst": 0, "skipLast": 0 },
+        "alternateColumns": { "first": 1, "firstColor": "Brand", "firstTint": 0.2, "next": 2, "nextColor": "Paper", "nextTint": 1, "skipFirst": 1, "skipLast": 1 },
         "rowStrokes": { "first": 1, "next": 1, "firstStroke": cell_stroke(), "nextStroke": cell_stroke(), "skipFirst": 0, "skipLast": 0 },
         "columnStrokes": { "first": 2, "next": 1, "firstStroke": cell_stroke(), "nextStroke": cell_stroke(), "skipFirst": 1, "skipLast": 0 }
     });
@@ -454,6 +454,53 @@ fn stored_values_take_the_forms_of_the_value_rules() {
     assert_eq!(variable["value"]["kind"], json!("lastPageNumber"));
     assert_eq!(doc.settings.global_light, 120.0, "the engine's own angle stays counter-clockwise");
     assert_eq!(doc.created, 1_764_979_200);
+}
+
+/// Stored names are whole words and a file's time is a date (vocab-1218): a story's
+/// `paragraphs` (each with its `paragraph` attributes) and `revision`, the notes' `paragraphStyle`,
+/// a table's `alternateRows` and `alternateColumns`, a data source's `modified` as ISO 8601 UTC.
+/// What is written reads back the same; the abbreviated names are not written and not read.
+#[test]
+fn stored_names_are_whole_words_and_a_file_time_is_a_date() {
+    let doc = every_stored_value();
+    let v = serde_json::to_value(&doc).unwrap();
+    let s = main_story(&doc).0.to_string();
+    let story = &v["stories"][&s];
+    assert!(story["paragraphs"][0]["paragraph"].is_object() && story["revision"].is_u64(), "{story}");
+    for old in ["paras", "rev"] {
+        assert!(story.get(old).is_none(), "the story has no `{old}`");
+    }
+    assert!(story["paragraphs"][0].get("para").is_none());
+    for options in ["footnoteOptions", "endnoteOptions"] {
+        assert!(v[options]["paragraphStyle"].is_string() && v[options].get("paraStyle").is_none(), "{options}: {}", v[options]);
+    }
+    let table = &story["tables"]["77"]["options"];
+    assert_eq!(table["alternateColumns"]["next"], json!(2));
+    assert_eq!(table["alternateRows"]["nextColor"], json!("Brand 30"));
+    assert!(table.get("altRows").is_none() && table.get("altCols").is_none());
+    let table_style = v["styles"]["table"].as_array().unwrap().iter().find(|t| t["name"] == "Every table").unwrap();
+    assert_eq!(table_style["alternateRows"]["first"], json!(1));
+    assert!(table_style.get("altRows").is_none());
+    assert_eq!(v["dataMerge"]["sources"][0]["fingerprint"], json!({ "size": 20, "modified": "2023-11-14T22:13:20Z" }));
+    assert_eq!(doc.data_merge.sources[0].fingerprint.map(|f| f.modified), Some(1_700_000_000));
+
+    // The replica holds the same names.
+    let (replica, _, _) = replica_of(&doc);
+    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    let objects: Vec<&Value> = content["objects"].as_object().unwrap().values().collect();
+    let layout = objects.iter().find(|o| o["$type"] == "Layout").unwrap();
+    assert!(layout["settings"]["footnoteOptions"]["paragraphStyle"].is_string(), "{}", layout["settings"]);
+    assert_eq!(layout["settings"]["dataMerge"]["sources"][0]["fingerprint"]["modified"], json!("2023-11-14T22:13:20Z"), "{}", layout["settings"]);
+    assert!(objects.iter().any(|o| o["$type"] == "Table" && o["options"]["alternateColumns"].is_object()));
+
+    // An abbreviated name or a time in seconds does not read.
+    let mut old = v.clone();
+    let paragraphs = old["stories"][&s].as_object_mut().unwrap().remove("paragraphs").unwrap();
+    old["stories"][&s]["paras"] = paragraphs;
+    assert!(serde_json::from_value::<Document>(old).is_err(), "`paras` is not a story's member");
+    let mut old = v.clone();
+    old["dataMerge"]["sources"][0]["fingerprint"] = json!({ "size": 20, "mtime": 1_700_000_000 });
+    assert!(serde_json::from_value::<Document>(old).is_err(), "a fingerprint's time is `modified`, a date");
 }
 
 fn repo() -> PathBuf {

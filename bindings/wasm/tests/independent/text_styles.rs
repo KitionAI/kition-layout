@@ -261,7 +261,7 @@ fn tables() -> Vec<Row> {
         ),
         row(
             "style.table.add",
-            "name unique table style; basedOn table name; header/body/footer/leftColumn/rightColumn cell names; border/altRows colors",
+            "name unique table style; basedOn table name; header/body/footer/leftColumn/rightColumn cell names; border/alternateRows colors",
             "table-style namespace names for uniqueness",
             "append table style",
             &[],
@@ -1122,7 +1122,7 @@ fn small_checks() -> Vec<Check> {
             "footnote.insert",
             r#"{"text":"Footnote"}"#,
             SELECT_CARET,
-            &[("$STORY", &["text"]), ("layout", &["settings.footnoteOptions.paraStyle"])],
+            &[("$STORY", &["text"]), ("layout", &["settings.footnoteOptions.paragraphStyle"])],
             &["selection", "mode"],
         ),
         check("footnote.options", r#"{"prefix":"("}"#, &[], &[("layout", &["settings.footnoteOptions"])], &["mode"]),
@@ -1387,13 +1387,13 @@ fn small_families() -> Vec<Row> {
         row(
             "footnote.insert",
             "selected text range in main story",
-            "story selected text and insertion formatting; footnote_options.para_style; existing note ids/marker order",
+            "story selected text and insertion formatting; footnote_options.paragraph_style; existing note ids/marker order",
             "replace selection with footnote reference/text; caret enters note",
             &["selection"],
         ),
         row(
             "footnote.options",
-            "option style strings name numbering enum; refCharStyle/paraStyle/rule.color are references",
+            "option style strings name numbering enum; refCharStyle/paragraphStyle/rule.color are references",
             "existing footnote options recursively merged; no params query only",
             "replace merged footnote options",
             &[],
@@ -1430,7 +1430,7 @@ fn small_families() -> Vec<Row> {
         row(
             "endnote.edit",
             "story id; id endnote id local to story",
-            "named endnote; endnote_options.para_style; regeneration reads all endnote text/order and options",
+            "named endnote; endnote_options.paragraph_style; regeneration reads all endnote text/order and options",
             "replace endnote text and regenerate endnote story",
             &[],
         ),
@@ -1450,7 +1450,7 @@ fn small_families() -> Vec<Row> {
         ),
         row(
             "endnote.options",
-            "numbering style enum; headingStyle/paraStyle stored paragraph names",
+            "numbering style enum; headingStyle/paragraphStyle stored paragraph names",
             "existing endnote options for omitted fields; all endnote sources/order and generated story",
             "replace options and regenerate endnote story",
             &[],

@@ -331,13 +331,13 @@ pub fn relative_between(from_dir: &Path, target: &Path) -> String {
 
 pub fn fingerprint_of(path: &Path) -> Option<Fingerprint> {
     let meta = crate::disk::metadata(path).ok()?;
-    let mtime = meta
+    let modified = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
         .unwrap_or(0);
-    Some(Fingerprint { size: meta.len(), mtime })
+    Some(Fingerprint { size: meta.len(), modified })
 }
 
 pub fn status_of(path: &Path, previous: Option<Fingerprint>) -> SourceStatus {
@@ -345,7 +345,7 @@ pub fn status_of(path: &Path, previous: Option<Fingerprint>) -> SourceStatus {
         return SourceStatus::Missing;
     };
     match previous {
-        Some(old) if old.size != now.size || old.mtime != now.mtime => SourceStatus::Modified,
+        Some(old) if old.size != now.size || old.modified != now.modified => SourceStatus::Modified,
         _ => SourceStatus::Ok,
     }
 }
