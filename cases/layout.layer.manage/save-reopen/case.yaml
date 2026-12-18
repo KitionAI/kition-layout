@@ -1,0 +1,17 @@
+format: 1
+id: layout.layer.manage/save-reopen
+feature: layout.layer.manage
+intent: >-
+  Layers added, deleted, merged, cleared of unused ones, renamed, recoloured, made non-printing, moved and locked with Lock Others keep their order, options and objects after saving and reopening the .klayout file (id-blind document equality, web and desktop save paths).
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/src/tests_roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::layer_changes_survive_save_and_reopen" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
