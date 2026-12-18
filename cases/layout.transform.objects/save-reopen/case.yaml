@@ -1,0 +1,17 @@
+format: 1
+id: layout.transform.objects/save-reopen
+feature: layout.transform.objects
+intent: >-
+  Objects moved (and moved again with Transform Again), rotated, scaled, sheared, flipped, cleared of their transformations, resized and sized with the Transform panel keep their geometry after saving and reopening the .klayout file, and Transform Values reads the same values (id-blind document equality, web and desktop save paths).
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/src/tests_roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-layout-engine", filter: "tests_roundtrip::object_transforms_survive_save_and_reopen" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
