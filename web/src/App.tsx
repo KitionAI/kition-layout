@@ -439,7 +439,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     // from a frame's selected graphic goes back to the frame, and from selected table cells back to
     // the cell's text (the Type tool's toggle; the cells take no typed text, so the editor does not
     // give it Esc itself).
-    const escape = event.key === 'Escape' && !command && !event.altKey && !event.shiftKey && !tools.wantsText ? escapeAction(state, tools.active) : null
+    // Decided with the engine's latest answer and info, not this render's: a quick second Esc can
+    // come before React renders the first one's answer (the cells it selected).
+    const escape = event.key === 'Escape' && !command && !event.altKey && !event.shiftKey && !(tools.wantsText && tools.answers.get()?.wantsText)
+      ? escapeAction(session.doc ? describe(session.doc.info) : state, tools.active)
+      : null
     if (escape === 'placeSkip') {
       const open = session.doc
       void (async () => {
