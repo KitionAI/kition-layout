@@ -5,7 +5,7 @@
 use kition_layout_geom::kurbo::{self, ParamCurve, ParamCurveArclen, ParamCurveDeriv};
 use kition_layout_geom::{Affine, BezPath, PathSeg, Point, Vec2};
 
-use crate::item::{Arrowhead, Stroke};
+use crate::item::{Arrowhead, SwatchStroke};
 
 /// A head ready to draw: filled, or outlined with `outline` width.
 #[derive(Clone, Debug)]
@@ -102,7 +102,7 @@ fn trim(seg: PathSeg, by: f64, at_start: bool) -> PathSeg {
 
 /// The path to stroke (shortened under pointed heads) and the heads to draw, for an open path
 /// with arrowheads. `None` when there is nothing to change (closed path, no heads).
-pub fn apply(bp: &BezPath, st: &Stroke, closed: bool) -> Option<(BezPath, Vec<ArrowShape>)> {
+pub fn apply(bp: &BezPath, st: &SwatchStroke, closed: bool) -> Option<(BezPath, Vec<ArrowShape>)> {
     if closed || (st.start == Arrowhead::None && st.end == Arrowhead::None) {
         return None;
     }
@@ -144,7 +144,7 @@ mod tests {
         let mut bp = BezPath::new();
         bp.move_to((0.0, 0.0));
         bp.line_to((100.0, 0.0));
-        let st = Stroke { width: 2.0, start: Arrowhead::Circle, end: Arrowhead::Triangle, ..Stroke::default() };
+        let st = SwatchStroke { width: 2.0, start: Arrowhead::Circle, end: Arrowhead::Triangle, ..SwatchStroke::default() };
         let (line, heads) = apply(&bp, &st, false).unwrap();
         assert_eq!(heads.len(), 2);
         // The triangle's tip is the path end; its body lies before it.
@@ -159,7 +159,7 @@ mod tests {
         assert!((lb.x0 - 4.4).abs() < 1e-3 && (lb.x1 - 92.0).abs() < 1e-3, "{lb:?}");
         // Closed paths and plain strokes are left alone.
         assert!(apply(&bp, &st, true).is_none());
-        assert!(apply(&bp, &Stroke::default(), false).is_none());
+        assert!(apply(&bp, &SwatchStroke::default(), false).is_none());
     }
 
     #[test]
@@ -167,7 +167,7 @@ mod tests {
         let mut bp = BezPath::new();
         bp.move_to((0.0, 0.0));
         bp.curve_to((50.0, 0.0), (100.0, 50.0), (100.0, 100.0));
-        let st = Stroke { width: 1.0, end: Arrowhead::Bar, ..Stroke::default() };
+        let st = SwatchStroke { width: 1.0, end: Arrowhead::Bar, ..SwatchStroke::default() };
         let (_, heads) = apply(&bp, &st, false).unwrap();
         // Ends heading straight down: the bar lies across, horizontally.
         let b = kurbo::Shape::bounding_box(&heads[0].path);

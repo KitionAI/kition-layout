@@ -3,7 +3,7 @@
 //! spot channels don't change the placed image; when the layer count is negative, the first extra
 //! channel is the composite's merged transparency.
 
-use kition_layout_color::Color;
+use kition_layout_color::InkColor;
 use kition_layout_color::cms::{Lab, lab::lab_to_srgb};
 
 /// The largest decoded image, in RGBA bytes (the `image` crate's default allocation limit).
@@ -168,7 +168,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<image::RgbaImage> {
             Mode::Cmyk => {
                 // Stored inverted: 255 is no ink.
                 let ink = |v: f32| 1.0 - v / 255.0;
-                let [r, g, b] = Color::cmyk(ink(v0), ink(v1), ink(v2), ink(v3)).to_rgb_uncalibrated();
+                let [r, g, b] = InkColor::cmyk(ink(v0), ink(v1), ink(v2), ink(v3)).to_rgb_uncalibrated();
                 [q(r), q(g), q(b), a]
             }
             Mode::Lab => {
@@ -607,7 +607,7 @@ mod tests {
         let y = plane(255, None);
         let k = plane(255, Some((6, 0, 12, 8, 127)));
         let rgb8 = |c: f32, m: f32, y: f32, k: f32| {
-            let [r, g, b] = kition_layout_color::Color::cmyk(c, m, y, k).to_rgb_uncalibrated();
+            let [r, g, b] = kition_layout_color::InkColor::cmyk(c, m, y, k).to_rgb_uncalibrated();
             [r, g, b].map(|v| (v * 255.0).round() as u8)
         };
         for rle in [false, true] {

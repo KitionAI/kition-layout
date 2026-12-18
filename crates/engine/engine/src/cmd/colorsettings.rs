@@ -68,7 +68,7 @@ pub fn specs() -> Vec<CommandSpec> {
             if let Some(other) = given.as_object().and_then(|o| o.keys().find(|k| !members.contains(&k.as_str()))) {
                 return Err(bad(ID, format!("`color` has no member `{other}`: write it as {FORM}")));
             }
-            let c: kition_layout_color::Color =
+            let c: kition_layout_color::InkColor =
                 serde_json::from_value(given.clone()).map_err(|e| bad(ID, format!("`color` is {FORM}, not {given} ({e})")))?;
             let a = cms::active();
             let intent = a.settings().intent;

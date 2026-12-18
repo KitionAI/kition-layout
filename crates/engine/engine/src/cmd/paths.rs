@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use kition_layout_doc::{Content, Document, Fill, Item, ItemId, Selection, Shape, SpreadRef, Stroke};
+use kition_layout_doc::{Content, Document, Item, ItemId, Selection, Shape, SpreadRef, SwatchFill, SwatchStroke};
 use kition_layout_geom::{Affine, BezPath, PathData, SubPath};
 use serde_json::{Value, json};
 
@@ -281,11 +281,11 @@ fn create_outlines(s: &mut Session, p: &Value) -> Result<Value> {
             let make = |d: &mut Document, ((fill, ft, stroke, stt, sw), bp): ((String, f32, String, f32, f64), BezPath)| {
                 let mut o = Item::new(ItemId(d.alloc()), it.layer, Shape::Path, PathData::from_bezpath(&bp));
                 o.xf = text_xf;
-                o.fill = Fill { swatch: fill, tint: ft, ..Fill::none() };
+                o.fill = SwatchFill { swatch: fill, tint: ft, ..SwatchFill::none() };
                 o.stroke = if stroke == kition_layout_color::swatch::NONE {
-                    Stroke::none()
+                    SwatchStroke::none()
                 } else {
-                    Stroke { swatch: stroke, tint: stt, width: sw, ..Stroke::default() }
+                    SwatchStroke { swatch: stroke, tint: stt, width: sw, ..SwatchStroke::default() }
                 };
                 o
             };

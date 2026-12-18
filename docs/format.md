@@ -49,7 +49,7 @@ are described member by member under "Definitions"; this section shows the ones 
 the other kits.
 
 **Colour.** A layout prints, so its colours are print colours of its own: a colour is one of three
-kinds, each component a fraction from 0 to 1 (`Color`):
+kinds, each component a fraction from 0 to 1 (`InkColor`):
 
 ```json
 { "kind": "cmyk", "c": 0, "m": 1, "y": 1, "k": 0 }
@@ -124,7 +124,7 @@ feather's angle as the direction it runs, a cell's text `rotation`); a page tran
 - `tracking`, manual `kerning` and the diacritic offsets are in thousandths of an em, the unit of
   type; `leadingAki`, `trailingAki` and a mojikumi table's spacing are in ems;
 - a print colour is `{"kind": "rgb" | "cmyk" | "gray", …}` with each component a fraction
-  (`Color`), the colour a press or a screen is given, not a display colour;
+  (`InkColor`), the colour a press or a screen is given, not a display colour;
 - a skew (`skew`) is the slant of the letters from the vertical, positive leaning them to the right;
 - an image's size in `Asset.pixels` is in pixels;
 - a data source's `fingerprint.mtime` is the linked file's modification time as the file system
@@ -619,8 +619,8 @@ tool id `shape:` + `number`.
 | `blend` | string |  | optional |
 | `content` | enum | one of `unassigned`, `text`, `graphic`, `group` |  |
 | `corners` | json | [`Corners`](#corners) | optional |
-| `effects` | json | [`Effects`](#effects) | optional |
-| `fill` | json | [`Fill`](#fill) | optional |
+| `effects` | json | [`ObjectEffects`](#objecteffects) | optional |
+| `fill` | json | [`SwatchFill`](#swatchfill) | optional |
 | `graphic` | json | [`Graphic`](#graphic) | optional, A graphic frame's graphic; its `asset` is an `Asset` object's id. |
 | `hidden` | boolean |  | optional |
 | `key` | string |  | optional |
@@ -636,7 +636,7 @@ tool id `shape:` + `number`.
 | `props` | json | [`ItemExtras`](#itemextras) | optional |
 | `shape` | enum | one of `rectangle`, `oval`, `polygon`, `graphicLine`, `path`, `group` |  |
 | `spread` | ref | `Spread` | optional, position |
-| `stroke` | json | [`Stroke`](#stroke) | optional |
+| `stroke` | json | [`SwatchStroke`](#swatchstroke) | optional |
 | `textOptions` | json | [`TextFrameOptions`](#textframeoptions) | optional, A text frame's options. |
 | `wrap` | json | [`TextWrap`](#textwrap) | optional |
 | `xf` | json | [`Affine`](#affine) | position, From the item's own space to its parent's (the spread, or the group). |
@@ -1147,7 +1147,7 @@ A cell kept as data, in the engine's form.
 | `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
 | `rotation` | number | degrees | required | The text's rotation, clockwise. |
-| `strokes` | [`Sides`](#sides) |  | required |  |
+| `strokes` | [`CellStrokeSides`](#cellstrokesides) |  | required |  |
 | `borderOverrides` | [`SideFlags`](#sideflags) |  | required | Whether each edge's own stroke wins over the table border. |
 | `strokeDefined` | [`SideFlags`](#sideflags) |  |  | Whether each edge has stroke attributes of its own. |
 | `strokePriorities` | [`SidePriorities`](#sidepriorities) |  |  |  |
@@ -1165,7 +1165,7 @@ A cell's formatting.
 | `insets` | [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides) |  | required |  |
 | `vj` | one of `top`, `center`, `bottom`, `justify` |  | required |  |
 | `rotation` | number | degrees | required | The text's rotation, clockwise. |
-| `strokes` | [`Sides`](#sides) |  | required |  |
+| `strokes` | [`CellStrokeSides`](#cellstrokesides) |  | required |  |
 | `borderOverrides` | [`SideFlags`](#sideflags) |  | required | Whether each edge's own stroke wins over the table border. |
 | `strokeDefined` | [`SideFlags`](#sideflags) |  |  | Whether each edge has stroke attributes of its own. |
 | `strokePriorities` | [`SidePriorities`](#sidepriorities) |  |  |  |
@@ -1201,6 +1201,17 @@ A cell edge's stroke attributes that are set.
 | `color` | [`SwatchName`](#swatchname) |  |  |  |
 | `tint` | number | fraction |  |  |
 | `kind` | [`StrokeType`](#stroketype) |  |  |  |
+
+### `CellStrokeSides`
+
+A stroke for each side that has one.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `top` | [`CellStroke`](#cellstroke) |  |  |  |
+| `left` | [`CellStroke`](#cellstroke) |  |  |  |
+| `bottom` | [`CellStroke`](#cellstroke) |  |  |  |
+| `right` | [`CellStroke`](#cellstroke) |  |  |  |
 
 ### `CharAttrs`
 
@@ -1269,18 +1280,6 @@ Character attributes set on the text or in a style; an attribute not set is left
 | `conditions` | array of string |  |  | The conditions the text is shown under, by name. |
 | `change` | one of `none`, `inserted`, `deleted` |  |  |  |
 | `xmlTag` | string |  |  |  |
-
-### `Color`
-
-A colour in its model; every component a fraction, 0 to 1.
-
-Value: object tagged by `kind`: `rgb`, `cmyk`, `gray`.
-
-Told apart by `kind`:
-
-- `rgb`: `r`: number; `g`: number; `b`: number
-- `cmyk`: `c`: number; `m`: number; `y`: number; `k`: number
-- `gray`: `k`: number
 
 ### `Column`
 
@@ -1419,22 +1418,6 @@ Value: `#RRGGBB`.
 | `size` | number | points | required |  |
 | `spread` | number | fraction | required | A fraction of `size`. |
 
-### `Effects`
-
-An item's transparency effects; an effect left at its default is left out.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `dropShadow` | [`DropShadow`](#dropshadow) |  | required |  |
-| `feather` | number | points | required | The basic feather width; 0 is off. |
-| `innerShadow` | [`InnerShadow`](#innershadow) |  |  |  |
-| `outerGlow` | [`OuterGlow`](#outerglow) |  |  |  |
-| `gradientFeather` | [`GradientFeather`](#gradientfeather) |  |  |  |
-| `innerGlow` | [`InnerGlow`](#innerglow) |  |  |  |
-| `bevel` | [`Bevel`](#bevel) |  |  |  |
-| `satin` | [`Satin`](#satin) |  |  |  |
-| `directionalFeather` | [`DirectionalFeather`](#directionalfeather) |  |  |  |
-
 ### `EngineId`
 
 An object named in a value: its object id where the value is a field of its own, or the engine's number for it inside a story kept as data (a footnote's or a cell's).
@@ -1453,12 +1436,12 @@ An item kept as data (an object anchored in a footnote or a cell), in the engine
 | `shape` | one of `rectangle`, `oval`, `polygon`, `graphicLine`, `path`, `group` |  | required |  |
 | `path` | [`PathData`](#pathdata) |  | required |  |
 | `xf` | [`Affine`](#affine) |  | required |  |
-| `fill` | [`Fill`](#fill) |  | required |  |
-| `stroke` | [`Stroke`](#stroke) |  | required |  |
+| `fill` | [`SwatchFill`](#swatchfill) |  | required |  |
+| `stroke` | [`SwatchStroke`](#swatchstroke) |  | required |  |
 | `corners` | [`Corners`](#corners) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `blend` | one of `normal`, `darken`, `multiply`, `colorBurn`, `lighten`, `screen`, `colorDodge`, `overlay`, `softLight`, `hardLight`, `difference`, `exclusion` and 4 more |  | required |  |
-| `effects` | [`Effects`](#effects) |  | required |  |
+| `effects` | [`ObjectEffects`](#objecteffects) |  | required |  |
 | `wrap` | [`TextWrap`](#textwrap) |  | required |  |
 | `locked` | boolean |  | required |  |
 | `hidden` | boolean |  | required |  |
@@ -1490,25 +1473,6 @@ An item kept as data (an object anchored in a footnote or a cell), in the engine
 | `align` | string |  | required | How an export aligns the item (`left`, `center`, `right`, empty for none). |
 | `pageBreakBefore` | boolean |  | required |  |
 
-### `Fill`
-
-An item's fill.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `swatch` | [`SwatchName`](#swatchname) |  | required |  |
-| `tint` | number | fraction | required |  |
-| `gradientAngle` | number | degrees |  | The angle of a gradient swatch, clockwise from the right; left out to fit the item. |
-| `gradientVector` | object: `from`, `to` |  |  | A gradient's start and end point (a radial one's centre and radius point) in the item's space. |
-| `overprint` | boolean |  | required |  |
-
-`Fill.gradientVector` members:
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `from` | [`Point`](#point) |  | required |  |
-| `to` | [`Point`](#point) |  | required |  |
-
 ### `Footnote`
 
 | Member | Value | Unit | Default | Meaning |
@@ -1529,13 +1493,6 @@ A PDF form field.
 | `multiline` | boolean |  |  |  |
 | `required` | boolean |  |  |  |
 | `fontSize` | number | points | required | 0 is automatic. |
-
-### `Gradient`
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `kind` | one of `linear`, `radial`, `freeform` |  | required |  |
-| `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
 
 ### `GradientFeather`
 
@@ -1560,7 +1517,7 @@ A PDF form field.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `offset` | number | fraction | required | Where along the gradient. |
-| `color` | [`Color`](#color) |  | required |  |
+| `color` | [`InkColor`](#inkcolor) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `midpoint` | number | fraction | required | Where the blend to the next stop is half way. |
 
@@ -1612,6 +1569,25 @@ An index entry.
 | `topics` | array of string |  | required | The topic and its subtopics, outermost first. |
 | `sort` | array of string |  |  | How each level sorts. |
 | `range` | [`IndexRange`](#indexrange) |  | required |  |
+
+### `InkColor`
+
+A colour in its model; every component a fraction, 0 to 1.
+
+Value: object tagged by `kind`: `rgb`, `cmyk`, `gray`.
+
+Told apart by `kind`:
+
+- `rgb`: `r`: number; `g`: number; `b`: number
+- `cmyk`: `c`: number; `m`: number; `y`: number; `k`: number
+- `gray`: `k`: number
+
+### `InkGradient`
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `kind` | one of `linear`, `radial`, `freeform` |  | required |  |
+| `stops` | array of [`GradientStop`](#gradientstop) |  | required |  |
 
 ### `InlineData`
 
@@ -1818,6 +1794,22 @@ Told apart by `kind`:
 | `width` | number | points | required |  |
 | `offset` | number | points | required |  |
 | `leftIndent` | number | points | required |  |
+
+### `ObjectEffects`
+
+An item's transparency effects; an effect left at its default is left out.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `dropShadow` | [`DropShadow`](#dropshadow) |  | required |  |
+| `feather` | number | points | required | The basic feather width; 0 is off. |
+| `innerShadow` | [`InnerShadow`](#innershadow) |  |  |  |
+| `outerGlow` | [`OuterGlow`](#outerglow) |  |  |  |
+| `gradientFeather` | [`GradientFeather`](#gradientfeather) |  |  |  |
+| `innerGlow` | [`InnerGlow`](#innerglow) |  |  |  |
+| `bevel` | [`Bevel`](#bevel) |  |  |  |
+| `satin` | [`Satin`](#satin) |  |  |  |
+| `directionalFeather` | [`DirectionalFeather`](#directionalfeather) |  |  |  |
 
 ### `ObjectLiquid`
 
@@ -2303,17 +2295,6 @@ Each edge's priority where strokes meet; a side left out is 0.
 | `bottom` | integer |  |  |  |
 | `right` | integer |  |  |  |
 
-### `Sides`
-
-A stroke for each side that has one.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `top` | [`CellStroke`](#cellstroke) |  |  |  |
-| `left` | [`CellStroke`](#cellstroke) |  |  |  |
-| `bottom` | [`CellStroke`](#cellstroke) |  |  |  |
-| `right` | [`CellStroke`](#cellstroke) |  |  |  |
-
 ### `Size`
 
 | Member | Value | Unit | Default | Meaning |
@@ -2421,27 +2402,6 @@ A story's options.
 | `story` | string |  | required |  |
 | `revision` | integer (≥ 0) |  | required |  |
 
-### `Stroke`
-
-An item's stroke.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `swatch` | [`SwatchName`](#swatchname) |  | required |  |
-| `tint` | number | fraction | required |  |
-| `width` | number | points | required |  |
-| `type` | [`StrokeType`](#stroketype) |  | required |  |
-| `align` | one of `center`, `inside`, `outside` |  | required |  |
-| `cap` | one of `butt`, `round`, `projecting` |  | required |  |
-| `join` | one of `miter`, `round`, `bevel` |  | required |  |
-| `miterLimit` | number |  | required | The miter limit, a multiple of the weight. |
-| `start` | one of `none`, `simpleWide`, `simple`, `triangle`, `triangleWide`, `barbed`, `curved`, `circle`, `circleSolid`, `square`, `squareSolid`, `bar` |  | required |  |
-| `end` | one of `none`, `simpleWide`, `simple`, `triangle`, `triangleWide`, `barbed`, `curved`, `circle`, `circleSolid`, `square`, `squareSolid`, `bar` |  | required |  |
-| `gapSwatch` | string |  | required | The swatch painting the gaps of a dashed or striped stroke, by name. |
-| `gapTint` | number | fraction | required |  |
-| `overprint` | boolean |  | required |  |
-| `gapOverprint` | boolean |  |  |  |
-
 ### `StrokeAttrsSides`
 
 The stroke attributes a style sets on each side.
@@ -2500,11 +2460,51 @@ Paragraph and character styles: a swatch; object styles: a stroke; cell styles: 
 
 Value: string, or object: `ref`, `name`, `swatch`, `tint`, `width`, `type`, `align`, `cap` and 10 more.
 
+### `SwatchFill`
+
+An item's fill.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `swatch` | [`SwatchName`](#swatchname) |  | required |  |
+| `tint` | number | fraction | required |  |
+| `gradientAngle` | number | degrees |  | The angle of a gradient swatch, clockwise from the right; left out to fit the item. |
+| `gradientVector` | object: `from`, `to` |  |  | A gradient's start and end point (a radial one's centre and radius point) in the item's space. |
+| `overprint` | boolean |  | required |  |
+
+`SwatchFill.gradientVector` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `from` | [`Point`](#point) |  | required |  |
+| `to` | [`Point`](#point) |  | required |  |
+
 ### `SwatchName`
 
 A colour named by its swatch: the swatch's object id with the name it had when written, or a bare name where no swatch of the document has it (`[None]`, a swatch that is gone).
 
 Value: string, or object: `ref`, `name`.
+
+### `SwatchStroke`
+
+An item's stroke.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `swatch` | [`SwatchName`](#swatchname) |  | required |  |
+| `tint` | number | fraction | required |  |
+| `width` | number | points | required |  |
+| `type` | [`StrokeType`](#stroketype) |  | required |  |
+| `align` | one of `center`, `inside`, `outside` |  | required |  |
+| `cap` | one of `butt`, `round`, `projecting` |  | required |  |
+| `join` | one of `miter`, `round`, `bevel` |  | required |  |
+| `miterLimit` | number |  | required | The miter limit, a multiple of the weight. |
+| `start` | one of `none`, `simpleWide`, `simple`, `triangle`, `triangleWide`, `barbed`, `curved`, `circle`, `circleSolid`, `square`, `squareSolid`, `bar` |  | required |  |
+| `end` | one of `none`, `simpleWide`, `simple`, `triangle`, `triangleWide`, `barbed`, `curved`, `circle`, `circleSolid`, `square`, `squareSolid`, `bar` |  | required |  |
+| `gapSwatch` | string |  | required | The swatch painting the gaps of a dashed or striped stroke, by name. |
+| `gapTint` | number | fraction | required |  |
+| `overprint` | boolean |  | required |  |
+| `gapOverprint` | boolean |  |  |  |
 
 ### `SwatchValue`
 
@@ -2515,11 +2515,11 @@ Value: object tagged by `kind`: `none`, `paper`, `registration`, `color`, `tint`
 Told apart by `kind`:
 
 - `none`: no further members
-- `paper`: `color`: [`Color`](#color)
+- `paper`: `color`: [`InkColor`](#inkcolor)
 - `registration`: no further members
-- `color`: `color`: [`Color`](#color); `colorType`: one of `process`, `spot`
+- `color`: `color`: [`InkColor`](#inkcolor); `colorType`: one of `process`, `spot`
 - `tint`: `base`: [`SwatchName`](#swatchname); `tint`: number
-- `gradient`: `gradient`: [`Gradient`](#gradient)
+- `gradient`: `gradient`: [`InkGradient`](#inkgradient)
 
 ### `TabStop`
 
@@ -2551,7 +2551,7 @@ A table's options.
 | --- | --- | --- | --- | --- |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `border` | [`CellStroke`](#cellstroke) |  | required |  |
-| `borders` | [`Sides`](#sides) |  |  | Borders of their own; a side left out takes `border`. |
+| `borders` | [`CellStrokeSides`](#cellstrokesides) |  |  | Borders of their own; a side left out takes `border`. |
 | `spaceBefore` | number | points | required |  |
 | `spaceAfter` | number | points | required |  |
 | `repeatHeader` | boolean |  | required |  |
@@ -2570,7 +2570,7 @@ A table's options.
 | --- | --- | --- | --- | --- |
 | `direction` | one of `leftToRight`, `rightToLeft` |  | required |  |
 | `border` | [`CellStroke`](#cellstroke) |  | required |  |
-| `borders` | [`Sides`](#sides) |  |  | Borders of their own; a side left out takes `border`. |
+| `borders` | [`CellStrokeSides`](#cellstrokesides) |  |  | Borders of their own; a side left out takes `border`. |
 | `spaceBefore` | number | points | required |  |
 | `spaceAfter` | number | points | required |  |
 | `repeatHeader` | boolean |  | required |  |

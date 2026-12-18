@@ -7,7 +7,7 @@
 
 use kition_layout_compose::Cache;
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::{Document, Fill, Item, ItemId, ParaFormat, Shape, SpreadRef};
+use kition_layout_doc::{Document, Item, ItemId, ParaFormat, Shape, SpreadRef, SwatchFill};
 use kition_layout_geom::{Affine, Rect, Vec2, shapes};
 use kition_layout_render::{Placed, RenderOptions, Rendered, Renderer};
 
@@ -21,7 +21,7 @@ fn rect_item(d: &mut Document, r: Rect, swatch: &str) -> ItemId {
     let id = ItemId(d.alloc());
     let lid = d.default_layer();
     let mut it = Item::new(id, lid, Shape::Rectangle, shapes::rectangle(r));
-    it.fill = Fill::swatch(swatch);
+    it.fill = SwatchFill::swatch(swatch);
     d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
     id
 }

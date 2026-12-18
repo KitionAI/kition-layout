@@ -396,7 +396,7 @@ impl Renderer {
             }
         }
         if !greek.elements().is_empty() {
-            ctx.set_paint(color_of(&kition_layout_color::Color::gray(0.35), 0.5));
+            ctx.set_paint(color_of(&kition_layout_color::InkColor::gray(0.35), 0.5));
             ctx.fill_path(&greek);
         }
         for n in &ft.notes {

@@ -1,8 +1,8 @@
 use std::io::Write;
 
-use kition_layout_color::{Color, Swatch, SwatchValue};
+use kition_layout_color::{InkColor, Swatch, SwatchValue};
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::{CharAttrs, Document, Fill, ParaFormat, Shape, SpreadRef, story as st};
+use kition_layout_doc::{CharAttrs, Document, ParaFormat, Shape, SpreadRef, SwatchFill, story as st};
 use kition_layout_geom::{Rect, shapes};
 
 use super::*;
@@ -268,7 +268,7 @@ fn imports_hand_written_fixture() {
     assert!(matches!(&d.swatch("Brand 50%").unwrap().value, SwatchValue::Tint { base, tint } if base == "Brand" && *tint == 0.5));
     let SwatchValue::Gradient { gradient } = &d.swatch("Fade").unwrap().value else { panic!("gradient") };
     assert_eq!(gradient.kind, kition_layout_color::GradientKind::Radial);
-    assert_eq!(gradient.stops[1].color, Color::cmyk(0.1, 0.2, 0.3, 0.4));
+    assert_eq!(gradient.stops[1].color, InkColor::cmyk(0.1, 0.2, 0.3, 0.4));
     assert!((gradient.stops[0].midpoint - 0.3).abs() < 1e-6);
     // The parent rectangle used an unnamed colour → value-named swatch.
     let mr = &d.parents[0].items[0];
@@ -436,7 +436,7 @@ fn rejects_non_idml() {
 
 fn small_doc() -> Document {
     let mut d = Document::new(&NewDocument { pages: 3, ..Default::default() });
-    d.swatches.push(Swatch::color("Brand", Color::rgb(1.0, 0.0, 0.0)));
+    d.swatches.push(Swatch::color("Brand", InkColor::rgb(1.0, 0.0, 0.0)));
     d.swatches.push(Swatch {
         name: "Brand 30".into(),
         value: SwatchValue::Tint { base: "Brand".into(), tint: 0.3 },
@@ -455,7 +455,7 @@ fn small_doc() -> Document {
     }
     let id = kition_layout_doc::ItemId(d.alloc());
     let mut it = kition_layout_doc::Item::new(id, lid, Shape::Oval, shapes::ellipse(Rect::new(650.0, 300.0, 750.0, 380.0)));
-    it.fill = Fill::swatch("Brand 30");
+    it.fill = SwatchFill::swatch("Brand 30");
     it.xf = kition_layout_geom::Affine::rotate_about(0.3, kition_layout_geom::Point::new(700.0, 340.0));
     it.opacity = 0.5;
     d.insert_item(SpreadRef::Doc(1), it, None).unwrap();
@@ -509,7 +509,7 @@ fn uri_and_base64_helpers() {
 #[test]
 fn round_trips_tables() {
     let mut d = Document::new(&NewDocument::default());
-    d.swatches.push(Swatch::color("Brand", Color::rgb(1.0, 0.0, 0.0)));
+    d.swatches.push(Swatch::color("Brand", InkColor::rgb(1.0, 0.0, 0.0)));
     let lid = d.default_layer();
     let (_, sid) = d.add_text_frame(SpreadRef::Doc(0), Rect::new(40.0, 40.0, 400.0, 400.0), lid, "Intro\nOutro", ParaFormat::default()).unwrap();
     let mut t = kition_layout_doc::Table::new(d.alloc(), 3, 3, 1, 0, 300.0);
@@ -698,7 +698,7 @@ fn round_trips_anchored_objects() {
         d.add_text_frame(SpreadRef::Doc(0), Rect::new(40.0, 40.0, 400.0, 400.0), lid, "Inline here.\nAbove.", ParaFormat::default()).unwrap();
     let mut a =
         kition_layout_doc::Item::new(kition_layout_doc::ItemId(d.alloc()), lid, Shape::Rectangle, shapes::rectangle(Rect::new(0.0, 0.0, 20.0, 16.0)));
-    a.fill = Fill::swatch(kition_layout_color::swatch::BLACK);
+    a.fill = SwatchFill::swatch(kition_layout_color::swatch::BLACK);
     let b = kition_layout_doc::Item::new(kition_layout_doc::ItemId(d.alloc()), lid, Shape::Oval, shapes::ellipse(Rect::new(0.0, 0.0, 60.0, 30.0)));
     {
         let s = d.story_mut(sid).unwrap();

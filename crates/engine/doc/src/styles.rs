@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::attrs::{CharAttrs, CharProps, ParaAttrs, ParaProps};
-use crate::item::{Fill, Stroke, TextFrameOptions};
+use crate::item::{SwatchFill, SwatchStroke, TextFrameOptions};
 use crate::story::{BASIC_PARAGRAPH, CharFormat, NO_CHAR_STYLE, ParaFormat};
 
 pub const NO_PARA_STYLE: &str = "[No Paragraph Style]";
@@ -48,9 +48,9 @@ pub struct ObjectStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub based_on: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub fill: Option<Fill>,
+    pub fill: Option<SwatchFill>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub stroke: Option<Stroke>,
+    pub stroke: Option<SwatchStroke>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paragraph_style: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,11 +127,11 @@ impl Default for Styles {
             character: vec![CharacterStyle { name: NO_CHAR_STYLE.into(), based_on: None, chars: CharAttrs::default(), shortcut: String::new() }],
             object: vec![
                 ObjectStyle { name: NO_OBJECT_STYLE.into(), ..Default::default() },
-                ObjectStyle { name: BASIC_GRAPHICS_FRAME.into(), stroke: Some(Stroke::default()), ..Default::default() },
+                ObjectStyle { name: BASIC_GRAPHICS_FRAME.into(), stroke: Some(SwatchStroke::default()), ..Default::default() },
                 ObjectStyle {
                     name: BASIC_TEXT_FRAME.into(),
-                    fill: Some(Fill::none()),
-                    stroke: Some(Stroke::none()),
+                    fill: Some(SwatchFill::none()),
+                    stroke: Some(SwatchStroke::none()),
                     paragraph_style: Some(BASIC_PARAGRAPH.into()),
                     ..Default::default()
                 },

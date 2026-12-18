@@ -1,7 +1,7 @@
 //! Object › Generate QR Code: a vector QR code (a compound path) as a new object, inside the
 //! selected frame, or replacing a selected code (Edit QR Code).
 
-use kition_layout_doc::{Content, Fill, Item, ItemId, Selection, Shape};
+use kition_layout_doc::{Content, Item, ItemId, Selection, Shape, SwatchFill};
 use kition_layout_geom::Rect;
 use serde_json::{Value, json};
 
@@ -48,7 +48,7 @@ fn encode(p: &Value) -> std::result::Result<String, String> {
 fn qr_item(id: ItemId, layer: kition_layout_doc::LayerId, text: &str, r: Rect, color: &str) -> std::result::Result<Item, String> {
     let path = kition_layout_geom::qr::qr_path(text, r).ok_or("too much content for a QR code")?;
     let mut it = Item::new(id, layer, Shape::Path, path);
-    it.fill = Fill::swatch(color);
+    it.fill = SwatchFill::swatch(color);
     it.alt_text = format!("{MARK}{text}");
     Ok(it)
 }

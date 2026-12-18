@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use common::*;
 use kition_layout_doc::geom::{Rect, shapes};
-use kition_layout_doc::{CharAttrs, Content, Document, Fill, Item, ItemId, ParaFormat, Shape, SpreadRef};
+use kition_layout_doc::{CharAttrs, Content, Document, Item, ItemId, ParaFormat, Shape, SpreadRef, SwatchFill};
 use kition_layout_kdm::Known;
 use kition_layout_kdm::kition_kit::kdm::Origin;
 
@@ -125,7 +125,7 @@ fn items_spreads_and_pages() {
     check("an item recoloured and moved", |d| {
         let id = d.spreads[0].items.last().unwrap().id;
         let item = d.item_mut(id).unwrap();
-        item.fill = Fill::swatch("Brand 30");
+        item.fill = SwatchFill::swatch("Brand 30");
         item.xf = kition_layout_doc::geom::Affine::translate((5.0, 7.0)) * item.xf;
     });
     check("a group's child deleted", |d| {
@@ -227,7 +227,9 @@ fn swatches_styles_layers_and_settings() {
         }
     });
     assert!(back.swatch("Crimson").is_some() && back.swatch("Brand").is_none());
-    check("a swatch added", |d| d.swatches.push(kition_layout_doc::color::Swatch::color("Sea", kition_layout_doc::color::Color::rgb(0.0, 0.3, 0.6))));
+    check("a swatch added", |d| {
+        d.swatches.push(kition_layout_doc::color::Swatch::color("Sea", kition_layout_doc::color::InkColor::rgb(0.0, 0.3, 0.6)))
+    });
     check("a paragraph style added and one changed", |d| {
         let styles = Arc::make_mut(&mut d.styles);
         let mut h = styles.paragraph[0].clone();

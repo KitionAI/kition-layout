@@ -56,7 +56,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `file.properties` (reads, writes with `set`): Reads the layout's facts (pages, spreads, page size, layers, objects, stories, words, characters) and the metadata a person may change (title); with set, changes the metadata given in one undo step.
   - `set` object, The metadata to change: title.
-- `file.place` (writes): Places a picture or a text file of the workspace: into the frame `id` (a graphic frame for a picture, a text frame for text), or in a new frame at `frame` on `spread`. Give `id`, or `spread` and `frame`. Answers {id} (the frame).
+- `file.place` (writes): Places a picture, video, sound or text file of the workspace: into the frame `id` (a graphic frame for a picture, video or sound, a text frame for text), or in a new frame at `frame` on `spread`. Give `id`, or `spread` and `frame`. Answers {id} (the frame).
   - `frame` object, a new frame's box: layout.Frame {x, y, width, height, rotation?, flipV?} (pt in the spread's space): x, y the top-left corner of the unturned box, rotation degrees clockwise about its centre (left out: 0), flipV mirrors it top to bottom (left out: false), as layout_inspect reads `frame`
   - `id` value, the frame it goes into: a `shape:…` id, as layout_inspect reads it
   - `layer` value, a new frame's layer (left out: the top layer): a `layer:…` id, as layout_inspect reads it
@@ -69,14 +69,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `offset` number[], [dx, dy] in pt (left out: [0, 0], the copies on the originals)
 - `frame.add` (writes): Makes a frame on `spread`. Lengths are points, positions in the spread's space (x right, y down from the spread's top-left), angles degrees clockwise. The person's current layer, colours and preferences play no part. Answers {id}, and {id, story} for a text frame.
   - `content` string, one of `text` | `graphic` | `unassigned`, what it holds (left out: text when `text` is given, else graphic): a text frame starts a story, a graphic frame takes a placed file
-  - `fill` object, its fill, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill (left out: as a new frame of its kind has it)
+  - `fill` object, its fill, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill (left out: as a new frame of its kind has it)
   - `frame` object, required, its box: layout.Frame {x, y, width, height, rotation?, flipV?} (pt in the spread's space): x, y the top-left corner of the unturned box, rotation degrees clockwise about its centre (left out: 0), flipV mirrors it top to bottom (left out: false), as layout_inspect reads `frame`
   - `layer` value, the layer it goes on (left out: the top layer): a `layer:…` id, as layout_inspect reads it
   - `name` string, its name (left out: none)
   - `shape` string, one of `rectangle` | `ellipse` | `polygon`, its outline (left out: rectangle)
   - `sides` integer, a polygon's sides, 3 to 100 (left out: 6)
   - `spread` value, required, the spread it goes on (a master page's spread for an item of the master): a `spread:…` id, as layout_inspect reads it
-  - `stroke` object, its stroke, layout.Stroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
+  - `stroke` object, its stroke, layout.SwatchStroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
   - `text` string, a text frame's text (left out: empty); paragraphs end with \n
 - `arrange.bringToFront` (writes): Puts the items `ids` in front of everything on their layer.
   - `ids` array, required, the items: `shape:…` ids, as layout_inspect reads them
@@ -95,11 +95,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `ids` array, required, the frames: `shape:…` ids, as layout_inspect reads them
 - `path.add` (writes): Draws a line or a free path from `d`, with a 1 pt black stroke unless `stroke` says otherwise. Answers {id}.
   - `d` string, required, its outline: SVG path data with M, L, H, V, C and Z (absolute or relative), one subpath, in points in the spread's space, as `M 10 10 L 100 10 L 100 80 Z`
-  - `fill` object, its fill, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill (left out: as a new frame of its kind has it)
+  - `fill` object, its fill, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill (left out: as a new frame of its kind has it)
   - `layer` value, the layer it goes on (left out: the top layer): a `layer:…` id, as layout_inspect reads it
   - `name` string, its name (left out: none)
   - `spread` value, required, the spread it goes on: a `spread:…` id, as layout_inspect reads it
-  - `stroke` object, its stroke, layout.Stroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
+  - `stroke` object, its stroke, layout.SwatchStroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
 - `frame.thread` (writes): Threads the text frame `from` to the frame `to` (an empty frame, or a text frame whose story then follows): the story flows on from `from` into `to`.
   - `from` value, required, a text frame: a `shape:…` id, as layout_inspect reads it
   - `to` value, required, the next frame: a `shape:…` id, as layout_inspect reads it
@@ -183,13 +183,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `style` value, required, an object style: a `style:…` id, as layout_inspect reads it
 - `style.object.add` (writes): Makes an object style. Answers {id}.
   - `basedOn` value, the object style it is based on: a `style:…` id, as layout_inspect reads it
-  - `fill` object, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
+  - `fill` object, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
   - `name` string, required, its name
   - `paragraphStyle` value, the paragraph style a text frame's text takes: a `style:…` id, as layout_inspect reads it
   - `stroke` object, {swatch?: "swatch:…", tint?: 0 to 1, width? (pt)}
 - `style.object.edit` (writes): Changes the object style `id`; a member left out keeps its value.
   - `basedOn` value, the object style it is based on: a `style:…` id, as layout_inspect reads it
-  - `fill` object, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
+  - `fill` object, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
   - `id` value, required, the object style: a `style:…` id, as layout_inspect reads it
   - `name` string, its new name
   - `paragraphStyle` value, the paragraph style a text frame's text takes: a `style:…` id, as layout_inspect reads it
@@ -239,7 +239,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `id` value, required, the table: a `table:…` id, as layout_inspect reads it
 - `table.setCell` (writes): Changes the cells `cells`; a member left out keeps its value.
   - `cells` object, required, {from: {row, column}, to: {row, column}}: the cells between two corners, each counted from 0
-  - `fill` object, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
+  - `fill` object, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
   - `id` value, required, the table: a `table:…` id, as layout_inspect reads it
   - `insets` object, {left, top, right, bottom} in points, all four
   - `text` string, each cell's whole text
@@ -275,7 +275,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `altText` string, alternative text for tagged PDF and EPUB
   - `blend` string, one of `normal` | `multiply` | `screen` | `overlay` | `darken` | `lighten` | `colorDodge` | `colorBurn` | `hardLight` | `softLight` | `difference` | `exclusion` | `hue` | `saturation` | `color` | `luminosity`, blend mode
   - `corners` object, layout.Corners {topLeft, topRight, bottomRight, bottomLeft}, each {shape: none|rounded|inverseRounded|inset|bevel|fancy, size (pt)}, all four
-  - `fill` object, layout.Fill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
+  - `fill` object, layout.SwatchFill {swatch: "swatch:…", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill
   - `hidden` boolean, hidden
   - `ids` array, required, the items: `shape:…` ids, as layout_inspect reads them
   - `layer` value, the layer it moves to: a `layer:…` id, as layout_inspect reads it
@@ -283,7 +283,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string, its name ("" for none)
   - `nonprinting` boolean, left out of print and export
   - `opacity` number, 0 to 1
-  - `stroke` object, layout.Stroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
+  - `stroke` object, layout.SwatchStroke {swatch?: "swatch:…", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value
   - `textOptions` object, a text frame's layout.TextOptions {columns?, gutter? (pt), inset?: {left, top, right, bottom} (pt), verticalJustification?: top|center|bottom|justify}; a member left out keeps its value
   - `wrap` object, text wrap around it: layout.TextWrap {mode: none|boundingBox|contour|jumpObject|jumpToNextColumn, offset?: {left, top, right, bottom} (pt), invert?: bool}
 - `object.transform` (writes): Makes one change per call to the items `ids`: `frame` (one item: its whole box), `dx`/`dy` (move by), `rotateBy` (each turns about its own centre) or `scaleX`/`scaleY` (the box they cover together scales about its centre; factors > 0, left out: 1). Lengths are points, positions in the spread's space (x right, y down from the spread's top-left), angles degrees clockwise. A slanted item (layout_inspect reads its `shear`) takes no `frame`.

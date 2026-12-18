@@ -248,7 +248,7 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
     // RGB swatches in use in a print document.
     if d.settings.intent == Intent::Print {
         for sw in &d.swatches {
-            if let kition_layout_color::SwatchValue::Color { color: kition_layout_color::Color::Rgb { .. }, .. } = sw.value {
+            if let kition_layout_color::SwatchValue::Color { color: kition_layout_color::InkColor::Rgb { .. }, .. } = sw.value {
                 out.push(Issue {
                     severity: "warning",
                     kind: "rgbColor",

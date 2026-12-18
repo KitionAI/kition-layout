@@ -10,7 +10,7 @@
 //! definition (`styleDefs.object`) and each object's object style and whether it overrides it
 //! (`objectStyle`, `styleOverride`).
 
-use kition_layout_doc::color::{Color, SwatchValue, swatch};
+use kition_layout_doc::color::{InkColor, SwatchValue, swatch};
 use kition_layout_doc::{Content, Document, Item, ItemId};
 use kition_layout_engine::Session;
 use serde_json::{Map, Value, json};
@@ -226,7 +226,7 @@ fn add_subpaths(entry: &mut Value, doc: &Document, item: &Item) {
 /// Every effect with all its settings (the defaults too), for the Effects dialog, as the document
 /// stores them and their commands (`object.dropShadow`, ...) take them: angles clockwise, and
 /// `spread`, `choke` and `depth` as ratios (1 for 100%).
-fn effects(effects: &kition_layout_doc::Effects) -> Value {
+fn effects(effects: &kition_layout_doc::ObjectEffects) -> Value {
     let value = |part: Result<Value, serde_json::Error>| part.unwrap_or(Value::Null);
     json!({
         "dropShadow": value(serde_json::to_value(&effects.drop_shadow)),
@@ -299,7 +299,7 @@ fn colors(doc: &Document) -> Value {
                     let [r, g, b, _] = stop.color.to_rgba8(1.0);
                     let mut value =
                         json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}"), "location": ratio(stop.offset), "midpoint": ratio(stop.midpoint) });
-                    if let Color::Cmyk { c, m, y, k } = stop.color {
+                    if let InkColor::Cmyk { c, m, y, k } = stop.color {
                         value["cmyk"] = json!([percent(c), percent(m), percent(y), percent(k)]);
                     }
                     value
@@ -315,7 +315,7 @@ fn colors(doc: &Document) -> Value {
         let Some(color) = defined else { continue };
         let [r, g, b, _] = color.to_rgba8(1.0);
         let mut value = json!({ "hex": format!("#{r:02x}{g:02x}{b:02x}") });
-        if let Color::Cmyk { c, m, y, k } = color {
+        if let InkColor::Cmyk { c, m, y, k } = color {
             value["cmyk"] = json!([percent(c), percent(m), percent(y), percent(k)]);
         }
         // What uses it (Delete Swatch asks for a replacement only then).

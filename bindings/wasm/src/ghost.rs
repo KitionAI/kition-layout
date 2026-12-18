@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use kition_layout_doc::{Content, Document, Fill, Item, ItemId, Shape, Stroke};
+use kition_layout_doc::{Content, Document, Item, ItemId, Shape, SwatchFill, SwatchStroke};
 use kition_layout_geom::{Rect, shapes};
 
 /// How strongly the ghost shows over the page.
@@ -24,8 +24,8 @@ pub fn document(doc: &Document, id: ItemId) -> Option<Document> {
     let mut ghost = Item::new(id, it.layer, Shape::Rectangle, shapes::rectangle(whole));
     ghost.xf = doc.parent_xf(&loc) * it.xf;
     ghost.content = it.content.clone();
-    ghost.fill = Fill::none();
-    ghost.stroke = Stroke::none();
+    ghost.fill = SwatchFill::none();
+    ghost.stroke = SwatchStroke::none();
     let mut copy = doc.clone();
     for spread in copy.spreads.iter_mut().chain(copy.parents.iter_mut()) {
         Arc::make_mut(spread).items.clear();

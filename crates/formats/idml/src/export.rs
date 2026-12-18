@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Write;
 
-use kition_layout_color::{Color, ColorType, GradientKind, SwatchValue, swatch};
+use kition_layout_color::{ColorType, GradientKind, InkColor, SwatchValue, swatch};
 use kition_layout_doc::{
     CharAttrs, CharFormat, ColumnsKind, Content, Document, Item, ListType, PageSide, ParaAttrs, ParaFormat, Rule, Shape, SpanColumns, Spread, Story,
     TextFrameOptions, story as st,
@@ -93,11 +93,11 @@ fn pct(v: f64) -> String {
 }
 
 /// (model, space, value) for a colour.
-fn color_value(c: &Color) -> (&'static str, String) {
+fn color_value(c: &InkColor) -> (&'static str, String) {
     match *c {
-        Color::Cmyk { c, m, y, k } => ("CMYK", format!("{} {} {} {}", pct(c as f64), pct(m as f64), pct(y as f64), pct(k as f64))),
-        Color::Rgb { r, g, b } => ("RGB", format!("{} {} {}", num(r as f64 * 255.0), num(g as f64 * 255.0), num(b as f64 * 255.0))),
-        Color::Gray { k } => ("CMYK", format!("0 0 0 {}", pct(k as f64))),
+        InkColor::Cmyk { c, m, y, k } => ("CMYK", format!("{} {} {} {}", pct(c as f64), pct(m as f64), pct(y as f64), pct(k as f64))),
+        InkColor::Rgb { r, g, b } => ("RGB", format!("{} {} {}", num(r as f64 * 255.0), num(g as f64 * 255.0), num(b as f64 * 255.0))),
+        InkColor::Gray { k } => ("CMYK", format!("0 0 0 {}", pct(k as f64))),
     }
 }
 
@@ -466,7 +466,7 @@ impl<'a> Ex<'a> {
         let mut tints: Vec<El> = Vec::new();
         let mut gradients: Vec<El> = Vec::new();
         let mut inks: Vec<El> = Vec::new();
-        let color_el = |self_id: &str, name: &str, model: &str, c: &Color, over: &str, editable: bool, removable: bool, visible: bool| {
+        let color_el = |self_id: &str, name: &str, model: &str, c: &InkColor, over: &str, editable: bool, removable: bool, visible: bool| {
             let (space, val) = color_value(c);
             El::new("Color")
                 .attr("Self", self_id)
@@ -483,18 +483,18 @@ impl<'a> Ex<'a> {
                 .attr("SwatchCreatorID", "7937")
         };
         // Specials (always present).
-        colors.push(color_el("Color/Black", "Black", "Process", &Color::cmyk(0.0, 0.0, 0.0, 1.0), "Specialblack", false, false, true));
+        colors.push(color_el("Color/Black", "Black", "Process", &InkColor::cmyk(0.0, 0.0, 0.0, 1.0), "Specialblack", false, false, true));
         let paper = match d.swatch(swatch::PAPER).map(|s| &s.value) {
             Some(SwatchValue::Paper { color }) => *color,
-            _ => Color::cmyk(0.0, 0.0, 0.0, 0.0),
+            _ => InkColor::cmyk(0.0, 0.0, 0.0, 0.0),
         };
-        let paper = if paper == Color::WHITE { Color::cmyk(0.0, 0.0, 0.0, 0.0) } else { paper };
+        let paper = if paper == InkColor::WHITE { InkColor::cmyk(0.0, 0.0, 0.0, 0.0) } else { paper };
         colors.push(color_el("Color/Paper", "Paper", "Process", &paper, "Specialpaper", true, false, true));
         colors.push(color_el(
             "Color/Registration",
             "Registration",
             "Registration",
-            &Color::cmyk(1.0, 1.0, 1.0, 1.0),
+            &InkColor::cmyk(1.0, 1.0, 1.0, 1.0),
             "Specialregistration",
             false,
             false,
@@ -517,7 +517,7 @@ impl<'a> Ex<'a> {
             );
         }
         // Colour swatches, by value, for gradient stop lookup.
-        let mut by_value: Vec<(Color, String)> = Vec::new();
+        let mut by_value: Vec<(InkColor, String)> = Vec::new();
         for s in &d.swatches {
             if s.is_special() {
                 continue;
@@ -1524,7 +1524,7 @@ impl<'a> Ex<'a> {
         props.push(p(&format!("{k}Color"), "object", self.sw(&r.color)));
     }
 
-    fn stroke_attrs(&self, el: &mut El, s: &kition_layout_doc::Stroke) {
+    fn stroke_attrs(&self, el: &mut El, s: &kition_layout_doc::SwatchStroke) {
         el.set("StrokeColor", self.sw(&s.swatch));
         el.set("StrokeWeight", num(if s.is_none() { 0.0 } else { s.width }));
         el.set("StrokeTint", pct(s.tint as f64));

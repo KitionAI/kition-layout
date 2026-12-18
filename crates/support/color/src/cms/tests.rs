@@ -76,14 +76,14 @@ fn gcr_puts_grey_into_black() {
 #[test]
 fn gamut_warning() {
     let c = cms();
-    assert!(c.out_of_gamut(&Color::rgb(0.0, 0.0, 1.0)), "sRGB blue is outside SWOP-like CMYK");
-    assert!(c.out_of_gamut(&Color::rgb(0.0, 1.0, 0.0)), "sRGB green is outside");
-    assert!(!c.out_of_gamut(&Color::rgb(0.8, 0.6, 0.5)), "skin tone is printable");
-    assert!(!c.out_of_gamut(&Color::rgb(0.5, 0.5, 0.5)));
-    assert!(!c.out_of_gamut(&Color::cmyk(1.0, 0.0, 0.0, 0.0)), "CMYK colours are in gamut by definition");
+    assert!(c.out_of_gamut(&InkColor::rgb(0.0, 0.0, 1.0)), "sRGB blue is outside SWOP-like CMYK");
+    assert!(c.out_of_gamut(&InkColor::rgb(0.0, 1.0, 0.0)), "sRGB green is outside");
+    assert!(!c.out_of_gamut(&InkColor::rgb(0.8, 0.6, 0.5)), "skin tone is printable");
+    assert!(!c.out_of_gamut(&InkColor::rgb(0.5, 0.5, 0.5)));
+    assert!(!c.out_of_gamut(&InkColor::cmyk(1.0, 0.0, 0.0, 0.0)), "CMYK colours are in gamut by definition");
     // The uncalibrated device space has no gamut limits.
     let dev = Cms::new(&ColorSettings { cmyk: DEVICE_CMYK.into(), ..Default::default() }).unwrap();
-    assert!(!dev.out_of_gamut(&Color::rgb(0.0, 0.0, 1.0)));
+    assert!(!dev.out_of_gamut(&InkColor::rgb(0.0, 0.0, 1.0)));
 }
 
 #[test]
@@ -125,14 +125,14 @@ fn device_cmyk_keeps_legacy_numbers() {
 #[test]
 fn convert_between_models() {
     let c = cms();
-    let red = Color::rgb(0.9, 0.2, 0.2);
+    let red = InkColor::rgb(0.9, 0.2, 0.2);
     let cmyk = c.convert(&red, Model::Cmyk, Intent::RelativeColorimetric);
-    assert!(matches!(cmyk, Color::Cmyk { .. }));
+    assert!(matches!(cmyk, InkColor::Cmyk { .. }));
     assert_eq!(c.convert(&cmyk, Model::Cmyk, Intent::Perceptual), cmyk, "idempotent");
     let back = c.convert(&cmyk, Model::Rgb, Intent::RelativeColorimetric);
     assert!(de(back.to_rgb_uncalibrated(), [0.9, 0.2, 0.2]) < 6.0, "{back:?}");
-    let g = c.convert(&Color::rgb(0.5, 0.5, 0.5), Model::Gray, Intent::RelativeColorimetric);
-    let Color::Gray { k } = g else { panic!() };
+    let g = c.convert(&InkColor::rgb(0.5, 0.5, 0.5), Model::Gray, Intent::RelativeColorimetric);
+    let InkColor::Gray { k } = g else { panic!() };
     assert!((k - 0.5).abs() < 0.01, "{k}");
 }
 

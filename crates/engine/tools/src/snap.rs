@@ -1442,7 +1442,7 @@ mod tests {
 
     use kition_layout_compose::Cache;
     use kition_layout_doc::build::NewDocument;
-    use kition_layout_doc::{Document, Guide, Item, Margins, Selection, Shape, Stroke};
+    use kition_layout_doc::{Document, Guide, Item, Margins, Selection, Shape, SwatchStroke};
     use kition_layout_geom::shapes;
     use kition_layout_geom::{Affine, Unit};
 
@@ -1563,7 +1563,7 @@ mod tests {
         let (ppi, ppg) = doc.parent_page_for(0).unwrap();
         let parent_x = doc.parents[ppi].pages[ppg].x;
         let mut item = Item::new(id, layer, Shape::Rectangle, shapes::rectangle(Rect::new(parent_x + 72.0, 140.0, parent_x + 252.0, 300.0)));
-        item.stroke = Stroke::default(); // 1 pt, center
+        item.stroke = SwatchStroke::default(); // 1 pt, center
         doc.insert_item(SpreadRef::Parent(ppi), item, None).unwrap();
         let cache = Cache::new();
         let layout = CanvasLayout::new(&doc, false);
@@ -2021,7 +2021,7 @@ mod tests {
         let mut doc = Document::new(&NewDocument::default());
         let layer = doc.default_layer();
         let mut child_a = Item::new(ItemId(doc.alloc()), layer, Shape::Rectangle, shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)));
-        child_a.stroke = Stroke { width: 2.0, ..Stroke::default() };
+        child_a.stroke = SwatchStroke { width: 2.0, ..SwatchStroke::default() };
         let child_b = Item::new(ItemId(doc.alloc()), layer, Shape::Rectangle, shapes::rectangle(Rect::new(40.0, 30.0, 50.0, 40.0)));
         let mut group = Item::new(ItemId(doc.alloc()), layer, Shape::Group, kition_layout_geom::PathData::default());
         let xf = Affine::translate((300.0, 400.0)) * Affine::rotate((-45.0_f64).to_radians());

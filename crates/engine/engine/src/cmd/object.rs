@@ -7,7 +7,8 @@ use std::sync::Arc;
 use kition_layout_color::BlendMode;
 use kition_layout_doc::stored::sides;
 use kition_layout_doc::{
-    Content, Document, Fill, Item, ItemId, ParaFormat, Selection, Shape, SpreadRef, Story, StoryId, Stroke, TextFrame, TextFrameOptions, TextSel,
+    Content, Document, Item, ItemId, ParaFormat, Selection, Shape, SpreadRef, Story, StoryId, SwatchFill, SwatchStroke, TextFrame, TextFrameOptions,
+    TextSel,
 };
 use kition_layout_geom::{Affine, Point, Rect, Vec2, shapes};
 use serde_json::{Value, json};
@@ -187,7 +188,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("object.fill", "Fill", [], None, "{swatch, tint?: 0..1, ids?}", has_selection, |s, p| {
             let sw = str_param(p, "swatch").ok_or_else(|| bad("object.fill", "missing swatch"))?.to_string();
             let tint = f64_or(p, "tint", 1.0) as f32;
-            set_flag(s, p, move |i| i.fill = Fill { swatch: sw.clone(), tint, ..i.fill.clone() }, false)
+            set_flag(s, p, move |i| i.fill = SwatchFill { swatch: sw.clone(), tint, ..i.fill.clone() }, false)
         }),
         cmd!(
             "object.stroke",
@@ -202,7 +203,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     s,
                     p,
                     move |i| {
-                        let mut st = if i.stroke.is_none() && p2.get("swatch").is_none() { Stroke::default() } else { i.stroke.clone() };
+                        let mut st = if i.stroke.is_none() && p2.get("swatch").is_none() { SwatchStroke::default() } else { i.stroke.clone() };
                         if let Some(v) = p2.get("swatch").and_then(Value::as_str) {
                             st.swatch = v.into();
                         }
@@ -900,7 +901,7 @@ fn frame_create(s: &mut Session, p: &Value) -> Result<Value> {
             it.object_style = d.styles.default_graphic_frame.clone();
         } else {
             // Shapes drawn with Rectangle/Ellipse/Polygon get the default 1 pt black stroke.
-            it.stroke = Stroke::default();
+            it.stroke = SwatchStroke::default();
         }
         d.insert_item(sr, it, None)?;
         *sel = Selection::items(vec![id]);
@@ -931,7 +932,7 @@ fn line_create(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit(|d, sel| {
         let id = ItemId(d.alloc());
         let mut it = Item::new(id, lid, Shape::GraphicLine, shapes::line(a, b));
-        it.stroke = Stroke::default();
+        it.stroke = SwatchStroke::default();
         d.insert_item(sr, it, None)?;
         *sel = Selection::items(vec![id]);
         Ok(json!({"id": id.0}))
@@ -2087,7 +2088,7 @@ fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
         let id = ItemId(d.alloc());
         let shape = if anchors.len() == 2 && !closed { Shape::GraphicLine } else { Shape::Path };
         let mut it = Item::new(id, lid, shape, kition_layout_geom::PathData::single(kition_layout_geom::SubPath::new(anchors, closed)));
-        it.stroke = Stroke::default();
+        it.stroke = SwatchStroke::default();
         d.insert_item(sr, it, None)?;
         *sel = Selection::items(vec![id]);
         Ok(json!({"id": id.0}))

@@ -5,12 +5,12 @@ use std::io::Read;
 use std::sync::Arc;
 
 use kition_layout_color::cms::lab;
-use kition_layout_color::{Color, ColorType, Gradient, GradientKind, GradientStop, Swatch, SwatchValue, swatch};
+use kition_layout_color::{ColorType, GradientKind, GradientStop, InkColor, InkGradient, Swatch, SwatchValue, swatch};
 use kition_layout_doc::{
     Asset, AssetId, BaselineGrid, CellRange, CharAttrs, CharFormat, CharRun, CharacterStyle, Columns, ColumnsKind, Content, DocSettings, Document,
-    DropShadow, Effects, Fill, GridAlign, GridRelative, Guide, Item, ItemId, Kerning, LAYER_COLORS, Layer, LayerId, ListType, Margins, ObjectStyle,
+    DropShadow, GridAlign, GridRelative, Guide, Item, ItemId, Kerning, LAYER_COLORS, Layer, LayerId, ListType, Margins, ObjectEffects, ObjectStyle,
     Page, PageId, PageSide, ParaAttrs, ParaFormat, ParagraphStyle, ParentInfo, RowHeightMode, Rule, Section, Shape, SpanColumns, Spread, SpreadId,
-    Story, StoryId, Stroke, Styles, TabStop, Table, TextFrame, TextFrameOptions, TextWrap, story as st,
+    Story, StoryId, Styles, SwatchFill, SwatchStroke, TabStop, Table, TextFrame, TextFrameOptions, TextWrap, story as st,
 };
 use kition_layout_geom::corners::{Corner, CornerOptions};
 use kition_layout_geom::{Affine, Anchor, PathData, Point, Rect, SubPath};
@@ -104,7 +104,7 @@ struct Importer<'r> {
     /// Swatch Self → our swatch name.
     swatch_names: HashMap<String, String>,
     /// Hidden (unnamed) colours by Self.
-    hidden_colors: HashMap<String, Color>,
+    hidden_colors: HashMap<String, InkColor>,
     /// Unnamed swatches (gradients) added on first use.
     hidden_swatches: HashMap<String, Swatch>,
     color_groups: Vec<kition_layout_doc::ColorGroup>,
@@ -147,9 +147,9 @@ struct Importer<'r> {
     index_xrefs: Vec<kition_layout_doc::IndexRef>,
 }
 
-fn lab_to_color(l: f32, a: f32, b: f32) -> Color {
+fn lab_to_color(l: f32, a: f32, b: f32) -> InkColor {
     let rgb = lab::xyz_to_srgb(lab::lab_to_xyz(lab::Lab::new(l, a, b)));
-    Color::rgb(rgb[0], rgb[1], rgb[2])
+    InkColor::rgb(rgb[0], rgb[1], rgb[2])
 }
 
 fn nums(s: &str) -> Vec<f64> {
@@ -540,13 +540,13 @@ impl<'r> Importer<'r> {
 
     // ---------- swatches ----------
 
-    fn color_of(e: &El) -> Option<(Color, ColorType)> {
+    fn color_of(e: &El) -> Option<(InkColor, ColorType)> {
         let v = nums(e.get("ColorValue").unwrap_or(""));
         let space = e.get("Space").unwrap_or("CMYK");
         let c = match space {
-            "RGB" if v.len() >= 3 => Color::rgb((v[0] / 255.0) as f32, (v[1] / 255.0) as f32, (v[2] / 255.0) as f32),
+            "RGB" if v.len() >= 3 => InkColor::rgb((v[0] / 255.0) as f32, (v[1] / 255.0) as f32, (v[2] / 255.0) as f32),
             "LAB" if v.len() >= 3 => lab_to_color(v[0] as f32, v[1] as f32, v[2] as f32),
-            _ if v.len() >= 4 => Color::cmyk((v[0] / 100.0) as f32, (v[1] / 100.0) as f32, (v[2] / 100.0) as f32, (v[3] / 100.0) as f32),
+            _ if v.len() >= 4 => InkColor::cmyk((v[0] / 100.0) as f32, (v[1] / 100.0) as f32, (v[2] / 100.0) as f32, (v[3] / 100.0) as f32),
             _ => return None,
         };
         let ty = if e.get("Model") == Some("Spot") { ColorType::Spot } else { ColorType::Process };
@@ -562,7 +562,7 @@ impl<'r> Importer<'r> {
             match id {
                 "Color/Paper" => {
                     if let Some(s) = self.swatches.iter_mut().find(|s| s.name == swatch::PAPER) {
-                        s.value = SwatchValue::Paper { color: if c == Color::cmyk(0.0, 0.0, 0.0, 0.0) { Color::WHITE } else { c } };
+                        s.value = SwatchValue::Paper { color: if c == InkColor::cmyk(0.0, 0.0, 0.0, 0.0) { InkColor::WHITE } else { c } };
                     }
                     continue;
                 }
@@ -629,7 +629,7 @@ impl<'r> Importer<'r> {
             let Some(id) = e.get("Self") else { continue };
             let mut stops: Vec<GradientStop> = Vec::new();
             for s in e.find_all("GradientStop") {
-                let c = s.get("StopColor").map(|r| self.color_for_ref(r, &order)).unwrap_or(Color::BLACK);
+                let c = s.get("StopColor").map(|r| self.color_for_ref(r, &order)).unwrap_or(InkColor::BLACK);
                 let loc = s.num("Location").unwrap_or(0.0) / 100.0;
                 if let (Some(prev), Some(m)) = (stops.last_mut(), s.num("Midpoint")) {
                     prev.midpoint = (m / 100.0) as f32;
@@ -639,8 +639,13 @@ impl<'r> Importer<'r> {
             let kind = if e.get("Type") == Some("Radial") { GradientKind::Radial } else { GradientKind::Linear };
             let unnamed = e.get("Visible") == Some("false") || e.get("Name").is_none_or(|n| n.is_empty() || n == "$ID/");
             let name = if unnamed { "Gradient".to_string() } else { e.get("Name").unwrap_or_default().to_string() };
-            let sw =
-                Swatch { name, value: SwatchValue::Gradient { gradient: Gradient { kind, stops } }, locked: false, named: !unnamed, hidden: false };
+            let sw = Swatch {
+                name,
+                value: SwatchValue::Gradient { gradient: InkGradient { kind, stops } },
+                locked: false,
+                named: !unnamed,
+                hidden: false,
+            };
             if unnamed {
                 // Unnamed gradients become swatches only when something uses them.
                 self.hidden_swatches.insert(id.to_string(), sw);
@@ -676,14 +681,14 @@ impl<'r> Importer<'r> {
         }
     }
 
-    fn color_for_ref(&self, r: &str, pending: &[(String, Swatch)]) -> Color {
+    fn color_for_ref(&self, r: &str, pending: &[(String, Swatch)]) -> InkColor {
         if let Some(c) = self.hidden_colors.get(r) {
             return *c;
         }
         match r {
-            "Color/Black" => return Color::cmyk(0.0, 0.0, 0.0, 1.0),
-            "Color/Paper" => return Color::WHITE,
-            "Color/Registration" => return Color::cmyk(1.0, 1.0, 1.0, 1.0),
+            "Color/Black" => return InkColor::cmyk(0.0, 0.0, 0.0, 1.0),
+            "Color/Paper" => return InkColor::WHITE,
+            "Color/Registration" => return InkColor::cmyk(1.0, 1.0, 1.0, 1.0),
             _ => {}
         }
         if let Some((_, s)) = pending.iter().find(|(id, _)| id == r) {
@@ -692,12 +697,12 @@ impl<'r> Importer<'r> {
                 SwatchValue::Tint { base, tint } => {
                     let mut all: Vec<Swatch> = self.swatches.clone();
                     all.extend(pending.iter().map(|(_, s)| s.clone()));
-                    return kition_layout_color::swatch::resolve(&all, base, *tint).unwrap_or(Color::BLACK);
+                    return kition_layout_color::swatch::resolve(&all, base, *tint).unwrap_or(InkColor::BLACK);
                 }
                 _ => {}
             }
         }
-        Color::BLACK
+        InkColor::BLACK
     }
 
     /// A swatch reference (Self id) → our swatch name; unnamed colours become value-named swatches.
@@ -726,9 +731,9 @@ impl<'r> Importer<'r> {
         }
         if let Some(c) = self.hidden_colors.get(r).copied() {
             let name = match c {
-                Color::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
-                Color::Rgb { r, g, b } => format!("R={} G={} B={}", (r * 255.0).round(), (g * 255.0).round(), (b * 255.0).round()),
-                Color::Gray { k } => format!("K={}", (k * 100.0).round()),
+                InkColor::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
+                InkColor::Rgb { r, g, b } => format!("R={} G={} B={}", (r * 255.0).round(), (g * 255.0).round(), (b * 255.0).round()),
+                InkColor::Gray { k } => format!("K={}", (k * 100.0).round()),
             };
             if !self.swatches.iter().any(|s| s.name == name) {
                 self.swatches.push(Swatch {
@@ -909,7 +914,7 @@ impl<'r> Importer<'r> {
             };
             let fill = enabled("EnableFill", "FillColor").then(|| {
                 let sw = e.get("FillColor").map(|r| self.swatch_ref(r)).unwrap_or_else(|| swatch::NONE.into());
-                Fill { swatch: sw, tint: tint(e.num("FillTint")).unwrap_or(1.0), ..Fill::none() }
+                SwatchFill { swatch: sw, tint: tint(e.num("FillTint")).unwrap_or(1.0), ..SwatchFill::none() }
             });
             let stroke = enabled("EnableStroke", "StrokeColor").then(|| self.stroke_from(e, None));
             let paragraph_style = enabled("EnableParagraphStyle", "AppliedParagraphStyle")
@@ -1949,10 +1954,10 @@ impl<'r> Importer<'r> {
         None
     }
 
-    fn stroke_from(&mut self, e: &El, item: Option<&El>) -> Stroke {
+    fn stroke_from(&mut self, e: &El, item: Option<&El>) -> SwatchStroke {
         let g = |s: &Self, k: &str| -> Option<String> { if item.is_some() { s.attr_or_style(e, k) } else { e.get(k).map(str::to_string) } };
         let color = g(self, "StrokeColor");
-        let mut s = Stroke::none();
+        let mut s = SwatchStroke::none();
         if let Some(c) = color {
             s.swatch = self.swatch_ref(&c);
         }
@@ -2096,7 +2101,7 @@ impl<'r> Importer<'r> {
             if let Some(f) = t.find("FeatherSetting")
                 && f.get("Mode").is_some_and(|m| m != "None")
             {
-                it.effects = Effects { feather: f.num("Width").unwrap_or(9.0), ..it.effects.clone() };
+                it.effects = ObjectEffects { feather: f.num("Width").unwrap_or(9.0), ..it.effects.clone() };
             }
         }
         // Text wrap.
@@ -2167,8 +2172,8 @@ impl<'r> Importer<'r> {
                     }
                 }
                 it.content = Content::Group { items: kids };
-                it.fill = Fill::none();
-                it.stroke = Stroke::none();
+                it.fill = SwatchFill::none();
+                it.stroke = SwatchStroke::none();
             }
             _ => {
                 if let Some(g) = e.elements().find(|c| matches!(c.local(), "Image" | "PDF" | "EPS" | "ImportedPage" | "WMF" | "PICT" | "SVG")) {

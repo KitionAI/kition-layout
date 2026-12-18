@@ -735,7 +735,7 @@ impl Document {
         if global { self.settings.global_light } else { angle }
     }
 
-    pub fn resolve_color(&self, swatch: &str, tint: f32) -> Option<kition_layout_color::Color> {
+    pub fn resolve_color(&self, swatch: &str, tint: f32) -> Option<kition_layout_color::InkColor> {
         kition_layout_color::swatch::resolve(&self.swatches, swatch, tint)
     }
 

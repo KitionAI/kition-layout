@@ -203,15 +203,15 @@ fn round(x: f64) -> f64 {
 }
 
 /// The document's colour as a `kdm.Color`.
-pub fn color_out(c: &kition_layout_doc::color::Color) -> Value {
-    use kition_layout_doc::color::Color;
+pub fn color_out(c: &kition_layout_doc::color::InkColor) -> Value {
+    use kition_layout_doc::color::InkColor;
     match *c {
-        Color::Rgb { r, g, b } => {
+        InkColor::Rgb { r, g, b } => {
             let h = |x: f32| (f64::from(x).clamp(0.0, 1.0) * 255.0).round() as u8;
             json!({"rgb": format!("#{:02X}{:02X}{:02X}", h(r), h(g), h(b))})
         }
-        Color::Cmyk { c, m, y, k } => json!({"cmyk": [round(c.into()), round(m.into()), round(y.into()), round(k.into())]}),
-        Color::Gray { k } => json!({"gray": round(1.0 - f64::from(k))}),
+        InkColor::Cmyk { c, m, y, k } => json!({"cmyk": [round(c.into()), round(m.into()), round(y.into()), round(k.into())]}),
+        InkColor::Gray { k } => json!({"gray": round(1.0 - f64::from(k))}),
     }
 }
 
@@ -248,8 +248,8 @@ pub fn swatch_out(n: &Named<'_>, w: &kition_layout_doc::color::Swatch) -> Value 
 
 // ---------- fills and strokes ----------
 
-pub const FILL_FORM: &str = "layout.Fill {swatch: \"swatch:…\", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill";
-pub const STROKE_FORM: &str = "layout.Stroke {swatch?: \"swatch:…\", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value";
+pub const FILL_FORM: &str = "layout.SwatchFill {swatch: \"swatch:…\", tint?: 0 to 1 (left out: 1)}; the swatch `[None]` for no fill";
+pub const STROKE_FORM: &str = "layout.SwatchStroke {swatch?: \"swatch:…\", tint?: 0 to 1, width? (pt), align?: center|inside|outside, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end? (arrowheads: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar)}; a member left out keeps its value";
 
 fn only(param: &str, o: &Map<String, Value>, members: &[&str], form: &str) -> Res<()> {
     if let Some(k) = o.keys().find(|k| !members.contains(&k.as_str())) {
@@ -306,7 +306,7 @@ pub fn word(param: &str, v: &Value, words: &[&str]) -> Res<Value> {
     }
 }
 
-pub fn fill_out(n: &Named<'_>, f: &kition_layout_doc::Fill) -> Value {
+pub fn fill_out(n: &Named<'_>, f: &kition_layout_doc::SwatchFill) -> Value {
     let mut v = json!({"swatch": n.swatch_id(&f.swatch)});
     if (f.tint - 1.0).abs() > 1e-6 {
         v["tint"] = json!(round(f.tint.into()));
@@ -314,7 +314,7 @@ pub fn fill_out(n: &Named<'_>, f: &kition_layout_doc::Fill) -> Value {
     v
 }
 
-pub fn stroke_out(n: &Named<'_>, s: &kition_layout_doc::Stroke) -> Value {
+pub fn stroke_out(n: &Named<'_>, s: &kition_layout_doc::SwatchStroke) -> Value {
     let stored = serde_json::to_value(s).unwrap_or_default();
     let cap = match stored["cap"].as_str() {
         Some("butt") | None => "flat",

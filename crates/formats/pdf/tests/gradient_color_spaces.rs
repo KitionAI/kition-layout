@@ -3,13 +3,13 @@ use hayro_syntax::{
     Pdf,
     object::{Array, Dict, Name},
 };
-use kition_layout_color::{Color, Gradient, GradientKind, GradientStop, Swatch, SwatchValue};
+use kition_layout_color::{GradientKind, GradientStop, InkColor, InkGradient, Swatch, SwatchValue};
 use kition_layout_compose::Cache;
-use kition_layout_doc::{Document, Fill, Item, ItemId, Shape, SpreadRef, build::NewDocument};
+use kition_layout_doc::{Document, Item, ItemId, Shape, SpreadRef, SwatchFill, build::NewDocument};
 use kition_layout_geom::{Rect, shapes};
 use kition_layout_pdf::{PdfOptions, Standard, export_pdf_with_report};
 
-fn document(colors: &[Color], kind: GradientKind, midpoint: f32, opacity: f32) -> Document {
+fn document(colors: &[InkColor], kind: GradientKind, midpoint: f32, opacity: f32) -> Document {
     let mut doc = Document::new(&NewDocument { width: 120.0, height: 120.0, facing_pages: false, ..Default::default() });
     let stops = colors
         .iter()
@@ -18,7 +18,7 @@ fn document(colors: &[Color], kind: GradientKind, midpoint: f32, opacity: f32) -
         .collect();
     doc.swatches.push(Swatch {
         name: "Mixed inks".into(),
-        value: SwatchValue::Gradient { gradient: Gradient { kind, stops } },
+        value: SwatchValue::Gradient { gradient: InkGradient { kind, stops } },
         locked: false,
         named: true,
         hidden: false,
@@ -26,7 +26,7 @@ fn document(colors: &[Color], kind: GradientKind, midpoint: f32, opacity: f32) -
     // Two uses of the same swatch must not duplicate the warning.
     for x in [10.0, 65.0] {
         let mut item = Item::new(ItemId(doc.alloc()), doc.default_layer(), Shape::Rectangle, shapes::rectangle(Rect::new(x, 10.0, x + 40.0, 100.0)));
-        item.fill = Fill::swatch("Mixed inks");
+        item.fill = SwatchFill::swatch("Mixed inks");
         doc.insert_item(SpreadRef::Doc(0), item, None).unwrap();
     }
     doc
@@ -50,16 +50,16 @@ fn mixed_gradient_export_survives_in_subprocess() {
         assert!(String::from_utf8_lossy(&out.stderr).contains("gradient matrix completed"), "child must execute the regression matrix");
         return;
     }
-    let rgb = Color::rgb(1.0, 0.0, 0.0);
-    let cmyk = Color::cmyk(1.0, 0.0, 0.0, 0.0);
-    let gray = Color::gray(0.4);
+    let rgb = InkColor::rgb(1.0, 0.0, 0.0);
+    let cmyk = InkColor::cmyk(1.0, 0.0, 0.0, 0.0);
+    let gray = InkColor::gray(0.4);
     for colors in [vec![cmyk, rgb], vec![rgb, cmyk], vec![rgb, gray], vec![gray, cmyk], vec![gray, rgb, cmyk]] {
         for kind in [GradientKind::Linear, GradientKind::Radial] {
             for standard in [Standard::None, Standard::PdfX4, Standard::PdfA2b] {
                 let d = document(&colors, kind, 0.5, 0.7);
                 let report = export_pdf_with_report(&d, &Cache::new(), &PdfOptions { standard, ..Default::default() }).unwrap();
                 assert_eq!(Pdf::new(report.bytes.clone()).unwrap().pages().len(), 1);
-                let archival_rgb = standard == Standard::PdfA2b && !colors.iter().any(|c| matches!(c, Color::Gray { .. }));
+                let archival_rgb = standard == Standard::PdfA2b && !colors.iter().any(|c| matches!(c, InkColor::Gray { .. }));
                 assert_eq!(conversion_warnings(&report.warnings), usize::from(!archival_rgb), "{standard:?}: {:?}", report.warnings);
                 if standard == Standard::PdfX4 {
                     assert!(
@@ -79,13 +79,13 @@ fn mixed_gradient_export_survives_in_subprocess() {
         }
     }
     // Expansion inserts an RGB midpoint even when the authoring stops share CMYK or Gray.
-    for colors in [[cmyk, Color::cmyk(0.0, 1.0, 0.0, 0.0)], [gray, Color::gray(0.8)]] {
+    for colors in [[cmyk, InkColor::cmyk(0.0, 1.0, 0.0, 0.0)], [gray, InkColor::gray(0.8)]] {
         for kind in [GradientKind::Linear, GradientKind::Radial] {
             for standard in [Standard::None, Standard::PdfX4, Standard::PdfA2b] {
                 let report =
                     export_pdf_with_report(&document(&colors, kind, 0.25, 1.0), &Cache::new(), &PdfOptions { standard, ..Default::default() })
                         .unwrap();
-                let archival_cmyk = standard == Standard::PdfA2b && matches!(colors[0], Color::Cmyk { .. });
+                let archival_cmyk = standard == Standard::PdfA2b && matches!(colors[0], InkColor::Cmyk { .. });
                 assert_eq!(conversion_warnings(&report.warnings), usize::from(!archival_cmyk), "{standard:?}: {:?}", report.warnings);
                 assert_eq!(Pdf::new(report.bytes).unwrap().pages().len(), 1);
             }
@@ -105,9 +105,9 @@ fn endpoint(function: &Dict<'_>, first: bool) -> Vec<f32> {
 #[test]
 fn homogeneous_gradients_keep_device_spaces_and_components() {
     for (colors, space, start, end) in [
-        ([Color::rgb(1.0, 0.0, 0.0), Color::rgb(0.0, 0.0, 1.0)], "DeviceRGB", vec![1.0, 0.0, 0.0], vec![0.0, 0.0, 1.0]),
-        ([Color::cmyk(1.0, 0.0, 0.0, 0.0), Color::cmyk(0.0, 1.0, 0.0, 0.0)], "DeviceCMYK", vec![1.0, 0.0, 0.0, 0.0], vec![0.0, 1.0, 0.0, 0.0]),
-        ([Color::gray(0.2), Color::gray(0.8)], "DeviceGray", vec![0.8], vec![0.2]),
+        ([InkColor::rgb(1.0, 0.0, 0.0), InkColor::rgb(0.0, 0.0, 1.0)], "DeviceRGB", vec![1.0, 0.0, 0.0], vec![0.0, 0.0, 1.0]),
+        ([InkColor::cmyk(1.0, 0.0, 0.0, 0.0), InkColor::cmyk(0.0, 1.0, 0.0, 0.0)], "DeviceCMYK", vec![1.0, 0.0, 0.0, 0.0], vec![0.0, 1.0, 0.0, 0.0]),
+        ([InkColor::gray(0.2), InkColor::gray(0.8)], "DeviceGray", vec![0.8], vec![0.2]),
     ] {
         for standard in [Standard::None, Standard::PdfX4] {
             let report = export_pdf_with_report(
@@ -138,7 +138,7 @@ fn homogeneous_gradients_keep_device_spaces_and_components() {
 
 #[test]
 fn mixed_gradient_booklet_reports_conversion() {
-    let d = document(&[Color::cmyk(1.0, 0.0, 0.0, 0.0), Color::rgb(1.0, 0.0, 0.0)], GradientKind::Linear, 0.5, 1.0);
+    let d = document(&[InkColor::cmyk(1.0, 0.0, 0.0, 0.0), InkColor::rgb(1.0, 0.0, 0.0)], GradientKind::Linear, 0.5, 1.0);
     let report = kition_layout_pdf::export_booklet(&d, &Cache::new(), &Default::default()).unwrap();
     assert_eq!(conversion_warnings(&report.warnings), 1);
     assert!(!Pdf::new(report.bytes).unwrap().pages().is_empty());

@@ -1,7 +1,7 @@
 //! Colour, paint and blend-mode types for Kition Layout.
 //!
 //! Colours keep the model the user picked them in (RGB, CMYK, Gray, HSB is a UI view of RGB), so
-//! documents don't drift when converting back and forth. Rendering asks for [`Color::to_rgba`].
+//! documents don't drift when converting back and forth. Rendering asks for [`InkColor::to_rgba`].
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -13,7 +13,7 @@ pub mod harmony;
 pub mod swatch;
 
 pub use blend::BlendMode;
-pub use gradient::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop};
+pub use gradient::{GradientGeom, GradientKind, GradientPaint, GradientStop, InkGradient};
 pub use swatch::{ColorType, Swatch, SwatchValue, default_swatches};
 
 use serde::{Deserialize, Serialize};
@@ -21,33 +21,33 @@ use serde::{Deserialize, Serialize};
 /// A colour in its authoring model. Components are 0..=1.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-pub enum Color {
+pub enum InkColor {
     Rgb { r: f32, g: f32, b: f32 },
     Cmyk { c: f32, m: f32, y: f32, k: f32 },
     Gray { k: f32 },
 }
 
-impl Default for Color {
+impl Default for InkColor {
     fn default() -> Self {
-        Color::BLACK
+        InkColor::BLACK
     }
 }
 
-impl Color {
-    pub const BLACK: Color = Color::Rgb { r: 0.0, g: 0.0, b: 0.0 };
-    pub const WHITE: Color = Color::Rgb { r: 1.0, g: 1.0, b: 1.0 };
+impl InkColor {
+    pub const BLACK: InkColor = InkColor::Rgb { r: 0.0, g: 0.0, b: 0.0 };
+    pub const WHITE: InkColor = InkColor::Rgb { r: 1.0, g: 1.0, b: 1.0 };
 
     pub fn rgb(r: f32, g: f32, b: f32) -> Self {
-        Color::Rgb { r, g, b }
+        InkColor::Rgb { r, g, b }
     }
     pub fn rgb8(r: u8, g: u8, b: u8) -> Self {
-        Color::Rgb { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0 }
+        InkColor::Rgb { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0 }
     }
     pub fn cmyk(c: f32, m: f32, y: f32, k: f32) -> Self {
-        Color::Cmyk { c, m, y, k }
+        InkColor::Cmyk { c, m, y, k }
     }
     pub fn gray(k: f32) -> Self {
-        Color::Gray { k }
+        InkColor::Gray { k }
     }
 
     /// Display (sRGB) colour through the active colour settings ([`cms::active`]): RGB is
@@ -55,26 +55,26 @@ impl Color {
     /// colorimetric). Grey is ink percentage (0 = white).
     pub fn to_rgb(&self) -> [f32; 3] {
         match *self {
-            Color::Rgb { r, g, b } if cms::rgb_is_srgb() => [r, g, b],
-            Color::Cmyk { c, m, y, k } if cms::cmyk_is_device() => cms::naive_cmyk_to_rgb([c, m, y, k]),
+            InkColor::Rgb { r, g, b } if cms::rgb_is_srgb() => [r, g, b],
+            InkColor::Cmyk { c, m, y, k } if cms::cmyk_is_device() => cms::naive_cmyk_to_rgb([c, m, y, k]),
             // Gray is ink percentage: 0 = white, 1 = black.
-            Color::Gray { k } => [1.0 - k; 3],
+            InkColor::Gray { k } => [1.0 - k; 3],
             _ => cms::active().display_rgb(self),
         }
     }
     /// Profile-free display RGB (`(1−c)(1−k)` …), the pre-colour-management formula.
     pub fn to_rgb_uncalibrated(&self) -> [f32; 3] {
         match *self {
-            Color::Rgb { r, g, b } => [r, g, b],
-            Color::Cmyk { c, m, y, k } => cms::naive_cmyk_to_rgb([c, m, y, k]),
-            Color::Gray { k } => [1.0 - k; 3],
+            InkColor::Rgb { r, g, b } => [r, g, b],
+            InkColor::Cmyk { c, m, y, k } => cms::naive_cmyk_to_rgb([c, m, y, k]),
+            InkColor::Gray { k } => [1.0 - k; 3],
         }
     }
     /// CIE Lab (D50) through the active colour settings.
     pub fn to_lab(&self) -> cms::Lab {
         cms::active().lab(self)
     }
-    /// Colour-managed CMYK in the working CMYK space with `intent` (see [`Color::to_cmyk`] for the
+    /// Colour-managed CMYK in the working CMYK space with `intent` (see [`InkColor::to_cmyk`] for the
     /// profile-free formula).
     pub fn to_cmyk_managed(&self, intent: cms::Intent) -> [f32; 4] {
         cms::active().to_cmyk(self, intent)
@@ -89,10 +89,10 @@ impl Color {
         [q(r), q(g), q(b), q(alpha)]
     }
     /// Profile-free CMYK (`k = 1 − max(r, g, b)` …), kept for exact legacy numbers; colour-managed
-    /// separations use [`Color::to_cmyk_managed`].
+    /// separations use [`InkColor::to_cmyk_managed`].
     pub fn to_cmyk(&self) -> [f32; 4] {
         match *self {
-            Color::Cmyk { c, m, y, k } => [c, m, y, k],
+            InkColor::Cmyk { c, m, y, k } => [c, m, y, k],
             _ => {
                 let [r, g, b] = self.to_rgb();
                 let k = 1.0 - r.max(g).max(b);
@@ -134,7 +134,7 @@ impl Color {
             _ => (c, 0.0, x),
         };
         let m = v - c;
-        Color::Rgb { r: r + m, g: g + m, b: b + m }
+        InkColor::Rgb { r: r + m, g: g + m, b: b + m }
     }
     /// `#rrggbb` (display RGB).
     pub fn to_hex(&self) -> String {
@@ -145,41 +145,41 @@ impl Color {
     pub fn from_hex(s: &str) -> Option<Self> {
         let s = s.trim();
         match s.to_ascii_lowercase().as_str() {
-            "black" => return Some(Color::BLACK),
-            "white" => return Some(Color::WHITE),
-            "red" => return Some(Color::rgb(1.0, 0.0, 0.0)),
-            "green" => return Some(Color::rgb8(0, 128, 0)),
-            "blue" => return Some(Color::rgb(0.0, 0.0, 1.0)),
+            "black" => return Some(InkColor::BLACK),
+            "white" => return Some(InkColor::WHITE),
+            "red" => return Some(InkColor::rgb(1.0, 0.0, 0.0)),
+            "green" => return Some(InkColor::rgb8(0, 128, 0)),
+            "blue" => return Some(InkColor::rgb(0.0, 0.0, 1.0)),
             _ => {}
         }
         let h = s.strip_prefix('#').unwrap_or(s);
         let p = |i: usize, n: usize| u8::from_str_radix(h.get(i..i + n)?, 16).ok();
         match h.len() {
-            3 => Some(Color::rgb8(p(0, 1)? * 17, p(1, 1)? * 17, p(2, 1)? * 17)),
-            6 | 8 => Some(Color::rgb8(p(0, 2)?, p(2, 2)?, p(4, 2)?)),
+            3 => Some(InkColor::rgb8(p(0, 1)? * 17, p(1, 1)? * 17, p(2, 1)? * 17)),
+            6 | 8 => Some(InkColor::rgb8(p(0, 2)?, p(2, 2)?, p(4, 2)?)),
             _ => None,
         }
     }
     /// Complement (not Invert, which is 1 - rgb; this is hue + 180).
     pub fn complement(&self) -> Self {
         let [h, s, v] = self.to_hsb();
-        Color::from_hsb(h + 180.0, s, v)
+        InkColor::from_hsb(h + 180.0, s, v)
     }
     pub fn invert(&self) -> Self {
         let [r, g, b] = self.to_rgb();
-        Color::rgb(1.0 - r, 1.0 - g, 1.0 - b)
+        InkColor::rgb(1.0 - r, 1.0 - g, 1.0 - b)
     }
     /// Linear interpolation in display RGB.
-    pub fn lerp(&self, other: &Color, t: f32) -> Color {
+    pub fn lerp(&self, other: &InkColor, t: f32) -> InkColor {
         let a = self.to_rgb();
         let b = other.to_rgb();
-        Color::rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+        InkColor::rgb(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
     }
     pub fn model_name(&self) -> &'static str {
         match self {
-            Color::Rgb { .. } => "RGB",
-            Color::Cmyk { .. } => "CMYK",
-            Color::Gray { .. } => "Grayscale",
+            InkColor::Rgb { .. } => "RGB",
+            InkColor::Cmyk { .. } => "CMYK",
+            InkColor::Gray { .. } => "Grayscale",
         }
     }
 }
@@ -191,7 +191,7 @@ pub enum Paint {
     #[default]
     None,
     Solid {
-        color: Color,
+        color: InkColor,
         /// Name of the global swatch this colour is linked to (edits to the swatch update it).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         swatch: Option<String>,
@@ -211,13 +211,13 @@ fn is_identity(a: &kurbo::Affine) -> bool {
 }
 
 impl Paint {
-    pub fn solid(c: Color) -> Self {
+    pub fn solid(c: InkColor) -> Self {
         Paint::Solid { color: c, swatch: None }
     }
     pub fn is_none(&self) -> bool {
         matches!(self, Paint::None)
     }
-    pub fn color(&self) -> Option<Color> {
+    pub fn color(&self) -> Option<InkColor> {
         match self {
             Paint::Solid { color, .. } => Some(*color),
             _ => None,
@@ -240,48 +240,48 @@ mod tests {
 
     #[test]
     fn hex_roundtrip() {
-        let c = Color::from_hex("#ff8000").unwrap();
+        let c = InkColor::from_hex("#ff8000").unwrap();
         assert_eq!(c.to_hex(), "#ff8000");
-        assert_eq!(Color::from_hex("#fff").unwrap().to_hex(), "#ffffff");
-        assert_eq!(Color::from_hex("zz"), None);
+        assert_eq!(InkColor::from_hex("#fff").unwrap().to_hex(), "#ffffff");
+        assert_eq!(InkColor::from_hex("zz"), None);
     }
 
     #[test]
     fn hsb_roundtrip() {
         for hex in ["#ff0000", "#00ff00", "#0000ff", "#336699", "#ffffff", "#000000", "#c0ffee"] {
-            let c = Color::from_hex(hex).unwrap();
+            let c = InkColor::from_hex(hex).unwrap();
             let [h, s, v] = c.to_hsb();
-            assert_eq!(Color::from_hsb(h, s, v).to_hex(), hex, "{hex}");
+            assert_eq!(InkColor::from_hsb(h, s, v).to_hex(), hex, "{hex}");
         }
     }
 
     #[test]
     fn cmyk_conversions() {
-        assert_eq!(Color::cmyk(0.0, 0.0, 0.0, 1.0).to_rgb_uncalibrated(), [0.0, 0.0, 0.0]);
-        assert_eq!(Color::cmyk(1.0, 0.0, 0.0, 0.0).to_rgb_uncalibrated(), [0.0, 1.0, 1.0]);
+        assert_eq!(InkColor::cmyk(0.0, 0.0, 0.0, 1.0).to_rgb_uncalibrated(), [0.0, 0.0, 0.0]);
+        assert_eq!(InkColor::cmyk(1.0, 0.0, 0.0, 0.0).to_rgb_uncalibrated(), [0.0, 1.0, 1.0]);
         // Managed display: paper is white, 100% cyan is a press cyan (not #00ffff).
-        assert_eq!(Color::cmyk(0.0, 0.0, 0.0, 0.0).to_hex(), "#ffffff");
-        let [r, g, b] = Color::cmyk(1.0, 0.0, 0.0, 0.0).to_rgb();
+        assert_eq!(InkColor::cmyk(0.0, 0.0, 0.0, 0.0).to_hex(), "#ffffff");
+        let [r, g, b] = InkColor::cmyk(1.0, 0.0, 0.0, 0.0).to_rgb();
         assert!(r < 0.2 && g > 0.5 && b > 0.8, "{r} {g} {b}");
-        let k = Color::rgb(1.0, 0.0, 0.0).to_cmyk();
+        let k = InkColor::rgb(1.0, 0.0, 0.0).to_cmyk();
         assert_eq!(k, [0.0, 1.0, 1.0, 0.0]);
     }
 
     #[test]
     fn gray_is_ink() {
-        assert_eq!(Color::gray(0.0).to_hex(), "#ffffff");
-        assert_eq!(Color::gray(1.0).to_hex(), "#000000");
+        assert_eq!(InkColor::gray(0.0).to_hex(), "#ffffff");
+        assert_eq!(InkColor::gray(1.0).to_hex(), "#000000");
     }
 
     #[test]
     fn complement_and_invert() {
-        assert_eq!(Color::rgb(1.0, 0.0, 0.0).complement().to_hex(), "#00ffff");
-        assert_eq!(Color::rgb(1.0, 0.0, 0.0).invert().to_hex(), "#00ffff");
+        assert_eq!(InkColor::rgb(1.0, 0.0, 0.0).complement().to_hex(), "#00ffff");
+        assert_eq!(InkColor::rgb(1.0, 0.0, 0.0).invert().to_hex(), "#00ffff");
     }
 
     #[test]
     fn paint_serde() {
-        let p = Paint::solid(Color::rgb8(10, 20, 30));
+        let p = Paint::solid(InkColor::rgb8(10, 20, 30));
         let s = serde_json::to_string(&p).unwrap();
         assert!(s.contains("\"type\":\"solid\""));
         assert_eq!(serde_json::from_str::<Paint>(&s).unwrap(), p);

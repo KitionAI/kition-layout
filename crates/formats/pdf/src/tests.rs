@@ -1,8 +1,8 @@
 use kition_layout_color::swatch::{ColorType, SwatchValue};
-use kition_layout_color::{Color, Swatch};
+use kition_layout_color::{InkColor, Swatch};
 use kition_layout_compose::Cache;
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::{Document, Fill, Item, ItemId, ParaFormat, SpreadRef};
+use kition_layout_doc::{Document, Item, ItemId, ParaFormat, SpreadRef, SwatchFill};
 use kition_layout_geom::Rect;
 
 use crate::*;
@@ -18,7 +18,7 @@ fn add_box(d: &mut Document, r: Rect, swatch: &str) {
     let lid = d.default_layer();
     let id = ItemId(d.alloc());
     let mut b = Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(r));
-    b.fill = Fill::swatch(swatch);
+    b.fill = SwatchFill::swatch(swatch);
     d.insert_item(SpreadRef::Doc(0), b, None).unwrap();
 }
 
@@ -95,11 +95,11 @@ fn text_is_real_text() {
 fn colours_keep_their_space() {
     let mut d = doc_with_text("x");
     add_box(&mut d, Rect::new(36.0, 400.0, 136.0, 500.0), "C=100 M=0 Y=0 K=0");
-    d.swatches.push(Swatch::color("Brand Red", Color::rgb(0.9, 0.1, 0.1)));
+    d.swatches.push(Swatch::color("Brand Red", InkColor::rgb(0.9, 0.1, 0.1)));
     add_box(&mut d, Rect::new(200.0, 400.0, 300.0, 500.0), "Brand Red");
     d.swatches.push(Swatch {
         name: "PANTONE Test".into(),
-        value: SwatchValue::Color { color: Color::cmyk(0.0, 0.5, 1.0, 0.0), color_type: ColorType::Spot },
+        value: SwatchValue::Color { color: InkColor::cmyk(0.0, 0.5, 1.0, 0.0), color_type: ColorType::Spot },
         locked: false,
         named: true,
         hidden: false,

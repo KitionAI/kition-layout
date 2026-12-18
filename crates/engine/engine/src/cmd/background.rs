@@ -3,7 +3,7 @@
 //! PNG export with `background: transparent` then leaves the page clear.
 
 use kition_layout_color::{Swatch, SwatchValue};
-use kition_layout_doc::{Document, Fill, Item, ItemId, ObjectLiquid, Shape, SpreadId, SpreadRef};
+use kition_layout_doc::{Document, Item, ItemId, ObjectLiquid, Shape, SpreadId, SpreadRef, SwatchFill};
 use kition_layout_geom::{Rect, shapes};
 use serde_json::{Value, json};
 
@@ -32,7 +32,7 @@ fn swatch_for(d: &mut Document, color: &str) -> Result<String> {
     if d.swatch(color).is_some() {
         return Ok(color.to_string());
     }
-    let c = kition_layout_color::Color::from_hex(color).ok_or_else(|| bad(ID, format!("`{color}` is neither a swatch nor a #rrggbb colour")))?;
+    let c = kition_layout_color::InkColor::from_hex(color).ok_or_else(|| bad(ID, format!("`{color}` is neither a swatch nor a #rrggbb colour")))?;
     let same = |w: &Swatch| matches!(&w.value, SwatchValue::Color { color, .. } if color.to_rgba8(1.0) == c.to_rgba8(1.0));
     if let Some(w) = d.swatches.iter().find(|w| !w.hidden && same(w)) {
         return Ok(w.name.clone());
@@ -127,7 +127,7 @@ fn page_background(s: &mut Session, p: &Value) -> Result<Value> {
             it.name = "Background".into();
             it.label = LABEL.into();
             it.locked = true;
-            it.fill = Fill { swatch: swatch.clone(), tint: 1.0, ..Fill::none() };
+            it.fill = SwatchFill { swatch: swatch.clone(), tint: 1.0, ..SwatchFill::none() };
             // It stretches with its page when a liquid rule resizes the parent (alternate layouts).
             it.liquid =
                 Some(ObjectLiquid { resize_width: true, resize_height: true, pin_top: true, pin_bottom: true, pin_left: true, pin_right: true });

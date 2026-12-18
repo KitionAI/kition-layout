@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     for id in &ids {
                         let Some(it) = d.item_mut(*id) else { continue };
                         if let Some(f) = ch.get("fill").and_then(Value::as_str) {
-                            it.fill = kition_layout_doc::Fill::swatch(f);
+                            it.fill = kition_layout_doc::SwatchFill::swatch(f);
                         }
                         if let Some(c) = ch.get("stroke").and_then(Value::as_str) {
                             it.stroke.swatch = c.to_string();

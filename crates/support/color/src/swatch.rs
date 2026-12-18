@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Gradient};
+use crate::{InkColor, InkGradient};
 
 pub const NONE: &str = "[None]";
 pub const PAPER: &str = "[Paper]";
@@ -26,11 +26,11 @@ pub enum ColorType {
 pub enum SwatchValue {
     None,
     Paper {
-        color: Color,
+        color: InkColor,
     },
     Registration,
     Color {
-        color: Color,
+        color: InkColor,
         color_type: ColorType,
     },
     /// A tint (0..=1) of another colour swatch.
@@ -39,7 +39,7 @@ pub enum SwatchValue {
         tint: f32,
     },
     Gradient {
-        gradient: Gradient,
+        gradient: InkGradient,
     },
 }
 
@@ -60,7 +60,7 @@ pub struct Swatch {
 }
 
 impl Swatch {
-    pub fn color(name: &str, c: Color) -> Self {
+    pub fn color(name: &str, c: InkColor) -> Self {
         Swatch {
             name: name.into(),
             value: SwatchValue::Color { color: c, color_type: ColorType::Process },
@@ -70,7 +70,7 @@ impl Swatch {
         }
     }
     pub fn cmyk(c: f32, m: f32, y: f32, k: f32) -> Self {
-        let col = Color::cmyk(c, m, y, k);
+        let col = InkColor::cmyk(c, m, y, k);
         Swatch {
             name: cmyk_name(c, m, y, k),
             value: SwatchValue::Color { color: col, color_type: ColorType::Process },
@@ -92,11 +92,11 @@ pub fn cmyk_name(c: f32, m: f32, y: f32, k: f32) -> String {
 
 /// Resolve a swatch name + tint into a display colour. `None` for `[None]` or unknown names.
 /// Gradients resolve to their first stop (callers that render gradients use [`resolve_gradient`]).
-pub fn resolve(swatches: &[Swatch], name: &str, tint: f32) -> Option<Color> {
+pub fn resolve(swatches: &[Swatch], name: &str, tint: f32) -> Option<InkColor> {
     resolve_depth(swatches, name, tint, 0)
 }
 
-fn resolve_depth(swatches: &[Swatch], name: &str, tint: f32, depth: u8) -> Option<Color> {
+fn resolve_depth(swatches: &[Swatch], name: &str, tint: f32, depth: u8) -> Option<InkColor> {
     if depth > 8 {
         return None;
     }
@@ -104,7 +104,7 @@ fn resolve_depth(swatches: &[Swatch], name: &str, tint: f32, depth: u8) -> Optio
     let base = match &s.value {
         SwatchValue::None => return None,
         SwatchValue::Paper { color } => return Some(*color),
-        SwatchValue::Registration => Color::cmyk(1.0, 1.0, 1.0, 1.0),
+        SwatchValue::Registration => InkColor::cmyk(1.0, 1.0, 1.0, 1.0),
         SwatchValue::Color { color, .. } => *color,
         SwatchValue::Tint { base, tint: t } => return resolve_depth(swatches, base, t * tint, depth + 1),
         SwatchValue::Gradient { gradient } => gradient.stops.first().map(|s| s.color)?,
@@ -112,7 +112,7 @@ fn resolve_depth(swatches: &[Swatch], name: &str, tint: f32, depth: u8) -> Optio
     Some(apply_tint(base, tint))
 }
 
-pub fn resolve_gradient<'a>(swatches: &'a [Swatch], name: &str) -> Option<&'a Gradient> {
+pub fn resolve_gradient<'a>(swatches: &'a [Swatch], name: &str) -> Option<&'a InkGradient> {
     match &swatches.iter().find(|s| s.name == name)?.value {
         SwatchValue::Gradient { gradient } => Some(gradient),
         _ => None,
@@ -120,15 +120,15 @@ pub fn resolve_gradient<'a>(swatches: &'a [Swatch], name: &str) -> Option<&'a Gr
 }
 
 /// Tint = ink percentage: CMYK/Gray components scale; RGB mixes towards white.
-pub fn apply_tint(c: Color, tint: f32) -> Color {
+pub fn apply_tint(c: InkColor, tint: f32) -> InkColor {
     let t = tint.clamp(0.0, 1.0);
     if (t - 1.0).abs() < f32::EPSILON {
         return c;
     }
     match c {
-        Color::Cmyk { c, m, y, k } => Color::cmyk(c * t, m * t, y * t, k * t),
-        Color::Gray { k } => Color::gray(k * t),
-        Color::Rgb { r, g, b } => Color::rgb(1.0 - (1.0 - r) * t, 1.0 - (1.0 - g) * t, 1.0 - (1.0 - b) * t),
+        InkColor::Cmyk { c, m, y, k } => InkColor::cmyk(c * t, m * t, y * t, k * t),
+        InkColor::Gray { k } => InkColor::gray(k * t),
+        InkColor::Rgb { r, g, b } => InkColor::rgb(1.0 - (1.0 - r) * t, 1.0 - (1.0 - g) * t, 1.0 - (1.0 - b) * t),
     }
 }
 
@@ -138,8 +138,8 @@ pub fn default_swatches() -> Vec<Swatch> {
     let mut v = vec![
         special(NONE, SwatchValue::None),
         special(REGISTRATION, SwatchValue::Registration),
-        special(PAPER, SwatchValue::Paper { color: Color::WHITE }),
-        special(BLACK, SwatchValue::Color { color: Color::cmyk(0.0, 0.0, 0.0, 1.0), color_type: ColorType::Process }),
+        special(PAPER, SwatchValue::Paper { color: InkColor::WHITE }),
+        special(BLACK, SwatchValue::Color { color: InkColor::cmyk(0.0, 0.0, 0.0, 1.0), color_type: ColorType::Process }),
     ];
     for (c, m, y, k) in [
         (1.0, 0.0, 0.0, 0.0),
@@ -181,9 +181,9 @@ mod tests {
             hidden: false,
         });
         assert_eq!(resolve(&s, NONE, 1.0), None);
-        assert_eq!(resolve(&s, PAPER, 1.0), Some(Color::WHITE));
-        assert_eq!(resolve(&s, BLACK, 0.4), Some(Color::cmyk(0.0, 0.0, 0.0, 0.4)));
-        assert_eq!(resolve(&s, "Half cyan", 0.5), Some(Color::cmyk(0.25, 0.0, 0.0, 0.0)));
+        assert_eq!(resolve(&s, PAPER, 1.0), Some(InkColor::WHITE));
+        assert_eq!(resolve(&s, BLACK, 0.4), Some(InkColor::cmyk(0.0, 0.0, 0.0, 0.4)));
+        assert_eq!(resolve(&s, "Half cyan", 0.5), Some(InkColor::cmyk(0.25, 0.0, 0.0, 0.0)));
         assert_eq!(resolve(&s, "missing", 1.0), None);
     }
 
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn rgb_tint_mixes_to_white() {
-        let c = apply_tint(Color::rgb(1.0, 0.0, 0.0), 0.5);
-        assert_eq!(c, Color::rgb(1.0, 0.5, 0.5));
+        let c = apply_tint(InkColor::rgb(1.0, 0.0, 0.0), 0.5);
+        assert_eq!(c, InkColor::rgb(1.0, 0.5, 0.5));
     }
 }

@@ -320,12 +320,12 @@
           "description": "From the item's own space to its parent's (the spread, or the group)."
         },
         "path": { "kind": "json", "optional": true, "type": "PathData" },
-        "fill": { "kind": "json", "optional": true, "type": "Fill" },
-        "stroke": { "kind": "json", "optional": true, "type": "Stroke" },
+        "fill": { "kind": "json", "optional": true, "type": "SwatchFill" },
+        "stroke": { "kind": "json", "optional": true, "type": "SwatchStroke" },
         "corners": { "kind": "json", "optional": true, "type": "Corners" },
         "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1 },
         "blend": { "kind": "string", "optional": true },
-        "effects": { "kind": "json", "optional": true, "type": "Effects" },
+        "effects": { "kind": "json", "optional": true, "type": "ObjectEffects" },
         "wrap": { "kind": "json", "optional": true, "type": "TextWrap" },
         "locked": { "kind": "boolean", "optional": true },
         "hidden": { "kind": "boolean", "optional": true },
@@ -1083,7 +1083,7 @@
         "insets": { "type": "office.Sides" },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
         "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
-        "strokes": { "type": "Sides" },
+        "strokes": { "type": "CellStrokeSides" },
         "borderOverrides": { "type": "SideFlags", "description": "Whether each edge's own stroke wins over the table border." },
         "strokeDefined": { "type": "SideFlags", "description": "Whether each edge has stroke attributes of its own.", "optional": true },
         "strokePriorities": { "type": "SidePriorities", "optional": true },
@@ -1099,7 +1099,7 @@
         "insets": { "type": "office.Sides" },
         "vj": { "values": [ "top", "center", "bottom", "justify" ] },
         "rotation": { "kind": "number", "unit": "deg", "description": "The text's rotation, clockwise." },
-        "strokes": { "type": "Sides" },
+        "strokes": { "type": "CellStrokeSides" },
         "borderOverrides": { "type": "SideFlags", "description": "Whether each edge's own stroke wins over the table border." },
         "strokeDefined": { "type": "SideFlags", "description": "Whether each edge has stroke attributes of its own.", "optional": true },
         "strokePriorities": { "type": "SidePriorities", "optional": true },
@@ -1129,6 +1129,15 @@
         "kind": { "type": "StrokeType", "optional": true }
       },
       "description": "A cell edge's stroke attributes that are set."
+    },
+    "CellStrokeSides": {
+      "members": {
+        "top": { "type": "CellStroke", "optional": true },
+        "left": { "type": "CellStroke", "optional": true },
+        "bottom": { "type": "CellStroke", "optional": true },
+        "right": { "type": "CellStroke", "optional": true }
+      },
+      "description": "A stroke for each side that has one."
     },
     "CharAttrs": {
       "members": {
@@ -1198,28 +1207,6 @@
         "xmlTag": { "kind": "string", "optional": true }
       },
       "description": "Character attributes set on the text or in a style; an attribute not set is left out."
-    },
-    "Color": {
-      "tag": "kind",
-      "variants": {
-        "rgb": {
-          "members": {
-            "r": { "kind": "number", "unit": "ratio" },
-            "g": { "kind": "number", "unit": "ratio" },
-            "b": { "kind": "number", "unit": "ratio" }
-          }
-        },
-        "cmyk": {
-          "members": {
-            "c": { "kind": "number", "unit": "ratio" },
-            "m": { "kind": "number", "unit": "ratio" },
-            "y": { "kind": "number", "unit": "ratio" },
-            "k": { "kind": "number", "unit": "ratio" }
-          }
-        },
-        "gray": { "members": { "k": { "kind": "number", "unit": "ratio", "description": "The black ink, 0 white to 1 black." } } }
-      },
-      "description": "A colour in its model; every component a fraction, 0 to 1."
     },
     "Column": { "members": { "width": { "kind": "number", "unit": "pt" } } },
     "Columns": {
@@ -1337,20 +1324,6 @@
         "spread": { "kind": "number", "unit": "ratio", "description": "A fraction of `size`." }
       }
     },
-    "Effects": {
-      "members": {
-        "dropShadow": { "type": "DropShadow" },
-        "feather": { "kind": "number", "unit": "pt", "description": "The basic feather width; 0 is off." },
-        "innerShadow": { "type": "InnerShadow", "optional": true },
-        "outerGlow": { "type": "OuterGlow", "optional": true },
-        "gradientFeather": { "type": "GradientFeather", "optional": true },
-        "innerGlow": { "type": "InnerGlow", "optional": true },
-        "bevel": { "type": "Bevel", "optional": true },
-        "satin": { "type": "Satin", "optional": true },
-        "directionalFeather": { "type": "DirectionalFeather", "optional": true }
-      },
-      "description": "An item's transparency effects; an effect left at its default is left out."
-    },
     "EngineId": {
       "description": "An object named in a value: its object id where the value is a field of its own, or the engine's number for it inside a story kept as data (a footnote's or a cell's).",
       "oneOf": [ { "kind": "string", "description": "The object id." }, { "kind": "integer", "minimum": 0, "description": "The engine's number." } ]
@@ -1363,8 +1336,8 @@
         "shape": { "values": [ "rectangle", "oval", "polygon", "graphicLine", "path", "group" ] },
         "path": { "type": "PathData" },
         "xf": { "type": "Affine" },
-        "fill": { "type": "Fill" },
-        "stroke": { "type": "Stroke" },
+        "fill": { "type": "SwatchFill" },
+        "stroke": { "type": "SwatchStroke" },
         "corners": { "type": "Corners" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "blend": {
@@ -1387,7 +1360,7 @@
             "luminosity"
           ]
         },
-        "effects": { "type": "Effects" },
+        "effects": { "type": "ObjectEffects" },
         "wrap": { "type": "TextWrap" },
         "locked": { "kind": "boolean" },
         "hidden": { "kind": "boolean" },
@@ -1420,25 +1393,6 @@
         "pageBreakBefore": { "kind": "boolean" }
       }
     },
-    "Fill": {
-      "members": {
-        "swatch": { "type": "SwatchName" },
-        "tint": { "kind": "number", "unit": "ratio" },
-        "gradientAngle": {
-          "kind": "number",
-          "unit": "deg",
-          "description": "The angle of a gradient swatch, clockwise from the right; left out to fit the item.",
-          "optional": true
-        },
-        "gradientVector": {
-          "members": { "from": { "type": "Point" }, "to": { "type": "Point" } },
-          "description": "A gradient's start and end point (a radial one's centre and radius point) in the item's space.",
-          "optional": true
-        },
-        "overprint": { "kind": "boolean" }
-      },
-      "description": "An item's fill."
-    },
     "Footnote": { "members": { "id": { "kind": "integer", "minimum": 0 }, "text": { "type": "StoryData" } } },
     "FormField": {
       "members": {
@@ -1452,7 +1406,6 @@
       },
       "description": "A PDF form field."
     },
-    "Gradient": { "members": { "kind": { "values": [ "linear", "radial", "freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
     "GradientFeather": {
       "members": {
         "on": { "kind": "boolean" },
@@ -1470,7 +1423,7 @@
     "GradientStop": {
       "members": {
         "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
-        "color": { "type": "Color" },
+        "color": { "type": "InkColor" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "midpoint": { "kind": "number", "unit": "ratio", "description": "Where the blend to the next stop is half way." }
       }
@@ -1516,6 +1469,29 @@
       },
       "description": "An index entry."
     },
+    "InkColor": {
+      "tag": "kind",
+      "variants": {
+        "rgb": {
+          "members": {
+            "r": { "kind": "number", "unit": "ratio" },
+            "g": { "kind": "number", "unit": "ratio" },
+            "b": { "kind": "number", "unit": "ratio" }
+          }
+        },
+        "cmyk": {
+          "members": {
+            "c": { "kind": "number", "unit": "ratio" },
+            "m": { "kind": "number", "unit": "ratio" },
+            "y": { "kind": "number", "unit": "ratio" },
+            "k": { "kind": "number", "unit": "ratio" }
+          }
+        },
+        "gray": { "members": { "k": { "kind": "number", "unit": "ratio", "description": "The black ink, 0 white to 1 black." } } }
+      },
+      "description": "A colour in its model; every component a fraction, 0 to 1."
+    },
+    "InkGradient": { "members": { "kind": { "values": [ "linear", "radial", "freeform" ] }, "stops": { "items": { "type": "GradientStop" } } } },
     "InlineData": {
       "description": "What an inline object holds beside its text, told apart by the member its kind has.",
       "variants": {
@@ -1696,6 +1672,20 @@
         "offset": { "kind": "number", "unit": "pt" },
         "leftIndent": { "kind": "number", "unit": "pt" }
       }
+    },
+    "ObjectEffects": {
+      "members": {
+        "dropShadow": { "type": "DropShadow" },
+        "feather": { "kind": "number", "unit": "pt", "description": "The basic feather width; 0 is off." },
+        "innerShadow": { "type": "InnerShadow", "optional": true },
+        "outerGlow": { "type": "OuterGlow", "optional": true },
+        "gradientFeather": { "type": "GradientFeather", "optional": true },
+        "innerGlow": { "type": "InnerGlow", "optional": true },
+        "bevel": { "type": "Bevel", "optional": true },
+        "satin": { "type": "Satin", "optional": true },
+        "directionalFeather": { "type": "DirectionalFeather", "optional": true }
+      },
+      "description": "An item's transparency effects; an effect left at its default is left out."
     },
     "ObjectLiquid": {
       "members": {
@@ -2217,15 +2207,6 @@
       },
       "description": "Each edge's priority where strokes meet; a side left out is 0."
     },
-    "Sides": {
-      "members": {
-        "top": { "type": "CellStroke", "optional": true },
-        "left": { "type": "CellStroke", "optional": true },
-        "bottom": { "type": "CellStroke", "optional": true },
-        "right": { "type": "CellStroke", "optional": true }
-      },
-      "description": "A stroke for each side that has one."
-    },
     "Size": { "members": { "width": { "kind": "number", "unit": "pt" }, "height": { "kind": "number", "unit": "pt" } } },
     "StoryData": {
       "members": {
@@ -2302,55 +2283,6 @@
         }
       },
       "description": "A story's options."
-    },
-    "Stroke": {
-      "members": {
-        "swatch": { "type": "SwatchName" },
-        "tint": { "kind": "number", "unit": "ratio" },
-        "width": { "kind": "number", "unit": "pt" },
-        "type": { "type": "StrokeType" },
-        "align": { "values": [ "center", "inside", "outside" ] },
-        "cap": { "values": [ "butt", "round", "projecting" ] },
-        "join": { "values": [ "miter", "round", "bevel" ] },
-        "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight." },
-        "start": {
-          "values": [
-            "none",
-            "simpleWide",
-            "simple",
-            "triangle",
-            "triangleWide",
-            "barbed",
-            "curved",
-            "circle",
-            "circleSolid",
-            "square",
-            "squareSolid",
-            "bar"
-          ]
-        },
-        "end": {
-          "values": [
-            "none",
-            "simpleWide",
-            "simple",
-            "triangle",
-            "triangleWide",
-            "barbed",
-            "curved",
-            "circle",
-            "circleSolid",
-            "square",
-            "squareSolid",
-            "bar"
-          ]
-        },
-        "gapSwatch": { "kind": "string", "description": "The swatch painting the gaps of a dashed or striped stroke, by name." },
-        "gapTint": { "kind": "number", "unit": "ratio" },
-        "overprint": { "kind": "boolean" },
-        "gapOverprint": { "kind": "boolean", "optional": true }
-      },
-      "description": "An item's stroke."
     },
     "StrokeAttrsSides": {
       "members": {
@@ -2487,6 +2419,25 @@
         }
       ]
     },
+    "SwatchFill": {
+      "members": {
+        "swatch": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "gradientAngle": {
+          "kind": "number",
+          "unit": "deg",
+          "description": "The angle of a gradient swatch, clockwise from the right; left out to fit the item.",
+          "optional": true
+        },
+        "gradientVector": {
+          "members": { "from": { "type": "Point" }, "to": { "type": "Point" } },
+          "description": "A gradient's start and end point (a radial one's centre and radius point) in the item's space.",
+          "optional": true
+        },
+        "overprint": { "kind": "boolean" }
+      },
+      "description": "An item's fill."
+    },
     "SwatchName": {
       "description": "A colour named by its swatch: the swatch's object id with the name it had when written, or a bare name where no swatch of the document has it (`[None]`, a swatch that is gone).",
       "oneOf": [
@@ -2500,22 +2451,71 @@
         }
       ]
     },
+    "SwatchStroke": {
+      "members": {
+        "swatch": { "type": "SwatchName" },
+        "tint": { "kind": "number", "unit": "ratio" },
+        "width": { "kind": "number", "unit": "pt" },
+        "type": { "type": "StrokeType" },
+        "align": { "values": [ "center", "inside", "outside" ] },
+        "cap": { "values": [ "butt", "round", "projecting" ] },
+        "join": { "values": [ "miter", "round", "bevel" ] },
+        "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight." },
+        "start": {
+          "values": [
+            "none",
+            "simpleWide",
+            "simple",
+            "triangle",
+            "triangleWide",
+            "barbed",
+            "curved",
+            "circle",
+            "circleSolid",
+            "square",
+            "squareSolid",
+            "bar"
+          ]
+        },
+        "end": {
+          "values": [
+            "none",
+            "simpleWide",
+            "simple",
+            "triangle",
+            "triangleWide",
+            "barbed",
+            "curved",
+            "circle",
+            "circleSolid",
+            "square",
+            "squareSolid",
+            "bar"
+          ]
+        },
+        "gapSwatch": { "kind": "string", "description": "The swatch painting the gaps of a dashed or striped stroke, by name." },
+        "gapTint": { "kind": "number", "unit": "ratio" },
+        "overprint": { "kind": "boolean" },
+        "gapOverprint": { "kind": "boolean", "optional": true }
+      },
+      "description": "An item's stroke."
+    },
     "SwatchValue": {
       "tag": "kind",
       "variants": {
         "none": {},
-        "paper": { "members": { "color": { "type": "Color" } } },
+        "paper": { "members": { "color": { "type": "InkColor" } } },
         "registration": {},
         "color": {
           "members": {
-            "color": { "type": "Color" },
+            "color": { "type": "InkColor" },
             "colorType": { "values": [ "process", "spot" ], "description": "Process or spot." }
           }
         },
         "tint": {
           "members": { "base": { "type": "SwatchName", "description": "The swatch tinted." }, "tint": { "kind": "number", "unit": "ratio" } }
         },
-        "gradient": { "members": { "gradient": { "type": "Gradient" } } }
+        "gradient": { "members": { "gradient": { "type": "InkGradient" } } }
       },
       "description": "What a swatch paints."
     },
@@ -2534,7 +2534,7 @@
       "members": {
         "direction": { "values": [ "leftToRight", "rightToLeft" ] },
         "border": { "type": "CellStroke" },
-        "borders": { "type": "Sides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
+        "borders": { "type": "CellStrokeSides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
         "spaceBefore": { "kind": "number", "unit": "pt" },
         "spaceAfter": { "kind": "number", "unit": "pt" },
         "repeatHeader": { "kind": "boolean" },
@@ -2551,7 +2551,7 @@
       "members": {
         "direction": { "values": [ "leftToRight", "rightToLeft" ] },
         "border": { "type": "CellStroke" },
-        "borders": { "type": "Sides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
+        "borders": { "type": "CellStrokeSides", "description": "Borders of their own; a side left out takes `border`.", "optional": true },
         "spaceBefore": { "kind": "number", "unit": "pt" },
         "spaceAfter": { "kind": "number", "unit": "pt" },
         "repeatHeader": { "kind": "boolean" },

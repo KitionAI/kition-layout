@@ -52,7 +52,7 @@ fn swatch_options_change_the_colour_and_a_new_name_follows_every_use() {
     match swatch(&mut s, "Brand").unwrap().value {
         kition_layout_color::SwatchValue::Color { color, color_type } => {
             assert_eq!(color_type, kition_layout_color::ColorType::Spot);
-            assert!(matches!(color, kition_layout_color::Color::Cmyk { .. }), "{color:?}");
+            assert!(matches!(color, kition_layout_color::InkColor::Cmyk { .. }), "{color:?}");
         }
         other => panic!("{other:?}"),
     }

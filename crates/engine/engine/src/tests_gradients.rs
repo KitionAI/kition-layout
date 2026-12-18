@@ -6,7 +6,7 @@
 use serde_json::json;
 
 use super::*;
-use kition_layout_color::{Color, GradientKind, SwatchValue};
+use kition_layout_color::{GradientKind, InkColor, SwatchValue};
 
 fn session() -> Session {
     let mut s = Session::new();
@@ -15,7 +15,7 @@ fn session() -> Session {
     s
 }
 
-fn gradient(s: &mut Session, name: &str) -> kition_layout_color::Gradient {
+fn gradient(s: &mut Session, name: &str) -> kition_layout_color::InkGradient {
     match &s.doc().unwrap().doc.swatch(name).unwrap_or_else(|| panic!("no swatch {name}")).value {
         SwatchValue::Gradient { gradient } => gradient.clone(),
         other => panic!("{other:?}"),
@@ -34,9 +34,9 @@ fn a_gradient_swatch_is_made_changed_and_followed_by_fills_and_strokes() {
     let g = gradient(&mut s, "Sunset");
     assert_eq!(g.kind, GradientKind::Linear);
     assert_eq!(g.stops.len(), 2);
-    assert_eq!(g.stops[0].color, Color::cmyk(1.0, 0.0, 0.0, 0.0), "a stop takes a colour swatch's colour");
+    assert_eq!(g.stops[0].color, InkColor::cmyk(1.0, 0.0, 0.0, 0.0), "a stop takes a colour swatch's colour");
     assert!((g.stops[0].midpoint - 0.3).abs() < 1e-6);
-    assert_eq!(g.stops[1].color, Color::from_hex("#ff0000").unwrap());
+    assert_eq!(g.stops[1].color, InkColor::from_hex("#ff0000").unwrap());
 
     // On a fill and a stroke: the screen shows the gradient on both.
     let id = s.execute("frame.add", &json!({"frame": {"x": 36, "y": 36, "width": 200, "height": 100}, "content": "graphic"})).unwrap()["id"]

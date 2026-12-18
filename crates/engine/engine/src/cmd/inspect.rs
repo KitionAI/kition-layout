@@ -88,7 +88,7 @@ fn swatch_json(all: &[kition_layout_doc::color::Swatch], w: &kition_layout_doc::
         SwatchValue::None => None,
         SwatchValue::Paper { color } => Some(*color),
         SwatchValue::Color { color, .. } => Some(*color),
-        SwatchValue::Registration => Some(kition_layout_doc::color::Color::cmyk(1.0, 1.0, 1.0, 1.0)),
+        SwatchValue::Registration => Some(kition_layout_doc::color::InkColor::cmyk(1.0, 1.0, 1.0, 1.0)),
         SwatchValue::Tint { base, tint } => kition_layout_doc::color::swatch::resolve(all, base, *tint),
         SwatchValue::Gradient { gradient } => gradient.stops.first().map(|stop| stop.color),
     }

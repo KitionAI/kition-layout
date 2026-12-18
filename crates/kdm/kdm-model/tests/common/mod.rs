@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::color::{Color, Swatch, SwatchValue};
+use kition_layout_doc::color::{InkColor, Swatch, SwatchValue};
 use kition_layout_doc::geom::{Affine, Point, Rect, shapes};
 use kition_layout_doc::vars::{TextVariable, VarKind, var_char};
 use kition_layout_doc::{
-    AnchorPosition, AnchoredObject, Bookmark, CharAttrs, Condition, Content, CrossRef, Document, Fill, Hyperlink, HyperlinkDest, HyperlinkSource,
-    IndexRef, Item, ItemId, ParaFormat, Placeholder, PlaceholderAnchor, PlaceholderRole, Shape, SpreadRef, StoryId, Table, XrefFormat,
+    AnchorPosition, AnchoredObject, Bookmark, CharAttrs, Condition, Content, CrossRef, Document, Hyperlink, HyperlinkDest, HyperlinkSource, IndexRef,
+    Item, ItemId, ParaFormat, Placeholder, PlaceholderAnchor, PlaceholderRole, Shape, SpreadRef, StoryId, SwatchFill, Table, XrefFormat,
 };
 use kition_layout_kdm::kition_kit::kdm::{ActorId, DocId, Origin, Replica};
 use kition_layout_kdm::kition_kit::session::{KitModel, MemoryBlobs};
@@ -34,7 +34,7 @@ pub fn blank() -> Document {
 pub fn rich() -> Document {
     let mut d = blank();
     d.title = "Rich".into();
-    d.swatches.push(Swatch::color("Brand", Color::rgb(1.0, 0.0, 0.0)));
+    d.swatches.push(Swatch::color("Brand", InkColor::rgb(1.0, 0.0, 0.0)));
     d.swatches.push(Swatch {
         name: "Brand 30".into(),
         value: SwatchValue::Tint { base: "Brand".into(), tint: 0.3 },
@@ -75,12 +75,12 @@ pub fn rich() -> Document {
     // An anchored object in the story.
     let anchored_id = ItemId(d.alloc());
     let mut star = Item::new(anchored_id, lid, Shape::Polygon, shapes::rectangle(Rect::new(0.0, 0.0, 20.0, 20.0)));
-    star.fill = Fill::swatch("Brand");
+    star.fill = SwatchFill::swatch("Brand");
     d.story_mut(sid).unwrap().insert_object(1, AnchoredObject::new(star, AnchorPosition::default()));
     // A rotated, semi-transparent oval and a group of two rectangles.
     let oval_id = ItemId(d.alloc());
     let mut oval = Item::new(oval_id, lid, Shape::Oval, shapes::ellipse(Rect::new(650.0, 300.0, 750.0, 380.0)));
-    oval.fill = Fill::swatch("Brand 30");
+    oval.fill = SwatchFill::swatch("Brand 30");
     oval.xf = Affine::rotate_about(0.3, Point::new(700.0, 340.0));
     oval.opacity = 0.5;
     oval.name = "Oval".into();
@@ -90,7 +90,7 @@ pub fn rich() -> Document {
         let id = ItemId(d.alloc());
         let mut r =
             Item::new(id, lid, Shape::Rectangle, shapes::rectangle(Rect::new(50.0 + 60.0 * f64::from(i), 400.0, 100.0 + 60.0 * f64::from(i), 450.0)));
-        r.fill = Fill::swatch("Brand");
+        r.fill = SwatchFill::swatch("Brand");
         kids.push(Arc::new(r));
     }
     let gid = ItemId(d.alloc());

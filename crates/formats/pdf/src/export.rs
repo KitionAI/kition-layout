@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kition_layout_color::swatch::{ColorType, SwatchValue};
-use kition_layout_color::{BlendMode as DcBlend, Color, GradientKind};
+use kition_layout_color::{BlendMode as DcBlend, GradientKind, InkColor};
 use kition_layout_compose::Cache;
 use kition_layout_doc::{AssetId, Content, Document, Item, PageSide, Spread, StrokeAlign, StrokeType};
 use kition_layout_geom::kurbo::{PathEl, Shape as _};
@@ -504,23 +504,23 @@ fn q(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-fn regular(c: &Color, rgb_only: bool) -> krilla::color::RegularColor {
+fn regular(c: &InkColor, rgb_only: bool) -> krilla::color::RegularColor {
     use krilla::color::RegularColor as R;
-    if rgb_only && matches!(c, Color::Cmyk { .. }) {
+    if rgb_only && matches!(c, InkColor::Cmyk { .. }) {
         let [r, g, b] = c.to_rgb();
         return R::Rgb(rgb::Color::new(q(r), q(g), q(b)));
     }
     match *c {
-        Color::Rgb { r, g, b } => R::Rgb(rgb::Color::new(q(r), q(g), q(b))),
-        Color::Cmyk { c, m, y, k } => R::Cmyk(cmyk::Color::new(q(c), q(m), q(y), q(k))),
+        InkColor::Rgb { r, g, b } => R::Rgb(rgb::Color::new(q(r), q(g), q(b))),
+        InkColor::Cmyk { c, m, y, k } => R::Cmyk(cmyk::Color::new(q(c), q(m), q(y), q(k))),
         // Kition Layout grey is ink coverage (0 = white); PDF DeviceGray is lightness.
-        Color::Gray { k } => R::Luma(luma::Color::new(q(1.0 - k))),
+        InkColor::Gray { k } => R::Luma(luma::Color::new(q(1.0 - k))),
     }
 }
 
 /// A process colour in its own device space (CMYK → DeviceCMYK, RGB → DeviceRGB, Gray → DeviceGray).
 /// `rgb_only` converts CMYK to RGB (PDF/A without a CMYK output profile).
-pub(crate) fn device(c: &Color, rgb_only: bool) -> krilla::color::Color {
+pub(crate) fn device(c: &InkColor, rgb_only: bool) -> krilla::color::Color {
     match regular(c, rgb_only) {
         krilla::color::RegularColor::Rgb(v) => v.into(),
         krilla::color::RegularColor::Cmyk(v) => v.into(),
@@ -531,7 +531,7 @@ pub(crate) fn device(c: &Color, rgb_only: bool) -> krilla::color::Color {
 /// `[Registration]` prints on every plate: `/Separation /All`.
 pub(crate) fn registration(tint: f32, rgb_only: bool) -> krilla::color::Color {
     use krilla::color::separation::{Color as SepColor, SeparationColorant, SeparationSpace};
-    let alt = regular(&Color::cmyk(1.0, 1.0, 1.0, 1.0), rgb_only);
+    let alt = regular(&InkColor::cmyk(1.0, 1.0, 1.0, 1.0), rgb_only);
     SepColor::new(q(tint), SeparationSpace::new(SeparationColorant::AllColorants, alt)).into()
 }
 
@@ -591,7 +591,7 @@ impl Exporter<'_> {
                 // [Paper] prints no ink (it knocks out what lies below); its colour is only what
                 // the screen shows. Written as RGB white (`1 1 1 rg`) it would put DeviceRGB in a
                 // CMYK print file.
-                SwatchValue::Paper { .. } if self.for_print() => return Some(device(&Color::cmyk(0.0, 0.0, 0.0, 0.0), self.rgb_only)),
+                SwatchValue::Paper { .. } if self.for_print() => return Some(device(&InkColor::cmyk(0.0, 0.0, 0.0, 0.0), self.rgb_only)),
                 SwatchValue::Tint { base, tint: bt } => {
                     t *= bt;
                     n = base;
@@ -981,16 +981,16 @@ impl Exporter<'_> {
     }
 
     /// A swatch fill (solid or gradient) in the item's inner space. `None` for [None]/unknown.
-    fn fill_paint(&mut self, fill: &kition_layout_doc::Fill, bounds: Rect) -> Option<krilla::paint::Paint> {
+    fn fill_paint(&mut self, fill: &kition_layout_doc::SwatchFill, bounds: Rect) -> Option<krilla::paint::Paint> {
         let (swatch, tint, angle) = (fill.swatch.as_str(), fill.tint, fill.gradient_angle);
         if let Some(g) = kition_layout_color::swatch::resolve_gradient(&self.doc.swatches, swatch) {
             let kind = g.kind;
             let expanded = g.expanded_stops();
             // A PDF shading needs one colour space. Midpoint expansion can introduce RGB even
             // when every authored stop is CMYK/Gray; PDF/A can also change the output space.
-            let components = |c: &Color| match c {
-                Color::Cmyk { .. } if !self.rgb_only => 4,
-                Color::Gray { .. } => 1,
+            let components = |c: &InkColor| match c {
+                InkColor::Cmyk { .. } if !self.rgb_only => 4,
+                InkColor::Gray { .. } => 1,
                 _ => 3,
             };
             let mixed = expanded.first().is_some_and(|(_, first, _)| expanded.iter().any(|(_, c, _)| components(c) != components(first)));
@@ -1002,7 +1002,7 @@ impl Exporter<'_> {
             for (o, c, a) in expanded {
                 let o = o.clamp(last, 1.0);
                 last = o;
-                let color = if mixed && !matches!(c, Color::Rgb { .. }) {
+                let color = if mixed && !matches!(c, InkColor::Rgb { .. }) {
                     let [r, g, b] = c.to_rgb();
                     rgb::Color::new(q(r), q(g), q(b)).into()
                 } else {
@@ -1069,7 +1069,7 @@ impl Exporter<'_> {
         let Some(c) = self.swatch_color(&st.swatch, st.tint) else { return };
         // A gradient swatch's stroke paints its gradient across the path's bounds.
         let gradient = if kition_layout_color::swatch::resolve_gradient(&self.doc.swatches, &st.swatch).is_some() {
-            self.fill_paint(&kition_layout_doc::Fill::swatch(&st.swatch), bp.bounding_box())
+            self.fill_paint(&kition_layout_doc::SwatchFill::swatch(&st.swatch), bp.bounding_box())
         } else {
             None
         };

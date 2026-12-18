@@ -1,8 +1,8 @@
 //! Synthetic pixel regressions for stroke alignment. No imported artwork is needed.
-use kition_layout_color::{Color, swatch::Swatch};
+use kition_layout_color::{InkColor, swatch::Swatch};
 use kition_layout_compose::Cache;
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::{Document, Fill, Item, ItemId, Join, Shape, SpreadRef, Stroke, StrokeAlign, StrokeType};
+use kition_layout_doc::{Document, Item, ItemId, Join, Shape, SpreadRef, StrokeAlign, StrokeType, SwatchFill, SwatchStroke};
 use kition_layout_geom::{Affine, PathData, Point, Rect, shapes};
 use kition_layout_render::{Placed, RenderOptions, Rendered, Renderer};
 
@@ -10,16 +10,16 @@ const WHITE: [u8; 4] = [255, 255, 255, 255];
 const RED: [u8; 4] = [255, 0, 0, 255];
 const BLUE: [u8; 4] = [0, 0, 255, 255];
 
-fn render(path: PathData, fill: bool, stroke: Stroke, xf: Affine, threads: u16) -> Rendered {
+fn render(path: PathData, fill: bool, stroke: SwatchStroke, xf: Affine, threads: u16) -> Rendered {
     render_with(path, fill, stroke, xf, threads, 1.0, Some(BLUE))
 }
 
-fn render_with(path: PathData, fill: bool, stroke: Stroke, xf: Affine, threads: u16, opacity: f32, background: Option<[u8; 4]>) -> Rendered {
+fn render_with(path: PathData, fill: bool, stroke: SwatchStroke, xf: Affine, threads: u16, opacity: f32, background: Option<[u8; 4]>) -> Rendered {
     let mut d = Document::new(&NewDocument { width: 96.0, height: 96.0, facing_pages: false, ..Default::default() });
-    d.swatches.push(Swatch::color("Red", Color::rgb8(255, 0, 0)));
+    d.swatches.push(Swatch::color("Red", InkColor::rgb8(255, 0, 0)));
     let id = ItemId(d.alloc());
     let mut item = Item::new(id, d.default_layer(), Shape::Rectangle, path);
-    item.fill = if fill { Fill::swatch(kition_layout_color::swatch::PAPER) } else { Fill::default() };
+    item.fill = if fill { SwatchFill::swatch(kition_layout_color::swatch::PAPER) } else { SwatchFill::default() };
     item.stroke = stroke;
     item.xf = xf;
     item.opacity = opacity;
@@ -37,8 +37,8 @@ fn render_with(path: PathData, fill: bool, stroke: Stroke, xf: Affine, threads: 
     )
 }
 
-fn stroke(align: StrokeAlign) -> Stroke {
-    Stroke { swatch: "Red".into(), width: 6.0, align, ..Default::default() }
+fn stroke(align: StrokeAlign) -> SwatchStroke {
+    SwatchStroke { swatch: "Red".into(), width: 6.0, align, ..Default::default() }
 }
 
 fn rectangle() -> PathData {

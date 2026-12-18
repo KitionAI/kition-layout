@@ -858,7 +858,7 @@ fn edit_char(s: &mut Session, p: &Value) -> Result<Value> {
 /// A gradient swatch's gradient from `{kind?: linear|radial, stops: [{location: 0..1, color:
 /// "#rrggbb" | {c,m,y,k} | a colour swatch's name (its colour is copied), midpoint?: 0.13..0.87 (to the
 /// next stop)}]}`: two to 64 stops, sorted by location.
-fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Result<kition_layout_color::Gradient> {
+fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Result<kition_layout_color::InkGradient> {
     use kition_layout_color::{GradientKind, GradientStop};
     let kind = match v.get("kind").and_then(Value::as_str) {
         None | Some("linear") => GradientKind::Linear,
@@ -891,7 +891,7 @@ fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Resul
         };
         stops.push(GradientStop { offset: number("location", 0.0, 0.0, 1.0)?, color, opacity: 1.0, midpoint: number("midpoint", 0.5, 0.13, 0.87)? });
     }
-    let mut g = kition_layout_color::Gradient { kind, stops };
+    let mut g = kition_layout_color::InkGradient { kind, stops };
     g.sort();
     Ok(g)
 }
@@ -914,7 +914,7 @@ fn create_swatch(s: &mut Session, p: &Value) -> Result<Value> {
     let color = parse_color(c).ok_or_else(|| bad("swatch.add", "bad color"))?;
     let spot = p.get("spot").and_then(Value::as_bool).unwrap_or(false);
     let name = str_param(p, "name").map(str::to_string).unwrap_or_else(|| match color {
-        kition_layout_color::Color::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
+        kition_layout_color::InkColor::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
         other => {
             let [r, g, b] = other.to_rgb();
             format!("R={} G={} B={}", (r * 255.0).round(), (g * 255.0).round(), (b * 255.0).round())
@@ -1130,13 +1130,13 @@ fn replace_swatch_uses(d: &mut kition_layout_doc::Document, from: &str, to: &str
     }
 }
 
-pub fn parse_color(v: &Value) -> Option<kition_layout_color::Color> {
-    use kition_layout_color::Color;
+pub fn parse_color(v: &Value) -> Option<kition_layout_color::InkColor> {
+    use kition_layout_color::InkColor;
     match v {
-        Value::String(s) => Color::from_hex(s),
+        Value::String(s) => InkColor::from_hex(s),
         Value::Array(a) if a.len() >= 3 => {
             let f = |i: usize| a[i].as_f64().map(|x| if x > 1.0 { x / 255.0 } else { x } as f32);
-            Some(Color::rgb(f(0)?, f(1)?, f(2)?))
+            Some(InkColor::rgb(f(0)?, f(1)?, f(2)?))
         }
         // The stored form (`{"kind": "cmyk", "c": 0.1, …}`, fractions), as the kit's agent face
         // writes a `kdm.Color`: the exact components, with no 8-bit or percent step between.
@@ -1144,7 +1144,7 @@ pub fn parse_color(v: &Value) -> Option<kition_layout_color::Color> {
         Value::Object(o) => {
             // Percentages, 0 to 100 (`c: 1` is 1 %), as the Swatches panel shows them.
             let g = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| (0.0..=100.0).contains(x)).map(|x| (x / 100.0) as f32);
-            Some(Color::cmyk(g("c")?, g("m")?, g("y")?, g("k")?))
+            Some(InkColor::cmyk(g("c")?, g("m")?, g("y")?, g("k")?))
         }
         _ => None,
     }
@@ -1196,7 +1196,7 @@ fn create_object(s: &mut Session, p: &Value) -> Result<Value> {
         os.text_frame = it.text_frame().map(|t| t.options.clone());
     }
     if let Some(sw) = str_param(p, "fill") {
-        os.fill = Some(kition_layout_doc::Fill::swatch(sw));
+        os.fill = Some(kition_layout_doc::SwatchFill::swatch(sw));
     }
     if let Some(ps) = str_param(p, "paragraphStyle") {
         os.paragraph_style = Some(ps.to_string());
@@ -1214,7 +1214,7 @@ fn create_object(s: &mut Session, p: &Value) -> Result<Value> {
 /// Style). Objects using the style, or one based on it, take each changed part they do not
 /// override; a text frame's story takes a new paragraph style where it used the old one.
 fn edit_object(s: &mut Session, p: &Value) -> Result<Value> {
-    use kition_layout_doc::{Fill, NO_OBJECT_STYLE, Stroke, TextFrameOptions};
+    use kition_layout_doc::{NO_OBJECT_STYLE, SwatchFill, SwatchStroke, TextFrameOptions};
     const ID: &str = "style.object.edit";
     let name = str_param(p, "name").ok_or_else(|| bad(ID, "missing name"))?.to_string();
     let st = s.doc()?;
@@ -1318,22 +1318,22 @@ fn edit_object(s: &mut Session, p: &Value) -> Result<Value> {
             }
             match &fill {
                 Some(None) => o.fill = None,
-                Some(Some(w)) => o.fill.get_or_insert_with(Fill::none).swatch = w.clone(),
+                Some(Some(w)) => o.fill.get_or_insert_with(SwatchFill::none).swatch = w.clone(),
                 None => {}
             }
             if let Some(t) = fill_tint {
-                o.fill.get_or_insert_with(Fill::none).tint = t;
+                o.fill.get_or_insert_with(SwatchFill::none).tint = t;
             }
             match &stroke {
                 Some(None) => o.stroke = None,
-                Some(Some(w)) => o.stroke.get_or_insert_with(Stroke::default).swatch = w.clone(),
+                Some(Some(w)) => o.stroke.get_or_insert_with(SwatchStroke::default).swatch = w.clone(),
                 None => {}
             }
             if let Some(t) = stroke_tint {
-                o.stroke.get_or_insert_with(Stroke::default).tint = t;
+                o.stroke.get_or_insert_with(SwatchStroke::default).tint = t;
             }
             if let Some(w) = weight {
-                o.stroke.get_or_insert_with(Stroke::default).width = w;
+                o.stroke.get_or_insert_with(SwatchStroke::default).width = w;
             }
             if let Some(ps) = &para {
                 o.paragraph_style = ps.clone();
@@ -1504,9 +1504,9 @@ fn delete_object(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The swatch name of a colour value ("C=… M=… Y=… K=…" / "R=… G=… B=…").
-fn value_name(color: kition_layout_color::Color) -> String {
+fn value_name(color: kition_layout_color::InkColor) -> String {
     match color {
-        kition_layout_color::Color::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
+        kition_layout_color::InkColor::Cmyk { c, m, y, k } => kition_layout_color::swatch::cmyk_name(c, m, y, k),
         other => {
             let [r, g, b] = other.to_rgb();
             format!("R={} G={} B={}", (r * 255.0).round(), (g * 255.0).round(), (b * 255.0).round())
@@ -1559,7 +1559,7 @@ fn save_swatches(s: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
-fn gradient_json(name: &str, g: &kition_layout_color::Gradient) -> Value {
+fn gradient_json(name: &str, g: &kition_layout_color::InkGradient) -> Value {
     let stops: Vec<Value> = g
         .stops
         .iter()
@@ -1679,7 +1679,7 @@ fn apply_color(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The swatch holding exactly `color` (a process colour), or a new unnamed one (hidden from the
 /// Swatches panel until Add to Swatches): its name.
-pub(crate) fn color_swatch(d: &mut kition_layout_doc::Document, color: kition_layout_color::Color) -> String {
+pub(crate) fn color_swatch(d: &mut kition_layout_doc::Document, color: kition_layout_color::InkColor) -> String {
     let existing = d
         .swatches
         .iter()

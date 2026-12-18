@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Rect, Vec2};
 use serde::{Deserialize, Serialize};
 
-use crate::Color;
+use crate::InkColor;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +29,7 @@ impl GradientKind {
 pub struct GradientStop {
     /// 0..=1 along the gradient.
     pub offset: f32,
-    pub color: Color,
+    pub color: InkColor,
     #[serde(default = "one")]
     pub opacity: f32,
     /// Midpoint to the next stop, 0.13..=0.87 (the diamond), default 0.5.
@@ -45,30 +45,30 @@ fn half() -> f32 {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Gradient {
+pub struct InkGradient {
     pub kind: GradientKind,
     pub stops: Vec<GradientStop>,
 }
 
-impl Default for Gradient {
+impl Default for InkGradient {
     /// The default "White, Black" gradient.
     fn default() -> Self {
         Self {
             kind: GradientKind::Linear,
             stops: vec![
-                GradientStop { offset: 0.0, color: Color::WHITE, opacity: 1.0, midpoint: 0.5 },
-                GradientStop { offset: 1.0, color: Color::BLACK, opacity: 1.0, midpoint: 0.5 },
+                GradientStop { offset: 0.0, color: InkColor::WHITE, opacity: 1.0, midpoint: 0.5 },
+                GradientStop { offset: 1.0, color: InkColor::BLACK, opacity: 1.0, midpoint: 0.5 },
             ],
         }
     }
 }
 
-impl Gradient {
+impl InkGradient {
     /// Colour and opacity at `t` (honours midpoints).
-    pub fn sample(&self, t: f32) -> (Color, f32) {
+    pub fn sample(&self, t: f32) -> (InkColor, f32) {
         let stops = &self.stops;
         if stops.is_empty() {
-            return (Color::BLACK, 1.0);
+            return (InkColor::BLACK, 1.0);
         }
         if t <= stops[0].offset {
             return (stops[0].color, stops[0].opacity);
@@ -86,11 +86,11 @@ impl Gradient {
         }
         match stops.last() {
             Some(l) => (l.color, l.opacity),
-            None => (Color::BLACK, 1.0),
+            None => (InkColor::BLACK, 1.0),
         }
     }
     /// Stops expanded so that midpoints are represented as explicit stops (for renderers without midpoints).
-    pub fn expanded_stops(&self) -> Vec<(f32, Color, f32)> {
+    pub fn expanded_stops(&self) -> Vec<(f32, InkColor, f32)> {
         let mut out = Vec::new();
         for (i, s) in self.stops.iter().enumerate() {
             out.push((s.offset, s.color, s.opacity));
@@ -164,7 +164,7 @@ impl GradientGeom {
 /// A gradient applied to a fill or stroke.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GradientPaint {
-    pub gradient: Gradient,
+    pub gradient: InkGradient,
     /// None = fit to the object's bounds at `angle` each render (fresh gradients behave like this).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub geom: Option<GradientGeom>,
@@ -176,7 +176,7 @@ pub struct GradientPaint {
 }
 
 impl GradientPaint {
-    pub fn new(gradient: Gradient) -> Self {
+    pub fn new(gradient: InkGradient) -> Self {
         Self { gradient, geom: None, angle: 0.0, swatch: None }
     }
     pub fn resolve(&self, bounds: Rect) -> GradientGeom {
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn sample_endpoints_and_mid() {
-        let g = Gradient::default();
+        let g = InkGradient::default();
         assert_eq!(g.sample(0.0).0.to_hex(), "#ffffff");
         assert_eq!(g.sample(1.0).0.to_hex(), "#000000");
         let mid = g.sample(0.5).0.to_rgb()[0];
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn midpoint_shifts() {
-        let mut g = Gradient::default();
+        let mut g = InkGradient::default();
         g.stops[0].midpoint = 0.25;
         // At t = 0.25 we should be half way.
         assert!((g.sample(0.25).0.to_rgb()[0] - 0.5).abs() < 1e-5);
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn reverse_stops() {
-        let mut g = Gradient::default();
+        let mut g = InkGradient::default();
         g.reverse();
         assert_eq!(g.stops[0].color.to_hex(), "#000000");
         assert_eq!(g.stops[0].offset, 0.0);

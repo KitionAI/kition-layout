@@ -378,7 +378,7 @@ impl Renderer {
         let Some(sp) = doc.spread(sr) else { return };
         // Paper.
         if f.opts.paper {
-            let paper = doc.resolve_color(kition_layout_color::swatch::PAPER, 1.0).unwrap_or(kition_layout_color::Color::WHITE);
+            let paper = doc.resolve_color(kition_layout_color::swatch::PAPER, 1.0).unwrap_or(kition_layout_color::InkColor::WHITE);
             if f.opts.page_shadow && f.opts.soft_shadow {
                 // Rings of faint black out to five pixels, one pixel lower: darkest at the page's
                 // edge, gone at the fifth pixel, on all four sides.
@@ -873,17 +873,17 @@ thread_local! {
     static PLATE: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) };
 }
 
-pub fn color_of(c: &kition_layout_color::Color, alpha: f32) -> peniko::Color {
+pub fn color_of(c: &kition_layout_color::InkColor, alpha: f32) -> peniko::Color {
     if let Some(p) = PLATE.with(|p| p.get()) {
         let cmyk = match *c {
-            kition_layout_color::Color::Cmyk { c, m, y, k } => [c, m, y, k],
+            kition_layout_color::InkColor::Cmyk { c, m, y, k } => [c, m, y, k],
             _ => c.to_cmyk_managed(kition_layout_color::cms::Intent::RelativeColorimetric),
         };
         let v = ((1.0 - cmyk[p.min(3) as usize].clamp(0.0, 1.0)) * 255.0).round() as u8;
         return peniko::Color::from_rgba8(v, v, v, (alpha.clamp(0.0, 1.0) * 255.0).round() as u8);
     }
     if RICH_BLACK.with(|r| r.get())
-        && let kition_layout_color::Color::Cmyk { c: cc, m, y, k } = *c
+        && let kition_layout_color::InkColor::Cmyk { c: cc, m, y, k } = *c
         && cc <= 1e-3
         && m <= 1e-3
         && y <= 1e-3
@@ -896,9 +896,9 @@ pub fn color_of(c: &kition_layout_color::Color, alpha: f32) -> peniko::Color {
 }
 
 /// A stroke's paint: its colour, or a gradient swatch's gradient across the path's bounds.
-fn set_stroke_paint(ctx: &mut RenderContext, doc: &Document, st: &kition_layout_doc::Stroke, c: &kition_layout_color::Color, bounds: Rect) {
+fn set_stroke_paint(ctx: &mut RenderContext, doc: &Document, st: &kition_layout_doc::SwatchStroke, c: &kition_layout_color::InkColor, bounds: Rect) {
     if kition_layout_color::swatch::resolve_gradient(&doc.swatches, &st.swatch).is_some()
-        && set_fill_paint(ctx, doc, &kition_layout_doc::Fill::swatch(&st.swatch), bounds)
+        && set_fill_paint(ctx, doc, &kition_layout_doc::SwatchFill::swatch(&st.swatch), bounds)
     {
         return;
     }
@@ -906,7 +906,7 @@ fn set_stroke_paint(ctx: &mut RenderContext, doc: &Document, st: &kition_layout_
 }
 
 /// Set a swatch fill (solid or gradient) as the paint. Returns false for [None]/unknown.
-fn set_fill_paint(ctx: &mut RenderContext, doc: &Document, fill: &kition_layout_doc::Fill, bounds: Rect) -> bool {
+fn set_fill_paint(ctx: &mut RenderContext, doc: &Document, fill: &kition_layout_doc::SwatchFill, bounds: Rect) -> bool {
     let (swatch, tint, angle) = (fill.swatch.as_str(), fill.tint, fill.gradient_angle);
     if let Some(g) = kition_layout_color::swatch::resolve_gradient(&doc.swatches, swatch) {
         let stops: Vec<peniko::ColorStop> = g.expanded_stops().iter().map(|(o, c, a)| peniko::ColorStop::from((*o, color_of(c, *a)))).collect();
@@ -1195,7 +1195,7 @@ pub fn image_mime(bytes: &[u8]) -> &'static str {
 mod tests {
     use super::*;
     use kition_layout_doc::build::NewDocument;
-    use kition_layout_doc::{Fill, ParaFormat};
+    use kition_layout_doc::{ParaFormat, SwatchFill};
 
     /// `Rendered` has public fields: a buffer that doesn't match the stated size used to panic
     /// in `to_png`.
@@ -1249,7 +1249,7 @@ mod tests {
         let id = kition_layout_doc::ItemId(d.alloc());
         let mut box_ =
             Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(Rect::new(36.0, 400.0, 136.0, 500.0)));
-        box_.fill = Fill::swatch("C=100 M=0 Y=0 K=0");
+        box_.fill = SwatchFill::swatch("C=100 M=0 Y=0 K=0");
         d.insert_item(SpreadRef::Doc(0), box_, None).unwrap();
         let cache = Cache::new();
         let mut r = Renderer::new();
@@ -1273,7 +1273,7 @@ mod tests {
         let id = kition_layout_doc::ItemId(d.alloc());
         let path = kition_layout_geom::shapes::line(kition_layout_geom::Point::new(100.0, 400.0), kition_layout_geom::Point::new(400.0, 400.0));
         let mut line = Item::new(id, lid, kition_layout_doc::Shape::GraphicLine, path);
-        line.stroke = kition_layout_doc::Stroke {
+        line.stroke = kition_layout_doc::SwatchStroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
             width: 2.0,
             end: kition_layout_doc::Arrowhead::TriangleWide,
@@ -1284,7 +1284,7 @@ mod tests {
         let id = kition_layout_doc::ItemId(d.alloc());
         let path = kition_layout_geom::shapes::line(kition_layout_geom::Point::new(100.0, 500.0), kition_layout_geom::Point::new(400.0, 500.0));
         let mut dashed = Item::new(id, lid, kition_layout_doc::Shape::GraphicLine, path);
-        dashed.stroke = kition_layout_doc::Stroke {
+        dashed.stroke = kition_layout_doc::SwatchStroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
             width: 4.0,
             kind: kition_layout_doc::StrokeType::Dashed { pattern: vec![12.0, 4.0] },
@@ -1314,7 +1314,7 @@ mod tests {
             let id = kition_layout_doc::ItemId(d.alloc());
             let mut it =
                 Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(Rect::new(100.0, 100.0, 200.0, 200.0)));
-            it.fill = Fill { overprint: op, ..Fill::swatch(sw) };
+            it.fill = SwatchFill { overprint: op, ..SwatchFill::swatch(sw) };
             d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
         }
         let cache = Cache::new();
@@ -1332,12 +1332,12 @@ mod tests {
     #[test]
     fn cmyk_blend_space_shows_transparent_spreads_in_cmyk() {
         let mut d = Document::new(&NewDocument::default());
-        d.swatches.push(kition_layout_color::swatch::Swatch::color("Green", kition_layout_color::Color::rgb8(0, 255, 0)));
+        d.swatches.push(kition_layout_color::swatch::Swatch::color("Green", kition_layout_color::InkColor::rgb8(0, 255, 0)));
         let lid = d.default_layer();
         let id = kition_layout_doc::ItemId(d.alloc());
         let mut it =
             Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(Rect::new(100.0, 100.0, 200.0, 200.0)));
-        it.fill = Fill::swatch("Green");
+        it.fill = SwatchFill::swatch("Green");
         d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
         let cache = Cache::new();
         let mut r = Renderer::new();
@@ -1365,7 +1365,7 @@ mod tests {
             let id = kition_layout_doc::ItemId(d.alloc());
             let mut it =
                 Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(Rect::new(x, 100.0, x + 100.0, 200.0)));
-            it.fill = Fill::swatch(sw);
+            it.fill = SwatchFill::swatch(sw);
             it.opacity = 0.5;
             kids.push(std::sync::Arc::new(it));
         }
@@ -1412,7 +1412,7 @@ mod tests {
         ] {
             let id = kition_layout_doc::ItemId(d.alloc());
             let mut it = Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(r));
-            it.fill = Fill::swatch(sw);
+            it.fill = SwatchFill::swatch(sw);
             d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
         }
         let cache = Cache::new();
@@ -1434,7 +1434,7 @@ mod tests {
         let id = kition_layout_doc::ItemId(d.alloc());
         let mut it =
             Item::new(id, lid, kition_layout_doc::Shape::Rectangle, kition_layout_geom::shapes::rectangle(Rect::new(100.0, 100.0, 200.0, 200.0)));
-        it.fill = Fill::swatch(kition_layout_color::swatch::BLACK);
+        it.fill = SwatchFill::swatch(kition_layout_color::swatch::BLACK);
         d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
         let cache = Cache::new();
         let mut r = Renderer::new();

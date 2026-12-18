@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use kition_layout_color::{Color, Gradient, GradientKind, GradientStop, Swatch, SwatchValue};
+use kition_layout_color::{GradientKind, GradientStop, InkColor, InkGradient, Swatch, SwatchValue};
 use kition_layout_doc::build::NewDocument;
 use kition_layout_doc::{
-    Align, Asset, AssetId, CharAttrs, CharFormat, CharacterStyle, Content, Document, Fill, FirstBaseline, Graphic, Item, ItemId, Leading, Margins,
-    ParaAttrs, ParaFormat, ParagraphStyle, Rule, Shape, SpreadRef, Stroke, VerticalJustification, WrapMode, story,
+    Align, Asset, AssetId, CharAttrs, CharFormat, CharacterStyle, Content, Document, FirstBaseline, Graphic, Item, ItemId, Leading, Margins,
+    ParaAttrs, ParaFormat, ParagraphStyle, Rule, Shape, SpreadRef, SwatchFill, SwatchStroke, VerticalJustification, WrapMode, story,
 };
 use kition_layout_geom::{Affine, Rect, shapes};
 
@@ -125,17 +125,17 @@ fn build() -> kition_layout_doc::Result<Document> {
     d.title = "Quarterly — Spring Issue".into();
     d.footnote_options.para_style = "Footnote".into();
     // Swatches.
-    d.swatches.push(Swatch::color("Ink Plum", Color::cmyk(0.62, 0.95, 0.30, 0.25)));
-    d.swatches.push(Swatch::color("Sunset", Color::cmyk(0.0, 0.62, 0.78, 0.0)));
-    d.swatches.push(Swatch::color("Paper Warm", Color::cmyk(0.0, 0.03, 0.08, 0.0)));
+    d.swatches.push(Swatch::color("Ink Plum", InkColor::cmyk(0.62, 0.95, 0.30, 0.25)));
+    d.swatches.push(Swatch::color("Sunset", InkColor::cmyk(0.0, 0.62, 0.78, 0.0)));
+    d.swatches.push(Swatch::color("Paper Warm", InkColor::cmyk(0.0, 0.03, 0.08, 0.0)));
     d.swatches.push(Swatch {
         name: "Dusk Gradient".into(),
         value: SwatchValue::Gradient {
-            gradient: Gradient {
+            gradient: InkGradient {
                 kind: GradientKind::Linear,
                 stops: vec![
-                    GradientStop { offset: 0.0, color: Color::cmyk(0.62, 0.95, 0.30, 0.25), opacity: 1.0, midpoint: 0.5 },
-                    GradientStop { offset: 1.0, color: Color::cmyk(0.0, 0.62, 0.78, 0.0), opacity: 1.0, midpoint: 0.5 },
+                    GradientStop { offset: 0.0, color: InkColor::cmyk(0.62, 0.95, 0.30, 0.25), opacity: 1.0, midpoint: 0.5 },
+                    GradientStop { offset: 1.0, color: InkColor::cmyk(0.0, 0.62, 0.78, 0.0), opacity: 1.0, midpoint: 0.5 },
                 ],
             },
         },
@@ -278,7 +278,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         for x in [42.0, w + 42.0] {
             let id = ItemId(d.alloc());
             let mut l = Item::new(id, lid, Shape::GraphicLine, shapes::line((x, 742.0).into(), (x + w - 96.0, 742.0).into()));
-            l.stroke = Stroke { width: 0.5, swatch: "[Black]".into(), tint: 0.4, ..Stroke::default() };
+            l.stroke = SwatchStroke { width: 0.5, swatch: "[Black]".into(), tint: 0.4, ..SwatchStroke::default() };
             d.insert_item(pa, l, None)?;
         }
     }
@@ -363,7 +363,7 @@ fn build() -> kition_layout_doc::Result<Document> {
         "Pull Quote",
     )?;
     if let Some(it) = d.item_mut(pq) {
-        it.fill = Fill::swatch("Paper Warm");
+        it.fill = SwatchFill::swatch("Paper Warm");
         it.wrap.mode = WrapMode::BoundingBox;
         it.wrap.offsets = [10.0, 10.0, 10.0, 10.0];
         if let Some(tf) = it.text_frame_mut() {
@@ -377,14 +377,14 @@ fn build() -> kition_layout_doc::Result<Document> {
     let lid = d.default_layer();
     let id = ItemId(d.alloc());
     let mut bar = Item::new(id, lid, Shape::Rectangle, shapes::rectangle(Rect::new(w + 54.0, 600.0 + 120.0, 2.0 * w - 42.0, 600.0 + 126.0)));
-    bar.fill = Fill { swatch: "Dusk Gradient".into(), ..Fill::none() };
+    bar.fill = SwatchFill { swatch: "Dusk Gradient".into(), ..SwatchFill::none() };
     d.insert_item(s1, bar, None)?;
 
     // Page 4: color page.
     let s2 = SpreadRef::Doc(2);
     let id = ItemId(d.alloc());
     let mut bg = Item::new(id, lid, Shape::Rectangle, shapes::rectangle(Rect::new(-9.0, -9.0, w + 9.0, 396.0)));
-    bg.fill = Fill::swatch("Ink Plum");
+    bg.fill = SwatchFill::swatch("Ink Plum");
     d.insert_item(s2, bg, None)?;
     let (_, k) = text(&mut d, s2, Rect::new(42.0, 80.0, 400.0, 100.0), "Coming next", "Kicker")?;
     let _ = k;
@@ -399,9 +399,9 @@ fn build() -> kition_layout_doc::Result<Document> {
         let id = ItemId(d.alloc());
         let x = 42.0 + i as f64 * 132.0;
         let mut c = Item::new(id, lid, Shape::Oval, shapes::ellipse(Rect::new(x, 440.0, x + 116.0, 556.0)));
-        c.fill = Fill::swatch(sw);
+        c.fill = SwatchFill::swatch(sw);
         if *sw == "Paper Warm" {
-            c.stroke = Stroke { width: 0.5, ..Stroke::default() };
+            c.stroke = SwatchStroke { width: 0.5, ..SwatchStroke::default() };
         }
         d.insert_item(s2, c, None)?;
         text(&mut d, s2, Rect::new(x, 566.0, x + 116.0, 580.0), sw, "Caption")?;

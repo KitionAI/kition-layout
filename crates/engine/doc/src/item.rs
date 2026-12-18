@@ -12,7 +12,7 @@ use crate::ids::{AssetId, ItemId, LayerId, StoryId};
 /// Fill: a swatch reference and tint (fills always go through swatches or unnamed colours).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Fill {
+pub struct SwatchFill {
     pub swatch: String,
     pub tint: f32,
     /// Gradient angle (degrees, counter-clockwise; stored clockwise) and length override for
@@ -26,18 +26,18 @@ pub struct Fill {
     pub overprint: bool,
 }
 
-impl Default for Fill {
+impl Default for SwatchFill {
     fn default() -> Self {
-        Fill::none()
+        SwatchFill::none()
     }
 }
 
-impl Fill {
+impl SwatchFill {
     pub fn none() -> Self {
-        Fill { swatch: kition_layout_color::swatch::NONE.into(), tint: 1.0, gradient_angle: None, gradient_vector: None, overprint: false }
+        SwatchFill { swatch: kition_layout_color::swatch::NONE.into(), tint: 1.0, gradient_angle: None, gradient_vector: None, overprint: false }
     }
     pub fn swatch(name: &str) -> Self {
-        Fill { swatch: name.into(), ..Fill::none() }
+        SwatchFill { swatch: name.into(), ..SwatchFill::none() }
     }
     pub fn is_none(&self) -> bool {
         self.swatch == kition_layout_color::swatch::NONE
@@ -207,7 +207,7 @@ impl Arrowhead {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Stroke {
+pub struct SwatchStroke {
     pub swatch: String,
     pub tint: f32,
     pub width: f64,
@@ -228,10 +228,10 @@ pub struct Stroke {
     pub gap_overprint: bool,
 }
 
-impl Default for Stroke {
+impl Default for SwatchStroke {
     /// The default for drawn shapes: 1 pt black.
     fn default() -> Self {
-        Stroke {
+        SwatchStroke {
             swatch: kition_layout_color::swatch::BLACK.into(),
             tint: 1.0,
             width: 1.0,
@@ -250,14 +250,14 @@ impl Default for Stroke {
     }
 }
 
-impl Stroke {
+impl SwatchStroke {
     /// How far the painted stroke can reach beyond the path (arrowheads reach further).
     pub fn extent(&self) -> f64 {
         if self.start == Arrowhead::None && self.end == Arrowhead::None { self.width } else { self.width.max(0.5) * 5.5 }
     }
 
     pub fn none() -> Self {
-        Stroke { swatch: kition_layout_color::swatch::NONE.into(), ..Stroke::default() }
+        SwatchStroke { swatch: kition_layout_color::swatch::NONE.into(), ..SwatchStroke::default() }
     }
     pub fn is_none(&self) -> bool {
         self.swatch == kition_layout_color::swatch::NONE || self.width <= 0.0
@@ -783,7 +783,7 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct Effects {
+pub struct ObjectEffects {
     /// Drop shadow. `size` is the blur size; `spread` is a percentage (0–100) of it that grows
     /// the silhouette instead of blurring it.
     pub drop_shadow: DropShadow,
@@ -934,7 +934,7 @@ impl GradientFeather {
     }
 }
 
-impl Effects {
+impl ObjectEffects {
     /// Any effect drawn with soft (raster) filters?
     pub fn any(&self) -> bool {
         self.drop_shadow.on
@@ -964,9 +964,9 @@ pub struct Item {
     #[serde(default = "identity", with = "crate::stored::affine")]
     pub xf: Affine,
     #[serde(default)]
-    pub fill: Fill,
-    #[serde(default = "Stroke::none")]
-    pub stroke: Stroke,
+    pub fill: SwatchFill,
+    #[serde(default = "SwatchStroke::none")]
+    pub stroke: SwatchStroke,
     #[serde(default)]
     pub corners: CornerOptions,
     #[serde(default = "one")]
@@ -974,7 +974,7 @@ pub struct Item {
     #[serde(default)]
     pub blend: BlendMode,
     #[serde(default)]
-    pub effects: Effects,
+    pub effects: ObjectEffects,
     #[serde(default)]
     pub wrap: TextWrap,
     #[serde(default)]
@@ -1050,12 +1050,12 @@ impl Item {
             shape,
             path,
             xf: Affine::IDENTITY,
-            fill: Fill::none(),
-            stroke: Stroke::none(),
+            fill: SwatchFill::none(),
+            stroke: SwatchStroke::none(),
             corners: CornerOptions::default(),
             opacity: 1.0,
             blend: BlendMode::default(),
-            effects: Effects::default(),
+            effects: ObjectEffects::default(),
             wrap: TextWrap::default(),
             locked: false,
             hidden: false,
@@ -1242,7 +1242,7 @@ mod tests {
         assert_eq!(it.bounds(), Rect::new(10.0, 20.0, 110.0, 70.0));
         it.content = Content::Text(TextFrame { story: StoryId(2), options: TextFrameOptions { inset: [5.0, 6.0, 7.0, 8.0], ..Default::default() } });
         assert_eq!(it.text_area(), Rect::new(6.0, 5.0, 92.0, 43.0));
-        it.stroke = Stroke { width: 4.0, ..Stroke::default() };
+        it.stroke = SwatchStroke { width: 4.0, ..SwatchStroke::default() };
         assert_eq!(it.visible_bounds(), Rect::new(8.0, 18.0, 112.0, 72.0));
     }
 
@@ -1261,7 +1261,7 @@ mod tests {
     #[test]
     fn serde_roundtrip() {
         let mut it = Item::new(ItemId(1), LayerId(1), Shape::Oval, shapes::ellipse(Rect::new(0.0, 0.0, 10.0, 10.0)));
-        it.fill = Fill::swatch("[Black]");
+        it.fill = SwatchFill::swatch("[Black]");
         it.content = Content::Text(TextFrame { story: StoryId(9), options: TextFrameOptions::default() });
         let s = serde_json::to_string(&it).unwrap();
         let back: Item = serde_json::from_str(&s).unwrap();

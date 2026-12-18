@@ -23,7 +23,7 @@ pub use generic::GenericCmyk;
 pub use icc::IccProfile;
 pub use lab::{Lab, delta_e76, delta_e2000};
 
-use crate::Color;
+use crate::InkColor;
 
 pub const SRGB: &str = "sRGB IEC61966-2.1";
 pub const ADOBE_RGB: &str = "Adobe RGB (1998) compatible";
@@ -327,62 +327,62 @@ impl Cms {
     }
 
     /// Display sRGB of any colour.
-    pub fn display_rgb(&self, c: &Color) -> [f32; 3] {
+    pub fn display_rgb(&self, c: &InkColor) -> [f32; 3] {
         match *c {
-            Color::Rgb { r, g, b } => self.rgb_to_srgb([r, g, b]),
-            Color::Cmyk { c, m, y, k } => self.cmyk_to_srgb([c, m, y, k], false),
-            Color::Gray { k } => [1.0 - k.clamp(0.0, 1.0); 3],
+            InkColor::Rgb { r, g, b } => self.rgb_to_srgb([r, g, b]),
+            InkColor::Cmyk { c, m, y, k } => self.cmyk_to_srgb([c, m, y, k], false),
+            InkColor::Gray { k } => [1.0 - k.clamp(0.0, 1.0); 3],
         }
     }
 
     /// CIE Lab (D50) of any colour.
-    pub fn lab(&self, c: &Color) -> Lab {
+    pub fn lab(&self, c: &InkColor) -> Lab {
         match *c {
-            Color::Cmyk { c, m, y, k } => self.cmyk_to_lab([c, m, y, k]),
+            InkColor::Cmyk { c, m, y, k } => self.cmyk_to_lab([c, m, y, k]),
             _ => lab::srgb_to_lab(self.display_rgb(c)),
         }
     }
 
     /// Ink values of any colour in the working CMYK space (CMYK passes through; grey is K only).
-    pub fn to_cmyk(&self, c: &Color, intent: Intent) -> [f32; 4] {
+    pub fn to_cmyk(&self, c: &InkColor, intent: Intent) -> [f32; 4] {
         match *c {
-            Color::Cmyk { c, m, y, k } => [c, m, y, k],
-            Color::Gray { k } => [0.0, 0.0, 0.0, k],
-            Color::Rgb { .. } => self.srgb_to_cmyk(self.display_rgb(c), intent),
+            InkColor::Cmyk { c, m, y, k } => [c, m, y, k],
+            InkColor::Gray { k } => [0.0, 0.0, 0.0, k],
+            InkColor::Rgb { .. } => self.srgb_to_cmyk(self.display_rgb(c), intent),
         }
     }
 
     /// Convert `c` into `model` (a colour already in `model` is returned unchanged).
-    pub fn convert(&self, c: &Color, model: Model, intent: Intent) -> Color {
+    pub fn convert(&self, c: &InkColor, model: Model, intent: Intent) -> InkColor {
         match (c, model) {
-            (Color::Rgb { .. }, Model::Rgb) | (Color::Cmyk { .. }, Model::Cmyk) | (Color::Gray { .. }, Model::Gray) => *c,
+            (InkColor::Rgb { .. }, Model::Rgb) | (InkColor::Cmyk { .. }, Model::Cmyk) | (InkColor::Gray { .. }, Model::Gray) => *c,
             (_, Model::Cmyk) => {
                 let [c, m, y, k] = self.to_cmyk(c, intent);
-                Color::Cmyk { c, m, y, k }
+                InkColor::Cmyk { c, m, y, k }
             }
             (_, Model::Rgb) => {
                 let [r, g, b] = self.srgb_to_rgb(self.display_rgb(c));
-                Color::Rgb { r, g, b }
+                InkColor::Rgb { r, g, b }
             }
             (_, Model::Gray) => {
                 // Neutral with the same L* (grey ink percentage is 1 − lightness on screen).
                 let l = self.lab(c).l;
                 let v = lab::xyz_to_srgb(lab::lab_to_xyz(Lab::new(l, 0.0, 0.0)))[1];
-                Color::Gray { k: (1.0 - v).clamp(0.0, 1.0) }
+                InkColor::Gray { k: (1.0 - v).clamp(0.0, 1.0) }
             }
         }
     }
 
     /// Colour from Lab (in the working RGB space).
-    pub fn from_lab(&self, l: Lab) -> Color {
+    pub fn from_lab(&self, l: Lab) -> InkColor {
         let [r, g, b] = self.srgb_to_rgb(lab::lab_to_srgb(l));
-        Color::Rgb { r, g, b }
+        InkColor::Rgb { r, g, b }
     }
 
     /// How far (ΔE2000) the best CMYK reproduction of `c` is from `c` (0 for CMYK/grey colours).
-    pub fn gamut_error(&self, c: &Color) -> f32 {
+    pub fn gamut_error(&self, c: &InkColor) -> f32 {
         match c {
-            Color::Rgb { .. } => {
+            InkColor::Rgb { .. } => {
                 let srgb = self.display_rgb(c);
                 let src = lab::srgb_to_lab(srgb);
                 match &self.cmyk {
@@ -399,7 +399,7 @@ impl Cms {
     }
 
     /// Gamut warning: can this colour be printed in the working CMYK space?
-    pub fn out_of_gamut(&self, c: &Color) -> bool {
+    pub fn out_of_gamut(&self, c: &InkColor) -> bool {
         self.gamut_error(c) > GAMUT_THRESHOLD
     }
 
@@ -627,7 +627,7 @@ pub fn set_active(settings: &ColorSettings) -> Result<(), CmsError> {
     Ok(())
 }
 
-/// Fast path for [`Color::to_rgb`]: RGB colours need no conversion while the working space is sRGB.
+/// Fast path for [`InkColor::to_rgb`]: RGB colours need no conversion while the working space is sRGB.
 pub(crate) fn rgb_is_srgb() -> bool {
     RGB_IS_SRGB.load(Ordering::Relaxed)
 }

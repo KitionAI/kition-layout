@@ -172,7 +172,7 @@ pub(crate) fn fit_frame_axis(r: Rect, cur: Rect, axis: &str) -> Rect {
 
 /// The colour of frame `id`'s placed graphic at spread point `at`, or `None` where the graphic
 /// shows no opaque pixel (outside it, or transparent there).
-pub(crate) fn sample(d: &Document, id: ItemId, at: Point) -> Option<kition_layout_color::Color> {
+pub(crate) fn sample(d: &Document, id: ItemId, at: Point) -> Option<kition_layout_color::InkColor> {
     let it = d.item(id)?;
     let g = it.graphic()?;
     let asset = d.assets.get(&g.asset)?;
@@ -199,5 +199,5 @@ pub(crate) fn sample(d: &Document, id: ItemId, at: Point) -> Option<kition_layou
     }
     // Premultiplied: back to the colour itself.
     let un = |v: u8| ((u32::from(v) * 255 + u32::from(c.a) / 2) / u32::from(c.a)).min(255) as u8;
-    kition_layout_color::Color::from_hex(&format!("#{:02x}{:02x}{:02x}", un(c.r), un(c.g), un(c.b)))
+    kition_layout_color::InkColor::from_hex(&format!("#{:02x}{:02x}{:02x}", un(c.r), un(c.g), un(c.b)))
 }

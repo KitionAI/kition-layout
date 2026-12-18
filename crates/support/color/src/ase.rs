@@ -3,7 +3,7 @@
 //! group start/end and colour entries (UTF-16 name, colour model, f32 values, colour type).
 
 use crate::swatch::{ColorType, Swatch, SwatchValue};
-use crate::{Color, cms};
+use crate::{InkColor, cms};
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum AseError {
@@ -76,13 +76,13 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Swatch>, AseError> {
         let name = b.name()?;
         let model = b.take(4)?.to_vec();
         let color = match &model[..] {
-            b"CMYK" => Color::Cmyk { c: b.f32()?, m: b.f32()?, y: b.f32()?, k: b.f32()? },
-            b"RGB " => Color::Rgb { r: b.f32()?, g: b.f32()?, b: b.f32()? },
-            b"Gray" => Color::Gray { k: 1.0 - b.f32()? },
+            b"CMYK" => InkColor::Cmyk { c: b.f32()?, m: b.f32()?, y: b.f32()?, k: b.f32()? },
+            b"RGB " => InkColor::Rgb { r: b.f32()?, g: b.f32()?, b: b.f32()? },
+            b"Gray" => InkColor::Gray { k: 1.0 - b.f32()? },
             b"LAB " => {
                 let (l, a, bb) = (b.f32()?, b.f32()?, b.f32()?);
                 let [r, g, bl] = cms::lab::lab_to_srgb(cms::Lab { l: l * 100.0, a, b: bb });
-                Color::Rgb { r: r.clamp(0.0, 1.0), g: g.clamp(0.0, 1.0), b: bl.clamp(0.0, 1.0) }
+                InkColor::Rgb { r: r.clamp(0.0, 1.0), g: g.clamp(0.0, 1.0), b: bl.clamp(0.0, 1.0) }
             }
             _ => continue,
         };
@@ -107,9 +107,9 @@ pub fn write(swatches: &[Swatch]) -> Vec<u8> {
             b.extend(u.to_be_bytes());
         }
         let (model, vals): (&[u8; 4], Vec<f32>) = match *color {
-            Color::Cmyk { c, m, y, k } => (b"CMYK", vec![c, m, y, k]),
-            Color::Rgb { r, g, b } => (b"RGB ", vec![r, g, b]),
-            Color::Gray { k } => (b"Gray", vec![1.0 - k]),
+            InkColor::Cmyk { c, m, y, k } => (b"CMYK", vec![c, m, y, k]),
+            InkColor::Rgb { r, g, b } => (b"RGB ", vec![r, g, b]),
+            InkColor::Gray { k } => (b"Gray", vec![1.0 - k]),
         };
         b.extend(model);
         for v in vals {
@@ -140,19 +140,19 @@ mod tests {
         let sw = vec![
             Swatch {
                 name: "Sky".into(),
-                value: SwatchValue::Color { color: Color::Rgb { r: 0.2, g: 0.5, b: 1.0 }, color_type: ColorType::Process },
+                value: SwatchValue::Color { color: InkColor::Rgb { r: 0.2, g: 0.5, b: 1.0 }, color_type: ColorType::Process },
                 locked: false,
                 named: true,
                 hidden: false,
             },
             Swatch {
                 name: "PANTONE-ish 1".into(),
-                value: SwatchValue::Color { color: Color::Cmyk { c: 0.0, m: 0.5, y: 1.0, k: 0.0 }, color_type: ColorType::Spot },
+                value: SwatchValue::Color { color: InkColor::Cmyk { c: 0.0, m: 0.5, y: 1.0, k: 0.0 }, color_type: ColorType::Spot },
                 locked: false,
                 named: true,
                 hidden: false,
             },
-            Swatch { name: "[Paper]".into(), value: SwatchValue::Paper { color: Color::WHITE }, locked: true, named: true, hidden: false },
+            Swatch { name: "[Paper]".into(), value: SwatchValue::Paper { color: InkColor::WHITE }, locked: true, named: true, hidden: false },
         ];
         let bytes = write(&sw);
         let back = read(&bytes).unwrap();

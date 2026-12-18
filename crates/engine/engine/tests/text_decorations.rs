@@ -1,5 +1,5 @@
 //! The same synthetic overlapping runs must paint correctly on screen and in exported PDF.
-use kition_layout_color::{Color, Swatch};
+use kition_layout_color::{InkColor, Swatch};
 use kition_layout_compose::{Cache, compose_story};
 use kition_layout_doc::{CharAttrs, Document, ParaFormat, SpreadRef, build::NewDocument};
 use kition_layout_geom::{Affine, Rect};
@@ -8,7 +8,7 @@ use kition_layout_render::{Placed, RenderOptions, Rendered, Renderer};
 
 fn document(decoration: u8, hide_first: bool, hide_second: bool) -> Document {
     let mut d = Document::new(&NewDocument { width: 240.0, height: 240.0, facing_pages: false, ..Default::default() });
-    d.swatches.push(Swatch::color("Cyan rule", Color::rgb(0.0, 1.0, 1.0)));
+    d.swatches.push(Swatch::color("Cyan rule", InkColor::rgb(0.0, 1.0, 1.0)));
     let (_, sid) = d
         .add_text_frame(
             SpreadRef::Doc(0),

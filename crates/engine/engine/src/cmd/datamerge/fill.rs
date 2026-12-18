@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use kition_layout_doc::{
-    Asset, AssetId, Content, DataField, Fill, Fitting, Graphic, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, MergeOptions,
-    PlaceholderAnchor, PlaceholderRole, Shape, SpreadRef, Story, StoryId,
+    Asset, AssetId, Content, DataField, Fitting, Graphic, Hyperlink, HyperlinkDest, HyperlinkSource, Item, ItemId, MergeOptions, PlaceholderAnchor,
+    PlaceholderRole, Shape, SpreadRef, Story, StoryId, SwatchFill,
 };
 use kition_layout_geom::{Affine, Rect, Vec2};
 
@@ -403,7 +403,7 @@ fn place_qr(doc: &mut kition_layout_doc::Document, item: ItemId, field: &str, ce
     };
     let id = ItemId(doc.alloc());
     let mut code = Item::new(id, it.layer, Shape::Path, path);
-    code.fill = Fill::swatch(kition_layout_color::swatch::BLACK);
+    code.fill = SwatchFill::swatch(kition_layout_color::swatch::BLACK);
     code.alt_text = format!("QR code: {cell}");
     if let Some(frame) = doc.item_mut(item) {
         frame.content = Content::Group { items: vec![Arc::new(code)] };

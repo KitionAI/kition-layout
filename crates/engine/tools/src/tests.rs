@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use kition_layout_compose::Cache;
 use kition_layout_doc::build::NewDocument;
-use kition_layout_doc::{Document, Guide, Item, ItemId, Orientation, ParaFormat, Selection, Shape, SpreadRef, Stroke};
+use kition_layout_doc::{Document, Guide, Item, ItemId, Orientation, ParaFormat, Selection, Shape, SpreadRef, SwatchStroke};
 use kition_layout_geom::shapes;
 use kition_layout_geom::{Point, Rect, Unit};
 
@@ -302,7 +302,7 @@ fn type_on_path_tool_targets_paths() {
         kition_layout_doc::Shape::GraphicLine,
         kition_layout_geom::shapes::line(kition_layout_geom::Point::new(100.0, 100.0), kition_layout_geom::Point::new(300.0, 100.0)),
     );
-    it.stroke = kition_layout_doc::Stroke::default();
+    it.stroke = kition_layout_doc::SwatchStroke::default();
     d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
     let (s, c, l) = (Selection::default(), Cache::new(), CanvasLayout::new(&d, false));
     let cx = ctx(&d, &s, &c, &l);
@@ -472,7 +472,7 @@ fn stroked_move_aligns_visible_edges() {
     // A geometric move would land the path on 71. The visible edge must land there instead.
     let mut doc = Document::new(&NewDocument::default());
     let layer = doc.default_layer();
-    let stroke = Stroke { width: 2.0, ..Stroke::default() };
+    let stroke = SwatchStroke { width: 2.0, ..SwatchStroke::default() };
     let make = |doc: &mut Document, rect: Rect| {
         let id = ItemId(doc.alloc());
         let mut item = Item::new(id, layer, Shape::Rectangle, shapes::rectangle(rect));

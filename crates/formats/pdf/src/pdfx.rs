@@ -456,10 +456,10 @@ mod tests {
 
     use hayro_syntax::object::{Name, Object};
     use image::{ExtendedColorType, ImageEncoder};
-    use kition_layout_color::{Color, Swatch};
+    use kition_layout_color::{InkColor, Swatch};
     use kition_layout_compose::Cache;
     use kition_layout_doc::build::NewDocument;
-    use kition_layout_doc::{Asset, AssetId, Content, Document, Fill, Fitting, Graphic, Item, ItemId, Shape, SpreadRef};
+    use kition_layout_doc::{Asset, AssetId, Content, Document, Fitting, Graphic, Item, ItemId, Shape, SpreadRef, SwatchFill};
     use kition_layout_geom::{Affine, Rect};
 
     use crate::{ExportReport, PdfOptions, Standard, check_pdfx4, export_pdf_with_report};
@@ -487,7 +487,7 @@ mod tests {
     fn add_box(d: &mut Document, r: Rect, swatch: &str) {
         let lid = d.default_layer();
         let mut b = Item::new(ItemId(d.alloc()), lid, Shape::Rectangle, kition_layout_geom::shapes::rectangle(r));
-        b.fill = Fill::swatch(swatch);
+        b.fill = SwatchFill::swatch(swatch);
         d.insert_item(SpreadRef::Doc(0), b, None).unwrap();
     }
 
@@ -617,7 +617,7 @@ mod tests {
     #[test]
     fn device_rgb_fills_are_flagged() {
         let mut d = Document::new(&NewDocument { pages: 2, ..NewDocument::default() });
-        d.swatches.push(Swatch::color("Brand Red", Color::rgb(0.9, 0.1, 0.1)));
+        d.swatches.push(Swatch::color("Brand Red", InkColor::rgb(0.9, 0.1, 0.1)));
         add_box(&mut d, Rect::new(36.0, 400.0, 136.0, 500.0), "Brand Red");
         let r = x4(&d);
         assert_eq!(r.warnings, ["PDF/X-4: RGB fills or strokes on page 1: under a CMYK output intent RGB needs an ICC profile"]);
