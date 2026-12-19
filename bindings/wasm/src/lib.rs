@@ -995,11 +995,14 @@ impl KitDocument for LayoutDocument {
         format: &str,
         params: &kition_kit::template::InstantiateFormatParams,
     ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
-        let bytes = match params.comments {
-            kition_kit::template::TemplateComments::Keep => bytes.to_vec(),
-            kition_kit::template::TemplateComments::Drop => kition_layout_kdm::file::without_comments(bytes).map_err(|error| error.to_string())?,
-        };
-        Ok(kition_kit::template::InstantiatedFormat::unchanged(&bytes, format))
+        kition_kit::session::instantiate_embedded(
+            bytes,
+            format,
+            params,
+            kition_layout_kdm::schema(),
+            kition_layout_kdm::file::embedded_kdm_state,
+            kition_layout_kdm::file::replace_kdm_state,
+        )
     }
 
     /// Records the last save as what the file holds (no edit: the state, the revision and the undo
