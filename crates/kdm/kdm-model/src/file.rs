@@ -8,7 +8,7 @@
 //! A file opens on top of the KDM state the host stored for its document through
 //! [`LayoutSession::take_file`] (`kition_kit::session::take_file`, data model 7.3).
 
-use kition_kit::kdm::{ActorId, KDM_VERSION, KdmState, Version};
+use kition_kit::kdm::{ActorId, KDM_VERSION, KdmState, Origin, Version, comment};
 use kition_kit::session::{KitError, MemoryBlobs};
 use kition_layout_format::container::{self, Container, ContainerError, Meta};
 
@@ -133,6 +133,23 @@ pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     parts.meta.doc_id = kdm_state.doc_id().to_string();
     parts.content = kdm_state.content_snapshot().map_err(kit_err)?;
     container::write(&parts).map_err(kit_err)
+}
+
+/// `bytes` (a `.klayout` file) without its comment threads (`KitTemplates 1.0` TI5: a layout made
+/// from a template holds none of the template author's comments unless the caller keeps them).
+/// The same document id, every other object and entry kept; a file that holds no thread, or no
+/// KDM state (an empty file, an IDML package), comes back as it was.
+pub fn without_comments(bytes: &[u8]) -> Result<Vec<u8>> {
+    let Some(content) = embedded_kdm_state(bytes)? else { return Ok(bytes.to_vec()) };
+    let mut kdm_state = load(&content)?;
+    let threads = kdm_state.objects_of_type(comment::COMMENT_THREAD_TYPE);
+    if threads.is_empty() {
+        return Ok(bytes.to_vec());
+    }
+    kdm_state
+        .transact(&Origin::system("template.instantiate"), |tx| threads.iter().try_for_each(|thread| comment::delete_thread(tx, thread)))
+        .map_err(kit_err)?;
+    replace_kdm_state(bytes, &kdm_state.content_snapshot().map_err(kit_err)?)
 }
 
 fn damaged(error: impl std::fmt::Display) -> KitError {

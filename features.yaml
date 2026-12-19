@@ -654,6 +654,14 @@ features:
     paths: [bindings/headless/src/lib.rs, bindings/headless/tests/identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
     cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
+  - id: layout.platform.templates
+    title: "A host makes a new layout from a template (template.instantiate, KitTemplates 1.0): a .klayout template becomes a new document with no history and without the template author's comment threads unless the caller keeps them; a template package brings the pictures the layout places; the page's forkFile and instantiateFormat run the same code as headless"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [kit.json, bindings/headless/src/lib.rs, bindings/headless/tests/templates.rs, bindings/wasm/src/lib.rs, crates/kdm/kdm-model/src/file.rs]
+    cases: [layout.platform.templates/conformance]
+    since: "2026-12-19"
   - id: layout.file.content-only
     title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with placed files as references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored KDM state"
     dimension: [platform, data-safety]

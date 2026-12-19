@@ -974,6 +974,34 @@ impl KitDocument for LayoutDocument {
         Ok(saved.bytes)
     }
 
+    /// A `.klayout` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new
+    /// id with no history, through the container functions the headless executable's
+    /// `file.identity` and `file.fork` use, so a page forks as headless does. An IDML package
+    /// holds no KDM state and comes back as it was.
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        kition_kit::session::fork_embedded(
+            bytes,
+            kition_layout_kdm::schema(),
+            kition_layout_kdm::file::embedded_kdm_state,
+            kition_layout_kdm::file::replace_kdm_state,
+        )
+    }
+
+    /// A layout made from a template (`KitTemplates 1.0` TI5): a `.klayout` keeps its comment
+    /// threads in its KDM state, so they are left out unless the caller keeps them. The file has
+    /// no template format, no times, no revision and no properties: everything else stays.
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        let bytes = match params.comments {
+            kition_kit::template::TemplateComments::Keep => bytes.to_vec(),
+            kition_kit::template::TemplateComments::Drop => kition_layout_kdm::file::without_comments(bytes).map_err(|error| error.to_string())?,
+        };
+        Ok(kition_kit::template::InstantiatedFormat::unchanged(&bytes, format))
+    }
+
     /// Records the last save as what the file holds (no edit: the state, the revision and the undo
     /// histories stay as they are).
     fn mark_saved(&mut self) {

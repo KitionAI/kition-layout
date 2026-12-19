@@ -30,3 +30,5 @@ serde_json = { workspace = true }
 kition-kit-host = { workspace = true }
 kition-layout-format = { workspace = true }
 kition-layout-engine = { workspace = true }
+# A sample template with an attachment object (tests/templates.rs).
+kition-package = { workspace = true }
