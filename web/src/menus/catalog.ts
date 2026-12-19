@@ -44,7 +44,7 @@ const insert = (variant: string, label: string, text: string): Entry => v('text.
 const special = (character: string, label: string): Entry => v('text.insertSpecial', character, label, { character })
 
 const MENUS: ReadonlyArray<readonly [string, readonly Entry[]]> = [
-  // File: the shared rows (Place…, Export…, Properties…) are the editor frame's; New…, Templates… and
+  // File: the shared rows (Place…, Export…, Properties…) are the editor frame's; New…, New from Starter Layout… and
   // Document Setup… are the editor's own (App), and these rows follow them.
   ['File', [c('preflight.run', 'Preflight')]],
   [

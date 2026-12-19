@@ -14,7 +14,7 @@ export type ErrorKind = 'unknown' | 'disabled' | 'badParams' | 'noDocument' | 'i
 /** An engine error as the editor reads it: its kind, the command it names, and its refusal code. */
 export type EngineError = { kind: ErrorKind; command: string | null; code: string | null }
 
-const TEMPLATES: ReadonlyArray<readonly [RegExp, ErrorKind]> = [
+const PATTERNS: ReadonlyArray<readonly [RegExp, ErrorKind]> = [
   [/invalid parameters for `([^`]+)`/, 'badParams'],
   [/command `([^`]+)` is not available right now/, 'disabled'],
   [/unknown command `([^`]+)`/, 'unknown'],
@@ -33,7 +33,7 @@ function textOf(error: unknown) {
 export function parseEngineError(error: unknown): EngineError {
   const text = textOf(error)
   const code = /\[refusal:([A-Za-z]+)\]/.exec(text)?.[1] ?? null
-  for (const [pattern, kind] of TEMPLATES) {
+  for (const [pattern, kind] of PATTERNS) {
     const match = pattern.exec(text)
     if (match) return { kind, command: match[1] ?? null, code }
   }

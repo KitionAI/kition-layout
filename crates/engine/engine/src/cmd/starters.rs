@@ -1,11 +1,11 @@
-//! Starter layouts (File › New from Template): Kition's four poster designs (Editorial, Event,
+//! Starter layouts (File › New from Starter Layout): Kition's four poster designs (Editorial, Event,
 //! Promotion, Quote) as page-layout documents. Each is built from its description in
-//! `templates/*.json` with the engine's own commands: named swatches (Primary, Text, Accent,
+//! `starters/*.json` with the engine's own commands: named swatches (Primary, Text, Accent,
 //! Surface) take the place of a brand binding, the background is a locked rectangle on the parent,
 //! text frames use paragraph styles named after their slot (Label, Headline, Body), and the
 //! layout's constraints become object-based liquid rules, so alternate layouts (sizes) follow them.
-//! `file.applyTemplate` puts one into the open document; the package ships each as a
-//! `.klayout` file too (`web/public/templates/`, made by the `templates` test), the file an
+//! `file.applyStarter` puts one into the open document; the package ships each as a
+//! `.klayout` file too (`web/public/starters/`, made by the `starters` test), the file an
 //! agent's `layout_create { from }` starts from.
 
 use std::collections::BTreeMap;
@@ -17,17 +17,17 @@ use serde_json::{Value, json};
 use super::{CommandSpec, bad, cmd, has_doc, str_param};
 use crate::{Result, Session};
 
-/// The templates, in the order the New from Template dialog shows them.
-pub const TEMPLATES: [(&str, &str); 4] = [
-    ("editorial", include_str!("../../templates/editorial.json")),
-    ("event", include_str!("../../templates/event.json")),
-    ("sale", include_str!("../../templates/sale.json")),
-    ("quote", include_str!("../../templates/quote.json")),
+/// The starter layouts, in the order the Starter Layouts dialog shows them.
+pub const STARTERS: [(&str, &str); 4] = [
+    ("editorial", include_str!("../../starters/editorial.json")),
+    ("event", include_str!("../../starters/event.json")),
+    ("sale", include_str!("../../starters/sale.json")),
+    ("quote", include_str!("../../starters/quote.json")),
 ];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Template {
+struct Starter {
     id: String,
     name: String,
     width: f64,
@@ -38,7 +38,7 @@ struct Template {
     background: Option<String>,
     paragraph_styles: BTreeMap<String, TextStyle>,
     /// Back to front.
-    items: Vec<TemplateItem>,
+    items: Vec<StarterItem>,
 }
 
 #[derive(Deserialize)]
@@ -60,7 +60,7 @@ struct Constraints {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct TemplateItem {
+struct StarterItem {
     /// `rectangle`, `ellipse` or `text`.
     #[serde(rename = "type")]
     kind: String,
@@ -79,40 +79,40 @@ struct TemplateItem {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "template.list", "Templates", [], None, "{} → [{id, name, width, height}] — the starter layouts `file.applyTemplate` makes", super::always, |_, _| {
+        cmd!(query "file.listStarters", "Starter Layouts", [], None, "{} → [{id, name, width, height}] — the starter layouts `file.applyStarter` makes", super::always, |_, _| {
             let mut out = Vec::new();
-            for (_, text) in TEMPLATES {
+            for (_, text) in STARTERS {
                 let t = parse(text)?;
                 out.push(json!({"id": t.id, "name": t.name, "width": t.width, "height": t.height}));
             }
             Ok(Value::Array(out))
         }),
         cmd!(
-            "file.applyTemplate",
-            "New from Template…",
+            "file.applyStarter",
+            "New from Starter Layout…",
             [],
             None,
-            "{template: editorial|event|sale|quote} — replaces the document's pages, parents, swatches and styles with a starter layout (one undo step) → {template, name, width, height}",
+            "{starter: editorial|event|sale|quote} — replaces the document's pages, parents, swatches and styles with a starter layout (one undo step) → {starter, name, width, height}",
             has_doc,
-            apply_template
+            apply_starter
         ),
     ]
 }
 
-fn parse(text: &str) -> Result<Template> {
-    serde_json::from_str(text).map_err(|e| bad("file.applyTemplate", format!("a bundled template is damaged: {e}")))
+fn parse(text: &str) -> Result<Starter> {
+    serde_json::from_str(text).map_err(|e| bad("file.applyStarter", format!("a bundled starter layout is damaged: {e}")))
 }
 
-/// The template with `id`.
-fn find(id: &str) -> Result<Template> {
-    let (_, text) = TEMPLATES
+/// The starter layout with `id`.
+fn find(id: &str) -> Result<Starter> {
+    let (_, text) = STARTERS
         .iter()
         .find(|(tid, _)| *tid == id)
-        .ok_or_else(|| bad("file.applyTemplate", format!("no template `{id}` (editorial, event, sale, quote)")))?;
+        .ok_or_else(|| bad("file.applyStarter", format!("no starter layout `{id}` (editorial, event, sale, quote)")))?;
     parse(text)
 }
 
-/// The document template `id` describes, titled `title` (empty: the template's name).
+/// The document the starter layout `id` describes, titled `title` (empty: the starter layout's name).
 pub fn build(id: &str, title: &str) -> Result<Document> {
     let t = find(id)?;
     let title = if title.is_empty() { t.name.as_str() } else { title };
@@ -144,9 +144,9 @@ pub fn build(id: &str, title: &str) -> Result<Document> {
             "rectangle" | "ellipse" => {
                 run("frame.add", json!({"frame": {"x": x, "y": y, "width": w, "height": h}, "shape": item.kind, "content": "unassigned"}))?
             }
-            other => return Err(bad("file.applyTemplate", format!("unknown item type `{other}`"))),
+            other => return Err(bad("file.applyStarter", format!("unknown item type `{other}`"))),
         };
-        let id = made.get("id").and_then(Value::as_u64).ok_or_else(|| bad("file.applyTemplate", "a frame was not made"))?;
+        let id = made.get("id").and_then(Value::as_u64).ok_or_else(|| bad("file.applyStarter", "a frame was not made"))?;
         let ids = json!([id]);
         run("select.set", json!({"ids": ids}))?;
         if let Some(style) = &item.style {
@@ -181,8 +181,8 @@ fn liquid(c: &Constraints, id: u64) -> Value {
     })
 }
 
-fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let id = str_param(p, "template").ok_or_else(|| bad("file.applyTemplate", "`template` required (editorial, event, sale, quote)"))?;
+fn apply_starter(s: &mut Session, p: &Value) -> Result<Value> {
+    let id = str_param(p, "starter").ok_or_else(|| bad("file.applyStarter", "`starter` required (editorial, event, sale, quote)"))?;
     let t = find(id)?;
     let title = s.doc()?.doc.title.clone();
     let built = build(id, &title)?;
@@ -191,7 +191,7 @@ fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
         *sel = Selection::default();
         Ok(())
     })?;
-    Ok(json!({"template": t.id, "name": t.name, "width": t.width, "height": t.height}))
+    Ok(json!({"starter": t.id, "name": t.name, "width": t.width, "height": t.height}))
 }
 
 #[cfg(test)]
@@ -201,14 +201,14 @@ mod tests {
     use crate::Session;
 
     #[test]
-    fn every_template_builds_and_applies_in_one_step() {
-        let list = Session::new().execute("template.list", &json!({})).unwrap();
+    fn every_starter_builds_and_applies_in_one_step() {
+        let list = Session::new().execute("file.listStarters", &json!({})).unwrap();
         assert_eq!(list.as_array().unwrap().len(), 4);
         for entry in list.as_array().unwrap() {
             let id = entry["id"].as_str().unwrap();
             let mut s = Session::new();
             s.execute("file.new", &json!({"title": "Mine"})).unwrap();
-            let r = s.execute("file.applyTemplate", &json!({"template": id})).unwrap();
+            let r = s.execute("file.applyStarter", &json!({"starter": id})).unwrap();
             assert_eq!(r["width"], 1080.0);
             let d = s.doc().unwrap().doc.clone();
             d.check().unwrap();
@@ -228,15 +228,15 @@ mod tests {
         }
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        assert!(s.execute("file.applyTemplate", &json!({"template": "nope"})).is_err());
-        assert!(s.execute("file.applyTemplate", &json!({})).is_err());
+        assert!(s.execute("file.applyStarter", &json!({"starter": "nope"})).is_err());
+        assert!(s.execute("file.applyStarter", &json!({})).is_err());
     }
 
     #[test]
-    fn a_template_follows_its_constraints_into_a_size_variant() {
+    fn a_starter_follows_its_constraints_into_a_size_variant() {
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();
-        s.execute("file.applyTemplate", &json!({"template": "event"})).unwrap();
+        s.execute("file.applyStarter", &json!({"starter": "event"})).unwrap();
         s.execute("layout.addAlternate", &json!({"name": "Square", "width": 1080, "height": 1080})).unwrap();
         let inspected = s.execute("file.inspect", &json!({})).unwrap();
         let body = |spread: usize| {

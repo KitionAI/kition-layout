@@ -411,7 +411,7 @@ impl DocState {
     /// The bytes of the document's content as a `.klayout` file without saving it (Save a Copy,
     /// `file.serialize`): the KDM state's content when it holds the document (no change, so the
     /// document stays as dirty or clean as it was); a fresh KDM state of `doc` otherwise. A data-merge preview's filled document is session state: the unfilled
-    /// template is saved.
+    /// document is saved.
     pub fn klayout_bytes(&mut self) -> Result<Vec<u8>> {
         let content = self.preview_stash.clone().unwrap_or_else(|| self.doc.clone());
         match self.link.kdm.as_ref() {

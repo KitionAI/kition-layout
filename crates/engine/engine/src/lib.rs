@@ -436,7 +436,7 @@ impl Session {
         self.active = Some(self.docs.len() - 1);
         self.docs.len() - 1
     }
-    /// Put the unfilled template back. Preview is session state and must not be saved.
+    /// Put the unfilled document back. Preview is session state and must not be saved.
     pub fn stop_data_preview(&mut self) {
         let Some(st) = self.active_mut() else { return };
         st.preview_record = None;
@@ -524,7 +524,7 @@ impl Session {
                 return Err(EngineError::Disabled(id.into(), format!("no object with id {}", gone.0)));
             }
         }
-        // Preview is temporary. Save, merge, and every other edit restore the template first.
+        // Preview is temporary. Save, merge, and every other edit restore the unfilled document first.
         // Queries stay read-only so the panel can poll fields during a preview. `data.preview`
         // itself is the one command that fills the live document.
         if id != "data.preview" && (spec.undoable || spec.journal) {

@@ -1402,9 +1402,13 @@
     "Footnote": { "members": { "id": { "kind": "integer", "minimum": 0 }, "text": { "type": "StoryData" } } },
     "FormField": {
       "members": {
-        "kind": { "values": [ "textField", "checkBox", "comboBox", "listBox", "signature" ] },
+        "kind": { "values": [ "text", "checkbox", "comboBox", "listBox", "signature" ] },
         "name": { "kind": "string" },
-        "value": { "kind": "string", "optional": true },
+        "value": {
+          "oneOf": [ { "kind": "string" }, { "kind": "boolean" } ],
+          "optional": true,
+          "description": "The default value, by the kind's value kind: the text of a `text` field, `true` or `false` for a `checkbox`, the chosen option of a `comboBox` or `listBox`; a `signature` has none."
+        },
         "options": { "items": { "kind": "string" }, "optional": true },
         "multiline": { "kind": "boolean", "optional": true },
         "required": { "kind": "boolean", "optional": true },
@@ -1568,7 +1572,7 @@
       "description": "Line spacing: automatic, or in points."
     },
     "LiveCaption": {
-      "members": { "source": { "type": "EngineId", "description": "The item the caption describes." }, "template": { "kind": "string" } },
+      "members": { "source": { "type": "EngineId", "description": "The item the caption describes." }, "text": { "kind": "string", "description": "The caption's text with variables (`{name}`, `{altText}`, ...) filled from the source." } },
       "description": "A caption that follows another item's metadata."
     },
     "Margins": {

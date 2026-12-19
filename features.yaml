@@ -202,12 +202,12 @@ features:
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: layout.file.documents
-    title: "Create, open, save, save as, save a copy, revert and close documents; templates and document setup history"
+    title: "Create, open, save, save as, save a copy, revert and close documents; starter layouts and document setup history"
     dimension: [function]
     priority: P1
     status: partial
-    commands: [file.new, file.newSample, file.presets, file.open, file.openBytes, file.save, file.saveAs, file.saveCopy, file.properties, file.revert, file.serialize, file.close, file.activate, template.list, file.applyTemplate, file.preferences, file.inspect, file.list, file.history]
-    paths: [crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/package.rs, crates/engine/engine/src/cmd/templates.rs]
+    commands: [file.new, file.newSample, file.presets, file.open, file.openBytes, file.save, file.saveAs, file.saveCopy, file.properties, file.revert, file.serialize, file.close, file.activate, file.listStarters, file.applyStarter, file.preferences, file.inspect, file.list, file.history]
+    paths: [crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/package.rs, crates/engine/engine/src/cmd/starters.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -329,7 +329,7 @@ features:
     priority: P1
     status: partial
     commands: [gap.move, page.background, liquid.pageRule, liquid.object, guide.liquid, layout.addAlternate, layout.deleteAlternate, layout.list, page.transition, page.transitions, layout.pages.insert, layout.rotateSpreadView, layout.pages.delete, layout.pages.move, layout.pages.duplicateSpread, layout.pages.applyParent, layout.parents.new, layout.parents.edit, layout.marginsAndColumns, layout.documentSetup, layout.pages.toSpread, layout.spreadShuffle, layout.pageSize, layout.section, layout.overrideParentItems, layout.removeOverrides, layout.detachAll, guide.add, guide.move, guide.delete, guide.deleteAll, guide.list, layout.addGuides]
-    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/liquid.rs, crates/engine/engine/src/cmd/guides.rs, crates/engine/engine/src/cmd/templates.rs]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/liquid.rs, crates/engine/engine/src/cmd/guides.rs, crates/engine/engine/src/cmd/starters.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -371,7 +371,7 @@ features:
     priority: P1
     status: partial
     commands: [style.breakLink, style.exportTag, style.paragraph.apply, style.character.apply, style.paragraph.add, style.paragraph.edit, style.paragraph.delete, style.character.delete, style.character.add, style.character.edit, style.list, style.object.apply, style.object.add, style.group]
-    paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/templates.rs]
+    paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/starters.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -411,7 +411,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [article.list, article.new, article.add, article.remove, article.options, article.delete, button.set, button.clear, form.set, form.clear, form.list, button.list, media.options, media.get, state.add, state.list, state.show, state.rename, state.release]
+    commands: [article.list, article.new, article.add, article.remove, article.options, article.delete, button.set, button.clear, form.addField, form.setProps, form.removeField, form.listFields, button.list, media.options, media.get, state.add, state.list, state.show, state.rename, state.release]
     paths: [crates/engine/engine/src/cmd/articles.rs, crates/engine/engine/src/cmd/buttons.rs, crates/engine/engine/src/cmd/states.rs, crates/engine/engine/src/cmd/media.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."

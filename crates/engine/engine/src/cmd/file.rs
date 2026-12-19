@@ -47,7 +47,7 @@ pub fn specs() -> Vec<CommandSpec> {
             Ok(json!({"opened": crate::recovery::open(s, &dir)?}))
         }),
         cmd!(query "file.serialize", "Serialize", [], None, "{} → {base64, bytes} the .klayout file", has_doc, |s, _| {
-            // Preview fill is session state: the file holds the unfilled template.
+            // Preview fill is session state: the file holds the unfilled document.
             let bytes = s.doc_mut()?.klayout_bytes()?;
             Ok(json!({"base64": base64_encode(&bytes), "bytes": bytes.len()}))
         }),

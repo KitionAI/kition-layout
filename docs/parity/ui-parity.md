@@ -15,7 +15,7 @@ in an iframe. It has:
   and Zoom tools are the host's;
 - rulers along the canvas (drag from a ruler to add a guide);
 - a side panel with Pages, Layers, Swatches, Styles, Properties, Links and Sizes sections;
-- Document Setup, Export and Templates dialogs;
+- Document Setup, Export and Starter Layouts dialogs;
 - typed text through kit-editor's hidden text field, in which input methods compose.
 
 The canvas suppresses the browser's context menu; there are no canvas context menus. The rows

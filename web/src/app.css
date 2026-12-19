@@ -547,11 +547,11 @@
 }
 
 /*
- * The size presets and the templates: Tessera Galleries whose cells hold a shape or preview, a name
- * and a size. The presets share the dialog's width three to a row (`fill`); a template is 116 px wide.
+ * The size presets and the starter layouts: Tessera Galleries whose cells hold a shape or preview, a name
+ * and a size. The presets share the dialog's width three to a row (`fill`); a starter layout is 116 px wide.
  */
 .layout-presets,
-.layout-templates {
+.layout-starters {
   margin-bottom: 12px;
 }
 
@@ -576,7 +576,7 @@
 }
 
 .layout-preset,
-.layout-template {
+.layout-starter {
   flex-direction: column;
   gap: 4px;
   font-size: var(--kui-font-size-sm);
@@ -587,7 +587,7 @@
 }
 
 .layout-preset:not([data-selected]),
-.layout-template:not([data-selected]) {
+.layout-starter:not([data-selected]) {
   border-color: var(--kit-border);
 }
 
@@ -645,12 +645,12 @@
   color: var(--kit-text-muted);
 }
 
-/* Templates: a template's preview in its card. */
-.layout-gallery .layout-template {
+/* Starter layouts: a starter layout's preview in its card. */
+.layout-gallery .layout-starter {
   padding: 6px 8px;
 }
 
-.layout-template-preview {
+.layout-starter-preview {
   width: 100%;
   border: 1px solid var(--kit-border);
   border-radius: var(--kui-radius-sm);

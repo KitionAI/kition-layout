@@ -507,9 +507,11 @@ pub struct FormField {
     pub kind: FieldKind,
     /// Field name (unique in the exported PDF).
     pub name: String,
-    /// Default value: the text, the chosen option, or "On"/"" for a check box.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub value: String,
+    /// Default value, of the field's value kind ([`FieldKind::value_kind`]): the text of a text
+    /// field, whether a check box is checked, the chosen option of a combo box or list box. A
+    /// signature field has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<FieldValue>,
     /// Choices of a combo box or list box.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
@@ -522,22 +524,59 @@ pub struct FormField {
     pub font_size: f64,
 }
 
+impl FormField {
+    /// Whether the field is a check box that is checked.
+    pub fn checked(&self) -> bool {
+        self.kind == FieldKind::Checkbox && self.value == Some(FieldValue::Boolean(true))
+    }
+
+    /// The field's text or chosen option; empty for none (and for a check box).
+    pub fn text(&self) -> &str {
+        match &self.value {
+            Some(FieldValue::Text(text)) => text,
+            _ => "",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FieldKind {
-    TextField,
-    CheckBox,
+    Text,
+    Checkbox,
     ComboBox,
     ListBox,
     Signature,
 }
 
-/// The source and template of a live caption.
+impl FieldKind {
+    /// The kind of value the field takes (`valueKind`): `text` for a text field, `boolean` for a
+    /// check box, `choice` (one option) for a combo box or list box; a signature field takes none.
+    pub fn value_kind(self) -> Option<&'static str> {
+        match self {
+            FieldKind::Text => Some("text"),
+            FieldKind::Checkbox => Some("boolean"),
+            FieldKind::ComboBox | FieldKind::ListBox => Some("choice"),
+            FieldKind::Signature => None,
+        }
+    }
+}
+
+/// A form field's value: a boolean for a check box, a string for the others.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FieldValue {
+    Boolean(bool),
+    Text(String),
+}
+
+/// The source and text of a live caption.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveCaption {
     pub source: ItemId,
-    pub template: String,
+    /// The caption's text with variables (`{name}`, `{altText}`, ...) filled from the source.
+    pub text: String,
 }
 
 /// Media panel options for a placed video or sound.
@@ -1005,7 +1044,7 @@ pub struct Item {
     /// Buttons and Forms: an interactive PDF form field drawn in this frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub form_field: Option<FormField>,
-    /// Live caption: this text frame shows `template` filled from the source object's metadata,
+    /// Live caption: this text frame shows `text` filled from the source object's metadata,
     /// kept current as the source changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live_caption: Option<LiveCaption>,

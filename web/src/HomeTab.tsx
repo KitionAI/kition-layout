@@ -52,7 +52,7 @@ export function usePlaceImage() {
   return { can, place }
 }
 
-export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'documentSetup' | 'templates') => void; onCommand: (command: string) => void; onList: (kind: ListKind) => void }) {
+export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'documentSetup' | 'starters') => void; onCommand: (command: string) => void; onList: (kind: ListKind) => void }) {
   const { run, enabled, phrase: p, t, session } = useKitEditor()
   const info = session.state as DocumentInfo | null
   const { can, place } = usePlaceImage()
@@ -106,7 +106,7 @@ export function HomeTab({ onDialog, onCommand, onList }: { onDialog: (dialog: 'd
         </RibbonStack>
       </RibbonGroup>
 
-      {/* Export… is the editor frame's (File › Export ›, KitCommon CM-F9); New from Template… is the File menu's. */}
+      {/* Export… is the editor frame's (File › Export ›, KitCommon CM-F9); New from Starter Layout… is the File menu's. */}
     </>
   )
 }

@@ -411,7 +411,7 @@ fn role_overrides_column_kind_qr_and_hyperlink() {
 }
 
 #[test]
-fn single_record_merge_copies_pages_and_leaves_the_template() {
+fn single_record_merge_copies_pages_and_leaves_the_source() {
     let mut s = Session::new();
     new_doc(&mut s, 2);
     text_frame(&mut s, [36.0, 36.0, 300.0, 80.0], "<<Name>>", None);
@@ -420,18 +420,15 @@ fn single_record_merge_copies_pages_and_leaves_the_template() {
     exec(&mut s, "guide.add", json!({"orientation": "vertical", "position": 100.0}));
     exec(&mut s, "guide.add", json!({"spread": 1, "orientation": "vertical", "position": 180.0}));
     let undo = s.documents()[0].undo_steps();
-    let template_pages = s.documents()[0].doc.page_count();
+    let source_pages = s.documents()[0].doc.page_count();
     let r = exec(&mut s, "data.merge", json!({}));
     let pages = r["pages"].as_u64().unwrap();
-    println!(
-        "GATING 6 pages for 2 template pages x 3 records: result {pages} document {}",
-        s.documents()[s.active_index().unwrap()].doc.page_count()
-    );
+    println!("GATING 6 pages for 2 source pages x 3 records: result {pages} document {}", s.documents()[s.active_index().unwrap()].doc.page_count());
     assert_eq!(pages, 6);
     assert_eq!(r["records"], 3);
     assert_eq!(s.documents().len(), 2);
     assert_eq!(s.active_index(), Some(1));
-    assert_eq!(s.documents()[0].doc.page_count(), template_pages);
+    assert_eq!(s.documents()[0].doc.page_count(), source_pages);
     assert_eq!(s.documents()[0].undo_steps(), undo);
     assert!(texts(&s).iter().any(|t| t == "Ada") && texts(&s).iter().any(|t| t == "Page Katherine"));
     let doc = &s.documents()[1].doc;

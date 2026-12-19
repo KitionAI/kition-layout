@@ -661,7 +661,7 @@
   }
  },
  "data.merge": {
-  "description": "Creates a merged document from data and the template with the merge options.",
+  "description": "Creates a merged document from data and this document, whose placeholders the records fill, with the merge options.",
   "params": {
    "arrange": {
     "type": "string"
@@ -834,7 +834,7 @@
   "description": "Removes a data field placeholder."
  },
  "data.preview": {
-  "description": "Fills the template with one record for preview, for this session only.",
+  "description": "Fills the placeholders with one record for preview, for this session only.",
   "output": {
    "additionalProperties": true,
    "description": "the record shown and the fields filled",
@@ -842,7 +842,7 @@
   }
  },
  "data.preview.stop": {
-  "description": "Restores the unfilled template after a preview."
+  "description": "Restores the unfilled placeholders after a preview."
  },
  "data.source.remove": {
   "description": "Removes the data merge source; placeholders stay."
@@ -858,8 +858,8 @@
  "data.source.update": {
   "description": "Re-reads the linked data merge source."
  },
- "file.applyTemplate": {
-  "description": "Replaces the document's pages, parents and styles with a starter template (editorial, event, sale, quote)."
+ "file.applyStarter": {
+  "description": "Replaces the document's pages, parents and styles with a starter layout (editorial, event, sale, quote)."
  },
  "file.history": {
   "description": "Answers the undo and redo history.",
@@ -2411,18 +2411,89 @@
    }
   }
  },
- "form.clear": {
+ "form.removeField": {
   "description": "Turns form fields back into ordinary objects."
  },
- "form.list": {
-  "description": "Lists the form fields with their ids, kinds, names, values and options.",
+ "form.listFields": {
+  "description": "Lists the form fields with their ids, names, kinds, value kinds, values and options.",
   "output": {
-   "type": "array"
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "fields": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+       "id": {
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "text",
+         "checkbox",
+         "comboBox",
+         "listBox",
+         "signature"
+        ]
+       },
+       "valueKind": {
+        "type": "string",
+        "enum": [
+         "text",
+         "boolean",
+         "choice"
+        ]
+       },
+       "value": {
+        "oneOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "boolean"
+         }
+        ]
+       },
+       "required": {
+        "type": "boolean"
+       },
+       "options": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "multiline": {
+        "type": "boolean"
+       },
+       "fontSize": {
+        "type": "number"
+       }
+      }
+     }
+    }
+   }
   }
  },
- "form.set": {
-  "description": "Turns objects into form fields (text field, check box, combo box, list box, signature) with name, value and options.",
+ "form.addField": {
+  "description": "Turns objects into form fields (text, checkbox, comboBox, listBox, signature) with name, value and options.",
   "params": {
+   "kind": {
+    "type": "string",
+    "enum": [
+     "text",
+     "checkbox",
+     "comboBox",
+     "listBox",
+     "signature"
+    ]
+   },
    "fontSize": {
     "description": "points",
     "type": "number"
@@ -2434,7 +2505,51 @@
     "type": "boolean"
    },
    "value": {
-    "type": "string"
+    "oneOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "boolean"
+     }
+    ],
+    "description": "by the field's value kind: a string for text, comboBox and listBox (one option), a boolean for checkbox; a signature takes none"
+   }
+  }
+ },
+ "form.setProps": {
+  "description": "Changes form fields: kind, name, value, options and the other field properties.",
+  "params": {
+   "kind": {
+    "type": "string",
+    "enum": [
+     "text",
+     "checkbox",
+     "comboBox",
+     "listBox",
+     "signature"
+    ]
+   },
+   "fontSize": {
+    "description": "points",
+    "type": "number"
+   },
+   "multiline": {
+    "type": "boolean"
+   },
+   "required": {
+    "type": "boolean"
+   },
+   "value": {
+    "oneOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "boolean"
+     }
+    ],
+    "description": "by the field's value kind: a string for text, comboBox and listBox (one option), a boolean for checkbox; a signature takes none"
    }
   }
  },
@@ -3763,13 +3878,13 @@
   "description": "Brings the selection to the front."
  },
  "object.caption": {
-  "description": "Generates a static caption below objects from a template with variables such as {name} and {altText}.",
+  "description": "Generates a static caption below objects from text with variables such as {name} and {altText}.",
   "params": {
    "style": {
     "type": "string"
    },
    "text": {
-    "description": "a caption template such as {name}",
+    "description": "the caption text with variables such as {name}",
     "type": "string"
    }
   }
@@ -6065,8 +6180,8 @@
  "table.unmerge": {
   "description": "Unmerges the target merged cell."
  },
- "template.list": {
-  "description": "Lists the starter layouts file.applyTemplate accepts, with their sizes.",
+ "file.listStarters": {
+  "description": "Lists the starter layouts file.applyStarter accepts, with their sizes.",
   "output": {
    "items": {
     "additionalProperties": true,

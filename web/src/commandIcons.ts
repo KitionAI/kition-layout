@@ -177,7 +177,7 @@ registerCommandIcons({
   "xref.formats": LinkIcon,
   "xref.setFormat": LinkIcon,
   "file.new": FilePlusIcon,
-  "file.templates": LayoutTemplateIcon,
+  "file.starters": LayoutTemplateIcon,
   "file.documentSetup": Settings2Icon,
   "file.saveAsLayout": FileInputIcon,
   "preflight.run": ShieldCheckIcon,

@@ -167,7 +167,7 @@ pub struct Placeholder {
 }
 
 /// Last merge options, saved with the document. The merge command reads these and does not
-/// write them back, so a one-off run leaves the template's undo stack alone.
+/// write them back, so a one-off run leaves the source document's undo stack alone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeOptions {

@@ -1,5 +1,5 @@
 //! Writes that rest on the set of items carrying a property: `xml.deleteTag`
-//! untags every item tagged with its name when it runs, and `form.set` picks a default field name
+//! untags every item tagged with its name when it runs, and `form.addField` picks a default field name
 //! no other form field has. Items another writer tagged, or gave a form field, after the
 //! observation would be untagged or avoided without refusal: the set is a place told by `covers`
 //! (its members now as `objects`, each held at the property), so an item that joined or left it
@@ -23,7 +23,7 @@ impl Members {
         match command {
             "xml.deleteTag" => Ok(params.get("name").and_then(Value::as_str).map(|name| Self::XmlTag(name.to_owned()))),
             "layer.delete" => Ok(params.get("id").and_then(Value::as_u64).map(Self::Layer)),
-            "form.set" => {
+            "form.addField" => {
                 // Only a default name reads the other fields' names.
                 if params.get("name").is_some_and(|name| !name.is_null()) {
                     return Ok(None);

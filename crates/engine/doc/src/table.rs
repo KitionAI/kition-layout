@@ -533,7 +533,7 @@ impl Table {
         if at == 0 && row.kind == RowKind::Footer {
             row.kind = RowKind::Body;
         }
-        let template: Vec<Cell> = (0..nc).map(|c| self.cell(src, c).map(Cell::blank_like).unwrap_or_default()).collect();
+        let blanks: Vec<Cell> = (0..nc).map(|c| self.cell(src, c).map(Cell::blank_like).unwrap_or_default()).collect();
         let regions: Vec<_> = self
             .regions()
             .into_iter()
@@ -550,7 +550,7 @@ impl Table {
         for k in 0..n {
             self.rows.insert(at + k, row.clone());
             let i = (at + k) * nc;
-            for (c, cell) in template.iter().enumerate() {
+            for (c, cell) in blanks.iter().enumerate() {
                 self.cells.insert(i + c, cell.clone());
             }
         }

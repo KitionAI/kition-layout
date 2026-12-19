@@ -1,6 +1,6 @@
 //! Data merge commands: one linked table, placeholders, preview, and a new merged document.
 //!
-//! `data.merge` used to duplicate pages inside the template. It now leaves the template and its
+//! `data.merge` used to duplicate pages inside the source document. It now leaves that document and its
 //! undo stack alone and appends a new document.
 
 mod fill;
@@ -67,8 +67,8 @@ pub fn specs() -> Vec<CommandSpec> {
             has_doc,
             options_cmd
         ),
-        cmd!(query "data.preview", "Preview Record", [], None, "{record?: n} → fill the template with that record (session only)", has_doc, preview_cmd),
-        cmd!(noundo "data.preview.stop", "Stop Preview", [], None, "{} → restore the unfilled template", has_doc, |_s, _| ok()),
+        cmd!(query "data.preview", "Preview Record", [], None, "{record?: n} → fill the document with that record (session only)", has_doc, preview_cmd),
+        cmd!(noundo "data.preview.stop", "Stop Preview", [], None, "{} → restore the unfilled document", has_doc, |_s, _| ok()),
         cmd!(
             "data.merge",
             "Create Merged Document…",
@@ -235,7 +235,7 @@ fn merge_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         copy_records(&mut merged, &src, &table, &selected, &options, data_dir.as_deref(), doc_dir.as_deref(), &mut warnings, &mut missing)?;
     }
     // Status is written only after every error return. The new document then becomes active,
-    // so this template edit does not push an undo step. The fingerprint stays the last read.
+    // so this edit of the source document does not push an undo step. The fingerprint stays the last read.
     if let Some(status) = linked_status {
         remember_source_status(s, status);
         set_source_status(&mut merged, status);
@@ -332,9 +332,9 @@ fn tile_records(
     }
     if plan.pages > 1 {
         let parent = src.page(0).and_then(|p| p.parent);
-        let template = src.page(0).cloned();
+        let first = src.page(0).cloned();
         dst.insert_pages(Some(0), plan.pages.saturating_sub(1), parent)?;
-        if let Some(pg) = template {
+        if let Some(pg) = first {
             for i in 1..plan.pages {
                 assign_page(dst, i, &pg);
             }

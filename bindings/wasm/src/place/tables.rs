@@ -54,8 +54,8 @@ impl LayoutDocument {
             command == "table.insertColumnLeft" || command == "table.insertColumn" && params.get("where").and_then(Value::as_str) == Some("left");
         let rtl = source.options.direction == kition_layout_engine::doc::TextDirection::RightToLeft;
         let col_at = if left != rtl { range.c0 } else { range.c1.saturating_add(1) };
-        let template_row = row_at.min(rows.len().saturating_sub(1));
-        let template_col = col_at.min(columns.len().saturating_sub(1));
+        let pattern_row = row_at.min(rows.len().saturating_sub(1));
+        let pattern_col = col_at.min(columns.len().saturating_sub(1));
         under.objects.push(id.clone());
         // Removing the anchor edits story text; cell/line edits only need its existence.
         under.premises.push(if removes_anchor {
@@ -88,7 +88,7 @@ impl LayoutDocument {
                 under.premises.push(
                     if !narrow
                         || content && index >= lo
-                        || insert_row && field == "rows" && (index == template_row || index.saturating_add(1) == row_at)
+                        || insert_row && field == "rows" && (index == pattern_row || index.saturating_add(1) == row_at)
                         || insert_col && field == "columns" && index == range.c0
                     {
                         premise
@@ -115,7 +115,7 @@ impl LayoutDocument {
             }
             let removed = position
                 .is_some_and(|(row, col)| delete_row && (range.r0..=range.r1).contains(&row) || delete_col && (range.c0..=range.c1).contains(&col));
-            let template = position.is_some_and(|(row, col)| insert_row && row == template_row || insert_col && col == template_col);
+            let patterned = position.is_some_and(|(row, col)| insert_row && row == pattern_row || insert_col && col == pattern_col);
             let displaced = position.is_some_and(|(row, col)| {
                 regions.iter().any(|&(r, c, rs, cs)| {
                     delete_row
@@ -133,7 +133,7 @@ impl LayoutDocument {
                 })
             });
             // blank_like copies both cell formatting and the first text runs' formats.
-            if !narrow || cell_edit && addressed || region_edit && addressed || removed || template || displaced {
+            if !narrow || cell_edit && addressed || region_edit && addressed || removed || patterned || displaced {
                 under.premises.push(Premise::on(ids.show(&cell)));
             } else if structural {
                 under.premises.push(Premise::on(ids.show(&cell)).fields(["span"]).positions(Vec::<String>::new()));

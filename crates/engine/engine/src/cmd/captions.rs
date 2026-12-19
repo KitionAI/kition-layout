@@ -14,7 +14,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Generate Static Caption",
         ["Object", "Captions"],
         None,
-        "{text?: template (default \"{name}\"; variables {name} {path} {altText} {label} {ppi} {dimensions} {format}), position?: below|above|left|right, offset? (pt, 0), height? (pt, 24), style?: paragraph style, live?: bool (kept current as the source changes), ids?} → {ids}",
+        "{text?: the caption with variables (default \"{name}\"; variables {name} {path} {altText} {label} {ppi} {dimensions} {format}), position?: below|above|left|right, offset? (pt, 0), height? (pt, 24), style?: paragraph style, live?: bool (kept current as the source changes), ids?} → {ids}",
         has_selection,
         caption
     )]
@@ -44,9 +44,9 @@ fn variable(d: &Document, it: &Item, xf: kition_layout_geom::Affine, name: &str)
     }
 }
 
-pub(crate) fn fill(d: &Document, it: &Item, xf: kition_layout_geom::Affine, template: &str) -> String {
+pub(crate) fn fill(d: &Document, it: &Item, xf: kition_layout_geom::Affine, pattern: &str) -> String {
     let mut out = String::new();
-    let mut rest = template;
+    let mut rest = pattern;
     while let Some(i) = rest.find('{') {
         out.push_str(&rest[..i]);
         match rest[i..].find('}') {
@@ -67,7 +67,7 @@ pub(crate) fn fill(d: &Document, it: &Item, xf: kition_layout_geom::Affine, temp
 fn caption(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "object.caption";
     let ids = targets(s, p)?;
-    let template = str_param(p, "text").unwrap_or("{name}").to_string();
+    let pattern = str_param(p, "text").unwrap_or("{name}").to_string();
     let pos = str_param(p, "position").unwrap_or("below").to_string();
     if !["below", "above", "left", "right"].contains(&pos.as_str()) {
         return Err(bad(ID, format!("unknown position `{pos}`")));
@@ -89,7 +89,7 @@ fn caption(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(it) = d.item_at(&loc) else { continue };
             let xf = d.parent_xf(&loc) * it.xf;
             let b = xf.transform_rect_bbox(it.inner_bounds());
-            let text = fill(d, it, xf, &template);
+            let text = fill(d, it, xf, &pattern);
             let r = match pos.as_str() {
                 "above" => Rect::new(b.x0, b.y0 - offset - height, b.x1, b.y0 - offset),
                 "left" => Rect::new(b.x0 - offset - 144.0, b.y0, b.x0 - offset, b.y1),
@@ -100,7 +100,7 @@ fn caption(s: &mut Session, p: &Value) -> Result<Value> {
             let source = *id;
             let (cid, _) = d.add_text_frame(loc.spread, r, lid, &text, para)?;
             if live && let Some(c) = d.item_mut(cid) {
-                c.live_caption = Some(kition_layout_doc::LiveCaption { source, template: template.clone() });
+                c.live_caption = Some(kition_layout_doc::LiveCaption { source, text: pattern.clone() });
             }
             made.push(cid);
         }
@@ -120,7 +120,7 @@ pub(crate) fn refresh_live(d: &mut Document) -> bool {
         let Some(c) = d.item(id) else { continue };
         let (Some(lc), Some(tf)) = (&c.live_caption, c.text_frame()) else { continue };
         let (Some(loc), Some(src)) = (d.find(lc.source), d.item(lc.source)) else { continue };
-        let text = fill(d, src, d.parent_xf(&loc) * src.xf, &lc.template);
+        let text = fill(d, src, d.parent_xf(&loc) * src.xf, &lc.text);
         if d.story(tf.story).is_some_and(|st| st.text != text) {
             todo.push((tf.story, text));
         }

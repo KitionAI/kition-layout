@@ -75,7 +75,7 @@ const VIEW_KEYS: ReadonlyArray<readonly [string, ViewAction]> = [...VIEW_ACTIONS
 const HIDDEN = new Set(HIDDEN_TOOLS)
 /** File's own rows (KitCommon CM-S1, its fourth group). */
 const FILE_NEW = 'kit:file.new'
-const FILE_TEMPLATES = 'kit:file.templates'
+const FILE_STARTERS = 'kit:file.starters'
 const FILE_SETUP = 'kit:file.documentSetup'
 /** File › Save as Kition Layout, with a file of another format open (an IDML package, which opens read-only as an import; Y8). */
 const FILE_SAVE_AS_LAYOUT = 'kit:file.saveAsLayout'
@@ -351,7 +351,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     else if (option) setViewOptions(option)
     else if (command === 'kit:file.place') dialogs.current?.place()
     else if (command === FILE_NEW) showDialog('newDocument')
-    else if (command === FILE_TEMPLATES) showDialog('templates')
+    else if (command === FILE_STARTERS) showDialog('starters')
     else if (command === FILE_SETUP) showDialog('documentSetup')
     else if (command === FILE_SAVE_AS_LAYOUT) void saveAsLayout.current()
     else if (command === 'kit:help.commands') dialogs.current?.palette()
@@ -484,7 +484,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         return [{ id: 'File', label: phrase('File'), view: true, menu: { rows: [saveRow] } } as FrameTab, ...viewing]
       }
       // File (KitCommon CM-S1): the shared rows (Place…, Export…, Properties…) in their order, and
-      // New from Template… first (Layout's Templates dialog, below), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
+      // New from Starter Layout… first (Layout's Starter Layouts dialog, below), Layout's own in the fourth group: New Layout… (beside the host's New), Document Setup…, then the catalog's File
       // rows (Preflight). Save a Copy… writes through the host.
       const catalogFile = menus.find((tab) => tab.id === 'File')?.menu?.rows ?? []
       const own: FileMenuRow[] = [
@@ -493,10 +493,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         ...(otherFormat(host.init.document.path) ? [{ label: t('saveAsLayout'), command: FILE_SAVE_AS_LAYOUT }] : []),
         ...catalogFile.filter((row) => row.command !== '---' && row.command !== 'kit:file.place').map((row) => ({ label: phrase(row.label), command: row.command, shortcut: row.shortcut ?? null })),
       ]
-      // New from Template… is CM-S1's first group: Layout's Templates dialog stands for it (the engine
-      // has no file.newFromTemplate), as the row the frame draws at the top of File, above New and Open.
-      const templates = { label: t('templatesMenu'), icon: LayoutTemplateIcon, onSelect: () => runKit(FILE_TEMPLATES), testId: 'layout-control-file.templates' }
-      const file = fileTab(editor, { own, before: [templates], onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
+      // New from Starter Layout… is the first group: Layout's Starter Layouts dialog, as the row the
+      // frame draws at the top of File, above New and Open.
+      const starters = { label: t('startersMenu'), icon: LayoutTemplateIcon, onSelect: () => runKit(FILE_STARTERS), testId: 'layout-control-file.starters' }
+      const file = fileTab(editor, { own, before: [starters], onCommand: (command) => (command === 'file.place' ? dialogs.current?.place() : invoke(command)), onKitCommand: runKit })
       return [
         // Home first (its own ribbon; a drop-down panel in Menus), then the engine's menus.
         { id: 'home', label: t('homeTab'), ribbon: <HomeTab onDialog={showDialog} onCommand={invoke} onList={(kind) => void lists.current(kind)} /> },

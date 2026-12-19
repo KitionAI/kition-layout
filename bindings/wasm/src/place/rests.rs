@@ -175,7 +175,7 @@ fn rules(command: &str, params: &Value) -> Vec<Rule> {
         "data.placeholder.add" => vec![rule(On::Root, &["placeholders", "hyperlinks"], &[])],
         "data.placeholder.remove" => vec![rule(On::Root, &["placeholders", "hyperlinks"], &[]), rule(On::StoriesText, &["text"], &[])],
         "data.options" => vec![rule(On::Root, &["settings.dataMerge.options"], &[])],
-        // A merge copies the whole template; a script's steps name nothing fixed.
+        // A merge copies the whole source document; a script's steps name nothing fixed.
         "data.merge" | "script.run" => vec![rule(On::Root, WHOLE, &[])],
         "link.add" | "link.delete" | "link.edit" | "link.goToSource" => vec![rule(On::Root, &["hyperlinks"], &[])],
         "bookmark.rename" | "bookmark.add" | "bookmark.delete" => vec![rule(On::Root, &["settings.bookmarks"], &[])],

@@ -47,7 +47,7 @@ kit's own generators, never by hand:
 ```sh
 export KITION_REPRODUCIBLE_IDS=1794182400 SOURCE_DATE_EPOCH=1794182400
 KITION_WRITE_CONFORMANCE=1 cargo test -p kition-layout-kit conformance -- --test-threads=1          # conformance/, agent/checks.json
-KITION_LAYOUT_WRITE_TEMPLATES=1 cargo test -p kition-layout-engine --test templates -- --test-threads=1  # web/public/templates/
+KITION_LAYOUT_WRITE_STARTERS=1 cargo test -p kition-layout-engine --test starters -- --test-threads=1  # web/public/starters/
 ```
 
 The two variables and one test thread make every run write the same bytes (object ids, and the

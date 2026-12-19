@@ -1491,9 +1491,9 @@ A PDF form field.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `kind` | one of `textField`, `checkBox`, `comboBox`, `listBox`, `signature` |  | required |  |
+| `kind` | one of `text`, `checkbox`, `comboBox`, `listBox`, `signature` |  | required |  |
 | `name` | string |  | required |  |
-| `value` | string |  |  |  |
+| `value` | string, or boolean |  |  | The default value, by the kind's value kind: the text of a `text` field, `true` or `false` for a `checkbox`, the chosen option of a `comboBox` or `listBox`; a `signature` has none. |
 | `options` | array of string |  |  |  |
 | `multiline` | boolean |  |  |  |
 | `required` | boolean |  |  |  |
@@ -1692,7 +1692,7 @@ A caption that follows another item's metadata.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `source` | [`EngineId`](#engineid) |  | required | The item the caption describes. |
-| `template` | string |  | required |  |
+| `text` | string |  | required | The caption's text with variables (`{name}`, `{altText}`, ...) filled from the source. |
 
 ### `Margins`
 

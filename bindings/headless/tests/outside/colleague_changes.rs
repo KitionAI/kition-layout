@@ -125,30 +125,30 @@ async fn toc_generate_is_refused_to_an_agent_naming_the_kept_way() {
 
 #[tokio::test]
 async fn form_default_name_is_refused_to_an_agent_naming_the_kept_way() {
-    // Form fields are the editor's (`form.set` is closed to agents): whether another writer added
-    // or renamed a field or changed something else, and with or without a name, the agent's call
-    // is refused naming the kept way and the file is as that writer left it. (A second agent on
-    // this server cannot make a form field either, so a field is added or renamed by the outside
-    // writer.) That a default name holds the other fields' names, and an explicit one none, is
-    // asserted on the editor's path
+    // Form fields are the editor's (`form.addField` and `form.setProps` are closed to agents): whether
+    // another writer added or renamed a field or changed something else, and with or without a name,
+    // the agent's call is refused naming the kept way and the file is as that writer left it. (A
+    // second agent on this server cannot make a form field either, so a field is added or renamed by
+    // the outside writer.) That a default name holds the other fields' names, and an explicit one
+    // none, is asserted on the editor's path
     // (bindings/wasm/tests/closed_premises.rs::form_default_name_holds_the_other_fields).
     for outside in [true, false] {
         for (change, name, _needed) in
             [("adds-a-field", None, true), ("adds-a-field", Some("Mine"), false), ("unrelated", None, false), ("renames-a-field", None, true)]
         {
             let f = Fixture::new(Guard::Premise);
-            prepare(&f, &[("form.set", json!({"ids":[f.b],"kind":"textField","name":"Text Field 1"}))]);
+            prepare(&f, &[("form.addField", json!({"ids":[f.b],"kind":"text","name":"Text Field 1"}))]);
             let basis = f.basis().await;
             match change {
-                "adds-a-field" => f.colleague(&[("form.set", json!({"ids":[f.c],"kind":"textField"}))]),
-                "renames-a-field" => f.colleague(&[("form.set", json!({"ids":[f.b],"kind":"textField","name":"Renamed"}))]),
+                "adds-a-field" => f.colleague(&[("form.addField", json!({"ids":[f.c],"kind":"text"}))]),
+                "renames-a-field" => f.colleague(&[("form.setProps", json!({"ids":[f.b],"kind":"text","name":"Renamed"}))]),
                 _ => colleague_by(&f, outside, &[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]).await,
             }
-            let mut params = json!({"ids":[f.a],"kind":"textField"});
+            let mut params = json!({"ids":[f.a],"kind":"text"});
             if let Some(name) = name {
                 params["name"] = json!(name);
             }
-            refused_step(&f, basis, "form.set", params).await;
+            refused_step(&f, basis, "form.addField", params).await;
             f.close().await;
         }
     }

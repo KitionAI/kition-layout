@@ -207,7 +207,7 @@ mod tests {
     fn files_written_before_keep_their_bytes() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let mut files = Vec::new();
-        for dir in ["conformance", "web/public/templates", "web/public/sample"] {
+        for dir in ["conformance", "web/public/starters", "web/public/sample"] {
             let Ok(entries) = std::fs::read_dir(root.join(dir)) else { continue };
             files.extend(entries.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|e| e == "klayout")));
         }

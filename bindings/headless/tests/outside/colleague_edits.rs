@@ -526,12 +526,12 @@ async fn consumers_path_text_removal_is_refused_to_an_agent_naming_the_kept_way(
 
 #[tokio::test]
 async fn consumers_document_replacement_is_refused_to_an_agent_naming_the_kept_way() {
-    // Templates are the editor's; that applying one holds the whole document is asserted on the
-    // editor's path (declarations_independent.rs, row file.applyTemplate).
+    // Starter layouts are the editor's; that applying one holds the whole document is asserted on the
+    // editor's path (declarations_independent.rs, row file.applyStarter).
     let f = Fixture::new(Guard::Premise);
     let basis = f.basis().await;
     f.colleague(&[("object.opacity", json!({"ids":[f.c],"opacity":0.25}))]);
-    refused_step(&f, basis, "file.applyTemplate", json!({"template":"event"})).await;
+    refused_step(&f, basis, "file.applyStarter", json!({"starter":"event"})).await;
     f.close().await;
 }
 

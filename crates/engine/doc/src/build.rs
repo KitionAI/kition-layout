@@ -428,14 +428,14 @@ impl Document {
         }
         let n = self.page_count();
         let at = after.map_or(0, |a| (a + 1).min(n));
-        let template = self.page(at.saturating_sub(1).min(n.saturating_sub(1))).cloned();
+        let model = self.page(at.saturating_sub(1).min(n.saturating_sub(1))).cloned();
         let (cols, gutter, margins) =
-            template.as_ref().map(|t| (t.columns.count, t.columns.gutter, t.margins)).unwrap_or((1, 12.0, Margins::uniform(36.0)));
+            model.as_ref().map(|t| (t.columns.count, t.columns.gutter, t.margins)).unwrap_or((1, 12.0, Margins::uniform(36.0)));
         let mut ids = Vec::new();
         let new_pages: Vec<Page> = (0..count)
             .map(|_| {
                 let mut p = self.make_page(parent, cols, gutter, margins);
-                if let Some(t) = &template {
+                if let Some(t) = &model {
                     p.width = t.width;
                     p.height = t.height;
                 }

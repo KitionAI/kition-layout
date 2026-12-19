@@ -597,7 +597,7 @@ pub fn rows() -> Vec<Row> {
         r(
             "frame.thread",
             "from frame id; to frame wins, else rect on spread default source spread, else page ordinal from 1 and its margins; side in uses previous frame; active layer for new frame",
-            "both endpoint contents/stories and thread frames; new frame defaults/object style/binding; autoflow: story composition, page template/parent/default layer, page/spread order and repagination facts; response overset uses composition",
+            "both endpoint contents/stories and thread frames; new frame defaults/object style/binding; autoflow: story composition, model page/parent/default layer, page/spread order and repagination facts; response overset uses composition",
             "merged/split stories and all affected frame story refs; optional new frames/pages; selection/tool",
             &["active", "mode"],
         ),
@@ -674,7 +674,7 @@ pub fn rows() -> Vec<Row> {
         r(
             "object.caption",
             "ids then id then selected items; optional style by paragraph name else default paragraph; active layer",
-            "source geometry/transform/ancestors; template-specific asset name/link/pixels/mime, graphic size/transform, altText/label; paragraph identity; new text-frame default style/binding",
+            "source geometry/transform/ancestors; variable-specific asset name/link/pixels/mime, graphic size/transform, altText/label; paragraph identity; new text-frame default style/binding",
             "new caption frames/stories; optional live-caption source reference; selection",
             &["selection", "active"],
         ),

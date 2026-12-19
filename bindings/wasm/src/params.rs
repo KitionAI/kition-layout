@@ -52,7 +52,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("file.openIdml", &[("dir", Kind::String), ("instructions", Kind::String), ("idml", Kind::Boolean), ("pdf", Kind::Boolean)]),
     ("file.place", &[("height", Kind::Number), ("autoflow", Kind::Boolean), ("page", Kind::Integer)]),
     ("footnote.options", &[("text", Kind::String)]),
-    ("form.set", &[("autoflow", Kind::Boolean), ("keepLoaded", Kind::Boolean)]),
+    ("form.addField", &[("autoflow", Kind::Boolean), ("keepLoaded", Kind::Boolean)]),
     ("frame.add", &[("starInset", Kind::Number)]),
     ("frame.thread", &[("position", Kind::String), ("at", Kind::Integer), ("spreadGuide", Kind::Boolean), ("orientation", Kind::String)]),
     ("guide.list", &[("orientation", Kind::String)]),

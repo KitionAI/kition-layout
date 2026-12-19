@@ -21,7 +21,7 @@ impl LayoutDocument {
                 }
             }
         }
-        if command == "file.applyTemplate" {
+        if command == "file.applyStarter" {
             under.premises.push(Premise::on("layout"));
         }
         if command == "font.replace" {

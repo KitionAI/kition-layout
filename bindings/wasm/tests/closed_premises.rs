@@ -5,7 +5,7 @@
 //!
 //! - A cut point and a feather vector are spread coordinates mapped through every ancestor's
 //!   transform: `path.split` and `object.gradientFeather` hold the group's transform and place.
-//! - A form field's default name is the first one no field has: `form.set` without a name holds
+//! - A form field's default name is the first one no field has: `form.addField` without a name holds
 //!   every other field's `props.formField` and asks about fields others add; with a name it reads
 //!   no other field.
 //! - Deleting an alternate layout deletes its pages and their items: `layout.deleteAlternate`
@@ -70,14 +70,14 @@ fn point_writes_hold_their_ancestors_transforms() {
 #[test]
 fn form_default_name_holds_the_other_fields() {
     let (mut doc, a, b, c) = fixture();
-    doc.execute("form.set", json!({"ids":[b],"kind":"textField","name":"Text Field 1"})).unwrap();
-    let default = under(&doc, "form.set", json!({"ids":[a],"kind":"textField"}));
+    doc.execute("form.addField", json!({"ids":[b],"kind":"text","name":"Text Field 1"})).unwrap();
+    let default = under(&doc, "form.addField", json!({"ids":[a],"kind":"text"}));
     assert_eq!(strings(&premise(&default, &b)["fields"]), ["props.formField"], "the other field's name is read: {default}");
     assert_eq!(strings(&default["covers"]["fields"]), ["props.formField"], "a field another writer adds is asked about: {default}");
     assert!(default["premises"].as_array().unwrap().iter().all(|p| p["id"] != c), "an item that is no field is not read: {default}");
-    let covered = doc.covered("form.set", &json!({"ids":[a],"kind":"textField"}), &[]).unwrap().unwrap();
+    let covered = doc.covered("form.addField", &json!({"ids":[a],"kind":"text"}), &[]).unwrap().unwrap();
     assert_eq!(covered.under, vec![b.clone()], "the fields at basis");
-    let named = under(&doc, "form.set", json!({"ids":[a],"kind":"textField","name":"Mine"}));
+    let named = under(&doc, "form.addField", json!({"ids":[a],"kind":"text","name":"Mine"}));
     assert!(named.is_null(), "an explicit name reads no other field: {named}");
 }
 

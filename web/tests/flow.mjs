@@ -326,7 +326,7 @@ try {
   step('exports PDF', pdfHead === '%PDF-')
 
   // The remaining editor features: autoflow, text threads, fit text,
-  // character style delete, templates, page background, sizes and "export all sizes".
+  // character style delete, starter layouts, page background, sizes and "export all sizes".
   const pagesBefore = (await details()).pageCount
   const flowFrom = (await agent([{ command: 'frame.add', params: { frame: { x: pageBox[0] + 60, y: 60, width: 140, height: 60 }, content: 'text', text: long.repeat(6), caret: false } }])).completed[0].result.id
   // The person loads the text cursor from the frame's out port, as above.
@@ -355,16 +355,16 @@ try {
   await until(async () => !(await details()).characterStyles.includes('Doomed'))
   step('Character Styles deletes a style', !(await details()).characterStyles.includes('Doomed'))
 
-  // Templates: File › New from Template puts Kition's Editorial layout in the document.
+  // Starter layouts: File › New from Starter Layout puts Kition's Editorial layout in the document.
   await kit.getByTestId('layout-menu-File').click()
-  await kit.getByTestId('layout-control-file.templates').click()
-  await until(async () => (await kit.locator('[data-testid^="layout-template-"]').count()) === 4)
-  step('New from Template lists the four templates', (await kit.locator('[data-testid^="layout-template-"]').count()) === 4)
-  await kit.getByTestId('layout-template-editorial').click()
+  await kit.getByTestId('layout-control-file.starters').click()
+  await until(async () => (await kit.locator('[data-testid^="layout-starter-"]').count()) === 4)
+  step('New from Starter Layout lists the four starter layouts', (await kit.locator('[data-testid^="layout-starter-"]').count()) === 4)
+  await kit.getByTestId('layout-starter-editorial').click()
   await until(async () => (await details()).settings.pageWidth === 1080 && (await details()).pageCount === 1)
-  const templated = await details()
-  const names = templated.spreads[0].items.map((entry) => entry.name)
-  step('the template makes the Editorial layout', names.includes('Headline') && templated.swatches.includes('Primary') && templated.spreads[0].pages[0].background === 'Surface', JSON.stringify(names))
+  const started = await details()
+  const names = started.spreads[0].items.map((entry) => entry.name)
+  step('the starter layout makes the Editorial layout', names.includes('Headline') && started.swatches.includes('Primary') && started.spreads[0].pages[0].background === 'Surface', JSON.stringify(names))
 
   // Page background: with nothing selected, Properties sets it (none = transparent).
   await deselect()
@@ -377,7 +377,7 @@ try {
   step('Properties sets the page background from a swatch', (await details()).spreads[0].pages[0].background === 'Accent')
 
   // Fit text to frame.
-  const headline = templated.spreads[0].items.find((entry) => entry.name === 'Headline')
+  const headline = started.spreads[0].items.find((entry) => entry.name === 'Headline')
   await select(headline.id)
   const sizeOf = async () => (await agent([{ command: 'text.selectionAttrs', params: {} }])).completed[0].result?.chars?.fontSize
   const sizeBefore = await sizeOf()

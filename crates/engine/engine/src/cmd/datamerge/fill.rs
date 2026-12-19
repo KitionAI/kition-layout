@@ -1,7 +1,7 @@
-//! Fill one data-merge record into a document, and copy template items for later records.
+//! Fill one data-merge record into a document, and copy the source document's items for later records.
 //!
 //! Placeholders are addressed through an id map so each record's copy can be filled from the
-//! unfilled template. A placeholder whose frame or story is not in the map is left as it is.
+//! unfilled source document. A placeholder whose frame or story is not in the map is left as it is.
 
 use std::collections::HashMap;
 use std::path::Path;

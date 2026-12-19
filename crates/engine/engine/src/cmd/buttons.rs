@@ -1,7 +1,7 @@
 //! Window › Interactive › Buttons and Forms: objects that act when clicked in an interactive PDF
 //! (go to a page, the next / previous / first / last page, or a URL).
 
-use kition_layout_doc::ButtonAction;
+use kition_layout_doc::{ButtonAction, FieldKind, FieldValue, FormField};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, cmd, has_selection, targets};
@@ -49,43 +49,43 @@ pub fn specs() -> Vec<CommandSpec> {
             s.execute("button.set", &super::with_param(p, "action", json!("none")))
         }),
         cmd!(
-            "form.set",
+            "form.addField",
             "Convert to Form Field",
             ["Object", "Interactive"],
             None,
-            "{ids?, kind: textField|checkBox|comboBox|listBox|signature, name?, value?, options?: [string], multiline?, required?, fontSize?} — interactive PDF form fields",
+            "{ids?, kind?: text|checkbox|comboBox|listBox|signature (text), name?, value?, options?: [string], multiline?, required?, fontSize?} — makes objects interactive PDF form fields → {ids}",
             has_selection,
             |s, p| {
+                const ID: &str = "form.addField";
                 let ids = targets(s, p)?;
-                let kind: kition_layout_doc::FieldKind = serde_json::from_value(p.get("kind").cloned().unwrap_or(json!("textField")))
-                    .map_err(|_| bad("form.set", "`kind`: textField|checkBox|comboBox|listBox|signature"))?;
+                let kind = field_kind(p, ID)?.unwrap_or(FieldKind::Text);
                 let p = p.clone();
                 s.edit(|d, _| {
                     let mut taken: Vec<String> =
                         d.all_items().into_iter().filter_map(|i| d.item(i)?.form_field.as_ref().map(|f| f.name.clone())).collect();
                     for (k, id) in ids.iter().enumerate() {
                         let Some(it) = d.item_mut(*id) else { continue };
-                        let mut f = it.form_field.clone().unwrap_or(kition_layout_doc::FormField {
+                        if it.form_field.is_some() {
+                            return Err(bad(ID, format!("object {} is a form field already: form.setProps changes it", id.0)));
+                        }
+                        let mut f = FormField {
                             kind,
                             name: String::new(),
-                            value: String::new(),
+                            value: empty_value(kind),
                             options: vec![],
                             multiline: false,
                             required: false,
                             font_size: 0.0,
-                        });
-                        f.kind = kind;
-                        if let Some(v) = p.get("name").and_then(Value::as_str) {
-                            f.name = if ids.len() > 1 { format!("{v}{}", k + 1) } else { v.to_string() };
-                        }
+                        };
+                        set_props(&mut f, &p, ID, k, ids.len())?;
                         if f.name.is_empty() {
                             // A unique default name.
                             let base = match kind {
-                                kition_layout_doc::FieldKind::TextField => "Text Field",
-                                kition_layout_doc::FieldKind::CheckBox => "Check Box",
-                                kition_layout_doc::FieldKind::ComboBox => "Combo Box",
-                                kition_layout_doc::FieldKind::ListBox => "List Box",
-                                kition_layout_doc::FieldKind::Signature => "Signature",
+                                FieldKind::Text => "Text Field",
+                                FieldKind::Checkbox => "Check Box",
+                                FieldKind::ComboBox => "Combo Box",
+                                FieldKind::ListBox => "List Box",
+                                FieldKind::Signature => "Signature",
                             };
                             let mut n = 1;
                             while taken.contains(&format!("{base} {n}")) {
@@ -94,28 +94,45 @@ pub fn specs() -> Vec<CommandSpec> {
                             f.name = format!("{base} {n}");
                         }
                         taken.push(f.name.clone());
-                        if let Some(v) = p.get("value").and_then(Value::as_str) {
-                            f.value = v.to_string();
-                        }
-                        if let Some(v) = p.get("options").and_then(Value::as_array) {
-                            f.options = v.iter().filter_map(Value::as_str).map(str::to_string).collect();
-                        }
-                        if let Some(v) = p.get("multiline").and_then(Value::as_bool) {
-                            f.multiline = v;
-                        }
-                        if let Some(v) = p.get("required").and_then(Value::as_bool) {
-                            f.required = v;
-                        }
-                        if let Some(v) = p.get("fontSize").and_then(Value::as_f64) {
-                            f.font_size = v.max(0.0);
-                        }
                         it.form_field = Some(f);
                     }
-                    Ok(json!({"fields": ids.len()}))
+                    Ok(json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
                 })
             }
         ),
-        cmd!("form.clear", "Convert to Object", [], None, "{ids?} — no longer a form field", has_selection, |s, p| {
+        cmd!(
+            "form.setProps",
+            "Form Field Options",
+            [],
+            None,
+            "{ids?, kind?: text|checkbox|comboBox|listBox|signature, name?, value?, options?: [string], multiline?, required?, fontSize?} — changes form fields → {ids}",
+            has_selection,
+            |s, p| {
+                const ID: &str = "form.setProps";
+                let ids = targets(s, p)?;
+                let kind = field_kind(p, ID)?;
+                let p = p.clone();
+                s.edit(|d, _| {
+                    for (k, id) in ids.iter().enumerate() {
+                        let Some(it) = d.item_mut(*id) else { continue };
+                        let Some(f) = it.form_field.as_mut() else {
+                            return Err(bad(ID, format!("object {} is not a form field: form.addField makes it one", id.0)));
+                        };
+                        if let Some(kind) = kind
+                            && kind != f.kind
+                        {
+                            f.kind = kind;
+                            if !fits(kind, f.value.as_ref()) {
+                                f.value = empty_value(kind);
+                            }
+                        }
+                        set_props(f, &p, ID, k, ids.len())?;
+                    }
+                    Ok(json!({"ids": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
+                })
+            }
+        ),
+        cmd!("form.removeField", "Convert to Object", [], None, "{ids?} — no longer a form field", has_selection, |s, p| {
             let ids = targets(s, p)?;
             s.edit(|d, _| {
                 for id in &ids {
@@ -126,12 +143,33 @@ pub fn specs() -> Vec<CommandSpec> {
                 Ok(Value::Null)
             })
         }),
-        cmd!(query "form.list", "Form Fields", [], None, "{} → [{id, kind, name, value, options}]", super::has_doc, |s, _| {
-            let d = &s.doc()?.doc;
-            Ok(Value::Array(
-                d.all_items().into_iter().filter_map(|id| { let it = d.item(id)?; let f = it.form_field.as_ref()?; Some(json!({"id": id.0, "kind": f.kind, "name": f.name, "value": f.value, "options": f.options})) }).collect(),
-            ))
-        }),
+        cmd!(
+            query "form.listFields",
+            "Form Fields",
+            [],
+            None,
+            "{} → {fields: [{id, name, kind, valueKind?: text|boolean|choice, value?, required, options, multiline, fontSize}]}",
+            super::has_doc,
+            |s, _| {
+                let d = &s.doc()?.doc;
+                let fields: Vec<Value> = d
+                    .all_items()
+                    .into_iter()
+                    .filter_map(|id| {
+                        let f = d.item(id)?.form_field.as_ref()?;
+                        let mut out = json!({"id": id.0, "name": f.name, "kind": f.kind, "required": f.required, "options": f.options, "multiline": f.multiline, "fontSize": f.font_size});
+                        if let Some(value_kind) = f.kind.value_kind() {
+                            out["valueKind"] = json!(value_kind);
+                        }
+                        if let Some(value) = &f.value {
+                            out["value"] = json!(value);
+                        }
+                        Some(out)
+                    })
+                    .collect();
+                Ok(json!({"fields": fields}))
+            }
+        ),
         cmd!(query "button.list", "Buttons", [], None, "{} → [{id, name, action}]", super::has_doc, |s, _| {
             let d = &s.doc()?.doc;
             let mut out = Vec::new();
@@ -143,6 +181,71 @@ pub fn specs() -> Vec<CommandSpec> {
             Ok(Value::Array(out))
         }),
     ]
+}
+
+/// The `kind` parameter of the form commands, if given.
+fn field_kind(p: &Value, id: &str) -> Result<Option<FieldKind>> {
+    match p.get("kind") {
+        None | Some(Value::Null) => Ok(None),
+        Some(kind) => serde_json::from_value(kind.clone()).map(Some).map_err(|_| bad(id, "`kind`: text|checkbox|comboBox|listBox|signature")),
+    }
+}
+
+/// A new field's value, or the value a field takes when its kind changes and the old value does
+/// not fit: unchecked for a check box, none for the others.
+fn empty_value(kind: FieldKind) -> Option<FieldValue> {
+    (kind == FieldKind::Checkbox).then_some(FieldValue::Boolean(false))
+}
+
+/// Whether `value` is of the value kind `kind` takes.
+fn fits(kind: FieldKind, value: Option<&FieldValue>) -> bool {
+    match (kind.value_kind(), value) {
+        (_, None) => kind != FieldKind::Checkbox,
+        (Some("boolean"), Some(FieldValue::Boolean(_))) => true,
+        (Some("text" | "choice"), Some(FieldValue::Text(_))) => true,
+        _ => false,
+    }
+}
+
+/// The field properties of `p` on `f`, the `k`-th of `count` targets (a name given to several
+/// targets is numbered). `value` is of the field's value kind: a string for a text field, a combo
+/// box or a list box (empty: none), a boolean for a check box; a signature field takes none.
+fn set_props(f: &mut FormField, p: &Value, id: &str, k: usize, count: usize) -> Result<()> {
+    if let Some(v) = p.get("name").and_then(Value::as_str) {
+        f.name = if count > 1 { format!("{v}{}", k + 1) } else { v.to_string() };
+    }
+    match p.get("value") {
+        None | Some(Value::Null) => {}
+        Some(v) => {
+            f.value = match (f.kind.value_kind(), v) {
+                (Some("boolean"), Value::Bool(b)) => Some(FieldValue::Boolean(*b)),
+                (Some("text" | "choice"), Value::String(text)) => (!text.is_empty()).then(|| FieldValue::Text(text.clone())),
+                (None, _) => return Err(bad(id, "a signature field takes no `value`")),
+                (Some(value_kind), _) => {
+                    return Err(bad(
+                        id,
+                        format!(
+                            "`value`: this field's value kind is `{value_kind}` (a {})",
+                            if value_kind == "boolean" { "boolean" } else { "string" }
+                        ),
+                    ));
+                }
+            };
+        }
+    }
+    if let Some(v) = p.get("options").and_then(Value::as_array) {
+        f.options = v.iter().filter_map(Value::as_str).map(str::to_string).collect();
+    }
+    if let Some(v) = p.get("multiline").and_then(Value::as_bool) {
+        f.multiline = v;
+    }
+    if let Some(v) = p.get("required").and_then(Value::as_bool) {
+        f.required = v;
+    }
+    if let Some(v) = p.get("fontSize").and_then(Value::as_f64) {
+        f.font_size = v.max(0.0);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -169,14 +272,41 @@ mod tests {
         // Form fields: a text field and a check box become AcroForm widgets.
         let t = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 300, "width": 228, "height": 30}})).unwrap()["id"].clone();
         let c = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 350, "width": 18, "height": 18}})).unwrap()["id"].clone();
-        s.execute("form.set", &json!({"ids": [t], "kind": "textField", "name": "Your name", "value": "Ada"})).unwrap();
-        s.execute("form.set", &json!({"ids": [c], "kind": "checkBox", "value": "On"})).unwrap();
-        assert_eq!(s.execute("form.list", &json!({})).unwrap().as_array().unwrap().len(), 2);
+        s.execute("form.addField", &json!({"ids": [t], "kind": "text", "name": "Your name", "value": "Ada"})).unwrap();
+        s.execute("form.addField", &json!({"ids": [c], "kind": "checkbox", "value": true})).unwrap();
+        let fields = s.execute("form.listFields", &json!({})).unwrap()["fields"].as_array().unwrap().clone();
+        assert_eq!(fields.len(), 2);
+        assert_eq!((&fields[0]["valueKind"], &fields[0]["value"]), (&json!("text"), &json!("Ada")));
+        assert_eq!((&fields[1]["valueKind"], &fields[1]["value"]), (&json!("boolean"), &json!(true)));
         let r = s.execute("file.export", &json!({"format": "pdf"})).unwrap();
         let bytes = super::super::file::base64_decode(r["data"].as_str().unwrap());
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("/AcroForm<</Fields[") && text.contains("/FT/Tx") && text.contains("(Your name)") && text.contains("/AS/On"), "fields");
         assert_eq!(kition_layout_render::pdf_page_count(&bytes), Some(3), "the update still reads");
         assert!(s.execute("button.list", &json!({})).unwrap().as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn form_fields_are_added_changed_and_removed() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        let a = s.execute("frame.add", &json!({"frame": {"x": 72, "y": 72, "width": 128, "height": 24}})).unwrap()["id"].clone();
+        let field = |s: &mut Session| s.execute("form.listFields", &json!({})).unwrap()["fields"][0].clone();
+        assert!(s.execute("form.setProps", &json!({"ids": [a], "required": true})).is_err(), "not a field yet");
+        s.execute("form.addField", &json!({"ids": [a], "kind": "checkbox"})).unwrap();
+        assert_eq!(field(&mut s)["value"], json!(false), "a check box starts unchecked");
+        assert_eq!(field(&mut s)["name"], "Check Box 1");
+        assert!(s.execute("form.addField", &json!({"ids": [a]})).is_err(), "a field already");
+        assert!(s.execute("form.setProps", &json!({"ids": [a], "value": "On"})).is_err(), "a check box's value is a boolean");
+        s.execute("form.setProps", &json!({"ids": [a], "value": true, "required": true})).unwrap();
+        assert_eq!((field(&mut s)["value"].clone(), field(&mut s)["required"].clone()), (json!(true), json!(true)));
+        s.execute("form.setProps", &json!({"ids": [a], "kind": "comboBox", "options": ["A", "B"], "value": "B"})).unwrap();
+        let f = field(&mut s);
+        assert_eq!((f["kind"].clone(), f["valueKind"].clone(), f["value"].clone()), (json!("comboBox"), json!("choice"), json!("B")));
+        s.execute("form.setProps", &json!({"ids": [a], "kind": "signature"})).unwrap();
+        assert!(field(&mut s).get("valueKind").is_none() && field(&mut s).get("value").is_none(), "a signature takes no value");
+        assert!(s.execute("form.setProps", &json!({"ids": [a], "value": "x"})).is_err());
+        s.execute("form.removeField", &json!({"ids": [a]})).unwrap();
+        assert!(s.execute("form.listFields", &json!({})).unwrap()["fields"].as_array().unwrap().is_empty());
     }
 }

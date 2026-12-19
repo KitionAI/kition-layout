@@ -14,14 +14,14 @@ import { EffectsDialog } from './Effects'
 import { LayerOptionsDialog } from './LayerOptions'
 import { DeleteParentDialog, ParentOptionsDialog } from './ParentDialogs'
 import { FRAME_DIALOGS, dialogFor, type DialogKind } from './routes'
-import { TemplatesDialog } from './Templates'
+import { StartersDialog } from './Starters'
 import { InsertTableDialog } from './TextDialogs'
 import { PreflightDialog, SpellingDialog, type GoTo } from './OutputDialogs'
 import { findItem } from '../layout'
 import type { RasterRect } from '@kition/sdk/editor'
 
 /** The editor's own dialogs, opened by name (menus' `kit:` rows, Home, the Pages panel, the engine's tools). */
-export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'templates' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions'
+export type OwnDialog = 'newDocument' | 'goToPage' | 'polygon' | 'starters' | 'documentSetup' | 'preferences' | 'effects' | 'layerOptions'
 
 /**
  * The dialog host: every way a person runs a command (a menu row, a
@@ -204,8 +204,8 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
         return <GoToPageDialog info={info} page={page} onShow={onShowPage} onClose={close} />
       case 'polygon':
         return <PolygonSettingsDialog onClose={close} />
-      case 'templates':
-        return <TemplatesDialog onClose={close} />
+      case 'starters':
+        return <StartersDialog onClose={close} />
       case 'documentSetup':
         return <DocumentSetupDialog info={info} onClose={close} />
       case 'preferences':

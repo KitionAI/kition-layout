@@ -175,11 +175,11 @@ pub(crate) fn add_fields(pdf: &[u8], fields: &[Placed], media: &[PlacedMedia]) -
         );
         let req = if f.required { 2 } else { 0 };
         let body = match f.kind {
-            FieldKind::TextField => {
+            FieldKind::Text => {
                 let flags = req | if f.multiline { 4096 } else { 0 };
-                format!("<<{common}/FT/Tx/Ff {flags}/V{}/DV{}>>", pdf_string(&f.value), pdf_string(&f.value))
+                format!("<<{common}/FT/Tx/Ff {flags}/V{}/DV{}>>", pdf_string(f.text()), pdf_string(f.text()))
             }
-            FieldKind::CheckBox => {
+            FieldKind::Checkbox => {
                 // Appearances: an empty box, and a box with a check mark.
                 let border = format!("0.45 G 1 w 0.5 0.5 {:.2} {:.2} re S", (w - 1.0).max(0.0), (h - 1.0).max(0.0));
                 let check = format!(
@@ -202,13 +202,13 @@ pub(crate) fn add_fields(pdf: &[u8], fields: &[Placed], media: &[PlacedMedia]) -
                             .as_bytes(),
                     );
                 }
-                let state = if f.value.is_empty() || f.value == "Off" { "Off" } else { "On" };
+                let state = if f.checked() { "On" } else { "Off" };
                 format!("<<{common}/FT/Btn/Ff {req}/V/{state}/AS/{state}/AP<</N<</On {on} 0 R/Off {off} 0 R>>>>>>")
             }
             FieldKind::ComboBox | FieldKind::ListBox => {
                 let flags = req | if f.kind == FieldKind::ComboBox { 131072 } else { 0 };
                 let opts: Vec<String> = f.options.iter().map(|o| pdf_string(o)).collect();
-                format!("<<{common}/FT/Ch/Ff {flags}/Opt[{}]/V{}>>", opts.join(" "), pdf_string(&f.value))
+                format!("<<{common}/FT/Ch/Ff {flags}/Opt[{}]/V{}>>", opts.join(" "), pdf_string(f.text()))
             }
             FieldKind::Signature => format!("<<{common}/FT/Sig>>"),
         };
