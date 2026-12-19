@@ -315,6 +315,10 @@ pub struct Session {
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub comment_role: kition_layout_kdm::kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, the host's
+    /// `document.comments.name`): a comment whose author is only a name is theirs when it is this
+    /// name (KitCommon CM-C12, `kition_kit::comments::is_own`). `None` owns none.
+    pub comment_name: Option<String>,
 }
 
 impl Default for Session {
@@ -359,6 +363,7 @@ impl Session {
             text_unit: None,
             clock: cmd::comments::system_now,
             comment_role: Default::default(),
+            comment_name: None,
         }
     }
 

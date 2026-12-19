@@ -31,6 +31,7 @@ impl Session {
             typing_format: self.typing_format.clone(),
             clock: self.clock,
             comment_role: self.comment_role,
+            comment_name: self.comment_name.clone(),
             ..Session::new()
         };
         copy.add_document(base);
