@@ -51,7 +51,7 @@ fn independent_readings_name_real_unique_commands_and_state_their_dependencies()
     let writes = rows.iter().filter(|r| kition_layout_engine::find_command(r.id).is_some_and(|c| c.journal)).count();
     let registered: std::collections::BTreeSet<_> = kition_layout_engine::command_specs().iter().map(|c| c.id).collect();
     assert_eq!(seen, registered, "every registry handler needs an independent reading");
-    assert_eq!(rows.len(), 471, "re-read new or removed handlers");
+    assert_eq!(rows.len(), 472, "re-read new or removed handlers");
     eprintln!("independently read {} registry handlers, {writes} journaled commands", rows.len());
 }
 
@@ -99,7 +99,7 @@ fn blind_projection_catalogue_has_valid_inputs_and_covers_every_journaled_comman
         }
     }
     // 66 misc projections written blind from the misc rows.
-    assert_eq!(checks.len(), 421);
+    assert_eq!(checks.len(), 422);
     eprintln!("validated {} blind projection inputs", checks.len());
 }
 
@@ -170,7 +170,7 @@ const MISC_CLASSES_LEFT: [(&str, usize, usize); 6] = [
     ("value naming another object", 0, 0),
     ("default", 0, 0),
     ("two paths", 0, 0),
-    ("read", 1, 24),
+    ("read", 1, 25),
     ("editor state", 0, 65),
 ];
 const CLASSES_LEFT: [(&str, usize, usize); 6] = [
