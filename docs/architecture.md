@@ -21,10 +21,10 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L3 | `idml` | IDML import and export (designmap, spreads, parents, stories, styles, graphics, preferences; CJK and Arabic attributes) |
 | L3 | `epub` | EPUB 3 reflowable and fixed-layout export |
 | L3 | `textimport` | Word (.docx), RTF, Excel (.xlsx), Tagged Text import; text export |
-| L3 | `format` | the `.klayout` file, kition-sdk's Kition document file (`kition-container`, KitModel M25 to M27) for the layout's format (a ZIP holding the document's content, not its history: `content.json`, the replica's content (kition-sdk data model 7.4), placed files as asset references (`kition-asset:<sha256>`, M30) and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only; a `blobs/` entry refused) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
+| L3 | `format` | the `.klayout` file, kition-sdk's Kition document file (`kition-container`, KitModel M25 to M27) for the layout's format (a ZIP holding the document's content, not its history: `content.json`, the KDM state's content (kition-sdk data model 7.4), placed files as asset references (`kition-asset:<sha256>`, M30) and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only; a `blobs/` entry refused) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
 | L4 | `tools` | tool state machines: pointer events and modifiers to commands and overlays; snapping and smart guides |
-| L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a replica, the replica session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored replica, which keeps the history |
-| L5 | `engine` | `Session`: documents and their replicas (undo is the replica's, `replica.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
+| L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a KDM state, the KDM state session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored KDM state, which keeps the history |
+| L5 | `engine` | `Session`: documents and their KDM states (undo is the KDM state's, `kdm_state.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
 | L6 | `kition-layout-kit` | Kition's in-page Layout engine: the engine and its tools behind the Kition SDK's `KitDocument` contract, compiled to WebAssembly for the in-page editor and linked into `bindings/headless` for the headless agent executable |
 
 `cargo xtask layers` enforces the layering: a crate depends only on lower layers (with the
@@ -66,11 +66,11 @@ code points in the text. Threading is the story's ordered frame list.
 
 ### Ordered co-editing
 
-The editor negotiates `live-editing` when it opens a replica under a host offering ordered editing. The host starts each writer at the checkpoint sequence. It receives a nonempty export against the agreed head, acknowledges the exact bytes to the author and sends the accepted batch to each peer in sequence; a batch carries no placed file's bytes (its blob bundle is empty). A late joiner starts from the saved file and replica snapshot at the same sequence. An empty export has zero bytes. Layout runs its model repair inside a rebased local transaction, including the engine numbers of independently created objects.
+The editor negotiates `live-editing` when it opens a KDM state under a host offering ordered editing. The host starts each writer at the checkpoint sequence. It receives a nonempty export against the agreed head, acknowledges the exact bytes to the author and sends the accepted batch to each peer in sequence; a batch carries no placed file's bytes (its blob bundle is empty). A late joiner starts from the saved file and KDM state snapshot at the same sequence. An empty export has zero bytes. Layout runs its model repair inside a rebased local transaction, including the engine numbers of independently created objects.
 
-The manifest declares the `page` and `object` lease classes. The scope is a JSON string. In the table, **object(C, I)** means `{"type":"object","page":"C","id":"I"}`, **container(C)** means `{"type":"page","page":"C"}`, and **order(C)** means `{"type":"page","page":"order:C"}`. IDs come from the replica. Page indexes, style names and local engine numbers resolve to those IDs before the request.
+The manifest declares the `page` and `object` lease classes. The scope is a JSON string. In the table, **object(C, I)** means `{"type":"object","page":"C","id":"I"}`, **container(C)** means `{"type":"page","page":"C"}`, and **order(C)** means `{"type":"page","page":"order:C"}`. IDs come from the KDM state. Page indexes, style names and local engine numbers resolve to those IDs before the request.
 
-What an edit takes is planned by running it on a copy of the session (`Session::planning_copy`) and comparing what the replica would record with the scene before it (`collaborationScopes`, `bindings/wasm/src/live.rs`); commands, scripts and dialog previews are planned this way. Presses of the canvas tools and the arrow and Delete keys take what the press hits or what is selected (`web/src/leases.ts`).
+What an edit takes is planned by running it on a copy of the session (`Session::planning_copy`) and comparing what the KDM state would record with the scene before it (`collaborationScopes`, `bindings/wasm/src/live.rs`); commands, scripts and dialog previews are planned this way. Presses of the canvas tools and the arrow and Delete keys take what the press hits or what is selected (`web/src/leases.ts`).
 
 | Operation | Lease and lifetime |
 | --- | --- |
@@ -88,7 +88,7 @@ A dialog, a style's rename field and a guide drag also hold their subject while 
 
 The editor collects all grants before it runs a multi-object command and releases partial grants on refusal. The holder's name and colour come from the host. A surviving text edit keeps its selection and composition across unrelated remote changes. Removal of the edited frame ends the edit, clears marked text and raises a notice. Undo and redo submit personal edits on the same ordered stream.
 
-Presence publishes durable object IDs and Unicode scalar positions. The SDK overlays draw selections, caret labels, leases and read-only history authors using the editor's frame geometry, composed line fragments and viewport. Print, thumbnails and exports use the engine. For history, request `replica/touchedObjects` against the checkpoint immediately before the first batch and pass the resulting IDs to `history/showAuthors` on the read-only version.
+Presence publishes durable object IDs and Unicode scalar positions. The SDK overlays draw selections, caret labels, leases and read-only history authors using the editor's frame geometry, composed line fragments and viewport. Print, thumbnails and exports use the engine. For history, request `kdm_state/touchedObjects` against the checkpoint immediately before the first batch and pass the resulting IDs to `history/showAuthors` on the read-only version.
 
 ## Commands, the only way to change a document
 
@@ -114,7 +114,7 @@ same way, with no window or GPU presentation step.
 ## Comments
 
 Comment threads are the shared `CommentThread` and `Comment` objects (KitModel M23) in the
-replica, beside the content: the engine's `Document` does not hold them, and nothing in the content
+KDM state, beside the content: the engine's `Document` does not hold them, and nothing in the content
 points at a thread. `comment.list`, `comment.add`, `comment.reply`, `comment.edit`,
 `comment.resolve`, `comment.move` and `comment.delete` (`crates/kdm/kdm-model/src/comments.rs`,
 `crates/engine/engine/src/cmd/comments.rs`) write them as one transaction each: one undo step of
@@ -161,10 +161,10 @@ placed graphics through `images` (PDF/AI pages through hayro); Word/RTF/Excel/Ta
 `textimport`. INDD is not readable. Details: [file-format-parity.md](parity/file-format-parity.md).
 
 A `.klayout` file holds the document's content, not its history (kition-sdk's data model, 7.3 and
-7.4): `content.json` is the replica's content (`Replica::content_snapshot`: the state, with no
+7.4): `content.json` is the KDM state's content (`KdmState::content_snapshot`: the state, with no
 version, actor or origin). `LayoutSession::snapshot()` (the state with its version) is never
-written into a file: it is for the host's history store and new replicas. Anything that needs
-earlier versions (premises, a fork at a version) reads them from the live replica's change log,
+written into a file: it is for the host's history store and new KDM states. Anything that needs
+earlier versions (premises, a fork at a version) reads them from the live KDM state's change log,
 never from a file.
 
 Fonts are not in the file: a layout names its font families, and text in a family this computer
@@ -179,7 +179,7 @@ reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime
 "size":48213,"pixels":{"width":400,"height":400},"page":0,"link":"Links/photo.png"}`; the engine's own snapshot
 writes a reference it holds without the bytes the same way. The host keeps the bytes
 (`asset.put`, `asset.get`).
-No `.klayout` file, change, replica or blob bundle holds them, and a file with a `blobs/` entry is
+No `.klayout` file, change, KDM state or blob bundle holds them, and a file with a `blobs/` entry is
 refused as damaged. The engine draws, exports and checks placed files from their bytes: the editor
 keeps what the engine places in the host's store and hands the engine the bytes of each reference
 it lacks (`wantedAssets`, `addAsset`; `web/src/assets.ts`), which is not an edit. A host without the

@@ -1,13 +1,13 @@
 //! Regression (cases/regressions/issue-stable-ids): the ids `layout_inspect`, the commands and the
 //! diagnostics use name the same objects after the document is read again (KHP A46, A53, A57).
-//! They were numbered afresh on every read of the replica, so after a save and reopen, a
-//! replica-only open (`model.open`) or the reopen with which Kition rolls back a failed
+//! They were numbered afresh on every read of the KDM state, so after a save and reopen, a
+//! KDM-state-only open (`model.open`) or the reopen with which Kition rolls back a failed
 //! `layout_run`, an id an agent had noted named another object (a story 10 became 7, frames moved
-//! by one). Each object now stores its number in the replica.
+//! by one). Each object now stores its number in the KDM state.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use kition_kit::KitDocument;
-use kition_kit::session::model::{Exchange, ReplicaPort};
+use kition_kit::session::model::{Exchange, KdmStatePort};
 use kition_layout_kdm::kition_kit::kdm::Origin;
 use kition_layout_kit::LayoutDocument;
 use serde_json::{Value, json};
@@ -82,13 +82,13 @@ fn inspect_answers_the_same_ids_after_save_and_reopen() {
 }
 
 #[test]
-fn a_replica_opened_from_its_changes_answers_the_same_ids() {
+fn a_kdm_state_opened_from_its_changes_answers_the_same_ids() {
     let mut doc = made();
     let want = inspected(&doc);
     let (changes, blobs) = (doc.model_export(&[]).unwrap(), doc.blobs().unwrap());
-    let replica = LayoutDocument::model_open_replica("basic.klayout", &changes, &blobs).unwrap();
-    assert_eq!(inspected(&replica), want, "model.export, then model.open");
-    let snapshot = LayoutDocument::open_with_replica("basic.klayout", &[], &doc.snapshot().unwrap(), &blobs).unwrap();
+    let kdm_state = LayoutDocument::model_open_kdm_state("basic.klayout", &changes, &blobs).unwrap();
+    assert_eq!(inspected(&kdm_state), want, "model.export, then model.open");
+    let snapshot = LayoutDocument::open_with_kdm_state("basic.klayout", &[], &doc.snapshot().unwrap(), &blobs).unwrap();
     assert_eq!(inspected(&snapshot), want, "a snapshot");
 }
 
@@ -134,8 +134,8 @@ fn an_item_made_through_the_object_model_keeps_its_id() {
     assert_eq!(new.len(), 1, "{before:?} -> {after:?}");
     let reopened = LayoutDocument::open("basic.klayout", &doc.save(None).unwrap()).unwrap();
     assert_eq!(item_ids(&reopened), after);
-    let replica = LayoutDocument::model_open_replica("basic.klayout", &doc.model_export(&[]).unwrap(), &[]).unwrap();
-    assert_eq!(item_ids(&replica), after);
+    let kdm_state = LayoutDocument::model_open_kdm_state("basic.klayout", &doc.model_export(&[]).unwrap(), &[]).unwrap();
+    assert_eq!(item_ids(&kdm_state), after);
 }
 
 /// IDML: the importer numbers objects in the package's reading order with one counter, so two
@@ -163,7 +163,7 @@ fn two_imports_of_one_idml_file_answer_the_same_ids() {
 fn frames_made_in_a_draft_and_meanwhile_end_with_distinct_ids() {
     let mut a = LayoutDocument::open("basic.klayout", BASIC).unwrap();
     let base = a.version().unwrap();
-    let mut draft = LayoutDocument::open_with_replica("basic.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
+    let mut draft = LayoutDocument::open_with_kdm_state("basic.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
     let agent = Origin::agent("agent:b");
     let mine =
         run(&mut a, "frame.add", json!({ "frame": {"x": 40, "y": 600, "width": 80, "height": 80}, "content": "unassigned" }))["id"].as_u64().unwrap();

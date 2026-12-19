@@ -1,4 +1,4 @@
-//! `Document` -> replica: a full write (a new replica, an import) and an incremental diff (the
+//! `Document` -> KDM state: a full write (a new KDM state, an import) and an incremental diff (the
 //! engine command bridge, later) that writes only what changed. Both run the same passes, a full
 //! write being a diff from nothing:
 //!
@@ -95,7 +95,7 @@ pub(crate) fn placeholder(ty: &str) -> Map<String, Value> {
     }
 }
 
-/// Writes a whole document into a fresh replica's creating transaction. Answers the `Layout`
+/// Writes a whole document into a fresh KDM state's creating transaction. Answers the `Layout`
 /// object's id.
 pub fn write_document(tx: &mut Tx<'_>, doc: &Document, ids: &mut Ids, blobs: &mut dyn BlobSink) -> KdmResult<ObjectId> {
     let root = root_id();
@@ -985,7 +985,7 @@ impl<'w, 'tx> Writer<'w, 'tx> {
             keep.push(kept);
         }
         for (k, (item, spread)) in after.iter().enumerate() {
-            let object = self.ids.items.object(item.id).cloned().ok_or_else(|| kdm_err(format!("item {} has no replica object", item.id)))?;
+            let object = self.ids.items.object(item.id).cloned().ok_or_else(|| kdm_err(format!("item {} has no KDM state object", item.id)))?;
             let fresh = self.fresh.contains(&object);
             let old = if fresh { None } else { ctx.before_index.get(&item.id).copied() };
             let old_spread = ctx.before_spread.get(&item.id).copied();

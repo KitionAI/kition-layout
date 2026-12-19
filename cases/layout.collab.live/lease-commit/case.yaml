@@ -4,7 +4,7 @@ feature: layout.collab.live
 intent: >-
   A drag takes its frame's lease at the press and reconfirms it before the release writes. When
   the lease expired mid-drag and another editor holds the frame now, the drag is dropped, nothing
-  is written (the frame and the replica version stay) and the person is told who holds it in the
+  is written (the frame and the KDM state version stay) and the person is told who holds it in the
   holder's colour; when the lease is still held, the same drag moves the frame.
 layer: gate
 source:

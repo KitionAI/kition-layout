@@ -85,7 +85,7 @@ try {
   const saved = await fileVersion()
   await shortcut('ControlOrMeta+s')
   step('saves through the host', await until(async () => (await fileVersion()) > saved), `file version ${await fileVersion()}`)
-  step('the host stores the replica', await until(() => page.evaluate((path) => window.devHost.history.replica(path) != null, FILE)))
+  step('the host stores the KDM state', await until(() => page.evaluate((path) => window.devHost.history.kdmState(path) != null, FILE)))
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save' }))
   step('a checkpoint is recorded', Boolean(checkpoint?.id), JSON.stringify(checkpoint))
   await kit.getByTestId('layout-add-page').click()

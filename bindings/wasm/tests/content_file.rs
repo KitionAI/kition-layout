@@ -3,7 +3,7 @@
 //! deleted or overwritten content, and no version, actor or origin; an unchanged layout saves to
 //! the same bytes; a file opened without a store is the same document (docId, object ids, state)
 //! and edits; undo after a save takes back the last edit; and a file opens on top of a stored
-//! replica, as it is when both hold the same state, else by the file's state written by object id.
+//! KDM state, as it is when both hold the same state, else by the file's state written by object id.
 //!
 //! The needles below are written once each and share no run of four characters with anything else
 //! in the layout: every test checks the session's change log holds them (the control) before it
@@ -11,7 +11,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Replica, Version};
+use kition_kit::kdm::{ActorId, KdmState, Version};
 use kition_kit::session::model::Exchange;
 use kition_layout_format::container;
 use kition_layout_kit::LayoutDocument;
@@ -42,9 +42,9 @@ fn file_holds(bytes: &[u8], needle: &str) -> bool {
     contains(bytes, needle) || contains(&content(bytes), needle)
 }
 
-/// The replicated state of `doc`, as its replica answers it.
+/// The replicated state of `doc`, as its KDM state answers it.
 fn state(doc: &mut LayoutDocument) -> Value {
-    Replica::load(kition_layout_kdm::schema(), &doc.snapshot().unwrap(), ActorId::random()).unwrap().state_json().unwrap()
+    KdmState::load(kition_layout_kdm::schema(), &doc.snapshot().unwrap(), ActorId::random()).unwrap().state_json().unwrap()
 }
 
 fn version(doc: &mut LayoutDocument) -> Version {
@@ -101,7 +101,7 @@ fn an_unchanged_layout_saves_to_the_same_bytes_and_its_content_holds_no_history(
     assert!(!text.contains("\"version\"") && !text.contains("lineage") && !text.contains("person:"), "{text}");
     let at = version(&mut doc);
     assert_eq!(host_save(&mut doc), first, "two saves with nothing between");
-    assert_eq!(version(&mut doc), at, "a save writes nothing into the replica");
+    assert_eq!(version(&mut doc), at, "a save writes nothing into the KDM state");
     doc.mark_saved();
     assert_eq!(host_save(&mut doc), first, "and after the host stored the first");
     let mut opened = LayoutDocument::open(FILE, &first).unwrap();
@@ -172,19 +172,19 @@ fn undo_after_a_save_takes_back_the_last_edit() {
 }
 
 #[test]
-fn a_file_opens_on_the_stored_replica_that_holds_its_state() {
+fn a_file_opens_on_the_stored_kdm_state_that_holds_its_state() {
     let (mut doc, _, _) = layout_with_history();
     let bytes = host_save(&mut doc);
     doc.mark_saved();
     let stored = doc.snapshot().unwrap();
-    let mut opened = LayoutDocument::open_with_replica(FILE, &bytes, &stored, &doc.blobs().unwrap()).unwrap();
-    assert_eq!(version(&mut opened), version(&mut doc), "the stored replica, as it was");
+    let mut opened = LayoutDocument::open_with_kdm_state(FILE, &bytes, &stored, &doc.blobs().unwrap()).unwrap();
+    assert_eq!(version(&mut opened), version(&mut doc), "the stored KDM state, as it was");
     assert_eq!(state(&mut opened), state(&mut doc));
     assert_eq!(host_save(&mut opened), bytes, "and saves the document it opened to the same bytes");
 }
 
 #[test]
-fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
+fn a_file_saved_elsewhere_opens_on_the_stored_kdm_state_by_its_state() {
     let (mut doc, kept, _) = layout_with_history();
     let stored = doc.snapshot().unwrap();
     let stored_version = version(&mut doc);
@@ -196,11 +196,11 @@ fn a_file_saved_elsewhere_opens_on_the_stored_replica_by_its_state() {
     elsewhere.execute("object.opacity", json!({ "ids": [kept], "opacity": 0.25 })).unwrap();
     elsewhere.execute("frame.add", json!({ "frame": {"x": 72, "y": 600, "width": 100, "height": 100}, "content": "unassigned" })).unwrap();
     let edited = host_save(&mut elsewhere);
-    let mut opened = LayoutDocument::open_with_replica(FILE, &edited, &stored, &blobs).unwrap();
+    let mut opened = LayoutDocument::open_with_kdm_state(FILE, &edited, &stored, &blobs).unwrap();
     assert_eq!(opened.doc_id(), doc.doc_id());
     assert_eq!(state(&mut opened), state(&mut elsewhere), "the file's state, by object id");
     assert_eq!(items(&opened), items(&elsewhere));
     let opened_version = version(&mut opened);
-    assert!(opened_version.includes(&stored_version), "on top of the stored replica, on its line of changes");
+    assert!(opened_version.includes(&stored_version), "on top of the stored KDM state, on its line of changes");
     assert_ne!(opened_version, stored_version, "with the file's state as a change");
 }

@@ -1,4 +1,4 @@
-//! no successful engine command may silently abandon its replica.
+//! no successful engine command may silently abandon its KDM state.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 mod common;
 use kition_convergence::{KitAdapter, Rng};
@@ -16,10 +16,10 @@ impl log::Log for Warnings {
     fn flush(&self) {}
 }
 
-/// Random edits through the engine's commands, on one line of changes: the replica the layout
+/// Random edits through the engine's commands, on one line of changes: the KDM state the layout
 /// started with is the one it ends with.
 #[test]
-fn delivery_edits_preserve_replica_identity() {
+fn delivery_edits_preserve_kdm_state_identity() {
     log::set_logger(&Warnings).unwrap();
     log::set_max_level(log::LevelFilter::Warn);
     let kit = common::LayoutKit;

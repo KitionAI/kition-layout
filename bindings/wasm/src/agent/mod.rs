@@ -136,7 +136,7 @@ fn engine_steps(steps: &[Value]) -> Vec<(String, Value)> {
 
 impl LayoutDocument {
     pub(crate) fn named(&self) -> Named<'_> {
-        Named { replica: self.session.kdm().map(|kdm| kdm.replica()) }
+        Named { kdm_state: self.session.kdm().map(|kdm| kdm.kdm_state()) }
     }
 
     /// Runs the offered command `command` for an agent.
@@ -322,7 +322,7 @@ pub fn typed_diagnostics(doc: &kition_layout_doc::Document, found: &mut [kition_
         if let Some(fix) = d.fix.as_mut()
             && let Some(ids) = fix.params.as_mut().and_then(|p| p.get_mut("ids")).and_then(Value::as_array_mut)
         {
-            ids.iter_mut().for_each(|v| type_value(doc, &Named { replica: None }, v));
+            ids.iter_mut().for_each(|v| type_value(doc, &Named { kdm_state: None }, v));
         }
     }
 }

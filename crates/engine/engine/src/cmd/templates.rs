@@ -224,7 +224,7 @@ mod tests {
             assert!(inspected["stories"].as_array().unwrap().len() >= 3);
             s.execute("edit.undo", &json!({})).unwrap();
             assert_eq!(s.doc().unwrap().doc.settings.page_width, 612.0, "undo brings the old document back");
-            assert_eq!(s.doc().unwrap().kdm_resets(), 0, "{id}: the replica took every write");
+            assert_eq!(s.doc().unwrap().kdm_resets(), 0, "{id}: the KDM state took every write");
         }
         let mut s = Session::new();
         s.execute("file.new", &json!({})).unwrap();

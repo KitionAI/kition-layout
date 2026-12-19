@@ -413,7 +413,7 @@ pub fn rows() -> Vec<Row> {
         r("file.list", "none", "session document list/active index/dirty/title", "query only", &[]),
         r("tool.select", "tool:tool id literal default selection", "tool registry", "session tool", &[]),
         r("tool.list", "none", "tool registry", "query only", &[]),
-        r("file.history", "none", "document replica undo/redo history", "query only", &[]),
+        r("file.history", "none", "document KDM state undo/redo history", "query only", &[]),
     ]
 }
 

@@ -98,10 +98,10 @@ impl LayoutDocument {
             return Ok(None);
         }
         let Some(kdm) = self.session.kdm() else { return Ok(None) };
-        let replica = kdm.replica();
-        let ids = kition_kit::kdm::tool_ids::ToolIds::of_replica(replica);
-        for object in replica.list(&kition_kit::kdm::ObjectId::from_string("layout"), field).map_err(crate::engine_error)? {
-            if replica.exists(&object) && replica.get(&object, "name").map_err(crate::engine_error)? == name {
+        let kdm_state = kdm.kdm_state();
+        let ids = kition_kit::kdm::tool_ids::ToolIds::of_kdm_state(kdm_state);
+        for object in kdm_state.list(&kition_kit::kdm::ObjectId::from_string("layout"), field).map_err(crate::engine_error)? {
+            if kdm_state.exists(&object) && kdm_state.get(&object, "name").map_err(crate::engine_error)? == name {
                 return Ok(Some(ids.show(&object)));
             }
         }

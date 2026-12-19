@@ -1,5 +1,5 @@
 format: 1
-id: layout.platform.document-identity/no-replica
+id: layout.platform.document-identity/no-kdm-state
 feature: layout.platform.document-identity
 intent: >-
   Through the real kition-layout process: an empty .klayout (made for the kit before it saved a
@@ -11,11 +11,11 @@ layer: gate
 tags: [headless]
 source:
   kind: synthetic
-  from: bindings/headless/tests/identity.rs (files_without_a_replica_have_no_identity_and_bytes_that_are_no_layout_are_refused)
+  from: bindings/headless/tests/identity.rs (files_without_a_kdm_state_have_no_identity_and_bytes_that_are_no_layout_are_refused)
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-layout, test: identity, filter: files_without_a_replica_have_no_identity_and_bytes_that_are_no_layout_are_refused }
+  - cargo-test: { package: kition-layout, test: identity, filter: files_without_a_kdm_state_have_no_identity_and_bytes_that_are_no_layout_are_refused }
 expected:
   - actual: out:cargo-test
     compare: exit

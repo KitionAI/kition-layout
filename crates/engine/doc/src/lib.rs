@@ -470,7 +470,7 @@ pub struct Asset {
     #[serde(skip)]
     pub data: Arc<Vec<u8>>,
     /// The reference the document holds when the engine does not have the bytes (read from a
-    /// replica or a file without them): `data` is then empty. `None` while `data` holds the bytes.
+    /// KDM state or a file without them): `data` is then empty. `None` while `data` holds the bytes.
     /// Written as the reference's own `asset` and `size` members, beside `name` and `mime`.
     #[serde(flatten)]
     pub stored: Option<StoredAsset>,

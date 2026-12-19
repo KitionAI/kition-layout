@@ -11,7 +11,7 @@ use kition_layout_doc::{
     AnchorPosition, AnchoredObject, Bookmark, CharAttrs, Condition, Content, CrossRef, Document, Hyperlink, HyperlinkDest, HyperlinkSource, IndexRef,
     Item, ItemId, ParaFormat, Placeholder, PlaceholderAnchor, PlaceholderRole, Shape, SpreadRef, StoryId, SwatchFill, Table, XrefFormat,
 };
-use kition_layout_kdm::kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_layout_kdm::kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_layout_kdm::kition_kit::session::{KitModel, MemoryBlobs};
 use kition_layout_kdm::{Ids, Known, LayoutModel, compare::normalize, read_document, read_document_known, write_changes, write_document};
 
@@ -205,32 +205,32 @@ pub fn actor(n: u64) -> ActorId {
     ActorId::from_u64(n).unwrap()
 }
 
-/// A replica holding `doc`, its blobs and the ids the write left.
-pub fn replica_of(doc: &Document) -> (Replica, MemoryBlobs, Ids) {
+/// A KDM state holding `doc`, its blobs and the ids the write left.
+pub fn kdm_state_of(doc: &Document) -> (KdmState, MemoryBlobs, Ids) {
     let mut blobs = MemoryBlobs::default();
     let mut ids = Ids::default();
-    let (replica, ()) = Replica::create_with(LayoutModel::schema(), DocId::new(), actor(1), &Origin::system("test"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(LayoutModel::schema(), DocId::new(), actor(1), &Origin::system("test"), |tx| {
         write_document(tx, doc, &mut ids, &mut blobs)?;
         Ok(())
     })
     .unwrap();
-    (replica, blobs, ids)
+    (kdm_state, blobs, ids)
 }
 
 /// Writes `after` over `before` (which `ids` describe) in one transaction. Answers whether it
 /// wrote anything.
-pub fn apply_change(replica: &mut Replica, blobs: &mut MemoryBlobs, before: &Document, after: &Document, ids: &mut Ids) -> bool {
-    replica.transact(&Origin::person("test"), |tx| write_changes(tx, before, after, ids, blobs)).unwrap()
+pub fn apply_change(kdm_state: &mut KdmState, blobs: &mut MemoryBlobs, before: &Document, after: &Document, ids: &mut Ids) -> bool {
+    kdm_state.transact(&Origin::person("test"), |tx| write_changes(tx, before, after, ids, blobs)).unwrap()
 }
 
-/// The replica read back.
-pub fn read(replica: &Replica, blobs: &MemoryBlobs) -> Document {
-    read_document(replica, blobs).unwrap().0
+/// The KDM state read back.
+pub fn read(kdm_state: &KdmState, blobs: &MemoryBlobs) -> Document {
+    read_document(kdm_state, blobs).unwrap().0
 }
 
-/// The replica read back keeping `known` ids.
-pub fn read_known(replica: &Replica, blobs: &MemoryBlobs, known: &Known) -> (Document, Ids) {
-    read_document_known(replica, blobs, known).unwrap()
+/// The KDM state read back keeping `known` ids.
+pub fn read_known(kdm_state: &KdmState, blobs: &MemoryBlobs, known: &Known) -> (Document, Ids) {
+    read_document_known(kdm_state, blobs, known).unwrap()
 }
 
 /// Asserts two documents hold the same content, ids aside, naming the first difference.

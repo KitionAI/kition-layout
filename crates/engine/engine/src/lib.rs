@@ -12,10 +12,10 @@ pub mod disk;
 pub mod dtd;
 mod editor;
 pub mod guard;
+pub mod kdm_state;
 pub mod math;
 mod planning;
 pub mod recovery;
-pub mod replica;
 pub mod sample;
 pub mod script;
 mod tooling;
@@ -73,8 +73,8 @@ pub struct Interaction {
 pub struct DocState {
     pub doc: Arc<Document>,
     pub selection: Selection,
-    /// The document's KDM replica, which holds its undo history ([`replica`]).
-    pub link: replica::Link,
+    /// The document's KDM state, which holds its undo history ([`kdm_state`]).
+    pub link: kdm_state::Link,
     pub path: Option<String>,
     pub revision: u64,
     pub saved_revision: u64,
@@ -115,7 +115,7 @@ impl DocState {
     pub fn new(doc: Document, path: Option<String>) -> Self {
         let active_layer = doc.default_layer();
         let doc = Arc::new(doc);
-        let link = replica::Link::new(&doc);
+        let link = kdm_state::Link::new(&doc);
         DocState {
             saved_doc: doc.clone(),
             doc,
@@ -283,7 +283,7 @@ pub struct Session {
     pub conveyor: Vec<(String, Vec<u8>)>,
     /// Who commands act for ([`Session::execute_as`]); `None`: the local person.
     pub(crate) origin: Option<kition_layout_kdm::kition_kit::kdm::Origin>,
-    /// How deep [`Session::execute`] is: the replica is written when the top-level call ends.
+    /// How deep [`Session::execute`] is: the KDM state is written when the top-level call ends.
     pub(crate) depth: u32,
     /// Every file belongs to the host ([`Session::for_host`]: a kit's document; KHP A29): the
     /// engine reads only what the host lends and reaches nothing else by path ([`disk`]).
@@ -293,7 +293,7 @@ pub struct Session {
     /// as a step of `script.run` (the kit's own list: commands that name files or start programs).
     pub agent_gate: Option<fn(&str) -> std::result::Result<(), String>>,
     /// Typing in progress: its text joins one undo step ([`Session::type_text`]).
-    pub(crate) typing: Option<replica::Typing>,
+    pub(crate) typing: Option<kdm_state::Typing>,
     /// Whether the running command is [`Session::type_text`]'s insert (which keeps the typing open).
     pub(crate) typing_now: bool,
     /// A dialog's live preview is showing ([`Session::preview_command`]): the interaction is the
@@ -451,9 +451,9 @@ impl Session {
 
     /// Run command `id`. A panic inside it becomes [`EngineError::Internal`] and leaves the
     /// document as it was (see [`guard`]). When the top-level call ends, what it changed is
-    /// written to the document's replica as one transaction: one undo step for an undoable command
+    /// written to the document's KDM state as one transaction: one undo step for an undoable command
     /// (nested commands and derived edits included), a `system` change otherwise, nothing during an
-    /// interaction ([`replica`]).
+    /// interaction ([`kdm_state`]).
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
         let _files = disk::enter(self.host_files);
         let acting = (self.depth == 0).then(|| self.active().map(|d| d.uid)).flatten();

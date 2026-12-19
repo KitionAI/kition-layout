@@ -661,7 +661,7 @@ impl KitDocument for LayoutDocument {
         Ok(())
     }
 
-    /// A clean outside reread: imports only the file difference into this session's replica as
+    /// A clean outside reread: imports only the file difference into this session's KDM state as
     /// one `import` transaction outside both undo histories, keeping object identities, the editor
     /// state and the blobs. Refused, with this session left as it was, when the editor state names
     /// something the file no longer has.
@@ -691,7 +691,7 @@ impl KitDocument for LayoutDocument {
         if !self.session.context_available() {
             return Err("the editor is in a live gesture or data preview; finish it before an agent call".to_owned());
         }
-        let params = addresses::resolve("select.set", &json!({"ids":context.on}), self.session.kdm().map(|kdm| kdm.replica()))?;
+        let params = addresses::resolve("select.set", &json!({"ids":context.on}), self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         let ids: Vec<_> = params["ids"]
             .as_array()
             .into_iter()
@@ -721,7 +721,7 @@ impl KitDocument for LayoutDocument {
 
     /// Opens a `.klayout` file (its content: the document's identity and object ids travel with
     /// the file, its history stays with the host, rule M16b), or an IDML package (imported into a
-    /// new replica, never written in place).
+    /// new KDM state, never written in place).
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let mut session = files::session();
         if kition_layout_kdm::is_klayout(bytes) {
@@ -756,7 +756,7 @@ impl KitDocument for LayoutDocument {
             // it off keep it off).
             std::sync::Arc::make_mut(&mut state.doc).settings.glyph_fallback = true;
         }
-        // The replica is made now, holding the new layout in its creating transaction.
+        // The KDM state is made now, holding the new layout in its creating transaction.
         session.version().map_err(engine_error)?;
         if let Some(state) = session.active_mut() {
             state.mark_saved();
@@ -815,7 +815,7 @@ impl KitDocument for LayoutDocument {
         if command == render::ID {
             return render::run(self, &params);
         }
-        let params = addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
+        let params = addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         let answer = self.session.execute(command, &params).map_err(engine_error);
         if answer.is_ok()
             && let Ok(state) = self.active()
@@ -958,7 +958,7 @@ impl KitDocument for LayoutDocument {
     /// images' blobs its state references, the same bytes while the document stays at the version
     /// saved; or as an IDML package when `name` says so.
     ///
-    /// The content is the replica's (`content.json`, kition-sdk data model 7.4): it depends on the
+    /// The content is the KDM state's (`content.json`, kition-sdk data model 7.4): it depends on the
     /// state alone, so an unchanged layout saves to the same bytes
     /// (`kition_layout_kdm::file::save_file`).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
@@ -966,7 +966,7 @@ impl KitDocument for LayoutDocument {
         if name.is_some_and(|name| name.to_ascii_lowercase().ends_with(".idml")) {
             return Ok(kition_layout_idml::export_idml(&state.doc));
         }
-        let kdm = state.kdm().ok_or_else(|| "the layout has no replica".to_owned())?;
+        let kdm = state.kdm().ok_or_else(|| "the layout has no KDM state".to_owned())?;
         let saved = kition_layout_kdm::save_file(kdm, state.file_base()).map_err(engine_error)?;
         if let Ok(mut saving) = self.saving.lock() {
             *saving = Some(saved.base);
@@ -1170,7 +1170,7 @@ impl LayoutDocument {
         let mut resolved = Vec::with_capacity(list.len());
         for (command, params) in list {
             self.refuse_unknown(&command, &params)?;
-            let params = addresses::resolve(&command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
+            let params = addresses::resolve(&command, &params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
             resolved.push((command, params));
         }
         let answers = self.session.execute_steps(label, &resolved).map_err(engine_error)?;
@@ -1193,7 +1193,7 @@ impl LayoutDocument {
     pub fn preview_command(&mut self, command: &str, params: &str) -> Result<(), String> {
         let params = kition_kit::parse_params(params)?;
         self.refuse_unknown(command, &params)?;
-        let params = addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
+        let params = addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         self.session.preview_command(command, &params).map_err(engine_error)
     }
 
@@ -1208,7 +1208,7 @@ impl LayoutDocument {
         let mut resolved = Vec::with_capacity(list.len());
         for (command, params) in list {
             self.refuse_unknown(&command, &params)?;
-            let params = addresses::resolve(&command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
+            let params = addresses::resolve(&command, &params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
             resolved.push((command, params));
         }
         self.session.preview_steps(label, &resolved).map_err(engine_error)
@@ -1550,7 +1550,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -1628,27 +1628,27 @@ pub mod web {
             self.0.author_schema_version()
         }
 
-        /// Opens a file with the replica a host stored for it: a `.klayout` file of the same
-        /// document is taken into the stored replica, and empty `bytes` open the replica alone.
-        /// `fileUnchanged`: the file is as it was when the replica was stored, so the replica's
+        /// Opens a file with the KDM state a host stored for it: a `.klayout` file of the same
+        /// document is taken into the stored KDM state, and empty `bytes` open the KDM state alone.
+        /// `fileUnchanged`: the file is as it was when the KDM state was stored, so the KDM state's
         /// comments (a commenter's among them) stay.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
             name: &str,
             bytes: &[u8],
             snapshot: &[u8],
             blobs: &[u8],
             file_unchanged: Option<bool>,
         ) -> Result<WebDocument, JsError> {
-            crate::LayoutDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
+            crate::LayoutDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
 
-        /// The replica's own document id, for the Kit UI protocol's `replica/info`.
+        /// The KDM state's own document id, for the Kit UI protocol's `kdm_state/info`.
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()

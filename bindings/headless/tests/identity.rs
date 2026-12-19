@@ -2,7 +2,7 @@
 //! through the real `kition-layout` process: a `.klayout` holds the layout's content
 //! (`content.json`, the KDM content: the state, no history), so a byte copy of a file is the same
 //! document. A host reads the identity a file carries without opening the layout, and forks a file
-//! into a new document: a new docId (in the replica and in `meta.json`'s copy), the same objects,
+//! into a new document: a new docId (in the KDM state and in `meta.json`'s copy), the same objects,
 //! ids and values, no history, only the blobs the layout references, and everything else in the
 //! file as it was.
 
@@ -127,7 +127,7 @@ async fn a_layout_tells_its_identity_and_forks_into_a_new_document_without_histo
     assert_eq!(kit.identity("Plan.klayout", LIMIT).await.unwrap().doc_id.as_deref(), Some(source_id.as_str()), "the source is unchanged");
     assert_eq!(objects(&kit, "Fork.klayout").await, objects(&kit, "Plan.klayout").await, "the same objects, ids and values");
 
-    // The fork's replica travels as a whole (an agent's draft of it: `model.export`, then
+    // The fork's KDM state travels as a whole (an agent's draft of it: `model.export`, then
     // `model.open`), though it starts at the fork and has no earlier changes.
     let state = kit.open("Fork.klayout", true, LIMIT).await.unwrap();
     let exported = kit.request("model.export", json!({ "documentId": state["documentId"] }), LIMIT).await.unwrap();
@@ -176,15 +176,15 @@ async fn a_layout_tells_its_identity_and_forks_into_a_new_document_without_histo
 }
 
 #[tokio::test]
-async fn files_without_a_replica_have_no_identity_and_bytes_that_are_no_layout_are_refused() {
+async fn files_without_a_kdm_state_have_no_identity_and_bytes_that_are_no_layout_are_refused() {
     let dir = workspace("plain");
     let kit = launch(&dir).await;
-    // An empty `.klayout` (a file made for the kit before it saved one) holds no replica.
+    // An empty `.klayout` (a file made for the kit before it saved one) holds no KDM state.
     std::fs::write(dir.join("New.klayout"), b"").unwrap();
     assert_eq!(kit.identity("New.klayout", LIMIT).await.unwrap().doc_id, None);
     let fork = kit.fork("New.klayout", "NewCopy.klayout", LIMIT).await.unwrap();
     assert_eq!(fork.doc_id, None);
-    assert_eq!(std::fs::read(dir.join("NewCopy.klayout")).unwrap(), b"", "a file without a replica forks unchanged");
+    assert_eq!(std::fs::read(dir.join("NewCopy.klayout")).unwrap(), b"", "a file without a KDM state forks unchanged");
 
     // An IDML package is another program's file: it opens as a new layout each time and carries
     // no identity; its fork is the same bytes.

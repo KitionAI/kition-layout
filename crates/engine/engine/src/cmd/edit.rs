@@ -120,8 +120,8 @@ fn strip_objects(st: &kition_layout_doc::Story) -> kition_layout_doc::Story {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        // Undo and redo are the replica's: this person's own steps, every collaborator's later
-        // edits kept (`crate::replica`).
+        // Undo and redo are the KDM state's: this person's own steps, every collaborator's later
+        // edits kept (`crate::kdm_state`).
         // Engine rule E14a: in the scope `scope` names, else the caller's (KitModel 1.1 M12a).
         cmd!(noundo "edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), r##"{"scope":"person|agent"?}"##, can_undo, |s, p| {
             let scope = undo_scope("edit.undo", p)?;

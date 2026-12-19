@@ -30,7 +30,7 @@ fn edited(doc: &Arc<Document>, f: impl FnOnce(&mut Document)) -> Arc<Document> {
     Arc::new(d)
 }
 
-/// The person's session on `doc` and a draft of it (a replica on its line of changes), with the
+/// The person's session on `doc` and a draft of it (a KDM state on its line of changes), with the
 /// version the draft starts from.
 fn with_draft(doc: Document) -> (LayoutSession, LayoutSession, kition_layout_kdm::kition_kit::kdm::Version) {
     let created = LayoutSession::create(&Arc::new(doc), &Origin::system("create")).unwrap();
@@ -76,15 +76,15 @@ fn the_repair_of_a_merged_draft_reads_text_inside_the_step_and_the_preview_shows
     let changes = draft.export_changes(&since).unwrap();
 
     let preview = p.merged_state(&changes).unwrap();
-    assert_ne!(preview, p.replica().merged_state(&changes).unwrap(), "the repair changes this merge");
+    assert_ne!(preview, p.kdm_state().merged_state(&changes).unwrap(), "the repair changes this merge");
     let summary = p.compare_changes(&changes).unwrap().to_json();
-    let (before, version, depth) = (p.state_hash().unwrap(), p.version(), p.replica().undo_depth(UndoScope::Person));
+    let (before, version, depth) = (p.state_hash().unwrap(), p.version(), p.kdm_state().undo_depth(UndoScope::Person));
     let (scope, _) = p.merge_changes(&changes, &agent()).unwrap();
     assert_eq!(scope, Some(UndoScope::Person), "the person's step, under the agent's origin");
-    assert_eq!(p.replica().undo_depth(UndoScope::Person), depth + 1, "one step");
-    assert_eq!(p.replica().undo_depth(UndoScope::Agent), 0, "none of the agent's");
-    assert_eq!(p.replica().state_json().unwrap(), preview, "the preview is what accepting the draft gave");
-    assert_eq!(p.replica().diff_since(&version).unwrap().to_json(), summary, "and its comparison what it changed");
+    assert_eq!(p.kdm_state().undo_depth(UndoScope::Person), depth + 1, "one step");
+    assert_eq!(p.kdm_state().undo_depth(UndoScope::Agent), 0, "none of the agent's");
+    assert_eq!(p.kdm_state().state_json().unwrap(), preview, "the preview is what accepting the draft gave");
+    assert_eq!(p.kdm_state().diff_since(&version).unwrap().to_json(), summary, "and its comparison what it changed");
     assert_eq!(p.document().title, "From the draft");
     assert_eq!(p.document().story(story).unwrap().text, text_before, "the instance of the deleted variable is gone");
     assert_eq!(instances(p.document(), story), vec!["Client"]);

@@ -23,7 +23,7 @@ impl LayoutDocument {
     pub fn collaboration_scene(&self) -> Result<Value, String> {
         let state = self.active()?;
         let doc = &state.doc;
-        let ids = state.kdm().ok_or("no replica")?.model().ids();
+        let ids = state.kdm().ok_or("no KDM state")?.model().ids();
         let layout = self.session.layout();
         let origin = self.origin();
         let mut rows = Vec::new();
@@ -140,7 +140,7 @@ impl LayoutDocument {
         let state = self.active()?;
         let Some(t) = state.selection.text else { return Ok(Value::Null) };
         let doc = &state.doc;
-        let ids = state.kdm().ok_or("no replica")?.model().ids();
+        let ids = state.kdm().ok_or("no KDM state")?.model().ids();
         let (Some(story), Some(owner)) = (doc.text_story(t.story, t.cell), ids.text_subject(t.story, t.cell)) else { return Ok(Value::Null) };
         let floor = |at: usize| {
             let mut at = at.min(story.text.len());
@@ -236,7 +236,7 @@ impl LayoutDocument {
     pub fn comment_marks(&self) -> Value {
         let Some(kdm) = self.active().ok().and_then(|state| state.kdm()) else { return json!({}) };
         let mut marks = serde_json::Map::new();
-        for (thread, anchor) in kition_layout_kdm::comments::text_threads(kdm.replica()) {
+        for (thread, anchor) in kition_layout_kdm::comments::text_threads(kdm.kdm_state()) {
             let Ok(anchor) = serde_json::to_value(&anchor) else { continue };
             if let Value::Array(rects) = self.comment_rects(&anchor)
                 && !rects.is_empty()
@@ -625,7 +625,7 @@ impl Plan {
 impl LayoutDocument {
     /// The leases (scope strings) an edit needs before it runs, planned by running it on a copy
     /// of the document ([`kition_layout_engine::Session::planning_copy`]) and comparing what the
-    /// replica would record with the scene before it. `request` is `{command, params}` or
+    /// KDM state would record with the scene before it. `request` is `{command, params}` or
     /// `{steps: [[command, params], …]}` (a script, a dialog's preview of several commands), with
     /// an agent's saved editor `state` (JSON text) or the objects it acts `on`.
     ///
@@ -677,7 +677,7 @@ impl LayoutDocument {
         }
         let state = self.active()?;
         let Some(kdm) = state.kdm() else { return Ok(Vec::new()) };
-        let replica = kdm.replica();
+        let kdm_state = kdm.kdm_state();
         let mut copy = self.session.planning_copy().map_err(|error| error.to_string())?;
         if let Some(saved) = request["state"].as_str() {
             let mut saved: Value = serde_json::from_str(saved).map_err(|error| format!("agent state: {error}"))?;
@@ -688,7 +688,7 @@ impl LayoutDocument {
             copy.restore_editor(snapshot);
         }
         if let Some(on) = request["on"].as_array().filter(|on| !on.is_empty()) {
-            let resolved = crate::addresses::resolve("select.set", &json!({ "ids": on }), Some(replica))?;
+            let resolved = crate::addresses::resolve("select.set", &json!({ "ids": on }), Some(kdm_state))?;
             let ids = resolved["ids"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(kition_layout_engine::doc::ItemId).collect();
             if let Some(st) = copy.active_mut() {
                 st.selection = kition_layout_engine::doc::Selection::items(ids);
@@ -697,7 +697,7 @@ impl LayoutDocument {
         let mut plan = Plan::new(&self.collaboration_scene()?);
         let mut resolved = Vec::with_capacity(steps.len());
         for (command, params) in &steps {
-            let checked = self.refuse_unknown(command, params).and_then(|()| crate::addresses::resolve(command, params, Some(replica)));
+            let checked = self.refuse_unknown(command, params).and_then(|()| crate::addresses::resolve(command, params, Some(kdm_state)));
             match checked {
                 Ok(params) => resolved.push((command.clone(), params)),
                 Err(_) => {

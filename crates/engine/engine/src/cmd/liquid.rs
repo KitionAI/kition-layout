@@ -541,6 +541,6 @@ mod tests {
         assert!(s.execute("layout.deleteAlternate", &json!({"name": "Square"})).is_err());
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(s.doc().unwrap().doc.page_count(), 3);
-        assert_eq!(s.doc().unwrap().kdm_resets(), 0, "the replica took every write");
+        assert_eq!(s.doc().unwrap().kdm_resets(), 0, "the KDM state took every write");
     }
 }

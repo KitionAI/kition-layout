@@ -269,7 +269,7 @@ fn every_conformance_fixture_write_family_survives_native_save() {
                     doc.execute("table.merge", json!({"story":params["story"],"table":params["table"],"rows":[0,1],"columns":[0,1]})).unwrap();
                 }
                 let mut exchange = Exchange::new();
-                let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+                let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
                 let receipt = match exchange.batch(&mut doc, &json!({"ops":[{"op":"command","id":command,"params":params}]}), false) {
                     Ok(receipt) => receipt,
                     Err(error) => {
@@ -280,8 +280,8 @@ fn every_conformance_fixture_write_family_survives_native_save() {
                 let live = document_content(doc.inspect().unwrap(), &["/selection", "/tool", "/activeLayer"]);
                 let mut reopened = LayoutDocument::open("Review.klayout", &doc.save(None).unwrap()).unwrap();
                 assert_eq!(live, document_content(reopened.inspect().unwrap(), &["/selection", "/tool", "/activeLayer"]), "{context}");
-                let after = exchange.replica(&mut doc).unwrap().state_json().unwrap();
-                let disk = Exchange::new().replica(&mut reopened).unwrap().state_json().unwrap();
+                let after = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
+                let disk = Exchange::new().kdm_state(&mut reopened).unwrap().state_json().unwrap();
                 let schema = kition_layout_kdm::schema();
                 let memory = kition_kit::kdm::reread::diff_paired(&schema, &before, &after).to_json();
                 let persisted = kition_kit::kdm::reread::diff_paired(&schema, &before, &disk).to_json();

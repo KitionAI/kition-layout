@@ -31,8 +31,8 @@ impl LayoutDocument {
         // Re-read after another agent's write on this server too (see `root_derived`).
         under.premises.push(Premise::on(ROOT).fields([format!("~compositionFrames.{}", sid.0)]).positions(Vec::<String>::new()));
         let Some(kdm) = self.session.kdm() else { return Ok(()) };
-        let replica = kdm.replica();
-        let ids = ToolIds::of_replica(replica);
+        let kdm_state = kdm.kdm_state();
+        let ids = ToolIds::of_kdm_state(kdm_state);
         let mut names = Vec::new();
         let mut stories = doc.story(sid).into_iter().collect::<Vec<_>>();
         while let Some(story) = stories.pop() {
@@ -76,8 +76,8 @@ impl LayoutDocument {
                 names.push((family, parent));
             }
             let Some(field) = kition_layout_kdm::FAMILY_FIELDS.get(family) else { continue };
-            for object in replica.list(&root, field).map_err(crate::engine_error)? {
-                if replica.get(&object, "name").map_err(crate::engine_error)? == name {
+            for object in kdm_state.list(&root, field).map_err(crate::engine_error)? {
+                if kdm_state.get(&object, "name").map_err(crate::engine_error)? == name {
                     under.premises.push(Premise::on(ids.show(&object)));
                     break;
                 }

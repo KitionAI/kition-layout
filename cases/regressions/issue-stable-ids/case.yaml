@@ -3,9 +3,9 @@ id: regressions/issue-stable-ids
 feature: layout.agent.observe
 intent: >-
   The ids layout_inspect, the commands and the diagnostics use were numbered afresh each time the
-  replica was read, so after a save and reopen, a replica-only open (model.export, model.open) or
+  KDM state was read, so after a save and reopen, a KDM-state-only open (model.export, model.open) or
   the reopen with which Kition rolls back a failed layout_run, an id the agent had noted named
-  another object (KHP A46, A53, A57). Every object now stores its id in the replica: inspect answers
+  another object (KHP A46, A53, A57). Every object now stores its id in the KDM state: inspect answers
   the same ids after each of these, for an item made through layout_batch too, and two imports of
   one IDML file answer the same ids.
 layer: gate

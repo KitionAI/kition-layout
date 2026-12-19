@@ -224,12 +224,12 @@ impl LayoutDocument {
         }
         let flat = spread.pages.iter().take(page).map(|p| p.guides.len()).sum::<usize>().saturating_add(index);
         let Some(kdm) = self.session.kdm() else { return Ok(()) };
-        let replica = kdm.replica();
+        let kdm_state = kdm.kdm_state();
         let Some(object) = kdm.model().ids().spreads.object(spread.id.0) else { return Ok(()) };
-        let guides = replica.list(object, "guides").map_err(crate::engine_error)?;
+        let guides = kdm_state.list(object, "guides").map_err(crate::engine_error)?;
         under.within.push(Within { parent: json!(spread.id.0), field: "guides".into(), from: 0, to: flat.saturating_add(1), time: None });
         if let Some(guide) = guides.get(flat) {
-            under.premises.push(Premise::on(kition_kit::kdm::tool_ids::ToolIds::of_replica(replica).show(guide)));
+            under.premises.push(Premise::on(kition_kit::kdm::tool_ids::ToolIds::of_kdm_state(kdm_state).show(guide)));
         }
         Ok(())
     }

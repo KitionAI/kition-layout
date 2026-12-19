@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use kition_layout_engine::cmd::templates::{TEMPLATES, build};
-use kition_layout_engine::replica::klayout_of;
+use kition_layout_engine::kdm_state::klayout_of;
 use kition_layout_engine::{DocState, Session};
 use serde_json::json;
 
@@ -48,7 +48,7 @@ fn decode(text: &str) -> Vec<u8> {
     out
 }
 
-/// What a template is, independent of the ids a file's replica mints when it is read: page size,
+/// What a template is, independent of the ids a file's KDM state mints when it is read: page size,
 /// swatches, paragraph styles, and each spread's and parent's objects with their text.
 fn comparable(doc: &kition_layout_doc::Document) -> serde_json::Value {
     let round = |v: f64| (v * 100.0).round() / 100.0;

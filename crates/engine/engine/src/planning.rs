@@ -9,8 +9,8 @@ use serde_json::Value;
 use crate::{Result, Session};
 
 impl Session {
-    /// A copy of the active document's editing state that writes no replica and touches nothing
-    /// of this session: the document as the replica last saw it (a dialog's preview or a tool's
+    /// A copy of the active document's editing state that writes no KDM state and touches nothing
+    /// of this session: the document as the KDM state last saw it (a dialog's preview or a tool's
     /// gesture is planned from where it began), the selection, the tool, the preferences and the
     /// clipboards ([`Session::editor_snapshot`]), the host's files and the agent gate.
     pub fn planning_copy(&self) -> Result<Session> {
@@ -38,7 +38,7 @@ impl Session {
             copy.restore_editor(saved);
             copy.doc_mut()?.selection = selection;
         }
-        // Inside a command: the top-level bookkeeping (writing the replica, ending typing) never runs.
+        // Inside a command: the top-level bookkeeping (writing the KDM state, ending typing) never runs.
         copy.depth = 1;
         Ok(copy)
     }

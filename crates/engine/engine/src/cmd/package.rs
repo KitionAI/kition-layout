@@ -379,7 +379,7 @@ fn package(s: &mut Session, p: &Value) -> Result<Value> {
             Arc::make_mut(asset).link = Some(relative);
         }
     }
-    root.write(&doc_path, &crate::replica::klayout_of(&portable)?)?;
+    root.write(&doc_path, &crate::kdm_state::klayout_of(&portable)?)?;
     files.insert(0, doc_path);
     // The font files, and what the report says about each font.
     let db = kition_layout_fonts::FontDb::global().scoped(d.font_scope);

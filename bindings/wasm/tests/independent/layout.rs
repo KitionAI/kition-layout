@@ -740,21 +740,21 @@ pub fn rows() -> Vec<Row> {
         row(
             "file.save",
             "path: output path, omitted current document path",
-            "Whole active document/replica and data merge source paths; session current path/recovery directory; data preview template",
+            "Whole active document/KDM state and data merge source paths; session current path/recovery directory; data preview template",
             "Save file, rewrite relative data source paths, saved marker/current path/recovery cleanup",
             &["path", "dataPreview"],
         ),
         row(
             "file.saveAs",
             "path: output path, omitted handler still uses current document path",
-            "Whole active document/replica and data merge source paths; session current path/recovery directory; data preview template",
+            "Whole active document/KDM state and data merge source paths; session current path/recovery directory; data preview template",
             "Save file, rewrite relative source paths, saved marker/current path/recovery cleanup",
             &["path", "dataPreview"],
         ),
         row(
             "file.saveCopy",
             "Optional output path; omitted returns .klayout bytes",
-            "Whole active document/replica and data preview template",
+            "Whole active document/KDM state and data preview template",
             "External copy or returned bytes",
             &["dataPreview"],
         ),
@@ -782,7 +782,7 @@ pub fn rows() -> Vec<Row> {
         row(
             "file.recovery.save",
             "dir: external folder, missing session recoveryDir",
-            "All unsaved session documents/paths/uids and replicas",
+            "All unsaved session documents/paths/uids and KDM states",
             "External recovery files",
             &["documents", "recovery"],
         ),
@@ -796,7 +796,7 @@ pub fn rows() -> Vec<Row> {
         row(
             "file.serialize",
             "No object parameters",
-            "Read-only query: whole replica/document; preview exports unfilled template",
+            "Read-only query: whole KDM state/document; preview exports unfilled template",
             "None",
             &["dataPreview"],
         ),

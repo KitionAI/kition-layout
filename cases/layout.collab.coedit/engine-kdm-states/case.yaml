@@ -1,10 +1,10 @@
 format: 1
-id: layout.collab.coedit/engine-replicas
+id: layout.collab.coedit/engine-kdm-states
 feature: layout.collab.coedit
 intent: >-
-  A layout's replica as a host and its pages use it, at the engine, on one line of changes: nothing
-  a viewer's editor lets run writes to the replica, and a viewer's page opened on the editor's
-  replica follows the editor's edits as they arrive, holding the same state, version and view, and
+  A layout's KDM state as a host and its pages use it, at the engine, on one line of changes: nothing
+  a viewer's editor lets run writes to the KDM state, and a viewer's page opened on the editor's
+  KDM state follows the editor's edits as they arrive, holding the same state, version and view, and
   skips changes relayed twice.
 layer: gate
 source:

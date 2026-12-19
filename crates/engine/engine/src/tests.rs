@@ -339,7 +339,7 @@ fn serialized_document_opens_again() {
         .unwrap();
     let r = s.execute("file.serialize", &json!({})).unwrap();
     let bytes = cmd::base64_decode(r["base64"].as_str().expect("base64"));
-    assert_eq!(bytes, s.doc_mut().unwrap().klayout_bytes().unwrap(), "the .klayout file, replica and all");
+    assert_eq!(bytes, s.doc_mut().unwrap().klayout_bytes().unwrap(), "the .klayout file, KDM state and all");
     assert!(kition_layout_kdm::is_klayout(&bytes));
     s.execute("file.openBytes", &json!({"name": "copy", "base64": r["base64"]})).unwrap();
     let d = s.execute("file.inspect", &json!({})).unwrap();

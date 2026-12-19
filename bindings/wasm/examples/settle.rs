@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kition_layout_engine::DocState;
-use kition_layout_engine::replica::{klayout_of, klayout_over};
+use kition_layout_engine::kdm_state::{klayout_of, klayout_over};
 use kition_layout_format::container::{self, Container, Meta};
 use serde_json::Value;
 

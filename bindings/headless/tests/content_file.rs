@@ -43,7 +43,7 @@ fn an_agents_batches_save_content_without_history() {
     std::fs::write(root.join("Poster.klayout"), poster.save(None).unwrap()).unwrap();
     assert!(!holds_history(&std::fs::read(root.join("Poster.klayout")).unwrap()), "the fixture's file");
 
-    let mut kit = Headless::<LayoutDocument>::with_replica_port(
+    let mut kit = Headless::<LayoutDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_layout_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();

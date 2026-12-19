@@ -4,7 +4,7 @@ feature: layout.collab.drafts
 intent: >-
   A draft an agent made and the person accepts is one step of the person's Undo, labelled Merge
   Draft, also under the agent's origin Kition's editor passes (KitModel M12a); the agent's Undo has
-  nothing to take back and the engine's step labels stay in step with the replica's undo depth.
+  nothing to take back and the engine's step labels stay in step with the KDM state's undo depth.
   The layout's repair (validation, the text-reading V6 and the engine ids) runs inside the merge
   and the restore, so one Undo gives back the exact state and view before, with an edit made
   meanwhile kept, and one Redo the exact merged or restored state; the draft's preview runs the
@@ -14,7 +14,7 @@ intent: >-
 layer: gate
 source:
   kind: synthetic
-  from: crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/tests/drafts.rs, bindings/wasm/src/collab.rs (tests)
+  from: crates/engine/engine/src/kdm_state.rs, crates/kdm/kdm-model/tests/drafts.rs, bindings/wasm/src/collab.rs (tests)
   license: Apache-2.0
 input: []
 steps:

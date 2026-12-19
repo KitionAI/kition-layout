@@ -568,7 +568,7 @@ pub(crate) fn swatch_from(get: &dyn Fn(&str) -> Value, inn: &In) -> KdmResult<ki
 
 /// An asset's registers: the asset reference to its bytes (KitModel M30: `asset`,
 /// `kition-asset:<sha256>`, with `mime`, `size` and `name`; the bytes kept in `blobs`, the
-/// session's own store, never in the replica) and the members that describe them for the layout
+/// session's own store, never in the KDM state) and the members that describe them for the layout
 /// (`pixels`, `page`, `link`).
 pub(crate) fn asset_fields(asset: &Asset, blobs: &mut dyn BlobSink) -> KdmResult<Fields> {
     let (reference, size) = match &asset.stored {

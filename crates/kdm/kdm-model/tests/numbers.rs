@@ -1,8 +1,8 @@
 //! Engine ids survive reading (KHP A46, A57; KitModel M8): every object the engine numbers (layers,
 //! spreads and parent spreads, pages, stories, assets, items, a story's tables and inline objects)
-//! stores its number in the replica (`number`), so a save and reopen, a replica-only open and a
+//! stores its number in the KDM state (`number`), so a save and reopen, a KDM-state-only open and a
 //! reopen after a failed run all answer the ids the session had. An object made without a number
-//! (through the object model) gets the next free one, stored by the repair, alike on a replica
+//! (through the object model) gets the next free one, stored by the repair, alike on a KDM state
 //! that takes the same changes. An agent's draft and the person making an object each while the
 //! draft is open mint one number: after the merge the object with the smaller object id keeps it,
 //! the other gets the next free one, which the repair inside the merge stores.
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use common::*;
 use kition_layout_doc::geom::{Rect, shapes};
 use kition_layout_doc::{Content, Document, Item, ItemId, ParaFormat, Shape, SpreadRef};
-use kition_layout_kdm::kition_kit::kdm::{ActorId, ObjectId, Origin, Replica, Version};
+use kition_layout_kdm::kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin, Version};
 use kition_layout_kdm::kition_kit::session::KitModel;
 use kition_layout_kdm::{LayoutModel, LayoutSession, open_file, save_file};
 use serde_json::{Value, json};
@@ -86,9 +86,9 @@ fn reopened(s: &LayoutSession) -> LayoutSession {
     open_file(&bytes).unwrap().0
 }
 
-/// The number the replica stores for each item object, by engine id.
+/// The number the KDM state stores for each item object, by engine id.
 fn stored_items(s: &LayoutSession) -> BTreeMap<u64, Value> {
-    s.model().ids().items.iter().map(|(object, id)| (id.0, s.replica().get(object, "number").unwrap())).collect()
+    s.model().ids().items.iter().map(|(object, id)| (id.0, s.kdm_state().get(object, "number").unwrap())).collect()
 }
 
 #[test]
@@ -101,8 +101,8 @@ fn every_kind_keeps_its_id_through_save_and_reopen() {
         let once = reopened(&s);
         assert_eq!(ids_of(once.document()), want, "{name}: saved and reopened");
         assert_eq!(ids_of(reopened(&once).document()), want, "{name}: saved and reopened twice");
-        let replica = LayoutSession::open(&s.export_changes(&Version::empty()).unwrap(), s.blobs().clone()).unwrap();
-        assert_eq!(ids_of(replica.document()), want, "{name}: opened from its replica alone");
+        let kdm_state = LayoutSession::open(&s.export_changes(&Version::empty()).unwrap(), s.blobs().clone()).unwrap();
+        assert_eq!(ids_of(kdm_state.document()), want, "{name}: opened from its KDM state alone");
         let snapshot = LayoutSession::open(&s.snapshot().unwrap(), s.blobs().clone()).unwrap();
         assert_eq!(ids_of(snapshot.document()), want, "{name}: opened from its snapshot");
     }
@@ -146,7 +146,7 @@ fn a_file_without_numbers_reads_as_before_and_stores_them() {
     assert_eq!(ids_of(reopened(&opened).document()), want, "and a save keeps it");
 }
 
-/// An object made through the object model (`model.batch`) carries no number: the replica gives
+/// An object made through the object model (`model.batch`) carries no number: the KDM state gives
 /// it the next free one, deterministically, so a peer that takes the same change numbers it alike.
 #[test]
 fn an_object_made_without_a_number_gets_the_next_free_one() {
@@ -156,7 +156,7 @@ fn an_object_made_without_a_number_gets_the_next_free_one() {
     let mut a = LayoutSession::open(&snapshot, a0.blobs().clone()).unwrap();
     let mut b = LayoutSession::open(&snapshot, a0.blobs().clone()).unwrap();
     let before = a.document().next_id;
-    let mut script = Replica::load(LayoutModel::schema(), &a.export_changes(&Version::empty()).unwrap(), ActorId::random()).unwrap();
+    let mut script = KdmState::load(LayoutModel::schema(), &a.export_changes(&Version::empty()).unwrap(), ActorId::random()).unwrap();
     let since = script.version();
     let root = ObjectId::from_string("layout");
     let spread = script.list(&root, "spreads").unwrap()[0].clone();
@@ -181,7 +181,7 @@ fn an_object_made_without_a_number_gets_the_next_free_one() {
     b.import_changes(&change).unwrap();
     let id = a.model().ids().items.local(&made).unwrap().0;
     assert!(id > before, "a fresh number above every stored one: {id} > {before}");
-    assert_eq!(a.replica().get(&made, "number").unwrap(), json!(id), "the repair stores it");
+    assert_eq!(a.kdm_state().get(&made, "number").unwrap(), json!(id), "the repair stores it");
     assert_eq!(b.model().ids().items.local(&made).unwrap().0, id, "a peer taking the same change numbers it alike");
     assert_eq!(ids_of(reopened(&a).document()), ids_of(a.document()));
 }
@@ -215,8 +215,8 @@ fn a_number_minted_by_a_draft_and_meanwhile_ends_distinct() {
     assert_eq!(local(&a, keeper), minted, "the smaller object id keeps the number");
     let next = local(&a, other);
     assert_ne!(next, minted);
-    assert_eq!(a.replica().get(keeper, "number").unwrap(), json!(minted));
-    assert_eq!(a.replica().get(other, "number").unwrap(), json!(next), "the merge's repair stores the new number");
+    assert_eq!(a.kdm_state().get(keeper, "number").unwrap(), json!(minted));
+    assert_eq!(a.kdm_state().get(other, "number").unwrap(), json!(next), "the merge's repair stores the new number");
     // Both survive saving and reopening.
     assert_eq!(ids_of(reopened(&a).document()), ids_of(a.document()));
     assert_eq!(local(&reopened(&a), other), next);
@@ -231,5 +231,5 @@ fn a_number_minted_by_a_draft_and_meanwhile_ends_distinct() {
     a.undo().unwrap();
     assert_eq!(a.state_hash().unwrap(), before, "the exact state before the merge");
     assert_eq!(local(&a, &mine), minted);
-    assert!(!a.replica().exists(&theirs), "the draft's item went with the merge");
+    assert!(!a.kdm_state().exists(&theirs), "the draft's item went with the merge");
 }

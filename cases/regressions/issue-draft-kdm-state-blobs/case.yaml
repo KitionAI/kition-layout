@@ -1,12 +1,12 @@
 format: 1
-id: regressions/issue-draft-replica-blobs
+id: regressions/issue-draft-kdm-state-blobs
 feature: layout.agent.draft
 intent: >-
-  kition-layout opens a layout from its replica (model.open, which kit.json lists): what
+  kition-layout opens a layout from its KDM state (model.open, which kit.json lists): what
   model.export answers for an open layout, its changes and the images they reference, opens again
   as the same layout, ids included, with no file, takes edits apart from the file, and its changes
-  go back with their images through model.import. An agent's headless draft is such a replica
-  (KHP A12); ReplicaPort kept the defaults of model_blobs_since and model_add_blobs, so a draft of
+  go back with their images through model.import. An agent's headless draft is such a KDM state
+  (KHP A12); KdmStatePort kept the defaults of model_blobs_since and model_add_blobs, so a draft of
   a layout with an image lost the image and changes with images were refused.
 layer: gate
 source:
@@ -17,7 +17,7 @@ input: []
 steps:
   - cargo-test:
       package: kition-layout
-      test: replica
+      test: kdm_state
 expected:
   - actual: out:cargo-test
     compare: exit

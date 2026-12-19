@@ -16,7 +16,7 @@ fn plan(doc: &LayoutDocument, command: &str, params: Value) -> Vec<Value> {
 fn doc() -> (LayoutDocument, Value) {
     let mut doc = LayoutDocument::create("Plans.klayout", 612, 792).unwrap();
     let frame = doc.execute("frame.add", json!({"frame":{"x": 72, "y": 72, "width": 328, "height": 228},"content":"text","text":"Hello"})).unwrap();
-    // The replica exists once the first command is written.
+    // The KDM state exists once the first command is written.
     doc.version().unwrap();
     (doc, frame)
 }

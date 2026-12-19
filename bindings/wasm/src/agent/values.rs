@@ -4,7 +4,7 @@
 //!
 //! Kit types are marked `layout.<Type>` (never `office.*`): their members are this kit's.
 
-use kition_kit::kdm::{ObjectId, Replica};
+use kition_kit::kdm::{KdmState, ObjectId};
 use kition_layout_doc::Document;
 use serde_json::{Map, Value, json};
 
@@ -103,9 +103,9 @@ pub fn numbers(doc: &Document, kind: Kind, param: &str, v: &Value) -> Res<Vec<u6
     list.iter().enumerate().map(|(i, v)| number(doc, kind, &format!("{param}[{i}]"), v)).collect()
 }
 
-/// Swatches and styles are named by their replica object (`swatch:<identity>`, `style:<identity>`).
+/// Swatches and styles are named by their KDM state object (`swatch:<identity>`, `style:<identity>`).
 pub struct Named<'a> {
-    pub replica: Option<&'a Replica>,
+    pub kdm_state: Option<&'a KdmState>,
 }
 
 const ROOT: &str = "layout";
@@ -113,13 +113,13 @@ pub const STYLE_FIELDS: [&str; 5] = ["paragraphStyles", "characterStyles", "obje
 
 impl Named<'_> {
     fn list(&self, field: &str) -> Vec<(String, String)> {
-        let Some(replica) = self.replica else { return vec![] };
-        replica
+        let Some(kdm_state) = self.kdm_state else { return vec![] };
+        kdm_state
             .list(&ObjectId::from_string(ROOT), field)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|object| {
-                let name = replica.get(&object, "name").ok()?.as_str()?.to_owned();
+                let name = kdm_state.get(&object, "name").ok()?.as_str()?.to_owned();
                 Some((object.as_str().to_owned(), name))
             })
             .collect()

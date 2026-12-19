@@ -1,5 +1,5 @@
 //! [`normalize`]: an id-blind form of a [`Document`], for comparing views. Local ids are minted by
-//! every read (never replicated), so two views of the same content — a round trip, or two replicas
+//! every read (never replicated), so two views of the same content — a round trip, or two KDM states
 //! that converged — rarely share them.
 
 use std::collections::{BTreeMap, HashMap};
@@ -44,7 +44,7 @@ fn walk_items(items: &[Arc<Item>], depth: usize, f: &mut dyn FnMut(&Item)) {
     }
 }
 
-/// The stories of `d` in an order every replica shares: by the number of their first frame
+/// The stories of `d` in an order every KDM state shares: by the number of their first frame
 /// (frameless ones last), then by text.
 fn story_order<'a>(d: &'a Document, items: &HashMap<u64, u64>) -> Vec<&'a Story> {
     let mut stories: Vec<&Story> = d.stories.values().map(|s| &**s).collect();
@@ -90,8 +90,8 @@ fn nested(story: &mut Story, depth: usize) {
 }
 
 impl Renumber {
-    /// Numbers by an order every replica shares: items in tree order; stories by their first
-    /// frame, then text (the engine keys stories by local id, which differs between replicas);
+    /// Numbers by an order every KDM state shares: items in tree order; stories by their first
+    /// frame, then text (the engine keys stories by local id, which differs between KDM states);
     /// anchored objects in that story order; assets by content.
     fn of(d: &Document) -> Self {
         let mut r = Renumber::default();
@@ -274,7 +274,7 @@ pub fn normalize(d: &Document) -> Value {
     v
 }
 
-/// Rewrites every double holding a whole number within ±2^53 as that integer, as a KDM replica
+/// Rewrites every double holding a whole number within ±2^53 as that integer, as a KDM state
 /// keeps numbers, and drops `null` object entries.
 fn whole_numbers(v: &mut Value, depth: usize) {
     const SAFE: f64 = 9_007_199_254_740_992.0;

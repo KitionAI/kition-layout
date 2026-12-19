@@ -331,7 +331,7 @@ pub(crate) fn stored_number(value: &serde_json::Value) -> Option<u64> {
 ///    reading order, above every number stored in the counted domains.
 ///
 /// The result depends on the state alone, so every read of one state gives each object the same
-/// id. A replica written before the numbers were stored has none: its objects number in reading
+/// id. A KDM state written before the numbers were stored has none: its objects number in reading
 /// order from 1, as they always did.
 pub(crate) struct Minter {
     keep: HashMap<ObjectId, u64>,
@@ -415,7 +415,7 @@ pub(crate) fn index(doc: &Document) -> HashMap<ItemId, &Item> {
     out
 }
 
-/// Errs if `doc` holds an id twice where a replica needs it unique, or nests deeper than the
+/// Errs if `doc` holds an id twice where a KDM state needs it unique, or nests deeper than the
 /// bridge goes: writing it would merge two objects into one, or lose what is too deep.
 pub(crate) fn check_unique(doc: &Document) -> KdmResult<()> {
     let mut seen = HashSet::new();

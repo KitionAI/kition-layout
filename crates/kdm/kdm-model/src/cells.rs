@@ -1,6 +1,6 @@
 //! Table cells: a `Table`'s `cells` map keys `<rowId>/<columnId>` to a
 //! `Cell` object created under an id derived from the table, row and column objects (the same
-//! on every replica, kition-sheet's rule).
+//! on every KDM state, kition-sheet's rule).
 //! Every cell has its object, an empty one too, created with its row or column: two people
 //! typing into one empty cell at once type into one text and both keep theirs (two concurrent
 //! creations of one object would keep only one side's text). An emptied cell is cleared, not

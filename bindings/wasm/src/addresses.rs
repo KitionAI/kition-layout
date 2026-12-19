@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use kition_kit::KitCommand;
-use kition_kit::kdm::{ObjectId, Replica, tool_ids::ToolIds};
+use kition_kit::kdm::{KdmState, ObjectId, tool_ids::ToolIds};
 use serde_json::Value;
 
 const ITEMS: &[&str] = &[
@@ -701,39 +701,39 @@ fn ensure_schema(schema: &mut Value, path: &str) {
 
 /// Receipts spell numeric ids as strings in some transports. Convert only the explicitly typed
 /// numeric object parameters; counts, indexes, points, and new names keep their values.
-pub(crate) fn resolve(command: &str, params: &Value, replica: Option<&Replica>) -> Result<Value, String> {
+pub(crate) fn resolve(command: &str, params: &Value, kdm_state: Option<&KdmState>) -> Result<Value, String> {
     let mut params = params.clone();
     let Some(declaration) = DECLARATIONS.get().and_then(|declarations| declarations.get(command)) else { return Ok(params) };
-    let ids = replica.map(ToolIds::of_replica);
+    let ids = kdm_state.map(ToolIds::of_kdm_state);
     let original = params.clone();
     for (path, types) in declaration.types {
         let mut convert = |value: &mut Value| -> Result<(), String> {
             let Some(text) = value.as_str() else { return Ok(()) };
-            if let (Some(replica), Some(ids)) = (replica, &ids)
-                && let Ok(object) = ids.resolve(text, |object| replica.exists(object))
-                && let Ok(ty) = replica.object_type(&object)
+            if let (Some(kdm_state), Some(ids)) = (kdm_state, &ids)
+                && let Ok(object) = ids.resolve(text, |object| kdm_state.exists(object))
+                && let Ok(ty) = kdm_state.object_type(&object)
                 && types.contains(&ty.as_str())
             {
                 if ty == "Spread" && PARENT_NAMES.contains(path) {
-                    *value = replica.get(&object, "prefix").map_err(|error| error.to_string())?;
+                    *value = kdm_state.get(&object, "prefix").map_err(|error| error.to_string())?;
                 } else if matches!(ty.as_str(), "Style" | "Swatch") {
                     if ty == "Style" {
                         let family = style_family(command, path, &original)
                             .ok_or_else(|| format!("invalid-params: {command} {path} needs a style name in its family"))?;
-                        let family = replica.list(&ObjectId::from_string("layout"), family).map_err(|error| error.to_string())?;
+                        let family = kdm_state.list(&ObjectId::from_string("layout"), family).map_err(|error| error.to_string())?;
                         if !family.contains(&object) {
                             return Err(format!("invalid-params: {path} names a style of another family"));
                         }
                     }
-                    *value = replica.get(&object, "name").map_err(|error| error.to_string())?;
+                    *value = kdm_state.get(&object, "name").map_err(|error| error.to_string())?;
                 } else {
-                    *value = replica.get(&object, "number").map_err(|error| error.to_string())?;
+                    *value = kdm_state.get(&object, "number").map_err(|error| error.to_string())?;
                 }
             } else if types.iter().any(|ty| matches!(*ty, "Item" | "Story" | "Layer" | "Asset" | "Page" | "Spread"))
                 && let Ok(id) = text.parse::<u64>()
             {
                 *value = Value::from(id);
-            } else if let Some(replica) = replica
+            } else if let Some(kdm_state) = kdm_state
                 && declaration.names.iter().any(|(name, _)| name == path)
             {
                 // A name two definitions of one family share (a swatch in a colour group, a style
@@ -742,8 +742,8 @@ pub(crate) fn resolve(command: &str, params: &Value, replica: Option<&Replica>) 
                 if let Some(family) = family {
                     let root = ObjectId::from_string("layout");
                     let mut spelled = 0usize;
-                    for object in replica.list(&root, family).map_err(|error| error.to_string())? {
-                        if replica.get(&object, "name").map_err(|error| error.to_string())? == text {
+                    for object in kdm_state.list(&root, family).map_err(|error| error.to_string())? {
+                        if kdm_state.get(&object, "name").map_err(|error| error.to_string())? == text {
                             spelled += 1;
                         }
                     }

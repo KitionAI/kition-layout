@@ -12,11 +12,11 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use common::{actor, apply_change, linked, linked_story, main_story, replica_of};
+use common::{actor, apply_change, kdm_state_of, linked, linked_story, main_story};
 use kition_layout_doc::geom::{Rect, shapes};
 use kition_layout_doc::{AnchorPosition, AnchoredObject, Document, Item, ItemId, Kerning, NOTE_MARK, Shape, Table};
 use kition_layout_format::container;
-use kition_layout_kdm::kition_kit::kdm::Replica;
+use kition_layout_kdm::kition_kit::kdm::KdmState;
 use kition_layout_kdm::kition_kit::session::MemoryBlobs;
 use kition_layout_kdm::{read_document, schema};
 use serde_json::{Value, json};
@@ -25,10 +25,10 @@ use serde_json::{Value, json};
 /// definition `kition_kdm::comment::COMMENT_THREAD_TYPE_JSON` gives it (`{"kind": "json"}`).
 const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
 
-/// Whether `replica` conforms (the schema describes every value but [`UNDESCRIBED`], every type
+/// Whether `kdm_state` conforms (the schema describes every value but [`UNDESCRIBED`], every type
 /// it names resolves, and the content holds what it describes), and the report.
-fn conforms(replica: &Replica) -> (bool, String) {
-    let report = kition_layout_kdm::kition_kit::kdm::testing::conformance(replica).unwrap_or_else(|e| panic!("conformance: {e}"));
+fn conforms(kdm_state: &KdmState) -> (bool, String) {
+    let report = kition_layout_kdm::kition_kit::kdm::testing::conformance(kdm_state).unwrap_or_else(|e| panic!("conformance: {e}"));
     let clean = report.undescribed == UNDESCRIBED && report.unresolved.is_empty() && report.violations.is_empty();
     (clean, report.to_string())
 }
@@ -356,17 +356,17 @@ fn every_stored_value() -> Document {
 #[test]
 fn a_layout_using_every_feature_conforms_to_the_schema() {
     let doc = every_stored_value();
-    let (mut replica, mut blobs, mut ids) = replica_of(&doc);
-    let (clean, report) = conforms(&replica);
+    let (mut kdm_state, mut blobs, mut ids) = kdm_state_of(&doc);
+    let (clean, report) = conforms(&kdm_state);
     assert!(clean, "{report}");
-    common::assert_same("every stored value read back", &doc, &common::read(&replica, &blobs));
+    common::assert_same("every stored value read back", &doc, &common::read(&kdm_state, &blobs));
 
     let mut after = doc.clone();
     let sid = main_story(&after);
     after.title = "Edited".into();
     after.story_mut(sid).unwrap().format_chars(0..3, |f| f.over.kerning = Some(Kerning::Optical));
-    assert!(apply_change(&mut replica, &mut blobs, &doc, &after, &mut ids));
-    let (clean, report) = conforms(&replica);
+    assert!(apply_change(&mut kdm_state, &mut blobs, &doc, &after, &mut ids));
+    let (clean, report) = conforms(&kdm_state);
     assert!(clean, "after an edit:\n{report}");
 }
 
@@ -376,8 +376,8 @@ fn a_layout_using_every_feature_conforms_to_the_schema() {
 #[test]
 fn sides_and_anchor_positions_are_stored_without_null_in_camel_case() {
     let doc = every_stored_value();
-    let (replica, _, _) = replica_of(&doc);
-    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    let (kdm_state, _, _) = kdm_state_of(&doc);
+    let content: Value = serde_json::from_slice(&kdm_state.content_snapshot().unwrap()).unwrap();
     let objects: Vec<&Value> = content["objects"].as_object().unwrap().values().collect();
     let table = objects.iter().find(|o| o["$type"] == "Table" && o["options"]["borders"].is_object()).unwrap();
     let borders = table["options"]["borders"].as_object().unwrap();
@@ -410,8 +410,8 @@ fn members<'a>(v: &'a Value, path: &str, out: &mut Vec<(String, &'a str, &'a Val
 #[test]
 fn stored_values_take_the_forms_of_the_value_rules() {
     let doc = every_stored_value();
-    let (replica, _, _) = replica_of(&doc);
-    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    let (kdm_state, _, _) = kdm_state_of(&doc);
+    let content: Value = serde_json::from_slice(&kdm_state.content_snapshot().unwrap()).unwrap();
     let objects = content["objects"].as_object().unwrap();
     let camel = |word: &str| word.chars().next().is_some_and(|c| c.is_ascii_lowercase()) && word.chars().all(|c| c.is_ascii_alphanumeric());
     let mut found = Vec::new();
@@ -501,9 +501,9 @@ fn stored_names_are_whole_words_and_a_file_time_is_a_date() {
     assert_eq!(v["dataMerge"]["sources"][0]["fingerprint"], json!({ "size": 20, "modified": "2023-11-14T22:13:20Z" }));
     assert_eq!(doc.data_merge.sources[0].fingerprint.map(|f| f.modified), Some(1_700_000_000));
 
-    // The replica holds the same names.
-    let (replica, _, _) = replica_of(&doc);
-    let content: Value = serde_json::from_slice(&replica.content_snapshot().unwrap()).unwrap();
+    // The KDM state holds the same names.
+    let (kdm_state, _, _) = kdm_state_of(&doc);
+    let content: Value = serde_json::from_slice(&kdm_state.content_snapshot().unwrap()).unwrap();
     let objects: Vec<&Value> = content["objects"].as_object().unwrap().values().collect();
     let layout = objects.iter().find(|o| o["$type"] == "Layout").unwrap();
     assert!(layout["settings"]["footnoteOptions"]["paragraphStyle"].is_string(), "{}", layout["settings"]);
@@ -543,8 +543,8 @@ fn every_committed_klayout_conforms_to_the_schema() {
     for file in files {
         let bytes = std::fs::read(&file).unwrap();
         let parts = container::read(&bytes).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
-        let replica = Replica::load(schema(), &parts.content, actor(3)).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
-        let (clean, report) = conforms(&replica);
+        let kdm_state = KdmState::load(schema(), &parts.content, actor(3)).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let (clean, report) = conforms(&kdm_state);
         assert!(clean, "{}:\n{report}", file.display());
     }
 }
@@ -557,9 +557,9 @@ fn the_format_pages_minimal_file_conforms() {
     let section = &page[page.find("## A minimal file").unwrap()..];
     let start = section.find("```json\n").unwrap() + "```json\n".len();
     let text = &section[start..start + section[start..].find("```").unwrap()];
-    let replica = Replica::load(schema(), text.as_bytes(), actor(4)).unwrap_or_else(|error| panic!("the minimal file: {error}"));
-    let (clean, report) = conforms(&replica);
+    let kdm_state = KdmState::load(schema(), text.as_bytes(), actor(4)).unwrap_or_else(|error| panic!("the minimal file: {error}"));
+    let (clean, report) = conforms(&kdm_state);
     assert!(clean, "{report}");
-    let (doc, _) = read_document(&replica, &MemoryBlobs::default()).unwrap_or_else(|error| panic!("the minimal file reads: {error}"));
+    let (doc, _) = read_document(&kdm_state, &MemoryBlobs::default()).unwrap_or_else(|error| panic!("the minimal file reads: {error}"));
     assert_eq!((doc.title.as_str(), doc.page_count(), doc.spreads[0].items.len()), ("Flyer", 1, 1));
 }

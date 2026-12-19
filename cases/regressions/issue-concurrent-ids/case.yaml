@@ -2,9 +2,9 @@ format: 1
 id: regressions/issue-concurrent-ids
 feature: layout.collab.coedit
 intent: >-
-  Engine ids stored in the replica keep every kind of object (layers, spreads, pages, stories,
+  Engine ids stored in the KDM state keep every kind of object (layers, spreads, pages, stories,
   assets, items, tables, footnotes, endnotes, text anchors) under its id through save and reopen.
-  An object made without a number gets the next free one, stored, alike on a replica that takes
+  An object made without a number gets the next free one, stored, alike on a KDM state that takes
   the same changes.
 layer: gate
 source:

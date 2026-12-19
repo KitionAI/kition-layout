@@ -1,4 +1,4 @@
-//! Ordered server batches carried through Layout's exported replica port.
+//! Ordered server batches carried through Layout's exported KDM state port.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 use kition_kit::KitDocument;
 use kition_kit::kdm::live_port::LiveRequest;
@@ -19,7 +19,7 @@ fn checkpoint(doc: &mut LayoutDocument) -> LayoutDocument {
     let file = doc.save(Some(FILE)).unwrap();
     let snapshot = doc.snapshot().unwrap();
     let blobs = doc.blobs().unwrap();
-    let mut back = LayoutDocument::open_with_replica(FILE, &file, &snapshot, &blobs).unwrap();
+    let mut back = LayoutDocument::open_with_kdm_state(FILE, &file, &snapshot, &blobs).unwrap();
     assert_eq!(back.version().unwrap(), doc.version().unwrap());
     assert!(back.snapshot().unwrap() == snapshot, "cold snapshot bytes");
     assert!(back.save(Some(FILE)).unwrap() == file, "cold file bytes");

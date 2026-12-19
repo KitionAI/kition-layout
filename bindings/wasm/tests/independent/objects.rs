@@ -442,15 +442,15 @@ pub fn rows() -> Vec<Row> {
         r(
             "edit.undo",
             "scope person/agent, absent caller scope",
-            "replica undo history and current collaborative document",
-            "session/history: caller undo applied through replica",
+            "KDM state undo history and current collaborative document",
+            "session/history: caller undo applied through KDM state",
             &["history"],
         ),
         r(
             "edit.redo",
             "scope person/agent, absent caller scope",
-            "replica redo history and current collaborative document",
-            "session/history: caller redo applied through replica",
+            "KDM state redo history and current collaborative document",
+            "session/history: caller redo applied through KDM state",
             &["history"],
         ),
         r(

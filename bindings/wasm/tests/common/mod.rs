@@ -1,11 +1,11 @@
 //! The Kition platform kit suite's adapter for Kition Layout (`kition_convergence::KitAdapter`):
-//! drives `LayoutDocument` the way a host does (contract 1 `execute`, the contract 2 replica
-//! members), shared by the `coediting` and `replica_integrity` test binaries.
+//! drives `LayoutDocument` the way a host does (contract 1 `execute`, the contract 2 KDM state
+//! members), shared by the `coediting` and `kdm_state_integrity` test binaries.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use kition_convergence::{Blobs, KitAdapter, Result, Rng, Script};
 use kition_kit::KitDocument;
-use kition_layout_kdm::kition_kit::kdm::{ActorId, Replica};
+use kition_layout_kdm::kition_kit::kdm::{ActorId, KdmState};
 use kition_layout_kit::LayoutDocument;
 use serde_json::{Value, json};
 
@@ -93,8 +93,8 @@ fn is_group(item: &Value) -> bool {
     item.get("children").is_some()
 }
 
-/// Objects that are not groups, in document order: the same on every replica that has the same
-/// state, since the view follows the replica.
+/// Objects that are not groups, in document order: the same on every KDM state that has the same
+/// state, since the view follows the KDM state.
 pub fn leaves(doc: &LayoutDocument) -> Vec<u64> {
     objects(doc).iter().filter(|item| !is_group(item) && !item["locked"].as_bool().unwrap_or(false)).filter_map(|item| item["id"].as_u64()).collect()
 }
@@ -218,7 +218,7 @@ impl KitAdapter for LayoutKit {
     }
 
     fn join(&self, snapshot: &[u8], blobs: &Blobs) -> Result<LayoutDocument> {
-        LayoutDocument::open_with_replica(NAME, &[], snapshot, &encode_blobs(blobs))
+        LayoutDocument::open_with_kdm_state(NAME, &[], snapshot, &encode_blobs(blobs))
     }
 
     fn version(&self, doc: &mut LayoutDocument) -> Result<Vec<u8>> {
@@ -239,8 +239,8 @@ impl KitAdapter for LayoutKit {
 
     fn state(&self, doc: &mut LayoutDocument) -> Result<Value> {
         let snapshot = doc.snapshot()?;
-        let replica = Replica::load(kition_layout_kdm::schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
-        replica.state_json().map_err(|e| e.to_string())
+        let kdm_state = KdmState::load(kition_layout_kdm::schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
+        kdm_state.state_json().map_err(|e| e.to_string())
     }
 
     fn undo(&self, doc: &mut LayoutDocument) -> Result<bool> {
@@ -364,13 +364,13 @@ impl KitAdapter for LayoutKit {
         story_text(doc)
     }
 
-    /// The view matches a fresh replica of the same state: the same pages and objects (ids
+    /// The view matches a fresh KDM state of the same state: the same pages and objects (ids
     /// aside) and the same pixels.
     fn check_view(&self, doc: &mut LayoutDocument) -> Result<()> {
         let snapshot = doc.snapshot()?;
         let blobs = self.blobs(doc)?;
         let fresh = self.join(&snapshot, &blobs)?;
-        // Stories are listed by local id, which each replica mints as it reads: compare them as
+        // Stories are listed by local id, which each KDM state mints as it reads: compare them as
         // a set.
         let view = |doc: &LayoutDocument| {
             let inspected = doc.inspect().unwrap_or(Value::Null);
@@ -379,11 +379,11 @@ impl KitAdapter for LayoutKit {
             json!({ "spreads": strip_ids(&inspected["spreads"]), "stories": stories })
         };
         if view(doc) != view(&fresh) {
-            return Err(format!("the view differs from a fresh replica's: {}", first_difference(&view(doc), &view(&fresh)).unwrap_or_default()));
+            return Err(format!("the view differs from a fresh KDM state's: {}", first_difference(&view(doc), &view(&fresh)).unwrap_or_default()));
         }
         let (w, h) = (doc.width(), doc.height());
         if doc.render(0.0, 0.0, 0.25, w / 4, h / 4)? != fresh.render(0.0, 0.0, 0.25, w / 4, h / 4)? {
-            return Err("the view renders differently from a fresh replica".into());
+            return Err("the view renders differently from a fresh KDM state".into());
         }
         Ok(())
     }
@@ -401,7 +401,7 @@ impl KitAdapter for LayoutKit {
     }
 }
 
-/// `value` without ids (local ids may differ between replicas) or what refers to them.
+/// `value` without ids (local ids may differ between KDM states) or what refers to them.
 pub fn strip_ids(value: &Value) -> Value {
     const IDS: [&str; 5] = ["id", "story", "frames", "layer", "asset"];
     match value {

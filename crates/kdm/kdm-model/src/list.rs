@@ -1,4 +1,4 @@
-//! Ordered lists: making a replica list hold exactly the objects a view holds with as few
+//! Ordered lists: making a KDM state list hold exactly the objects a view holds with as few
 //! operations as possible ([`sync_list`]), and pairing up the elements of two versions of a list
 //! whose elements have no ids of their own ([`align`]: swatches, styles, symbols, patterns).
 
@@ -63,9 +63,9 @@ pub(crate) fn sync_list(tx: &mut Tx<'_>, owner: &ObjectId, field: &str, target: 
 }
 
 /// Makes `owner.field` hold exactly `target` as a set, for lists whose order means nothing (the
-/// engine keeps those collections by local id, which differs between replicas): entries not in
+/// engine keeps those collections by local id, which differs between KDM states): entries not in
 /// `target` (and repeated ones) are removed, new ones appended in `target`'s order, and the rest
-/// keep their places, so no replica reorders what another listed. Answers how many list
+/// keep their places, so no KDM state reorders what another listed. Answers how many list
 /// operations it wrote.
 pub(crate) fn sync_set(tx: &mut Tx<'_>, owner: &ObjectId, field: &str, target: &[ObjectId]) -> KdmResult<usize> {
     let mut current = tx.list_items(owner, field)?;
@@ -170,11 +170,11 @@ pub(crate) fn align<V: PartialEq, K: PartialEq>(before: &[(V, K)], after: &[(V, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+    use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
     use kition_kit::session::KitModel;
 
-    fn with_list(n: usize) -> (Replica, Vec<ObjectId>) {
-        let mut r = Replica::create(crate::LayoutModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap()).unwrap();
+    fn with_list(n: usize) -> (KdmState, Vec<ObjectId>) {
+        let mut r = KdmState::create(crate::LayoutModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap()).unwrap();
         let root = crate::root_id();
         let objects = r
             .transact(&Origin::system("t"), |tx| {
@@ -191,7 +191,7 @@ mod tests {
         (r, objects)
     }
 
-    fn sync(r: &mut Replica, target: &[ObjectId]) -> usize {
+    fn sync(r: &mut KdmState, target: &[ObjectId]) -> usize {
         let root = crate::root_id();
         let ops = r.transact(&Origin::system("t"), |tx| sync_list(tx, &root, "layers", target)).unwrap();
         assert_eq!(r.list(&root, "layers").unwrap(), target);

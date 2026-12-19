@@ -304,7 +304,7 @@ impl Document {
         let mut pages: Vec<(Page, Vec<Arc<Item>>)> = Vec::new();
         let mut kept: Vec<(usize, Arc<Spread>)> = Vec::new();
         // A new spread takes the id of the spread its first page (else its next) was on, each id
-        // once, so a replica sees the spreads moved rather than replaced: two people adding or
+        // once, so a KDM state sees the spreads moved rather than replaced: two people adding or
         // moving pages at once then keep every page once.
         let mut spread_of: HashMap<PageId, SpreadId> = HashMap::new();
         for sp in self.spreads.drain(..) {
@@ -737,7 +737,7 @@ mod tests {
     }
 
     /// Re-laying the spreads out keeps the spreads it keeps under their ids (each takes the id of
-    /// the spread its first page was on), so a replica sees spreads moved rather than replaced and
+    /// the spread its first page was on), so a KDM state sees spreads moved rather than replaced and
     /// a draft that moves a page merges with a page the person added meanwhile
     /// (issue-concurrent-page-moves: every spread got a new id, and two people adding a page each
     /// ended with every page twice). On single pages a moved page stays on its spread.

@@ -1,6 +1,6 @@
 [package]
 name = "kition-layout-kdm"
-description = "Bridges the Layout engine's Document to a kit.layout KDM replica (kition-sdk session)."
+description = "Bridges the Layout engine's Document to a kit.layout KDM state (kition-sdk session)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

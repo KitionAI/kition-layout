@@ -1,5 +1,5 @@
 //! Comment threads (KitCommon CM-C, KitModel M23): `comment.list`, `comment.add`, `comment.reply`,
-//! `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete` on the document's replica
+//! `comment.edit`, `comment.resolve`, `comment.move`, `comment.delete` on the document's KDM state
 //! (`kition_layout_kdm::comments`). Each write is one undo step of whoever ran it; the layout's
 //! content does not change. Editorial notes (`note.*`) are a different thing: they live in the text.
 

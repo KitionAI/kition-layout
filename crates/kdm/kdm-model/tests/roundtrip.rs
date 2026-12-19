@@ -1,4 +1,4 @@
-//! A document written to a replica reads back with the same content (ids aside), for every
+//! A document written to a KDM state reads back with the same content (ids aside), for every
 //! fixture: the sample, a blank document, a rich one, and the rich one through IDML.
 
 mod common;
@@ -17,12 +17,12 @@ fn the_schema_is_valid() {
 #[test]
 fn every_fixture_reads_back_the_same() {
     for (name, doc) in fixtures() {
-        let (replica, blobs, _) = replica_of(&doc);
-        let back = read(&replica, &blobs);
+        let (kdm_state, blobs, _) = kdm_state_of(&doc);
+        let back = read(&kdm_state, &blobs);
         back.check().unwrap_or_else(|e| panic!("{name}: the read document is inconsistent: {e:?}"));
         assert_same(name, &doc, &back);
         // And again: a second write of what was read reads the same.
-        let (again, again_blobs, _) = replica_of(&back);
+        let (again, again_blobs, _) = kdm_state_of(&back);
         assert_same(name, &back, &read(&again, &again_blobs));
     }
 }
@@ -30,8 +30,8 @@ fn every_fixture_reads_back_the_same() {
 #[test]
 fn a_read_document_saves_and_loads_as_klayout() {
     let doc = rich();
-    let (replica, blobs, _) = replica_of(&doc);
-    let back = read(&replica, &blobs);
+    let (kdm_state, blobs, _) = kdm_state_of(&doc);
+    let back = read(&kdm_state, &blobs);
     let bytes = kition_layout_format::save(&back).unwrap();
     let loaded = kition_layout_format::load(&bytes).unwrap();
     assert_eq!(normalize(&loaded), normalize(&back));
@@ -40,10 +40,10 @@ fn a_read_document_saves_and_loads_as_klayout() {
 #[test]
 fn ids_round_trip_through_known() {
     let doc = rich();
-    let (replica, blobs, ids) = replica_of(&doc);
+    let (kdm_state, blobs, ids) = kdm_state_of(&doc);
     let mut known = kition_layout_kdm::Known::default();
     known.remember(&doc);
-    let (back, back_ids) = read_known(&replica, &blobs, &known);
+    let (back, back_ids) = read_known(&kdm_state, &blobs, &known);
     // Every item, story, spread, page and layer keeps the local id the writing view gave it.
     assert_eq!(serde_json::to_value(&doc.spreads).unwrap(), serde_json::to_value(&back.spreads).unwrap());
     assert_eq!(doc.stories.keys().collect::<Vec<_>>(), back.stories.keys().collect::<Vec<_>>());
@@ -55,8 +55,8 @@ fn ids_round_trip_through_known() {
 #[test]
 fn the_rich_fixture_keeps_what_it_holds() {
     let doc = rich();
-    let (replica, blobs, _) = replica_of(&doc);
-    let back = read(&replica, &blobs);
+    let (kdm_state, blobs, _) = kdm_state_of(&doc);
+    let back = read(&kdm_state, &blobs);
     let story = &back.stories[&main_story(&back)];
     assert_eq!(story.frames.len(), 2, "threaded across two frames");
     assert_eq!((story.notes.len(), story.endnotes.len(), story.anchors.len(), story.xrefs.len()), (1, 1, 1, 1));

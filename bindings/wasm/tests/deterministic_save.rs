@@ -1,7 +1,7 @@
 //! A document built by the same commands saves the same bytes when `KITION_REPRODUCIBLE_IDS` is set
 //! (with the KDM's `reproducible-ids` feature, which this crate enables in its dev-dependencies
 //! only) and `SOURCE_DATE_EPOCH` fixes the clock, as a showcase sample or a gating test builds it:
-//! the replica's actor and the document id come from a counter in the process instead of
+//! the KDM state's actor and the document id come from a counter in the process instead of
 //! randomness. `SOURCE_DATE_EPOCH` alone, which hosts pass to every kit, leaves ids random. Each
 //! build runs in a process of its own: this test starts itself several times.
 

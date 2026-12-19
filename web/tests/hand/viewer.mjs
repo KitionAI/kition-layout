@@ -25,7 +25,7 @@ async function open(fixture) {
     window.viewerEvents = []
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (message, ...args) {
-      if (['document/saved', 'replica/changed', 'host/replicaWrite', 'host/notify', 'files/write', 'files/create', 'files/pick', 'host/write', 'host/create', 'host/pick'].includes(message?.method)) window.viewerEvents.push(message.method)
+      if (['document/saved', 'kdmState/changed', 'host/kdmStateWrite', 'host/notify', 'files/write', 'files/create', 'files/pick', 'host/write', 'host/create', 'host/pick'].includes(message?.method)) window.viewerEvents.push(message.method)
       return post.call(this, message, ...args)
     }
   })
@@ -202,7 +202,7 @@ async function checkViewer(fixture, check) {
   const e = await open(fixture)
   const version = () => e.page.evaluate(async () => ({
     file: window.devHost.files.get('Sample.klayout').version,
-    replica: Array.from(new Uint8Array(await window.devHost.connection().replica.version())),
+    kdmState: Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())),
   }))
   const before = await version()
   await check(e)

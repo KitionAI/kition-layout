@@ -7,7 +7,7 @@
 //!   engine (the clipboard, snippets and libraries, crash recovery, packages): a zip holding
 //!   `mimetype`, `meta.json` (`"format": "klayout"`), `document.json` (the serde model in
 //!   `kition-layout-doc`) and `assets/<id>.<ext>`. It is not a `.klayout` file and carries no
-//!   replica.
+//!   KDM state.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 

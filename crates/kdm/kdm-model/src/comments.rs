@@ -26,7 +26,7 @@
 use std::collections::BTreeMap;
 
 use kition_kit::kdm::comment::{self, AnchorPoint, AnchorRange, CommentAnchor, NewComment};
-use kition_kit::kdm::{ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Value, json};
 
 /// The longest comment, in characters.
@@ -136,9 +136,9 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
 /// are all gone is `orphaned` (even while their page stays), a thread on a page whose page is gone,
 /// and a thread on text whose text is all gone (its range is empty) or whose story, cell or
 /// footnote is. Undo of the deletion brings the place back, and the thread is not orphaned again.
-pub fn list(replica: &Replica) -> Result<Value> {
-    let threads = comment::threads(replica).map_err(|error| error.to_string())?;
-    let alive = |id: &str| replica.exists(&ObjectId::from_string(id));
+pub fn list(kdm_state: &KdmState) -> Result<Value> {
+    let threads = comment::threads(kdm_state).map_err(|error| error.to_string())?;
+    let alive = |id: &str| kdm_state.exists(&ObjectId::from_string(id));
     let out: Vec<Value> = threads
         .into_iter()
         .map(|thread| {
@@ -318,7 +318,7 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
         return Err("a thread on text has no `point`".into());
     }
     let text = tx.text(&ObjectId::from_string(owner), TEXT_FIELD).map_err(|error| error.to_string())?;
-    // The final paragraph break is the replica's own (`crate::text`), not the story's text.
+    // The final paragraph break is the KDM state's own (`crate::text`), not the story's text.
     let length = text.strip_suffix('\n').unwrap_or(&text).chars().count();
     let bound = |key: &str| fields.get("range").and_then(|range| range.get(key)).and_then(Value::as_u64).and_then(|v| usize::try_from(v).ok());
     let (Some(start), Some(end)) = (bound("start"), bound("end")) else {
@@ -342,15 +342,15 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
 
 /// The threads on text whose range holds text, with their anchors as stored now: what the
 /// editor marks (it reads them on every change, so the marks follow typing at once).
-pub fn text_threads(replica: &Replica) -> Vec<(ObjectId, CommentAnchor)> {
-    if !replica.schema().types.contains_key(comment::COMMENT_THREAD_TYPE) {
+pub fn text_threads(kdm_state: &KdmState) -> Vec<(ObjectId, CommentAnchor)> {
+    if !kdm_state.schema().types.contains_key(comment::COMMENT_THREAD_TYPE) {
         return Vec::new();
     }
-    replica
+    kdm_state
         .objects_of_type(comment::COMMENT_THREAD_TYPE)
         .into_iter()
         .filter_map(|thread| {
-            let anchor = serde_json::from_value::<CommentAnchor>(replica.get(&thread, "anchor").ok()?).ok()?;
+            let anchor = serde_json::from_value::<CommentAnchor>(kdm_state.get(&thread, "anchor").ok()?).ok()?;
             let live = anchor.field.as_deref() == Some(TEXT_FIELD) && anchor.range.is_some_and(|range| range.start < range.end);
             live.then_some((thread, anchor))
         })

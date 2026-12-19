@@ -32,7 +32,7 @@ fn doc_mut(document: &mut LayoutDocument) -> &mut Document {
     Arc::make_mut(&mut document.session.active_mut().expect("open").doc)
 }
 
-/// Writes a direct edit of the document into its replica (what a file holds): the engine writes the
+/// Writes a direct edit of the document into its KDM state (what a file holds): the engine writes the
 /// document's changes after each top-level command.
 fn commit(document: &mut LayoutDocument) {
     run(document, "file.inspect", json!({}));

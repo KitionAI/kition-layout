@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use kition_layout_format::container;
-use kition_layout_kdm::kition_kit::kdm::{ActorId, Replica};
+use kition_layout_kdm::kition_kit::kdm::{ActorId, KdmState};
 use kition_layout_kdm::kition_kit::session::{KitModel, MemoryBlobs};
 use kition_layout_kdm::{LayoutModel, schema};
 
@@ -37,10 +37,10 @@ fn samples() -> Vec<String> {
 
 /// The file the kit saves for `content` (a `content.json`; placed files are references).
 fn kit_save(content: &[u8]) -> Vec<u8> {
-    let replica = Replica::load(schema(), content, ActorId::random()).unwrap();
+    let kdm_state = KdmState::load(schema(), content, ActorId::random()).unwrap();
     let blobs = MemoryBlobs::default();
-    let model = LayoutModel::load(&replica, &blobs).unwrap();
-    model.export(&replica, "Sample.klayout", &blobs).unwrap()
+    let model = LayoutModel::load(&kdm_state, &blobs).unwrap();
+    model.export(&kdm_state, "Sample.klayout", &blobs).unwrap()
 }
 
 #[test]

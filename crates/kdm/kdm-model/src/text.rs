@@ -1,11 +1,11 @@
 //! A story's text as one rich `text` field.
 //!
 //! The engine keeps a story as one `String` with byte-length character runs and one paragraph
-//! format per paragraph (the last paragraph has no `\n`). The replica's text is the engine's text
+//! format per paragraph (the last paragraph has no `\n`). The KDM state's text is the engine's text
 //! plus one final `\n`, so every paragraph, the last included, ends with a break that carries its
 //! format ([`crate::marks`]); the bridge adds the final break on write and drops it on read. A
 //! text that does not end with `\n` is refused at read as damaged (rule V11): the bridge never
-//! appends one, because two replicas appending would give two.
+//! appends one, because two KDM states appending would give two.
 //!
 //! Inline objects (footnotes, anchors, cross-references, index entries, anchored objects,
 //! editorial notes) keep the engine's placeholder characters; a top-level story's placeholders
@@ -149,7 +149,7 @@ impl Runs {
     }
 }
 
-/// `story`'s text as the replica holds it (with the final `\n`), as runs.
+/// `story`'s text as the KDM state holds it (with the final `\n`), as runs.
 pub(crate) fn story_runs(story: &Story, names: &NamesOut, anchors: &Anchors<'_>) -> KdmResult<Vec<TextRun>> {
     let char_maps: Vec<BTreeMap<String, Value>> = story.chars.iter().map(|r| char_map(&r.format, names)).collect::<KdmResult<_>>()?;
     let para_maps: Vec<BTreeMap<String, Value>> = story.paras.iter().map(|p| para_map(p, names, anchors)).collect::<KdmResult<_>>()?;

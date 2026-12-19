@@ -1,10 +1,10 @@
-// The history lives in the host's stored replica, not in the file (kition-sdk Kit UI protocol 7; a
+// The history lives in the host's stored KDM state, not in the file (kition-sdk Kit UI protocol 7; a
 // `.klayout` holds the content, not its history): node tests/history.mjs [chromium|webkit].
-// Opens the sample layout under the development host with its replica store on (`?replica=1`),
-// adds a page (a person's edit) and saves: the host stores the replica. Reloaded as its save left
+// Opens the sample layout under the development host with its KDM state store on (`?replica=1`),
+// adds a page (a person's edit) and saves: the host stores the KDM state. Reloaded as its save left
 // it (`devHost.reload()`), the layout has the page, its objects keep their ids and the stored
-// replica is still kept (undo steps are the session's, so a reload starts with none). The control:
-// the same file opened alone (`devHost.open`, no stored replica) has the page and nothing to undo.
+// KDM state is still kept (undo steps are the session's, so a reload starts with none). The control:
+// the same file opened alone (`devHost.open`, no stored KDM state) has the page and nothing to undo.
 // Needs the engine built into public/ (pnpm engine).
 import './platform.mjs'
 import { chromium, webkit } from 'playwright'
@@ -39,7 +39,7 @@ const details = () => page.evaluate(async () => (await window.devHost.connection
 const pageCount = async () => (await details()).pageCount
 /** Every object's id, spread by spread. */
 const objectIds = async () => JSON.stringify((await details()).spreads.map((spread) => spread.items.map((item) => item.id)))
-const stored = () => page.evaluate((path) => window.devHost.history.replica(path) != null, FILE)
+const stored = () => page.evaluate((path) => window.devHost.history.kdmState(path) != null, FILE)
 const kit = page.frameLocator('#kit')
 const shortcut = async (keys) => {
   await kit.locator('.kui-app').focus()
@@ -65,7 +65,7 @@ try {
   const before = await pageCount()
   step('the file alone opens with nothing to undo', (await details()).canUndo === false)
 
-  // A person's edit, then a save: the file and the stored replica.
+  // A person's edit, then a save: the file and the stored KDM state.
   await kit.getByTestId('layout-add-page').click()
   step('adds a page', await until(async () => (await pageCount()) === before + 1), `${await pageCount()} pages`)
   await page.waitForTimeout(500)
@@ -73,16 +73,16 @@ try {
   const saved = await fileVersion()
   await shortcut('ControlOrMeta+s')
   step('saves through the host', await until(async () => (await fileVersion()) > saved), `file version ${await fileVersion()}`)
-  step('the host stores the replica', await until(stored))
+  step('the host stores the KDM state', await until(stored))
   const ids = await objectIds()
 
-  // Reloaded as the save left it, on the stored replica: the content and its object ids are there.
+  // Reloaded as the save left it, on the stored KDM state: the content and its object ids are there.
   await reopened(() => window.devHost.reload(), before + 1)
   step('the reloaded layout has the page', (await pageCount()) === before + 1, `${await pageCount()} pages`)
   step('its objects keep their ids', (await objectIds()) === ids, await objectIds())
-  step('the stored replica is still kept', await stored())
+  step('the stored KDM state is still kept', await stored())
 
-  // The control: the saved file opened alone (no stored replica) holds no history to undo.
+  // The control: the saved file opened alone (no stored KDM state) holds no history to undo.
   await reopened((path) => window.devHost.open(path, window.devHost.files.get(path).bytes), before + 1)
   step('the file alone has the page', (await pageCount()) === before + 1, `${await pageCount()} pages`)
   step('with the same object ids', (await objectIds()) === ids, await objectIds())

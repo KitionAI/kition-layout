@@ -1,11 +1,11 @@
-//! Replica -> `Document`. A first pass walks every list and the `items` tree (skipping entries
+//! KDM state -> `Document`. A first pass walks every list and the `items` tree (skipping entries
 //! whose object is gone, and every object after its first listing) and gives each object its
 //! engine id — the number it stores (`number`), else a fresh one above every number stored
 //! ([`Minter`]) — so the second pass can translate every reference stored as data while it reads
 //! fields. The document's id counter stays above every id the view ([`Known`]) handed out.
 //!
 //! What the reader does with a state a merge can leave (the validation rules in `validate.rs`
-//! repair them in the replica; the reader never fails on them): an item whose layer is gone reads
+//! repair them in the KDM state; the reader never fails on them): an item whose layer is gone reads
 //! on the first layer, a style reference to a deleted style reads as the family default, a swatch
 //! reference to a deleted swatch as the name it had, a top-level item on no live spread that no
 //! inline object anchors is not read, a text frame no story threads reads with story 0, a
@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use kition_kit::kdm::{KdmError, ObjectId, Replica, TreeEntry};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, TreeEntry};
 use kition_kit::session::{BlobSource, TextRun};
 use kition_layout_doc::{Condition, Content, Document, Item, ItemId, ParentInfo, Spread, SpreadId, StoryId, Styles, XrefFormat};
 use serde_json::{Map, Value, json};
@@ -35,17 +35,17 @@ use crate::write::{STYLE_DEFAULTS, STYLE_SETTINGS};
 use crate::{KdmResult, MAX_DEPTH, kdm_err, root_id};
 
 /// Reads the whole document with fresh local ids.
-pub fn read_document(replica: &Replica, blobs: &dyn BlobSource) -> KdmResult<(Document, Ids)> {
-    read_with(replica, blobs, &Known::default())
+pub fn read_document(kdm_state: &KdmState, blobs: &dyn BlobSource) -> KdmResult<(Document, Ids)> {
+    read_with(kdm_state, blobs, &Known::default())
 }
 
 /// Reads the whole document, its id counter above every id `known` remembers.
-pub fn read_document_known(replica: &Replica, blobs: &dyn BlobSource, known: &Known) -> KdmResult<(Document, Ids)> {
-    read_with(replica, blobs, known)
+pub fn read_document_known(kdm_state: &KdmState, blobs: &dyn BlobSource, known: &Known) -> KdmResult<(Document, Ids)> {
+    read_with(kdm_state, blobs, known)
 }
 
-struct Reader<'r, S: State + ?Sized = Replica> {
-    replica: &'r S,
+struct Reader<'r, S: State + ?Sized = KdmState> {
+    kdm_state: &'r S,
     seen: HashSet<ObjectId>,
 }
 
@@ -53,8 +53,8 @@ impl<S: State + ?Sized> Reader<'_, S> {
     /// The live objects of a list, each at its first listing in the document.
     fn live(&mut self, owner: &ObjectId, field: &str) -> KdmResult<Vec<ObjectId>> {
         let mut out = Vec::new();
-        for object in self.replica.list(owner, field)? {
-            if self.replica.exists(&object) && self.seen.insert(object.clone()) {
+        for object in self.kdm_state.list(owner, field)? {
+            if self.kdm_state.exists(&object) && self.seen.insert(object.clone()) {
                 out.push(object);
             }
         }
@@ -98,8 +98,8 @@ struct Walk {
     numbered: Vec<(Domain, ObjectId)>,
 }
 
-fn walk<'r, S: State + ?Sized>(replica: &'r S, root: &ObjectId) -> KdmResult<(Reader<'r, S>, Walk)> {
-    let mut r = Reader { replica, seen: HashSet::new() };
+fn walk<'r, S: State + ?Sized>(kdm_state: &'r S, root: &ObjectId) -> KdmResult<(Reader<'r, S>, Walk)> {
+    let mut r = Reader { kdm_state, seen: HashSet::new() };
     let mut numbered = Vec::new();
     let layers = r.live(root, "layers")?;
     numbered.extend(layers.iter().map(|o| (Domain::Layer, o.clone())));
@@ -138,11 +138,12 @@ fn walk<'r, S: State + ?Sized>(replica: &'r S, root: &ObjectId) -> KdmResult<(Re
     let mut story_tables: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
     let mut inline_kinds: HashMap<ObjectId, InlineKind> = HashMap::new();
     for story in &stories {
-        let frames: Vec<ObjectId> = replica.list(story, "frames")?.into_iter().filter(|f| replica.exists(f) && framed.insert(f.clone())).collect();
+        let frames: Vec<ObjectId> =
+            kdm_state.list(story, "frames")?.into_iter().filter(|f| kdm_state.exists(f) && framed.insert(f.clone())).collect();
         story_frames.insert(story.clone(), frames);
         let inlines = r.live(story, "inlines")?;
         for inline in &inlines {
-            if let Some(kind) = InlineKind::from_name(&string(replica.get(inline, "kind")?))
+            if let Some(kind) = InlineKind::from_name(&string(kdm_state.get(inline, "kind")?))
                 && has_own_id(kind)
                 && kind != InlineKind::AnchoredObject
             {
@@ -157,7 +158,7 @@ fn walk<'r, S: State + ?Sized>(replica: &'r S, root: &ObjectId) -> KdmResult<(Re
     }
 
     // The items tree.
-    let entries = replica.tree(root, "items")?;
+    let entries = kdm_state.tree(root, "items")?;
     let mut kids: HashMap<usize, Vec<usize>> = HashMap::new();
     let mut roots = Vec::new();
     for (i, parent) in crate::ids::tree_parents(&entries).into_iter().enumerate() {
@@ -170,7 +171,7 @@ fn walk<'r, S: State + ?Sized>(replica: &'r S, root: &ObjectId) -> KdmResult<(Re
     let mut stack: Vec<(usize, usize)> = roots.iter().rev().map(|i| (*i, 0)).collect();
     while let Some((i, depth)) = stack.pop() {
         let object = &entries[i].object;
-        if depth > MAX_DEPTH || !replica.exists(object) || !r.seen.insert(object.clone()) {
+        if depth > MAX_DEPTH || !kdm_state.exists(object) || !r.seen.insert(object.clone()) {
             continue;
         }
         item_entries.push(i);
@@ -215,10 +216,10 @@ struct Numbering {
     unstored: Vec<(ObjectId, u64)>,
 }
 
-fn number<S: State + ?Sized>(replica: &S, walk: &Walk) -> KdmResult<Numbering> {
+fn number<S: State + ?Sized>(kdm_state: &S, walk: &Walk) -> KdmResult<Numbering> {
     let mut order = Vec::with_capacity(walk.numbered.len());
     for (domain, object) in &walk.numbered {
-        order.push((domain.clone(), object.clone(), stored_number(&replica.get(object, "number")?)));
+        order.push((domain.clone(), object.clone(), stored_number(&kdm_state.get(object, "number")?)));
     }
     let mut minter = Minter::new(&order);
     let mut ids = HashMap::with_capacity(order.len());
@@ -239,7 +240,7 @@ fn number<S: State + ?Sized>(replica: &S, walk: &Walk) -> KdmResult<Numbering> {
 /// number another object of their domain keeps (an agent's draft and the person each made an
 /// object while the draft was open, both minting one number: the smaller object id keeps it,
 /// [`Minter`]). Run inside a draft's merge, so the new number is part of the merge's undo step.
-/// `state` is a replica or a transaction (which reads its own writes).
+/// `state` is a KDM state or a transaction (which reads its own writes).
 pub(crate) fn number_repairs<S: State + ?Sized>(state: &S) -> KdmResult<Vec<(ObjectId, u64)>> {
     let root = root_id();
     if !state.exists(&root) {
@@ -249,13 +250,13 @@ pub(crate) fn number_repairs<S: State + ?Sized>(state: &S) -> KdmResult<Vec<(Obj
     Ok(number(state, &walk)?.unstored)
 }
 
-pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known) -> KdmResult<(Document, Ids)> {
+pub(crate) fn read_with(kdm_state: &KdmState, blobs: &dyn BlobSource, known: &Known) -> KdmResult<(Document, Ids)> {
     let root = root_id();
-    if !replica.exists(&root) {
+    if !kdm_state.exists(&root) {
         return Err(KdmError::NotFound(root.to_string()));
     }
-    let (mut r, walk) = walk(replica, &root)?;
-    let Numbering { ids: locals, counter, unstored } = number(replica, &walk)?;
+    let (mut r, walk) = walk(kdm_state, &root)?;
+    let Numbering { ids: locals, counter, unstored } = number(kdm_state, &walk)?;
     let local = |object: &ObjectId| locals.get(object).copied().unwrap_or(0);
     let Walk {
         layers,
@@ -319,11 +320,11 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     }
     for (family, objects) in style_objects.iter().enumerate() {
         for object in objects {
-            inn.names.styles[family].insert(object.clone(), string(replica.get(object, "name")?));
+            inn.names.styles[family].insert(object.clone(), string(kdm_state.get(object, "name")?));
         }
     }
     for object in &swatches {
-        inn.names.swatches.insert(object.clone(), string(replica.get(object, "name")?));
+        inn.names.swatches.insert(object.clone(), string(kdm_state.get(object, "name")?));
     }
     // Conditions, text variables, cross-reference formats: a text variable instance names its
     // variable's object, read as its place in the list.
@@ -331,7 +332,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
         let mut values = Vec::new();
         let mut objects = Vec::new();
         for object in &named[k] {
-            let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+            let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
             let value = match k {
                 0 => fields::named_from::<Condition>(&get).and_then(|v| serde_json::to_value(v).ok()),
                 1 => fields::named_from::<kition_layout_doc::vars::TextVariable>(&get).and_then(|v| serde_json::to_value(v).ok()),
@@ -387,26 +388,26 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
             entries: &[TreeEntry],
             kids: &HashMap<usize, Vec<usize>>,
             item_local: &HashMap<usize, u64>,
-            replica: &Replica,
+            kdm_state: &KdmState,
             inn: &In,
             depth: usize,
         ) -> KdmResult<Option<Item>> {
             let Some(id) = item_local.get(&i).copied() else { return Ok(None) };
             let object = &entries[i].object;
-            let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+            let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
             let mut item = fields::item_from(id, &get, inn)?;
             if let Content::Group { items } = &mut item.content
                 && depth <= MAX_DEPTH
             {
                 for c in kids.get(&i).into_iter().flatten() {
-                    if let Some(child) = rec(*c, entries, kids, item_local, replica, inn, depth + 1)? {
+                    if let Some(child) = rec(*c, entries, kids, item_local, kdm_state, inn, depth + 1)? {
                         items.push(Arc::new(child));
                     }
                 }
             }
             Ok(Some(item))
         }
-        rec(i, &entries, &kids, &item_local, replica, inn, 0)
+        rec(i, &entries, &kids, &item_local, kdm_state, inn, 0)
     };
     let mut on_spread: HashMap<ObjectId, Vec<Arc<Item>>> = HashMap::new();
     let mut anchored: HashMap<ObjectId, Item> = HashMap::new();
@@ -415,7 +416,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
             continue;
         }
         let object = entries[i].object.clone();
-        let spread = as_object(&replica.get(&object, "spread")?).filter(|s| inn.spreads.contains_key(s));
+        let spread = as_object(&kdm_state.get(&object, "spread")?).filter(|s| inn.spreads.contains_key(s));
         let Some(item) = build(i, &inn)? else { continue };
         match spread {
             Some(spread) => on_spread.entry(spread).or_default().push(Arc::new(item)),
@@ -429,15 +430,15 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     let mut read_spreads = |list: &[ObjectId], is_parent: bool| -> KdmResult<Vec<Arc<Spread>>> {
         let mut out = Vec::with_capacity(list.len());
         for object in list {
-            let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+            let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
             let id = inn.spreads.get(object).copied().unwrap_or(0);
             let mut guides: HashMap<ObjectId, Vec<kition_layout_doc::Guide>> = HashMap::new();
             let mut guide_objects = Vec::new();
-            for guide in replica.list(object, "guides")? {
-                if !replica.exists(&guide) {
+            for guide in kdm_state.list(object, "guides")? {
+                if !kdm_state.exists(&guide) {
                     continue;
                 }
-                let gget = |field: &str| replica.get(&guide, field).unwrap_or(Value::Null);
+                let gget = |field: &str| kdm_state.get(&guide, field).unwrap_or(Value::Null);
                 let (page, g) = fields::guide_from(&gget, &inn)?;
                 if let Some(page) = page {
                     guides.entry(page).or_default().push(g);
@@ -446,9 +447,9 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
             }
             let mut pages = Vec::new();
             for page in spread_pages.get(object).into_iter().flatten() {
-                let pget = |field: &str| replica.get(page, field).unwrap_or(Value::Null);
+                let pget = |field: &str| kdm_state.get(page, field).unwrap_or(Value::Null);
                 let pid = inn.pages.get(page).copied().unwrap_or(0);
-                let overridden: Vec<ObjectId> = replica.list(page, "overridden")?.into_iter().filter(|o| replica.exists(o)).collect();
+                let overridden: Vec<ObjectId> = kdm_state.list(page, "overridden")?.into_iter().filter(|o| kdm_state.exists(o)).collect();
                 pages.push(fields::page_from(pid, &pget, &overridden, guides.remove(page).unwrap_or_default(), &inn)?);
             }
             let name = get("name");
@@ -479,18 +480,18 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     // The hyperlink sources and placeholders in the stories' text, by object.
     let mut text_ranges: HashMap<(&'static str, ObjectId), (StoryId, usize, usize)> = HashMap::new();
     for object in &stories {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         let sid = inn.stories.get(object).copied().unwrap_or(0);
         let mut story = fields::story_from_options(sid, &get("options"), &inn)?;
         story.frames = story_frames.get(object).into_iter().flatten().filter_map(|f| inn.items.get(f).map(|i| ItemId(*i))).collect();
         // Tables.
         for table in story_tables.get(object).into_iter().flatten() {
             let local = table_locals.get(table).copied().unwrap_or(0);
-            let tget = |field: &str| replica.get(table, field).unwrap_or(Value::Null);
+            let tget = |field: &str| kdm_state.get(table, field).unwrap_or(Value::Null);
             let rows = r.live(table, "rows")?;
             let columns = r.live(table, "columns")?;
-            let cell_map: HashMap<String, Value> = replica.map_entries(table, "cells")?.into_iter().collect();
-            let line = |o: &ObjectId| replica.get(o, "props").unwrap_or(Value::Null);
+            let cell_map: HashMap<String, Value> = kdm_state.map_entries(table, "cells")?.into_iter().collect();
+            let line = |o: &ObjectId| kdm_state.get(o, "props").unwrap_or(Value::Null);
             let row_values: Vec<kition_layout_doc::Row> = rows.iter().map(|o| serde_json::from_value(line(o)).unwrap_or_default()).collect();
             let col_values: Vec<kition_layout_doc::Column> =
                 columns.iter().map(|o| serde_json::from_value(line(o)).unwrap_or(kition_layout_doc::Column { width: 72.0 })).collect();
@@ -498,13 +499,13 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
             for row in &rows {
                 for column in &columns {
                     let key = cell_key(row, column);
-                    let cell = cell_map.get(&key).and_then(as_object).filter(|c| replica.exists(c)).unwrap_or_else(|| cell_id(table, &key));
-                    if !replica.exists(&cell) || !cell_map.contains_key(&key) {
+                    let cell = cell_map.get(&key).and_then(as_object).filter(|c| kdm_state.exists(c)).unwrap_or_else(|| cell_id(table, &key));
+                    if !kdm_state.exists(&cell) || !cell_map.contains_key(&key) {
                         cells.push(kition_layout_doc::Cell::default());
                         continue;
                     }
-                    let cget = |field: &str| replica.get(&cell, field).unwrap_or(Value::Null);
-                    let runs = replica.text_delta(&cell, "text")?;
+                    let cget = |field: &str| kdm_state.get(&cell, field).unwrap_or(Value::Null);
+                    let runs = kdm_state.text_delta(&cell, "text")?;
                     cells.push(fields::cell_from(&cget, &runs, &inn)?);
                 }
             }
@@ -512,7 +513,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
             ids.tables.insert((StoryId(sid), local), TableIds { object: Some(table.clone()), rows, columns });
         }
         // Text.
-        let runs = replica.text_delta(object, "text")?;
+        let runs = kdm_state.text_delta(object, "text")?;
         let decoded = decode(&runs, &inn.names, &|v| as_object(v).and_then(|o| table_locals.get(&o).copied()))?;
         story.text = decoded.text;
         story.chars = decoded.chars;
@@ -527,12 +528,12 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
         let mut counts: HashMap<InlineKind, u64> = HashMap::new();
         for (kind, inline) in &decoded.placeholders {
             let Some(inline) = inline.as_ref().filter(|i| live_inlines.contains(i) && used.insert((*i).clone())) else { continue };
-            let iget = |field: &str| replica.get(inline, field).unwrap_or(Value::Null);
+            let iget = |field: &str| kdm_state.get(inline, field).unwrap_or(Value::Null);
             if InlineKind::from_name(&string(iget("kind"))) != Some(*kind) {
                 continue;
             }
             let local = inline_locals.get(inline).copied().unwrap_or(0);
-            let runs: Vec<TextRun> = replica.text_delta(inline, "text")?;
+            let runs: Vec<TextRun> = kdm_state.text_delta(inline, "text")?;
             let value = inline_from(*kind, local, &iget, &runs, &inn)?;
             let (item, key_local) = match &value {
                 InlineValue::Object(item, _) => {
@@ -556,7 +557,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     }
 
     // Styles and swatches.
-    let settings_entries: Map<String, Value> = replica.map_entries(&root, "settings")?.into_iter().filter(|(_, v)| !v.is_null()).collect();
+    let settings_entries: Map<String, Value> = kdm_state.map_entries(&root, "settings")?.into_iter().filter(|(_, v)| !v.is_null()).collect();
     let mut styles_json = Map::new();
     for (from, to) in STYLE_SETTINGS {
         if let Some(v) = settings_entries.get(*to) {
@@ -577,8 +578,8 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     for (family, objects) in style_objects.iter().enumerate() {
         let mut list = Vec::with_capacity(objects.len());
         for object in objects {
-            let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
-            let attrs: Map<String, Value> = replica.map_entries(object, "attrs")?.into_iter().collect();
+            let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
+            let attrs: Map<String, Value> = kdm_state.map_entries(object, "attrs")?.into_iter().collect();
             let style: Value = fields::style_from(family, get("name"), get("basedOn"), get("next"), attrs, &inn)?;
             list.push(style);
         }
@@ -588,7 +589,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     let styles: Styles = serde_json::from_value(Value::Object(styles_json)).map_err(kdm_err)?;
     let mut doc_swatches = Vec::with_capacity(swatches.len());
     for object in &swatches {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         doc_swatches.push(fields::swatch_from(&get, &inn)?);
     }
     ids.swatches = swatches.clone();
@@ -596,19 +597,19 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     // Layers, assets, sections.
     let mut doc_layers = Vec::with_capacity(layers.len());
     for object in &layers {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         doc_layers.push(fields::layer_from(inn.layers.get(object).copied().unwrap_or(0), &get)?);
     }
     let mut doc_assets = BTreeMap::new();
     for object in &assets {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         let id = inn.assets.get(object).copied().unwrap_or(0);
         doc_assets.insert(kition_layout_doc::AssetId(id), Arc::new(fields::asset_from(id, &get, blobs)?));
     }
     let mut doc_sections = Vec::new();
     let mut section_ids = Vec::new();
     for object in &sections {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         if let Some(section) = fields::section_from(&get, &inn)? {
             doc_sections.push(section);
             section_ids.push(Some(object.clone()));
@@ -617,7 +618,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     ids.sections = section_ids;
     let mut doc_hyperlinks = Vec::with_capacity(hyperlinks.len());
     for object in &hyperlinks {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         let text = text_ranges.get(&(HYPERLINK, object.clone()));
         if let Some(link) = fields::hyperlink_from(local(object), &get, text, &inn) {
             ids.hyperlinks.insert(object.clone(), link.id);
@@ -626,7 +627,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     }
     let mut doc_placeholders = Vec::with_capacity(placeholders.len());
     for object in &placeholders {
-        let get = |field: &str| replica.get(object, field).unwrap_or(Value::Null);
+        let get = |field: &str| kdm_state.get(object, field).unwrap_or(Value::Null);
         let text = text_ranges.get(&(PLACEHOLDER, object.clone()));
         if let Some(p) = fields::placeholder_from(local(object), &get, text, &inn) {
             ids.placeholders.insert(object.clone(), p.id);
@@ -655,7 +656,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     for v in doc_json.values_mut() {
         swatches_in(v, &inn.names.swatches);
     }
-    let mut setup = replica.get(&root, "setup")?;
+    let mut setup = kdm_state.get(&root, "setup")?;
     if let Some(map) = setup.as_object_mut()
         && let Some(primary) = map.get("primaryStory").cloned()
     {
@@ -670,7 +671,7 @@ pub(crate) fn read_with(replica: &Replica, blobs: &dyn BlobSource, known: &Known
     }
     swatches_in(&mut setup, &inn.names.swatches);
     let raw_max = doc_json.values().map(max_id).max().unwrap_or(0);
-    doc_json.insert("title".into(), Value::String(string(replica.get(&root, "title")?)));
+    doc_json.insert("title".into(), Value::String(string(kdm_state.get(&root, "title")?)));
     if !setup.is_null() {
         doc_json.insert("settings".into(), setup);
     }

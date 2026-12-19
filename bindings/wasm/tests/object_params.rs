@@ -34,7 +34,7 @@ fn a_draft_and_meanwhile_share_one_id_space_across_types() {
     let bytes = LayoutDocument::create("Ids.klayout", 612, 792).unwrap().save(None).unwrap();
     let mut a = LayoutDocument::open("Ids.klayout", &bytes).unwrap();
     let base = a.version().unwrap();
-    let mut draft = LayoutDocument::open_with_replica("Ids.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
+    let mut draft = LayoutDocument::open_with_kdm_state("Ids.klayout", &[], &a.snapshot().unwrap(), &a.blobs().unwrap()).unwrap();
     let agent = kition_layout_kdm::kition_kit::kdm::Origin::agent("agent:colleague");
     let item =
         a.execute("frame.add", serde_json::json!({"frame":{"x": 20, "y": 20, "width": 40, "height": 40},"content":"unassigned"})).unwrap()["id"]

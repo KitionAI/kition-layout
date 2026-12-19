@@ -8,7 +8,7 @@ use crate::Result;
 fn run(s: &mut crate::Session, p: &Value) -> Result<Value> {
     let text = str_param(p, "text").ok_or_else(|| bad("script.run", "`text` required"))?;
     let steps = crate::script::parse(text).map_err(|e| bad("script.run", e))?;
-    // The steps run inside this command, so the replica writes them as its single undo step.
+    // The steps run inside this command, so the KDM state writes them as its single undo step.
     let report = s.run_script(&steps);
     let out = json!({"results": report.results, "steps": steps.len()});
     match report.failed {

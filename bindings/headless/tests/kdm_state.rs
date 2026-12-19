@@ -1,9 +1,9 @@
-//! Regression (cases/regressions/issue-draft-replica-blobs): `kition-layout` opens a layout from its
-//! replica (`model.open`, which `kit.json` lists) with the media its changes reference. An agent's
-//! headless draft is such a replica (KHP A12): `model.export` answered the changes without the
-//! placed images' blobs (`ReplicaPort` kept the defaults of `model_blobs_since` and
+//! Regression (cases/regressions/issue-draft-kdm-state-blobs): `kition-layout` opens a layout from its
+//! KDM state (`model.open`, which `kit.json` lists) with the media its changes reference. An agent's
+//! headless draft is such a KDM state (KHP A12): `model.export` answered the changes without the
+//! placed images' blobs (`KdmStatePort` kept the defaults of `model_blobs_since` and
 //! `model_add_blobs`), so a draft of a layout with an image lost the image, and `model.import` of
-//! changes with blobs was refused. Now the replica opens as the same layout, ids included (KHP
+//! changes with blobs was refused. Now the KDM state opens as the same layout, ids included (KHP
 //! A57), and edits apart from the file.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -41,8 +41,8 @@ fn graphics(layout: &Value) -> Vec<Value> {
 }
 
 #[test]
-fn a_layout_opens_from_its_exported_replica_with_its_images() {
-    let root = std::env::temp_dir().join(format!("kition-layout-replica-{}", std::process::id()));
+fn a_layout_opens_from_its_exported_kdm_state_with_its_images() {
+    let root = std::env::temp_dir().join(format!("kition-layout-kdm-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
@@ -52,7 +52,7 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     let spread = poster.agent_inspect().unwrap()["spreads"][0]["id"].clone();
     std::fs::write(root.join("Poster.klayout"), poster.save(None).unwrap()).unwrap();
 
-    let mut kit = Headless::<LayoutDocument>::with_replica_port(
+    let mut kit = Headless::<LayoutDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_layout_kit::EDITOR_STATE).unwrap(),
     );
     let folder = HostFolder::new(&root).unwrap();
@@ -74,27 +74,27 @@ fn a_layout_opens_from_its_exported_replica_with_its_images() {
     let opened = kit
         .model("model.open", json!({ "name": "Poster.klayout", "snapshot": exported["changes"], "blobs": exported["blobs"] }))
         .unwrap_or_else(|error| panic!("model.open: {}", error.message));
-    let replica = opened["documentId"].as_str().unwrap().to_owned();
-    assert_ne!(replica, file);
-    assert_eq!(layout(&mut kit, &replica), before, "the replica is the layout, ids included");
-    let again = kit.model("model.export", json!({ "documentId": replica })).unwrap();
-    assert_eq!(again["blobs"], exported["blobs"], "the replica holds the image");
+    let kdm_state = opened["documentId"].as_str().unwrap().to_owned();
+    assert_ne!(kdm_state, file);
+    assert_eq!(layout(&mut kit, &kdm_state), before, "the KDM state is the layout, ids included");
+    let again = kit.model("model.export", json!({ "documentId": kdm_state })).unwrap();
+    assert_eq!(again["blobs"], exported["blobs"], "the KDM state holds the image");
 
-    // The replica takes edits of its own and leaves the file's document alone.
+    // The KDM state takes edits of its own and leaves the file's document alone.
     kit.execute(
-        &replica,
+        &kdm_state,
         "frame.add",
         params(json!({ "spread": spread, "frame": {"x": 300, "y": 500, "width": 100, "height": 100}, "content": "unassigned" })),
         Origin::Agent,
     )
     .unwrap();
     assert_eq!(layout(&mut kit, &file), before);
-    assert_ne!(layout(&mut kit, &replica), before);
-    // What the replica made goes back to the file's document with its media.
-    let since = kit.model("model.export", json!({ "documentId": replica })).unwrap();
+    assert_ne!(layout(&mut kit, &kdm_state), before);
+    // What the KDM state made goes back to the file's document with its media.
+    let since = kit.model("model.export", json!({ "documentId": kdm_state })).unwrap();
     kit.model("model.import", json!({ "documentId": file, "changes": since["changes"], "blobs": since["blobs"] })).unwrap();
-    assert_eq!(layout(&mut kit, &file), layout(&mut kit, &replica));
-    let saved = kit.model("model.save", json!({ "documentId": replica })).unwrap();
+    assert_eq!(layout(&mut kit, &file), layout(&mut kit, &kdm_state));
+    let saved = kit.model("model.save", json!({ "documentId": kdm_state })).unwrap();
     assert!(saved["data"].as_str().is_some_and(|data| !data.is_empty()), "{saved}");
     let _ = std::fs::remove_dir_all(root);
 }

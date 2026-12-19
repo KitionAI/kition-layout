@@ -146,7 +146,7 @@ impl LayoutDocument {
     }
 
     fn under_call_parts(&self, command: &str, params: &Value) -> Result<Option<Under>, String> {
-        let params = crate::addresses::resolve(command, params, self.session.kdm().map(|kdm| kdm.replica()))?;
+        let params = crate::addresses::resolve(command, params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         let state = self.active()?;
         let mut under = Under::default();
         self.page_premises(command, &params, &mut under)?;
@@ -303,7 +303,7 @@ impl LayoutDocument {
         if command == "edit.replaceObjects" {
             return self.query_covered(params, asks).map(Some);
         }
-        let resolved = crate::addresses::resolve(command, params, self.session.kdm().map(|kdm| kdm.replica()))?;
+        let resolved = crate::addresses::resolve(command, params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         if let Some(members) = members::Members::of(self, command, &resolved)? {
             return self.member_covered(&members, asks).map(Some);
         }
@@ -538,7 +538,7 @@ impl LayoutDocument {
                 values.push(DerivedValues { id: given.clone(), values: [("placeSpread".to_owned(), json!(spread.id.0))].into_iter().collect() });
                 continue;
             }
-            let params = crate::addresses::resolve("object.rename", &json!({"id":given}), self.session.kdm().map(|kdm| kdm.replica()))?;
+            let params = crate::addresses::resolve("object.rename", &json!({"id":given}), self.session.kdm().map(|kdm| kdm.kdm_state()))?;
             if let Some(item) = params["id"].as_u64().and_then(|id| state.doc.item(ItemId(id))) {
                 let b = item.bounds();
                 let mut fields: std::collections::BTreeMap<String, Value> =
@@ -614,7 +614,7 @@ impl LayoutDocument {
             }) {
                 continue;
             }
-            let params = crate::addresses::resolve("object.rename", &json!({"id":id}), self.session.kdm().map(|kdm| kdm.replica()))?;
+            let params = crate::addresses::resolve("object.rename", &json!({"id":id}), self.session.kdm().map(|kdm| kdm.kdm_state()))?;
             if let Some(item) = params["id"].as_u64().and_then(|id| state.doc.item(ItemId(id))) {
                 let mut count = 0u64;
                 let mut pending = match &item.content {

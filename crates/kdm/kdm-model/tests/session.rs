@@ -28,7 +28,7 @@ fn add_frame(d: &mut Document, text: &str) -> ItemId {
 }
 
 #[test]
-fn records_undoes_and_redoes_on_the_replica() {
+fn records_undoes_and_redoes_on_the_kdm_state() {
     let start = Arc::new(blank());
     let mut s = LayoutSession::create(&start, &Origin::system("create")).unwrap();
     assert!(!s.can_undo(), "the creating transaction is no undo step");
@@ -96,7 +96,7 @@ fn the_file_holds_the_content_and_no_version_actor_or_origin() {
     s.record(&person(), &after).unwrap();
     let version = s.version();
     let again = save_file(&s, Some(&base)).unwrap().bytes;
-    assert_eq!(s.version(), version, "a save writes nothing into the replica");
+    assert_eq!(s.version(), version, "a save writes nothing into the KDM state");
     let (reopened, _) = open_file(&again).unwrap();
     assert_eq!(reopened.document().title, "Edited");
     assert_eq!(reopened.state_hash().unwrap(), s.state_hash().unwrap());

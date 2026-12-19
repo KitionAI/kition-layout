@@ -36,7 +36,7 @@ features:
     cases:
       - regressions/issue-outside-writer
       - regressions/issue-file-reread
-      - regressions/issue-replica-identity
+      - regressions/issue-kdm-state-identity
       - regressions/issue-premise-places
       - regressions/issue-premise-sources
       - regressions/issue-premise-hyperlink-settings
@@ -130,13 +130,13 @@ features:
     cases: [layout.agent.recover/overset-note, regressions/issue-unknown-params, regressions/issue-overflow-tag, regressions/issue-refused-param-forms]
     since: "2026-11-17"
   - id: layout.agent.draft
-    title: An agent works in a draft of the layout, opened from its replica with its images
+    title: An agent works in a draft of the layout, opened from its KDM state with its images
     dimension: [ai]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/collab.rs, bindings/headless/tests/replica.rs]
+    paths: [bindings/wasm/src/collab.rs, bindings/headless/tests/kdm_state.rs]
     requirements: [AX13]
-    cases: [regressions/issue-draft-replica-blobs]
+    cases: [regressions/issue-draft-kdm-state-blobs]
     since: "2026-11-17"
   - id: layout.agent.render
     title: An agent previews the layout, a page, a spread or an object
@@ -169,8 +169,8 @@ features:
     dimension: [collab, data-safety]
     priority: P1
     status: partial
-    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs]
-    target: "Kit UI protocol section 7 (replica/restore); engine contract K3a members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_state.rs, crates/kdm/kdm-model/src/session.rs]
+    target: "Kit UI protocol section 7 (kdmState/restore); engine contract K3a members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
     gap: "Engine tests merge an agent's draft as the person's one undo step with the repair inside it (exact undo and redo, the preview equal to the merge, a draft the repair cancels recording nothing), restore a version, keep engine and spread ids through a draft, name reply ids, answer receipts and the object model; test:drafts merges a draft and restores a checkpoint in the editor. Not yet: a draft's preview shown in the editor."
     cases: [layout.collab.drafts/editor, layout.collab.drafts/engine-members, layout.collab.drafts/ids-and-pages, layout.collab.drafts/repair-in-step, regressions/issue-draft-items-on-one-spread]
     since: "2026-11-25"
@@ -181,14 +181,14 @@ features:
     status: partial
     paths: [web/src/main.tsx, web/src/panels, bindings/wasm/src/collab.rs, crates/engine/doc/src/build.rs, bindings/wasm/tests/coediting.rs]
     gap: The editor follows ordered batches and publishes selections. A production host supplies ordering, history storage and lease arbitration.
-    cases: [layout.collab.coedit/engine-replicas, regressions/issue-frame-create-text, regressions/issue-concurrent-ids]
+    cases: [layout.collab.coedit/engine-kdm-states, regressions/issue-frame-create-text, regressions/issue-concurrent-ids]
     since: "2026-11-17"
   - id: layout.collab.live
     title: Ordered editing of a shared layout
     dimension: [collab, data-safety]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/live.rs, crates/engine/engine/src/planning.rs, crates/engine/engine/src/replica.rs, crates/kdm/kdm-model/src/session.rs, web/src/leases.ts, web/src/Collaboration.tsx]
+    paths: [bindings/wasm/src/live.rs, crates/engine/engine/src/planning.rs, crates/engine/engine/src/kdm_state.rs, crates/kdm/kdm-model/src/session.rs, web/src/leases.ts, web/src/Collaboration.tsx]
     cases: [layout.collab.live/ordered-writers, layout.collab.live/peer-colours, layout.collab.live/lease-plans, layout.collab.live/lease-commit]
     since: "2026-12-02"
   - id: layout.file.recovery
@@ -546,7 +546,7 @@ features:
     dimension: [function]
     priority: P0
     status: has
-    paths: [web/src/canvasInput.tsx, web/src/cursors.ts, web/src/view.ts, web/src/App.tsx, web/src/menus/catalog.ts, web/tests/keys.mjs, web/src/view.test.mjs, crates/engine/engine/src/replica.rs, crates/engine/tools/src/text.rs, bindings/wasm/src/lib.rs]
+    paths: [web/src/canvasInput.tsx, web/src/cursors.ts, web/src/view.ts, web/src/App.tsx, web/src/menus/catalog.ts, web/tests/keys.mjs, web/src/view.test.mjs, crates/engine/engine/src/kdm_state.rs, crates/engine/tools/src/text.rs, bindings/wasm/src/lib.rs]
     gap: "Kit-editor gives the engine's tools no idle keys, no Space or Ctrl, no modifier change mid-drag and a fast wheel zoom: the editor shims them with its own listeners until kition-sdk does. The Zoom tool's drag is a marquee (no scrubby zoom), Power Zoom and Cmd+Space are not done."
     cases: [layout.ui.keys-and-view/keys, layout.ui.keys-and-view/view-geometry, layout.ui.keys-and-view/engine-keys, regressions/issue-keyboard-home-after-dialogs, regressions/issue-swipe-and-flyout, regressions/issue-redo-after-undo, regressions/issue-keyboard-home-after-open, regressions/issue-show-all-key]
     since: "2026-11-25"
@@ -583,7 +583,7 @@ features:
     priority: P0
     status: has
     commands: [arrange.reorder, layer.duplicate, linkedFile.unembed, transform.move, transform.set, transform.info, object.fit, object.matchAttributes, select.set, place.load]
-    paths: [crates/engine/tools/src/select.rs, crates/engine/tools/src/xform.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_content.rs, crates/engine/engine/src/cmd/content.rs, crates/engine/engine/src/cmd/panels.rs, crates/engine/engine/src/cmd/object.rs, crates/engine/engine/src/cmd/file.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/replica.rs, crates/engine/engine/src/tests_images.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/chrome.rs, bindings/wasm/src/ghost.rs, bindings/wasm/src/place.rs, web/src/images.ts, web/src/PlaceCursorBadge.tsx, web/src/App.tsx, web/src/clipboard.tsx, web/src/HomeTab.tsx, web/src/clicks.ts, web/src/canvasInput.tsx, web/src/cursors.ts, web/src/panels/properties/Transform.tsx, web/src/panels/Links.tsx, web/src/menus/catalog.ts, web/src/menus/contextRows.ts, web/tests/images.mjs, web/src/images.test.mjs]
+    paths: [crates/engine/tools/src/select.rs, crates/engine/tools/src/xform.rs, crates/engine/tools/src/lib.rs, crates/engine/tools/src/tests_content.rs, crates/engine/engine/src/cmd/content.rs, crates/engine/engine/src/cmd/panels.rs, crates/engine/engine/src/cmd/object.rs, crates/engine/engine/src/cmd/file.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/kdm_state.rs, crates/engine/engine/src/tests_images.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/chrome.rs, bindings/wasm/src/ghost.rs, bindings/wasm/src/place.rs, web/src/images.ts, web/src/PlaceCursorBadge.tsx, web/src/App.tsx, web/src/clipboard.tsx, web/src/HomeTab.tsx, web/src/clicks.ts, web/src/canvasInput.tsx, web/src/cursors.ts, web/src/panels/properties/Transform.tsx, web/src/panels/Links.tsx, web/src/menus/catalog.ts, web/src/menus/contextRows.ts, web/tests/images.mjs, web/src/images.test.mjs]
     gap: "The host picks one file at a time (host/pick), so several images load the place cursor by dropping them together or by placing one after another; no grid placing while dragging. The image's ghost is drawn with the page (the engine's tool overlays have no image). A graphic turns and slants only with its frame. Unembed writes through the host's export, which takes PNG and JPEG only. Pasted-in objects (a frame holding items) have no content grabber. The Eyedropper has no fill/stroke switch of its own: Shift samples into the stroke. No live corners and no Page tool handles."
     cases: [layout.ui.images-and-objects/images, layout.ui.images-and-objects/image-rules, layout.ui.images-and-objects/engine-images, layout.ui.images-and-objects/tool-images, layout.ui.images-and-objects/binding-images, regressions/issue-fit-keys, regressions/issue-press-count-order]
     since: "2026-11-25"
@@ -652,22 +652,22 @@ features:
     priority: P1
     status: has
     paths: [bindings/headless/src/lib.rs, bindings/headless/tests/identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
-    cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-replica]
+    cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
   - id: layout.file.content-only
-    title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with placed files as references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored replica"
+    title: "A .klayout holds the layout's content, not its history: content.json (the KDM content encoding, kition-sdk data model 7.4) with placed files as references, no change log, no deleted content, no version, no origins (kition-sdk rule M16b); it opens as the same document alone or on the host's stored KDM state"
     dimension: [platform, data-safety]
     priority: P0
     status: has
-    paths: [crates/formats/format/src/container.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/headless/tests/content_file.rs, crates/kdm/kdm-model/tests/samples.rs]
+    paths: [crates/formats/format/src/container.rs, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_state.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/wasm/tests/content_file.rs, bindings/headless/tests/content_file.rs, crates/kdm/kdm-model/tests/samples.rs]
     cases: [layout.file.content-only/no-history, layout.file.content-only/reopen-and-converge]
     since: "2026-11-23"
   - id: layout.file.asset-references
-    title: "Placed files (images, PDF, PSD, TIFF, EPS) are kition-asset references the host keeps: no bytes in a .klayout file, a change or a replica; the editor puts and gets them and hands the engine the bytes it lacks; a host without the asset store takes no placed file"
+    title: "Placed files (images, PDF, PSD, TIFF, EPS) are kition-asset references the host keeps: no bytes in a .klayout file, a change or a KDM state; the editor puts and gets them and hands the engine the bytes it lacks; a host without the asset store takes no placed file"
     dimension: [platform, data-safety]
     priority: P0
     status: has
-    paths: [crates/kdm/kdm-model/src/assets.rs, crates/kdm/kdm-model/src/fields.rs, crates/formats/format/src/container.rs, crates/engine/engine/src/replica.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/useAssets.ts]
+    paths: [crates/kdm/kdm-model/src/assets.rs, crates/kdm/kdm-model/src/fields.rs, crates/formats/format/src/container.rs, crates/engine/engine/src/kdm_state.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/useAssets.ts]
     cases: [layout.file.asset-references/references-not-bytes, layout.file.asset-references/editor-store, layout.file.asset-references/workspace-links]
     since: "2026-12-03"
   - id: layout.review.comments
@@ -694,7 +694,7 @@ features:
     priority: P1
     status: partial
     paths: [web/src/App.tsx, web/src/saveAs.ts, bindings/wasm/src/lib.rs, kit.json]
-    gap: "A host that stored a replica for an IDML package opens that replica, not the package again, so a package changed outside Kition shows its stored state. Fonts travel with no file: a layout opened where its fonts are missing is drawn in fallback fonts."
+    gap: "A host that stored a KDM state for an IDML package opens that KDM state, not the package again, so a package changed outside Kition shows its stored state. Fonts travel with no file: a layout opened where its fonts are missing is drawn in fallback fonts."
     cases: [layout.file.idml-import/save-as-layout]
     since: "2026-12-03"
   - id: layout.editor.host-theme

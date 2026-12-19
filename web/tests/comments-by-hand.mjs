@@ -173,7 +173,7 @@ async function showPanel(shown) {
   await until(async () => (await visible(panel)) === shown, 30)
 }
 async function openDocument(role) {
-  // The host keeps the document's replica, as Kition Desktop does (`?replica=1`): a commenter's
+  // The host keeps the document's KDM state, as Kition Desktop does (`?replica=1`): a commenter's
   // thread lives there alone, and step 8 opens the file with it again.
   const query = new URLSearchParams({ locale: 'en-US', replica: '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
@@ -447,7 +447,7 @@ try {
   await until(async () => (await page.evaluate(() => window.devHost.files.get('Sample.klayout').version)) > saved, 50)
   const kept = (await threads()).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned }))
 
-  // The thread the commenter posts in step 7: it lives in the host's stored replica alone (a
+  // The thread the commenter posts in step 7: it lives in the host's stored KDM state alone (a
   // read-only document's file is never written), and is there again after reopening (step 8).
   let theirs = null
   await step('7-commenter', ['H9'], 'Reopen as a person who may only comment; select text, start a comment from its menu, send it', async () => {
@@ -478,11 +478,11 @@ try {
   await step('8-reopen', ['H5', 'H8'], 'Reopen the saved layout as its editor', async () => {
     await openDocument(null)
     doc = await body()
-    // The editor's threads as saved (a commenter's thread of step 7 is in the host's stored replica).
+    // The editor's threads as saved (a commenter's thread of step 7 is in the host's stored KDM state).
     const keptIds = new Set(kept.map((t) => t.id))
     const back = (await threads()).filter((t) => keptIds.has(t.id)).map(({ id, anchor, resolved, orphaned }) => ({ id, anchor, resolved, orphaned }))
     check(JSON.stringify(back) === JSON.stringify(kept), `the threads differ after reopening: ${JSON.stringify(back)} != ${JSON.stringify(kept)}`)
-    // The commenter's thread of step 7 too: the file is unchanged since, so the stored replica's
+    // The commenter's thread of step 7 too: the file is unchanged since, so the stored KDM state's
     // comments stay.
     if (theirs) {
       const again = (await threads()).find((t) => t.id === theirs.id)

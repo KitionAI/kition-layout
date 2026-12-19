@@ -120,7 +120,7 @@ pub fn to_bytes(d: &Document) -> Vec<u8> {
     kition_layout_format::save(d).unwrap_or_default()
 }
 
-/// A document from a `.klayout` file (its replica's state) or from the engine's own snapshot.
+/// A document from a `.klayout` file (its KDM state's state) or from the engine's own snapshot.
 pub fn from_bytes(b: &[u8]) -> Result<Document> {
     if kition_layout_kdm::is_klayout(b) {
         return kition_layout_kdm::decode("document.klayout", b).map_err(|e| EngineError::Other(e.to_string()));
@@ -176,7 +176,7 @@ fn file_open(s: &mut Session, p: &Value) -> Result<Value> {
             return super::interchange::open_idml(s, p);
         }
         let bytes = crate::disk::read(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-        // A `.klayout` file brings its replica (identity and history travel with the file).
+        // A `.klayout` file brings its KDM state (identity and history travel with the file).
         let mut st = if kition_layout_kdm::is_klayout(&bytes) {
             DocState::open_klayout(&bytes, Some(path.to_string()))?
         } else {
@@ -325,7 +325,7 @@ fn file_save(s: &mut Session, p: &Value) -> Result<Value> {
             st.revision = st.revision.saturating_add(1);
         }
     }
-    // The file holds the replica's content, not its history.
+    // The file holds the KDM state's content, not its history.
     let (bytes, base) = st.klayout_file()?;
     #[cfg(not(target_arch = "wasm32"))]
     crate::disk::write(&path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
@@ -865,7 +865,7 @@ fn file_revert(s: &mut Session, _: &Value) -> Result<Value> {
         let st = s.doc_mut()?;
         let file = crate::disk::read(&path).ok().filter(|b| kition_layout_kdm::is_klayout(b));
         let mut fresh = match file {
-            // The file's replica again: the same document, its history as the file holds it.
+            // The file's KDM state again: the same document, its history as the file holds it.
             Some(b) => {
                 let mut st = DocState::open_klayout(&b, Some(path.clone()))?;
                 if st.doc.font_scope != d.font_scope {

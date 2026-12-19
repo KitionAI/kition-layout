@@ -27,16 +27,16 @@ fn a_keystroke_in_a_fifty_page_story() {
         }
     }
     let started = Instant::now();
-    let (mut replica, mut blobs, mut ids) = replica_of(&doc);
+    let (mut kdm_state, mut blobs, mut ids) = kdm_state_of(&doc);
     let write_all = started.elapsed();
     let mut after = doc.clone();
     let middle = kition_layout_doc::story::floor_char_boundary(&after.stories[&sid].text, after.stories[&sid].len() / 2);
     after.story_mut(sid).unwrap().insert(middle, "k");
     let started = Instant::now();
-    assert!(apply_change(&mut replica, &mut blobs, &doc, &after, &mut ids));
+    assert!(apply_change(&mut kdm_state, &mut blobs, &doc, &after, &mut ids));
     let keystroke = started.elapsed();
     let started = Instant::now();
-    let back = read(&replica, &blobs);
+    let back = read(&kdm_state, &blobs);
     let read_all = started.elapsed();
     assert_same("the long story", &after, &back);
     println!("150,000 characters: write {write_all:?}, keystroke {keystroke:?}, full read {read_all:?}");

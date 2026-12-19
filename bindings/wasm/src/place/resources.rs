@@ -155,13 +155,13 @@ impl LayoutDocument {
                 .map(|ids| ids.iter().filter_map(Value::as_u64).map(ItemId).collect())
                 .unwrap_or_else(|| state.selection.items.clone());
             if let Some(kdm) = self.session.kdm() {
-                let replica = kdm.replica();
-                let ids = ToolIds::of_replica(replica);
-                let swatches = replica.list(&ObjectId::from_string("layout"), "swatches").map_err(crate::engine_error)?;
+                let kdm_state = kdm.kdm_state();
+                let ids = ToolIds::of_kdm_state(kdm_state);
+                let swatches = kdm_state.list(&ObjectId::from_string("layout"), "swatches").map_err(crate::engine_error)?;
                 for target in targets {
                     let Some(name) = doc.item(target).map(|item| &item.fill.swatch) else { continue };
                     for swatch in &swatches {
-                        if replica.get(swatch, "name").map_err(crate::engine_error)? == *name {
+                        if kdm_state.get(swatch, "name").map_err(crate::engine_error)? == *name {
                             under.premises.push(Premise::on(ids.show(swatch)));
                             break;
                         }
@@ -188,8 +188,8 @@ impl LayoutDocument {
             under.premises.push(Premise::on("layout").fields([format!("{record}[number={id}]")]).positions(Vec::<String>::new()));
         }
         if let Some(kdm) = self.session.kdm() {
-            let replica = kdm.replica();
-            let ids = ToolIds::of_replica(replica);
+            let kdm_state = kdm.kdm_state();
+            let ids = ToolIds::of_kdm_state(kdm_state);
             let root = ObjectId::from_string("layout");
             for (path, types) in crate::addresses::named_references(command) {
                 let family = if types.contains(&"Style") { crate::addresses::style_family(command, path, params) } else { Some("swatches") };
@@ -215,8 +215,8 @@ impl LayoutDocument {
                                     | "swatch.addToSwatches"
                                     | "swatch.moveToGroup"
                             );
-                        for object in replica.list(&root, family).map_err(crate::engine_error)? {
-                            if replica.get(&object, "name").map_err(crate::engine_error)? == name {
+                        for object in kdm_state.list(&root, family).map_err(crate::engine_error)? {
+                            if kdm_state.get(&object, "name").map_err(crate::engine_error)? == name {
                                 // Suppress the SDK's full-definition default for references.
                                 under.premises.push(if content {
                                     Premise::on(ids.show(&object))

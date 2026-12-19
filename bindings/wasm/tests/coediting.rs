@@ -1,5 +1,5 @@
-//! A layout's replica as a host and its pages use it (kition-sdk data model 7.3, Kit UI protocol 7),
-//! at the engine: a viewer's editor runs only what leaves the replica alone, and a viewer's page on
+//! A layout's KDM state as a host and its pages use it (kition-sdk data model 7.3, Kit UI protocol 7),
+//! at the engine: a viewer's editor runs only what leaves the KDM state alone, and a viewer's page on
 //! the editor's line of changes follows the editor's edits as they arrive, in order. Concurrent
 //! editing by several people is not here: the KDM keeps one line of changes (kition-sdk plan
 //! 2026-11-24, plain model), and co-editing comes back with Kition One's server-ordered changes.
@@ -38,9 +38,9 @@ fn pixels(doc: &LayoutDocument) -> Vec<u8> {
     doc.render(0.0, 0.0, 0.5, doc.width() / 2, doc.height() / 2).unwrap()
 }
 
-/// Both pages hold the same layout: the same replica state, the same version, the same view.
+/// Both pages hold the same layout: the same KDM state state, the same version, the same view.
 fn assert_same(a: &mut LayoutDocument, b: &mut LayoutDocument) {
-    assert_eq!(state(a), state(b), "the replicas hold the same state");
+    assert_eq!(state(a), state(b), "the KDM states hold the same state");
     assert_eq!(a.version().unwrap(), b.version().unwrap(), "at the same version of one line of changes");
     assert_eq!(pixels(a), pixels(b), "and so do their views");
     LayoutKit.check_view(a).unwrap();
@@ -71,10 +71,10 @@ fn viewer_refuses(id: &str, mutates: bool) -> bool {
     mutates
 }
 
-/// What a viewer's editor lets run never writes to the layout's replica, so a viewer has
+/// What a viewer's editor lets run never writes to the layout's KDM state, so a viewer has
 /// no change to send; the edits it refuses (One's edit among them) are the layout's edits.
 #[test]
-fn a_viewer_runs_only_what_leaves_the_replica_alone() {
+fn a_viewer_runs_only_what_leaves_the_kdm_state_alone() {
     let path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/basic.klayout"));
     let bytes = std::fs::read(path).unwrap();
     let samples: Value = serde_json::from_str(include_str!("command_samples.json")).unwrap();
@@ -92,7 +92,7 @@ fn a_viewer_runs_only_what_leaves_the_replica_alone() {
             continue;
         }
         let mut doc = LayoutDocument::open("basic.klayout", &bytes).unwrap();
-        // A setup step is the sample's, not the viewer's: the replica is read after it.
+        // A setup step is the sample's, not the viewer's: the KDM state is read after it.
         let setup_ok = entry["setup"].as_array().into_iter().flatten().all(|step| doc.execute(step[0].as_str().unwrap(), fill(&step[1])).is_ok());
         if !setup_ok {
             continue;
@@ -108,17 +108,17 @@ fn a_viewer_runs_only_what_leaves_the_replica_alone() {
     }
     let _ = std::fs::remove_dir_all(&tmp);
     assert!(ran > 50, "the viewer's commands ran ({ran})");
-    assert!(wrote.is_empty(), "a viewer's command wrote to the replica: {wrote:?}");
+    assert!(wrote.is_empty(), "a viewer's command wrote to the KDM state: {wrote:?}");
 }
 
-/// A viewer opened on the editor's replica sees the editor's edits as they arrive.
+/// A viewer opened on the editor's KDM state sees the editor's edits as they arrive.
 #[test]
 fn a_viewers_page_follows_the_editors() {
     let bytes = file();
     let mut ann = LayoutDocument::open(NAME, &bytes).unwrap();
     let snapshot = ann.snapshot().unwrap();
     let blobs = ann.blobs().unwrap();
-    let mut viewer = LayoutDocument::open_with_replica(NAME, &bytes, &snapshot, &blobs).unwrap();
+    let mut viewer = LayoutDocument::open_with_kdm_state(NAME, &bytes, &snapshot, &blobs).unwrap();
     assert_eq!(viewer.doc_id(), ann.doc_id(), "one document");
     let mut sent = ann.version().unwrap();
     let opened = sent.clone();

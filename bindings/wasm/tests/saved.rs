@@ -24,14 +24,14 @@ fn representative_fixture_writes_equal_the_saved_document() {
                 inspected["spreads"].as_array().unwrap().iter().flat_map(|spread| spread["items"].as_array().unwrap()).next().unwrap()["id"].clone();
             params[if command == "object.rename" { "id" } else { "ids" }] = if command == "object.rename" { id.clone() } else { json!([id]) };
             let mut exchange = Exchange::new();
-            let before = exchange.replica(&mut doc).unwrap().state_json().unwrap();
+            let before = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
             let receipt = exchange.batch(&mut doc, &json!({"ops":[{"op":"command","id":command,"params":params}]}), false).unwrap();
             let live = document_content(doc.inspect().unwrap(), &["/selection", "/tool", "/activeLayer"]);
             let saved = doc.save(None).unwrap();
             let mut reopened = LayoutDocument::open(file, &saved).unwrap();
             assert_eq!(live, document_content(reopened.inspect().unwrap(), &["/selection", "/tool", "/activeLayer"]), "{file}: {command}");
-            let after = exchange.replica(&mut doc).unwrap().state_json().unwrap();
-            let disk = Exchange::new().replica(&mut reopened).unwrap().state_json().unwrap();
+            let after = exchange.kdm_state(&mut doc).unwrap().state_json().unwrap();
+            let disk = Exchange::new().kdm_state(&mut reopened).unwrap().state_json().unwrap();
             let schema = kition_layout_kdm::schema();
             let memory = kition_kit::kdm::reread::diff_paired(&schema, &before, &after).to_json();
             let persisted = kition_kit::kdm::reread::diff_paired(&schema, &before, &disk).to_json();

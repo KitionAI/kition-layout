@@ -297,11 +297,11 @@ const WHOLE: &[&str] = &["*"];
 
 const NEW_TEXT_FRAME: &[&str] = &["settings.styleDefaults.defaultParagraph", "settings.styleDefaults.defaultTextFrame", "setup.rightToLeftBinding"];
 
-/// The replica object of style `name` in family `family` (`FAMILY_FIELDS` order).
-fn style_object(replica: &kition_kit::kdm::Replica, family: usize, name: &str) -> Result<Option<ObjectId>, String> {
+/// The KDM state object of style `name` in family `family` (`FAMILY_FIELDS` order).
+fn style_object(kdm_state: &kition_kit::kdm::KdmState, family: usize, name: &str) -> Result<Option<ObjectId>, String> {
     let Some(field) = kition_layout_kdm::FAMILY_FIELDS.get(family) else { return Ok(None) };
-    for object in replica.list(&ObjectId::from_string(ROOT), field).map_err(crate::engine_error)? {
-        if replica.get(&object, "name").map_err(crate::engine_error)? == json!(name) {
+    for object in kdm_state.list(&ObjectId::from_string(ROOT), field).map_err(crate::engine_error)? {
+        if kdm_state.get(&object, "name").map_err(crate::engine_error)? == json!(name) {
             return Ok(Some(object));
         }
     }
@@ -393,9 +393,9 @@ impl LayoutDocument {
                 On::ActiveLayer => held.push(json!(state.active_layer.0)),
                 On::Swatches => {
                     if let Some(kdm) = self.session.kdm() {
-                        let replica = kdm.replica();
-                        let ids = ToolIds::of_replica(replica);
-                        let swatches = replica.list(&ObjectId::from_string(ROOT), "swatches").map_err(crate::engine_error)?;
+                        let kdm_state = kdm.kdm_state();
+                        let ids = ToolIds::of_kdm_state(kdm_state);
+                        let swatches = kdm_state.list(&ObjectId::from_string(ROOT), "swatches").map_err(crate::engine_error)?;
                         held.extend(swatches.iter().map(|swatch| json!(ids.show(swatch))));
                     }
                 }
@@ -415,8 +415,8 @@ impl LayoutDocument {
                 }
                 On::TargetStyles => {
                     if let Some(kdm) = self.session.kdm() {
-                        let replica = kdm.replica();
-                        let ids = ToolIds::of_replica(replica);
+                        let kdm_state = kdm.kdm_state();
+                        let ids = ToolIds::of_kdm_state(kdm_state);
                         let mut names: Vec<(usize, String)> = Vec::new();
                         for target in kition_layout_engine::cmd::text::format_targets_pub(&self.session) {
                             let Some(story) = doc.text_story(target.story, target.cell) else { continue };
@@ -445,7 +445,7 @@ impl LayoutDocument {
                                 doc.styles.character.iter().find(|style| style.name == name).and_then(|style| style.based_on.clone())
                             };
                             names.extend(based.map(|based| (family, based)));
-                            if let Some(object) = style_object(replica, family, &name)? {
+                            if let Some(object) = style_object(kdm_state, family, &name)? {
                                 held.push(json!(ids.show(&object)));
                             }
                         }
@@ -453,9 +453,9 @@ impl LayoutDocument {
                 }
                 On::DefaultTextFrameStyle => {
                     if let Some(kdm) = self.session.kdm()
-                        && let Some(object) = style_object(kdm.replica(), 2, &doc.styles.default_text_frame)?
+                        && let Some(object) = style_object(kdm.kdm_state(), 2, &doc.styles.default_text_frame)?
                     {
-                        held.push(json!(ToolIds::of_replica(kdm.replica()).show(&object)));
+                        held.push(json!(ToolIds::of_kdm_state(kdm.kdm_state()).show(&object)));
                     }
                 }
                 On::FirstPage => held.extend(doc.page(0).map(|page| json!(page.id.0))),
@@ -507,16 +507,16 @@ impl LayoutDocument {
                 }
                 On::AllCells | On::AllTables => {
                     if let Some(kdm) = self.session.kdm() {
-                        let replica = kdm.replica();
-                        let ids = ToolIds::of_replica(replica);
-                        for story in replica.list(&ObjectId::from_string(ROOT), "stories").map_err(crate::engine_error)? {
-                            for table in replica.list(&story, "tables").map_err(crate::engine_error)? {
+                        let kdm_state = kdm.kdm_state();
+                        let ids = ToolIds::of_kdm_state(kdm_state);
+                        for story in kdm_state.list(&ObjectId::from_string(ROOT), "stories").map_err(crate::engine_error)? {
+                            for table in kdm_state.list(&story, "tables").map_err(crate::engine_error)? {
                                 if matches!(on, On::AllTables) {
                                     held.push(json!(ids.show(&table)));
                                     continue;
                                 }
-                                for (_, cell) in replica.map_entries(&table, "cells").map_err(crate::engine_error)? {
-                                    if let Some(cell) = cell.as_str().map(ObjectId::from_string).filter(|cell| replica.exists(cell)) {
+                                for (_, cell) in kdm_state.map_entries(&table, "cells").map_err(crate::engine_error)? {
+                                    if let Some(cell) = cell.as_str().map(ObjectId::from_string).filter(|cell| kdm_state.exists(cell)) {
                                         held.push(json!(ids.show(&cell)));
                                     }
                                 }
@@ -526,7 +526,7 @@ impl LayoutDocument {
                 }
                 On::TargetAssets => {
                     if let Some(kdm) = self.session.kdm() {
-                        let ids = ToolIds::of_replica(kdm.replica());
+                        let ids = ToolIds::of_kdm_state(kdm.kdm_state());
                         for id in &targets {
                             if let Some(Content::Graphic(graphic)) = doc.item(*id).map(|item| &item.content)
                                 && let Some(object) = kdm.model().ids().assets.object(graphic.asset.0)
@@ -542,7 +542,7 @@ impl LayoutDocument {
                         && let Some(kdm) = self.session.kdm()
                         && let Some(object) = kdm.model().ids().table(story, table)
                     {
-                        held.push(json!(ToolIds::of_replica(kdm.replica()).show(object)));
+                        held.push(json!(ToolIds::of_kdm_state(kdm.kdm_state()).show(object)));
                     }
                 }
             }

@@ -1,5 +1,5 @@
 //! The read repair (rule V6): what validation needs a story's text marks
-//! for. [`read_repairs`] reads a replica or a transaction (which reads its own writes, text and
+//! for. [`read_repairs`] reads a KDM state or a transaction (which reads its own writes, text and
 //! marks included) and lists
 //!
 //! - `Inline` and `Table` objects a story lists that no character of its text marks (the anchor
@@ -13,13 +13,13 @@
 //!
 //! and [`apply`] writes them. [`repair_in`] runs every repair of the session in one transaction:
 //! inside a draft's merge or a restore (their one change and undo step, data model 6.6 D9), and as
-//! a `system` transaction (not an undo step) after an import, undo or redo and when a replica
+//! a `system` transaction (not an undo step) after an import, undo or redo and when a KDM state
 //! opens. Both are deterministic and idempotent (deleting an object or a character twice is the
 //! same as once).
 
 use std::collections::{BTreeSet, HashSet};
 
-use kition_kit::kdm::{ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use serde_json::Value;
 
 use crate::marks::{INLINE, RANGE_MARKS, TABLE, VARIABLE};
@@ -81,11 +81,11 @@ impl Repairs {
 
 /// The indexes of the characters of `object`'s text that are variable instances naming a variable
 /// that is gone.
-fn gone_variables<S: State + ?Sized>(replica: &S, object: &ObjectId) -> KdmResult<Vec<usize>> {
+fn gone_variables<S: State + ?Sized>(kdm_state: &S, object: &ObjectId) -> KdmResult<Vec<usize>> {
     let mut out = Vec::new();
     let mut index = 0usize;
-    for run in replica.text_delta(object, "text")? {
-        let gone = run.attributes.get(VARIABLE).and_then(Value::as_str).is_some_and(|v| !replica.exists(&ObjectId::from_string(v)));
+    for run in kdm_state.text_delta(object, "text")? {
+        let gone = run.attributes.get(VARIABLE).and_then(Value::as_str).is_some_and(|v| !kdm_state.exists(&ObjectId::from_string(v)));
         for c in run.insert.chars() {
             if gone && kition_layout_doc::vars::var_index(c).is_some() {
                 out.push(index);
@@ -96,16 +96,16 @@ fn gone_variables<S: State + ?Sized>(replica: &S, object: &ObjectId) -> KdmResul
     Ok(out)
 }
 
-/// Finds the V6 repairs of `replica`.
-pub fn read_repairs(replica: &Replica) -> KdmResult<Repairs> {
-    find_repairs(replica)
+/// Finds the V6 repairs of `kdm_state`.
+pub fn read_repairs(kdm_state: &KdmState) -> KdmResult<Repairs> {
+    find_repairs(kdm_state)
 }
 
 /// Every repair of the session, in the transaction `tx` (which reads its own writes): the
 /// validation rules ([`crate::validate::validate`], V1–V10, V12, V13), the tool addresses, the read
 /// repair (V6, [`read_repairs`]), then the engine ids of the objects that store none or one another
 /// object keeps ([`store_numbers`]). The repair of a draft's merge
-/// (`Replica::merge_changes_repaired`), of its preview and of a restore, so its writes are part of
+/// (`KdmState::merge_changes_repaired`), of its preview and of a restore, so its writes are part of
 /// that one change and undo step.
 pub fn repair_in(tx: &mut Tx<'_>) -> KdmResult<()> {
     let everything = BTreeSet::new();
@@ -118,23 +118,23 @@ pub fn repair_in(tx: &mut Tx<'_>) -> KdmResult<()> {
     Ok(())
 }
 
-/// [`read_repairs`] of a replica or a transaction.
-fn find_repairs<S: State + ?Sized>(replica: &S) -> KdmResult<Repairs> {
+/// [`read_repairs`] of a KDM state or a transaction.
+fn find_repairs<S: State + ?Sized>(kdm_state: &S) -> KdmResult<Repairs> {
     let mut out = Repairs::default();
     let root = root_id();
-    if !replica.exists(&root) {
+    if !kdm_state.exists(&root) {
         return Ok(out);
     }
     let mut ranged = HashSet::new();
-    for story in replica.list(&root, "stories")? {
-        if !replica.exists(&story) {
+    for story in kdm_state.list(&root, "stories")? {
+        if !kdm_state.exists(&story) {
             continue;
         }
         let mut marked_inlines = HashSet::new();
         let mut marked_tables = HashSet::new();
         let mut index = 0usize;
-        let mut gone = gone_variables(replica, &story)?;
-        for run in replica.text_delta(&story, "text")? {
+        let mut gone = gone_variables(kdm_state, &story)?;
+        for run in kdm_state.text_delta(&story, "text")? {
             let len = run.insert.chars().count();
             for mark in RANGE_MARKS {
                 if let Some(Value::String(object)) = run.attributes.get(mark) {
@@ -143,7 +143,7 @@ fn find_repairs<S: State + ?Sized>(replica: &S) -> KdmResult<Repairs> {
             }
             if let Some(Value::String(inline)) = run.attributes.get(INLINE) {
                 let inline = ObjectId::from_string(inline.as_str());
-                if replica.exists(&inline) {
+                if kdm_state.exists(&inline) {
                     marked_inlines.insert(inline);
                 } else {
                     gone.extend(index..index + len);
@@ -154,13 +154,13 @@ fn find_repairs<S: State + ?Sized>(replica: &S) -> KdmResult<Repairs> {
             }
             index += len;
         }
-        for inline in replica.list(&story, "inlines")? {
-            if replica.exists(&inline) && !marked_inlines.contains(&inline) {
+        for inline in kdm_state.list(&story, "inlines")? {
+            if kdm_state.exists(&inline) && !marked_inlines.contains(&inline) {
                 out.inlines.push((story.clone(), inline));
             }
         }
-        for table in replica.list(&story, "tables")? {
-            if replica.exists(&table) && !marked_tables.contains(&table) {
+        for table in kdm_state.list(&story, "tables")? {
+            if kdm_state.exists(&table) && !marked_tables.contains(&table) {
                 out.tables.push((story.clone(), table));
             }
         }
@@ -169,14 +169,14 @@ fn find_repairs<S: State + ?Sized>(replica: &S) -> KdmResult<Repairs> {
         out.chars.extend(gone.into_iter().rev().map(|i| (story.clone(), i)));
     }
     for ty in ["Cell", "Inline"] {
-        for object in replica.objects_of_type(ty) {
-            let gone = gone_variables(replica, &object)?;
+        for object in kdm_state.objects_of_type(ty) {
+            let gone = gone_variables(kdm_state, &object)?;
             out.chars.extend(gone.into_iter().rev().map(|i| (object.clone(), i)));
         }
     }
     for field in ["hyperlinks", "placeholders"] {
-        for object in replica.list(&root, field)? {
-            if replica.exists(&object) && replica.get(&object, "item")?.is_null() && !ranged.contains(&object) {
+        for object in kdm_state.list(&root, field)? {
+            if kdm_state.exists(&object) && kdm_state.get(&object, "item")?.is_null() && !ranged.contains(&object) {
                 out.unanchored.push((field, object));
             }
         }

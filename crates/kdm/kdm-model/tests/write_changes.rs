@@ -1,4 +1,4 @@
-//! `write_changes` writes what an edit changed: after every kind of edit, the replica reads back
+//! `write_changes` writes what an edit changed: after every kind of edit, the KDM state reads back
 //! as the edited document, keeping the local ids the view had, and an edit that changes nothing
 //! writes nothing.
 
@@ -12,7 +12,7 @@ use kition_layout_doc::{CharAttrs, Content, Document, Item, ItemId, ParaFormat, 
 use kition_layout_kdm::Known;
 use kition_layout_kdm::kition_kit::kdm::Origin;
 
-/// Writes `rich()`, applies `edit` to a copy, writes the difference, and checks the replica reads
+/// Writes `rich()`, applies `edit` to a copy, writes the difference, and checks the KDM state reads
 /// back as the edited document with the view's ids. Answers the edited document.
 fn check(what: &str, edit: impl FnOnce(&mut Document)) -> Document {
     check_from(rich(), what, edit)
@@ -20,14 +20,14 @@ fn check(what: &str, edit: impl FnOnce(&mut Document)) -> Document {
 
 /// [`check`] from `before`.
 fn check_from(before: Document, what: &str, edit: impl FnOnce(&mut Document)) -> Document {
-    let (mut replica, mut blobs, mut ids) = replica_of(&before);
+    let (mut kdm_state, mut blobs, mut ids) = kdm_state_of(&before);
     let mut after = before.clone();
     edit(&mut after);
     after.check().unwrap_or_else(|e| panic!("{what}: the edit left an inconsistent document: {e:?}"));
-    assert!(apply_change(&mut replica, &mut blobs, &before, &after, &mut ids), "{what}: wrote nothing");
+    assert!(apply_change(&mut kdm_state, &mut blobs, &before, &after, &mut ids), "{what}: wrote nothing");
     let mut known = Known::default();
     known.remember(&after);
-    let (back, _) = read_known(&replica, &blobs, &known);
+    let (back, _) = read_known(&kdm_state, &blobs, &known);
     assert_same(what, &after, &back);
     // The view's ids survive: items, stories and spreads read back under the ids the edit used.
     let item_ids = |d: &Document| {
@@ -38,7 +38,7 @@ fn check_from(before: Document, what: &str, edit: impl FnOnce(&mut Document)) ->
     assert_eq!(item_ids(&after), item_ids(&back), "{what}: item ids");
     assert_eq!(after.stories.keys().collect::<Vec<_>>(), back.stories.keys().collect::<Vec<_>>(), "{what}: story ids");
     // And a second write of the same state is a no-op.
-    let wrote = replica.transact(&Origin::person("test"), |tx| kition_layout_kdm::write_changes(tx, &after, &after, &mut ids, &mut blobs)).unwrap();
+    let wrote = kdm_state.transact(&Origin::person("test"), |tx| kition_layout_kdm::write_changes(tx, &after, &after, &mut ids, &mut blobs)).unwrap();
     assert!(!wrote, "{what}: a write of an unchanged document wrote something");
     back
 }
@@ -51,8 +51,8 @@ fn story_mut(d: &mut Document) -> &mut kition_layout_doc::Story {
 #[test]
 fn an_unchanged_document_writes_nothing() {
     let doc = rich();
-    let (mut replica, mut blobs, mut ids) = replica_of(&doc);
-    assert!(!apply_change(&mut replica, &mut blobs, &doc, &doc.clone(), &mut ids));
+    let (mut kdm_state, mut blobs, mut ids) = kdm_state_of(&doc);
+    assert!(!apply_change(&mut kdm_state, &mut blobs, &doc, &doc.clone(), &mut ids));
 }
 
 #[test]

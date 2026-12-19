@@ -1,18 +1,18 @@
 //! Kition's collaboration members (engine contract 2):
-//! the layout as a KDM replica.
+//! the layout as a KDM state.
 //!
-//! The engine keeps its own `Session` (the command bridge to each document's replica,
-//! `kition_layout_engine::replica`), not a `kition_kit::session::KitSession`, so
+//! The engine keeps its own `Session` (the command bridge to each document's KDM state,
+//! `kition_layout_engine::kdm_state`), not a `kition_kit::session::KitSession`, so
 //! `kition_kit::export_kit_session!` does not apply; these members are added by hand with the JS
 //! names and shapes of `kition-sdk`'s `session::web`, so Kition's host code is the same for every
 //! kit. The wasm bindings live in [`crate::web`].
 //!
 //! A `.klayout` file holds the document's content, not its history (kition-sdk
-//! data model 7.3, rule M16b): opening one alone opens a replica of its content (same docId, same
-//! object ids), and opening it with the replica the host stored takes the file into that replica.
-//! The members below answer `replica/*` so a host can store the history and a replica on the same
+//! data model 7.3, rule M16b): opening one alone opens a KDM state of its content (same docId, same
+//! object ids), and opening it with the KDM state the host stored takes the file into that KDM state.
+//! The members below answer `kdm_state/*` so a host can store the history and a KDM state on the same
 //! line of changes (an agent's draft) can take them in order. Placed files are references to the
-//! host's assets (`kition-asset:<sha256>`, the kit asset standard): changes, replicas and files
+//! host's assets (`kition-asset:<sha256>`, the kit asset standard): changes, KDM states and files
 //! carry no bytes, so the blob bundles of the SDK's contract (`blobs`, `blobsSince`, `addBlobs`,
 //! encoded `(64-char ASCII-hex sha256, u64 LE length, bytes) * N`) are always empty, and a
 //! non-empty one is refused. The editor hands the engine the bytes the host keeps with
@@ -30,32 +30,32 @@ use serde_json::{Value, json};
 use crate::{LayoutDocument, engine_error};
 
 impl LayoutDocument {
-    /// Opens a file with the replica a host stored for it (`snapshot`, its history; the Kit UI
-    /// protocol's `replica` capability) and that replica's blobs (a blob bundle). A `.klayout`
+    /// Opens a file with the KDM state a host stored for it (`snapshot`, its history; the Kit UI
+    /// protocol's `kdm_state` capability) and that KDM state's blobs (a blob bundle). A `.klayout`
     /// file of the same document (which holds the content and no history) is taken into the
-    /// stored replica ([`kition_layout_kdm::LayoutSession::take_file`]): nothing when the replica
+    /// stored KDM state ([`kition_layout_kdm::LayoutSession::take_file`]): nothing when the KDM state
     /// holds the file's state; otherwise (the file was saved elsewhere, or changed outside) the
-    /// file's state, as one `system` transaction keyed by object id, on the stored replica's line
+    /// file's state, as one `system` transaction keyed by object id, on the stored KDM state's line
     /// of changes. A `.klayout` file of another
-    /// document, or a replica that does not open, leaves the file as [`KitDocument::open`] opens
-    /// it. Empty `bytes` mean there is no file yet, only the replica (a host opening a shared
-    /// layout from its sync room): the layout is the replica's alone, and a replica that does not
-    /// open is an error. For any other file (IDML) a replica that does not open is ignored and the
+    /// document, or a KDM state that does not open, leaves the file as [`KitDocument::open`] opens
+    /// it. Empty `bytes` mean there is no file yet, only the KDM state (a host opening a shared
+    /// layout from its sync room): the layout is the KDM state's alone, and a KDM state that does not
+    /// open is an error. For any other file (IDML) a KDM state that does not open is ignored and the
     /// file opens as [`KitDocument::open`] opens it.
     ///
-    /// The file wins in the comments too: [`Self::open_with_replica_keeping`] keeps the stored
+    /// The file wins in the comments too: [`Self::open_with_kdm_state_keeping`] keeps the stored
     /// ones when the file is unchanged since.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, false)
     }
 
-    /// [`Self::open_with_replica`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
-    /// argument of `openWithReplica`): the `.klayout` file is as it was when the replica was
-    /// stored, so the replica's comment threads and comments are the document's and stay
+    /// [`Self::open_with_kdm_state`], with `file_unchanged` (the frame's `fileUnchanged`, the fifth
+    /// argument of `openWithKdmState`): the `.klayout` file is as it was when the KDM state was
+    /// stored, so the KDM state's comment threads and comments are the document's and stay
     /// ([`kition_layout_kdm::LayoutSession::take_file_keeping_comments`]). A commenter's live
     /// there alone, since a read-only document's file is never written (Kit UI protocol UI-R7). A
     /// file changed since wins whole, its comments with it.
-    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+    pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         check_no_blobs(blobs)?;
         if kition_layout_kdm::is_klayout(bytes) {
             let (file, base) = kition_layout_kdm::open_file(bytes).map_err(engine_error)?;
@@ -88,14 +88,14 @@ impl LayoutDocument {
         }
     }
 
-    /// Whether the layout has its replica (it always does once open: a `.klayout` file brings
+    /// Whether the layout has its KDM state (it always does once open: a `.klayout` file brings
     /// one, and a new or imported layout makes one at once).
-    pub fn has_replica(&self) -> bool {
+    pub fn has_kdm_state(&self) -> bool {
         self.session.kdm().is_some()
     }
 
-    /// The replica's own document id (stable across saves, and the same on every replica of the
-    /// layout), for the Kit UI protocol's `replica/info`.
+    /// The KDM state's own document id (stable across saves, and the same on every KDM state of the
+    /// layout), for the Kit UI protocol's `kdm_state/info`.
     pub fn doc_id(&self) -> Option<String> {
         self.session.doc_id()
     }
@@ -110,7 +110,7 @@ impl LayoutDocument {
     }
 
     /// Imports a peer's (or stored) changes; add their blobs first with
-    /// [`LayoutDocument::add_blobs`]. Only the replica's repair follows: no page is added or
+    /// [`LayoutDocument::add_blobs`]. Only the KDM state's repair follows: no page is added or
     /// removed because of someone else's typing.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         use kition_kit::kdm::live_port::LiveRequest;
@@ -127,7 +127,7 @@ impl LayoutDocument {
         self.session.snapshot().map_err(engine_error)
     }
 
-    /// Undoes this replica's last step. `done` is `false`, not an error, when there is nothing to
+    /// Undoes this KDM state's last step. `done` is `false`, not an error, when there is nothing to
     /// undo.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
         let done = self.can_undo();
@@ -153,7 +153,7 @@ impl LayoutDocument {
         self.session.active().is_some_and(|state| state.can_redo())
     }
 
-    /// Runs a command as `origin` (a person, an agent): the replica records it as theirs. Contract
+    /// Runs a command as `origin` (a person, an agent): the KDM state records it as theirs. Contract
     /// 1's [`KitDocument::execute`] is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // An agent's step (through the person's editor too, where its steps arrive with an agent
@@ -176,7 +176,7 @@ impl LayoutDocument {
         if command == crate::render::ID {
             return crate::render::run(self, &params);
         }
-        let params = crate::addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.replica()))?;
+        let params = crate::addresses::resolve(command, &params, self.session.kdm().map(|kdm| kdm.kdm_state()))?;
         let answer = self.session.execute_as(command, &params, origin).map_err(engine_error)?;
         self.command_result(command, answer)
     }
@@ -228,15 +228,15 @@ impl LayoutDocument {
         Ok(self.session.asset_bytes(reference).map_err(engine_error)?.map(|bytes| bytes.to_vec()))
     }
 
-    /// The replicated state, the replica made first if there is none yet (for the tests).
+    /// The replicated state, the KDM state made first if there is none yet (for the tests).
     #[cfg(test)]
     fn replicated_state(&mut self) -> Result<Value, String> {
         self.session.version().map_err(engine_error)?;
-        let kdm = self.session.kdm().ok_or("the layout has no replica")?;
-        kdm.replica().state_json().map_err(engine_error)
+        let kdm = self.session.kdm().ok_or("the layout has no KDM state")?;
+        kdm.kdm_state().state_json().map_err(engine_error)
     }
 
-    /// Takes a draft's changes (from a replica on this one's line, an agent's draft) in as one
+    /// Takes a draft's changes (from a KDM state on this one's line, an agent's draft) in as one
     /// undo step of the person (`mergeChanges`, as `kition-sdk`'s `export_kit_session!` answers
     /// it), also under the agent's origin Kition's editor passes (KitModel M12a), with the
     /// layout's repair in the same step: the engine's layout follows, and one Undo takes the
@@ -248,8 +248,8 @@ impl LayoutDocument {
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<Value, String> {
         let since = self.session.version().map_err(engine_error)?;
         let (scope, damage) = self.session.merge_changes(bytes, origin).map_err(engine_error)?;
-        let kdm = self.session.kdm().ok_or("the layout has no replica")?;
-        let summary = kdm.replica().diff_since(&since).map_err(engine_error)?;
+        let kdm = self.session.kdm().ok_or("the layout has no KDM state")?;
+        let summary = kdm.kdm_state().diff_since(&since).map_err(engine_error)?;
         Ok(json!({ "damage": damage, "summary": summary.to_json(), "scope": scope.map(UndoScope::as_str) }))
     }
 
@@ -257,12 +257,12 @@ impl LayoutDocument {
     /// included as [`LayoutDocument::merge_changes`] runs it, as `StateDiff` JSON: what accepting
     /// the draft gives. Nothing changes. Refuses what [`LayoutDocument::merge_changes`] refuses.
     pub fn compare_changes(&self, bytes: &[u8]) -> Result<Value, String> {
-        let kdm = self.session.kdm().ok_or("the layout has no replica, so no draft of it")?;
+        let kdm = self.session.kdm().ok_or("the layout has no KDM state, so no draft of it")?;
         Ok(kdm.compare_changes(bytes).map_err(engine_error)?.to_json())
     }
 
     /// Writes the state a snapshot holds (a checkpoint of this layout, the Kit UI protocol's
-    /// `replica/restore`) over the layout by object id, with the layout's repair in it, as one
+    /// `kdm_state/restore`) over the layout by object id, with the layout's repair in it, as one
     /// undo step of `origin`'s scope: the engine's layout follows. Add the blobs it references
     /// first. Nothing changes when the states are equal; another document's snapshot is refused.
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage, String> {
@@ -270,25 +270,25 @@ impl LayoutDocument {
     }
 
     /// An agent's reply (JSON text) with every object id it holds as a value or a key named as
-    /// the tool interface names it (its tool id, KitObjectModel OM9); unchanged without a replica
+    /// the tool interface names it (its tool id, KitObjectModel OM9); unchanged without a KDM state
     /// or when the schema declares no tool ids. The layout keeps its own ids. The editor sends
     /// every `ai/inspect`, `document/check` and `ai/run` reply through it, so the tool ids are read
     /// only at the objects the reply names (`ToolIds::show_reply`), never for the whole layout.
     pub fn model_reply(&self, value: &str) -> Result<String, String> {
         let value: Value = serde_json::from_str(value).map_err(|error| format!("the reply is not JSON: {error}"))?;
         let Some(kdm) = self.session.kdm() else { return Ok(value.to_string()) };
-        Ok(kition_kit::kdm::tool_ids::ToolIds::show_reply(kdm.replica(), &value).to_string())
+        Ok(kition_kit::kdm::tool_ids::ToolIds::show_reply(kdm.kdm_state(), &value).to_string())
     }
 
-    /// What changed since the version `since` (empty bytes: since the replica began), a receipt
+    /// What changed since the version `since` (empty bytes: since the KDM state began), a receipt
     /// as `kition-sdk`'s `changesSince` answers it: `{"changes": StateDiff}`, or
-    /// `{"changes": null, "unavailable": "<why>"}` when the replica's log does not hold `since`
-    /// (or there is no replica).
+    /// `{"changes": null, "unavailable": "<why>"}` when the KDM state's log does not hold `since`
+    /// (or there is no KDM state).
     pub fn changes_since(&self, since: &[u8]) -> Value {
-        let Some(kdm) = self.session.kdm() else { return json!({ "changes": null, "unavailable": "the layout has no replica" }) };
-        let replica = kdm.replica();
-        match decode_version(since).and_then(|since| replica.changes_since(&since).map_err(|error| error.to_string())) {
-            Ok(changes) => json!({ "changes": changes.to_recorded_json(replica.schema()) }),
+        let Some(kdm) = self.session.kdm() else { return json!({ "changes": null, "unavailable": "the layout has no KDM state" }) };
+        let kdm_state = kdm.kdm_state();
+        match decode_version(since).and_then(|since| kdm_state.changes_since(&since).map_err(|error| error.to_string())) {
+            Ok(changes) => json!({ "changes": changes.to_recorded_json(kdm_state.schema()) }),
             Err(error) => json!({ "changes": null, "unavailable": error }),
         }
     }
@@ -304,20 +304,20 @@ impl LayoutDocument {
         kition_kit::session::model::Exchange::new().batch(self, request, false).map_err(|error| error.to_json().to_string())
     }
 
-    /// How many times the layout left its replica because it refused a write (a bug); the next
-    /// edit makes a fresh replica that collaborators must join from its snapshot. Hosts watch this.
+    /// How many times the layout left its KDM state because it refused a write (a bug); the next
+    /// edit makes a fresh KDM state that collaborators must join from its snapshot. Hosts watch this.
     pub fn kdm_resets(&self) -> u32 {
         self.session.active().map_or(0, |state| u32::try_from(state.kdm_resets()).unwrap_or(u32::MAX))
     }
 
-    /// The schema version the replica reads (`kit.json`'s `model.schemaVersion`).
+    /// The schema version the KDM state reads (`kit.json`'s `model.schemaVersion`).
     pub fn schema_version(&self) -> u32 {
-        self.session.kdm().map_or(1, |kdm| kdm.replica().schema().schema_version)
+        self.session.kdm().map_or(1, |kdm| kdm.kdm_state().schema().schema_version)
     }
 
-    /// The newest schema version any of the replica's changes was written under (rule M5a).
+    /// The newest schema version any of the KDM state's changes was written under (rule M5a).
     pub fn author_schema_version(&self) -> Option<u32> {
-        self.session.kdm().and_then(|kdm| kdm.replica().author_schema_version())
+        self.session.kdm().and_then(|kdm| kdm.kdm_state().author_schema_version())
     }
 }
 
@@ -373,8 +373,8 @@ pub(crate) fn decode_blobs(bytes: &[u8]) -> Result<MemoryBlobs, String> {
 /// serves `model.describe` and `model.batch` headless through
 /// `kition_kit::session::model::Exchange`, and `model.open`, `model.import`, `model.export` and
 /// `model.save` through these members, with the placed images the changes reference: an agent's
-/// draft (KHP A12) is a replica opened so.
-impl kition_kit::session::model::ReplicaPort for LayoutDocument {
+/// draft (KHP A12) is a KDM state opened so.
+impl kition_kit::session::model::KdmStatePort for LayoutDocument {
     fn model_schema(&self) -> Arc<kition_kit::kdm::Schema> {
         kition_layout_kdm::schema()
     }
@@ -406,9 +406,9 @@ impl kition_kit::session::model::ReplicaPort for LayoutDocument {
     }
 
     /// A shared layout with no file yet (a server's headless kit opening a sync room, an agent's
-    /// draft): the replica alone, failing rather than falling back to an empty layout.
-    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
-        Self::open_with_replica(name, &[], snapshot, blobs)
+    /// draft): the KDM state alone, failing rather than falling back to an empty layout.
+    fn model_open_kdm_state(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_kdm_state(name, &[], snapshot, blobs)
     }
 }
 
@@ -435,15 +435,15 @@ mod tests {
     }
 
     #[test]
-    fn a_klayout_file_brings_its_replica() {
+    fn a_klayout_file_brings_its_kdm_state() {
         let bytes = fixture();
         let a = LayoutDocument::open("Flyer.klayout", &bytes).unwrap();
         let b = LayoutDocument::open("Flyer.klayout", &bytes).unwrap();
-        assert!(a.has_replica());
+        assert!(a.has_kdm_state());
         assert_eq!(a.doc_id(), b.doc_id(), "the identity travels with the file");
         assert!(!a.dirty() && !a.can_undo());
         let created = LayoutDocument::create("New.klayout", 612, 792).unwrap();
-        assert!(created.has_replica() && !created.dirty() && !created.can_undo());
+        assert!(created.has_kdm_state() && !created.dirty() && !created.can_undo());
     }
 
     #[test]
@@ -459,23 +459,23 @@ mod tests {
     }
 
     #[test]
-    fn a_replica_opens_without_a_file_and_a_bad_one_is_an_error() {
+    fn a_kdm_state_opens_without_a_file_and_a_bad_one_is_an_error() {
         let mut a = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
         frame(&mut a, 300);
         let changes = a.export_changes(&[]).unwrap();
-        let b = LayoutDocument::open_with_replica("Shared.klayout", &[], &changes, &a.blobs().unwrap()).unwrap();
+        let b = LayoutDocument::open_with_kdm_state("Shared.klayout", &[], &changes, &a.blobs().unwrap()).unwrap();
         assert_eq!(b.doc_id(), a.doc_id());
         assert_eq!(items(&b), 2);
         assert!(!b.dirty());
-        assert!(LayoutDocument::open_with_replica("Shared.klayout", &[], b"not a replica", &[]).is_err());
-        // A .klayout file wins over a stored replica: it is what the person saved.
+        assert!(LayoutDocument::open_with_kdm_state("Shared.klayout", &[], b"not a KDM state", &[]).is_err());
+        // A .klayout file wins over a stored KDM state: it is what the person saved.
         let file = a.save(None).unwrap();
         let other = LayoutDocument::create("Other.klayout", 612, 792).unwrap().snapshot().unwrap();
-        let c = LayoutDocument::open_with_replica("Flyer.klayout", &file, &other, &[]).unwrap();
+        let c = LayoutDocument::open_with_kdm_state("Flyer.klayout", &file, &other, &[]).unwrap();
         assert_eq!(c.doc_id(), a.doc_id());
     }
 
-    /// A draft (a replica on the layout's line, an agent's) merges in as one step of the person's
+    /// A draft (a KDM state on the layout's line, an agent's) merges in as one step of the person's
     /// Undo, also under the agent's origin Kition's editor passes (KitModel M12a): the comparison
     /// beforehand names what the merge does and changes nothing, the engine's layout follows the
     /// merge, the edits made here meanwhile (a retitle and a frame beside the draft's, in the same
@@ -485,7 +485,7 @@ mod tests {
     fn a_draft_merges_in_as_one_undo_step_and_the_layout_follows() {
         let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
         let base = doc.version().unwrap();
-        let mut draft = LayoutDocument::open_with_replica("Flyer.klayout", &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
+        let mut draft = LayoutDocument::open_with_kdm_state("Flyer.klayout", &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
         frame(&mut draft, 400);
         let changes = draft.export_changes(&base).unwrap();
         doc.model_batch(&json!({ "ops": [{ "op": "set", "target": "layout", "field": "title", "value": "Meanwhile" }] })).unwrap();
@@ -516,10 +516,10 @@ mod tests {
     }
 
     /// An earlier state (a checkpoint's snapshot) is written over the layout by object id as one
-    /// undo step: the replica holds that state again, with the same ids, and Undo takes it back.
+    /// undo step: the KDM state holds that state again, with the same ids, and Undo takes it back.
     #[test]
     fn a_restored_state_keeps_the_ids_and_undoes_as_one_step() {
-        use kition_kit::kdm::{ActorId, Replica};
+        use kition_kit::kdm::{ActorId, KdmState};
         let mut doc = LayoutDocument::open("Flyer.klayout", &fixture()).unwrap();
         let checkpoint = doc.snapshot().unwrap();
         let before = items(&doc);
@@ -530,7 +530,7 @@ mod tests {
         let damage = doc.restore_state(&checkpoint, &origin).unwrap();
         assert_ne!(damage, Damage::None);
         assert_eq!(items(&doc), before, "the engine's layout follows the restore");
-        let then = Replica::load(kition_layout_kdm::schema(), &checkpoint, ActorId::random()).unwrap().state_json().unwrap();
+        let then = KdmState::load(kition_layout_kdm::schema(), &checkpoint, ActorId::random()).unwrap().state_json().unwrap();
         assert_eq!(doc.replicated_state().unwrap()["objects"], then["objects"], "the checkpoint's objects, under their ids");
         let at = doc.version().unwrap();
         assert_eq!(doc.restore_state(&checkpoint, &origin).unwrap(), Damage::None, "the same state again changes nothing");
@@ -585,8 +585,8 @@ mod tests {
             .unwrap_or_else(|| panic!("an item object: {state}"));
         let reply = json!({ "target": item, "items": [{ "id": item, "note": "one of many" }] });
         let shown: Value = serde_json::from_str(&doc.model_reply(&reply.to_string()).unwrap()).unwrap();
-        let replica = doc.session.kdm().unwrap().replica();
-        let whole = kition_kit::kdm::tool_ids::ToolIds::of_replica(replica);
+        let kdm_state = doc.session.kdm().unwrap().kdm_state();
+        let whole = kition_kit::kdm::tool_ids::ToolIds::of_kdm_state(kdm_state);
         assert_eq!(shown, whole.show_reply_json(&reply), "the ids the whole layout's tool ids give");
         assert!(shown["target"].as_str().is_some_and(|id| id != item), "{shown}");
         let none = json!({ "pages": 2, "note": "no object here", "items": [] }).to_string();
@@ -635,7 +635,7 @@ mod tests {
         assert!(decode_blobs(&lying).is_err());
     }
 
-    /// `kition-layout` serves the object model through `ReplicaPort`: a command and a model edit in
+    /// `kition-layout` serves the object model through `KdmStatePort`: a command and a model edit in
     /// batches reach the engine, and a read-only batch refuses writes.
     #[test]
     fn serves_the_object_model_over_its_change_exchange() {

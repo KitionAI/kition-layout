@@ -58,7 +58,7 @@ fn a_placed_picture_is_a_reference_and_its_bytes_come_back_from_the_host() {
 }
 
 #[test]
-fn changes_and_replicas_carry_no_bytes() {
+fn changes_and_kdm_states_carry_no_bytes() {
     let (base64, _) = picture(202);
     let mut doc = LayoutDocument::create("Bundle.klayout", 612, 792).unwrap();
     doc.execute("file.place", json!({ "base64": base64, "name": "dot.png", "x": 72, "y": 72, "width": 96 })).unwrap();
@@ -70,8 +70,8 @@ fn changes_and_replicas_carry_no_bytes() {
     assert!(doc.add_blobs(&bundle).is_err(), "a bundle with bytes is refused");
     assert!(doc.add_blobs(&[]).is_ok());
     let snapshot = doc.snapshot().unwrap();
-    assert!(LayoutDocument::open_with_replica("Bundle.klayout", &[], &snapshot, &bundle).is_err());
-    let joined = LayoutDocument::open_with_replica("Bundle.klayout", &[], &snapshot, &[]).unwrap();
+    assert!(LayoutDocument::open_with_kdm_state("Bundle.klayout", &[], &snapshot, &bundle).is_err());
+    let joined = LayoutDocument::open_with_kdm_state("Bundle.klayout", &[], &snapshot, &[]).unwrap();
     let assets = joined.inspect().unwrap();
     assert!(assets != Value::Null);
 }

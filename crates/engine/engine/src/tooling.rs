@@ -331,7 +331,7 @@ impl Session {
             self.dialog_preview = true;
         }
         self.dialog_steps.clear();
-        // Run as a nested command: the top-level bookkeeping (writing the replica, ending the
+        // Run as a nested command: the top-level bookkeeping (writing the KDM state, ending the
         // typing, taking a preview back) is the preview's own.
         self.depth += 1;
         let result = self.preview(cmd, params.clone());

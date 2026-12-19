@@ -1,6 +1,6 @@
-//! Bridges the Layout engine's [`Document`] ([`kition_layout_doc`]) to a `kit.layout` KDM replica.
+//! Bridges the Layout engine's [`Document`] ([`kition_layout_doc`]) to a `kit.layout` KDM state.
 //!
-//! [`LayoutModel`] implements [`KitModel`]: the engine's materialised view of a replica, the same
+//! [`LayoutModel`] implements [`KitModel`]: the engine's materialised view of a KDM state, the same
 //! [`Document`] the rest of the engine already knows. [`write_document`] and [`write_changes`]
 //! are the entry points of the engine command bridge: writing a whole document in one
 //! creating transaction, or only what a command changed, found by comparing the documents before
@@ -28,7 +28,7 @@
 //! (written when the bridge creates it), so every read gives it the same id: agents and
 //! diagnostics name objects by these ids (KHP A46, A57). [`read_document`] reads them (an object
 //! not numbered yet, or storing a number another object keeps, gets a fresh one, the same on every
-//! replica) and [`Ids`] maps them to object ids. Every id stored as data is written as the object
+//! KDM state) and [`Ids`] maps them to object ids. Every id stored as data is written as the object
 //! id it names; swatch names as `{"ref", "name"}`.
 //!
 //! **Repair.** [`KitModel::validate`] applies the rules V1–V10, V12 and V13 (listed in `validate.rs`) in a
@@ -64,7 +64,7 @@ mod write;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kition_kit::kdm::{ActorId, DocId, KdmError, ObjectId, Origin, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, DocId, KdmError, KdmState, ObjectId, Origin, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel};
 use kition_layout_doc::Document;
 
@@ -108,7 +108,7 @@ pub const COUPLED_VALUES: &[(&str, &str)] = &[
     ("Layout.setup", "the Document Setup dialog: page size defaults, facing pages, bleed, slug, units"),
 ];
 
-/// The `Layout` object's id: one per replica, minted by [`write_document`] with
+/// The `Layout` object's id: one per KDM state, minted by [`write_document`] with
 /// [`Tx::create_with_id`], so every reader finds it without an index.
 pub(crate) fn root_id() -> ObjectId {
     ObjectId::from_string("layout")
@@ -123,7 +123,7 @@ pub(crate) fn kdm_err(error: impl std::fmt::Display) -> KdmError {
 }
 
 /// A file's document, as [`KitModel::import`] reads it: IDML (by content or `name`'s extension),
-/// else a `.klayout` file (its replica's state; the engine's own snapshot is not a `.klayout`).
+/// else a `.klayout` file (its KDM state's state; the engine's own snapshot is not a `.klayout`).
 /// The bytes are all there is: an IDML package's links stay links, never read by the path they
 /// name (KHP A29, A42).
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Document> {
@@ -139,7 +139,7 @@ pub fn is_klayout(bytes: &[u8]) -> bool {
     kition_layout_format::container::is_container(bytes)
 }
 
-/// The engine's view of a `kit.layout` replica: the same [`Document`] the rest of the engine
+/// The engine's view of a `kit.layout` KDM state: the same [`Document`] the rest of the engine
 /// knows, plus the id maps [`write_changes`] needs to find each object again.
 pub struct LayoutModel {
     document: Arc<Document>,
@@ -156,7 +156,7 @@ impl LayoutModel {
         Self { document, ids, known }
     }
 
-    /// Replaces the view after the caller wrote `document` to the replica itself, with the ids
+    /// Replaces the view after the caller wrote `document` to the KDM state itself, with the ids
     /// that write left.
     pub fn adopt(&mut self, document: Arc<Document>, ids: Ids) {
         self.known.remember(&document);
@@ -174,8 +174,8 @@ impl LayoutModel {
         &self.ids
     }
 
-    fn reload(&mut self, replica: &Replica, blobs: &dyn BlobSource) -> Result<()> {
-        let (mut document, ids) = read::read_with(replica, blobs, &self.known).map_err(kit_err)?;
+    fn reload(&mut self, kdm_state: &KdmState, blobs: &dyn BlobSource) -> Result<()> {
+        let (mut document, ids) = read::read_with(kdm_state, blobs, &self.known).map_err(kit_err)?;
         self.known.remember(&document);
         share_unchanged(&self.document, &mut document);
         self.document = Arc::new(document);
@@ -209,8 +209,8 @@ impl KitModel for LayoutModel {
         schema()
     }
 
-    fn load(replica: &Replica, blobs: &dyn BlobSource) -> Result<Self> {
-        let (document, ids) = read::read_with(replica, blobs, &Known::default()).map_err(kit_err)?;
+    fn load(kdm_state: &KdmState, blobs: &dyn BlobSource) -> Result<Self> {
+        let (document, ids) = read::read_with(kdm_state, blobs, &Known::default()).map_err(kit_err)?;
         Ok(Self::from_parts(Arc::new(document), ids))
     }
 
@@ -219,11 +219,11 @@ impl KitModel for LayoutModel {
     /// equal keep the previous view's `Arc` (E11), so the engine's composition and render caches
     /// stay warm and an unchanged story is not composed again. The read itself is whole (about
     /// 8 ms for a 150,000-character story in a debug build, `tests/perf.rs`).
-    fn apply(&mut self, replica: &Replica, changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
+    fn apply(&mut self, kdm_state: &KdmState, changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
         if changed.is_empty() {
             return Ok(Damage::None);
         }
-        self.reload(replica, blobs)?;
+        self.reload(kdm_state, blobs)?;
         Ok(Damage::Full)
     }
 
@@ -232,24 +232,24 @@ impl KitModel for LayoutModel {
         Ok(repair::store_addresses(tx).map_err(kit_err)? || changed)
     }
 
-    fn import(name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+    fn import(name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         let document = decode(name, bytes)?;
         let mut ids = Ids::default();
-        let (replica, ()) = Replica::create_with(schema(), DocId::new(), actor, &Origin::system("import"), |tx| {
+        let (kdm_state, ()) = KdmState::create_with(schema(), DocId::new(), actor, &Origin::system("import"), |tx| {
             write_document(tx, &document, &mut ids, blobs)?;
             Ok(())
         })
         .map_err(kit_err)?;
-        Ok(replica)
+        Ok(kdm_state)
     }
 
-    /// `.idml` when `name` says so, otherwise a `.klayout` file holding `replica`'s content (no
+    /// `.idml` when `name` says so, otherwise a `.klayout` file holding `kdm_state`'s content (no
     /// history, rule M16b); placed files are references, never bytes.
-    fn export(&self, replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    fn export(&self, kdm_state: &KdmState, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         if name.to_ascii_lowercase().ends_with(".idml") {
             return Ok(kition_layout_idml::export_idml(&self.document));
         }
-        file::export_file(replica)
+        file::export_file(kdm_state)
     }
 }
 
@@ -298,7 +298,7 @@ fn share_unchanged(old: &Document, new: &mut Document) {
     }
 }
 
-/// Gives `new` (read from the replica) the composition revisions `old` (the previous view) has:
+/// Gives `new` (read from the KDM state) the composition revisions `old` (the previous view) has:
 /// `rev` is each view's own cache key, never replicated. A story (or a table cell's text) whose
 /// content changed gets the next revision, so no cache keyed on it can answer for the old text.
 fn carry_revs(old: &kition_layout_doc::Story, new: &mut kition_layout_doc::Story) {

@@ -1,14 +1,14 @@
-//! The `.klayout` file as a replica: the file holds the document's
+//! The `.klayout` file as a KDM state: the file holds the document's
 //! **content**, not its history (kition-sdk data model 7.3, rule M16b). [`save_file`] writes the
-//! replica's content (`content.json`, the state and nothing else, data model 7.4); placed files
+//! KDM state's content (`content.json`, the state and nothing else, data model 7.4); placed files
 //! are references to the host's bytes ([`crate::assets`]), never in the file. [`open_file`] loads it as the same document (same docId, same object ids)
 //! and repairs once; it never writes. The history lives in the host's history store (the live
-//! replica's [`LayoutSession::snapshot`]), never in the file.
+//! KDM state's [`LayoutSession::snapshot`]), never in the file.
 //!
-//! A file opens on top of the replica the host stored for its document through
+//! A file opens on top of the KDM state the host stored for its document through
 //! [`LayoutSession::take_file`] (`kition_kit::session::take_file`, data model 7.3).
 
-use kition_kit::kdm::{ActorId, KDM_VERSION, Replica, Version};
+use kition_kit::kdm::{ActorId, KDM_VERSION, KdmState, Version};
 use kition_kit::session::{KitError, MemoryBlobs};
 use kition_layout_format::container::{self, Container, ContainerError, Meta};
 
@@ -21,7 +21,7 @@ pub const KIT: &str = "kit.layout";
 /// What a session's file holds besides its content.
 #[derive(Clone, Debug)]
 pub struct FileBase {
-    /// The replica's version when the file was read or written in this session.
+    /// The KDM state's version when the file was read or written in this session.
     version: Version,
     doc_id: String,
     /// Entries this build does not know, written back as they were.
@@ -29,7 +29,7 @@ pub struct FileBase {
 }
 
 impl FileBase {
-    /// The replica version the file holds.
+    /// The KDM state version the file holds.
     pub fn version(&self) -> &Version {
         &self.version
     }
@@ -49,17 +49,17 @@ fn container_error(error: ContainerError) -> KitError {
 }
 
 /// The container's parts with the docId its content holds, checked against `meta.json`.
-fn read(bytes: &[u8]) -> Result<(Container, Replica)> {
+fn read(bytes: &[u8]) -> Result<(Container, KdmState)> {
     let parts = container::read(bytes).map_err(container_error)?;
-    let replica = load(&parts.content)?;
-    let doc_id = replica.doc_id().to_string();
+    let kdm_state = load(&parts.content)?;
+    let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
     }
-    Ok((parts, replica))
+    Ok((parts, kdm_state))
 }
 
-/// Opens a `.klayout` file as a replica of a fresh actor: the document the file holds, with its
+/// Opens a `.klayout` file as a KDM state of a fresh actor: the document the file holds, with its
 /// docId and object ids, on a new line of changes.
 pub fn open_file(bytes: &[u8]) -> Result<(LayoutSession, FileBase)> {
     let parts = container::read(bytes).map_err(container_error)?;
@@ -71,21 +71,21 @@ pub fn open_file(bytes: &[u8]) -> Result<(LayoutSession, FileBase)> {
     Ok((session, FileBase { version, doc_id, extra: parts.extra }))
 }
 
-/// What a save writes as `content.json`: the content of `replica`, which depends on its state
-/// alone (an unchanged layout saves to the same bytes), and the replica's version.
-fn content(replica: &Replica) -> Result<(Vec<u8>, Version)> {
-    Ok((replica.content_snapshot().map_err(kit_err)?, replica.version()))
+/// What a save writes as `content.json`: the content of `kdm_state`, which depends on its state
+/// alone (an unchanged layout saves to the same bytes), and the KDM state's version.
+fn content(kdm_state: &KdmState) -> Result<(Vec<u8>, Version)> {
+    Ok((kdm_state.content_snapshot().map_err(kit_err)?, kdm_state.version()))
 }
 
-/// The `.klayout` bytes of `replica`'s content with the unknown entries `extra`.
-fn write(replica: &Replica, extra: Vec<(String, Vec<u8>)>) -> Result<(Vec<u8>, Version)> {
-    let (content, version) = content(replica)?;
+/// The `.klayout` bytes of `kdm_state`'s content with the unknown entries `extra`.
+fn write(kdm_state: &KdmState, extra: Vec<(String, Vec<u8>)>) -> Result<(Vec<u8>, Version)> {
+    let (content, version) = content(kdm_state)?;
     let parts = Container {
         meta: Meta {
             kit: KIT.to_owned(),
             kdm: KDM_VERSION,
-            schema_version: replica.schema().schema_version,
-            doc_id: replica.doc_id().to_string(),
+            schema_version: kdm_state.schema().schema_version,
+            doc_id: kdm_state.doc_id().to_string(),
             ..Default::default()
         },
         content,
@@ -101,21 +101,21 @@ fn write(replica: &Replica, extra: Vec<(String, Vec<u8>)>) -> Result<(Vec<u8>, V
 pub fn save_file(session: &LayoutSession, base: Option<&FileBase>) -> Result<SavedFile> {
     let doc_id = session.doc_id().to_string();
     let extra = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
-    let (bytes, version) = write(session.replica(), extra.clone())?;
+    let (bytes, version) = write(session.kdm_state(), extra.clone())?;
     Ok(SavedFile { bytes, base: FileBase { version, doc_id, extra } })
 }
 
-/// `replica` as a new `.klayout` file (`KitModel::export`): its content, as [`save_file`] writes it.
-pub(crate) fn export_file(replica: &Replica) -> Result<Vec<u8>> {
-    write(replica, Vec::new()).map(|(bytes, _)| bytes)
+/// `kdm_state` as a new `.klayout` file (`KitModel::export`): its content, as [`save_file`] writes it.
+pub(crate) fn export_file(kdm_state: &KdmState) -> Result<Vec<u8>> {
+    write(kdm_state, Vec::new()).map(|(bytes, _)| bytes)
 }
 
-/// The replica a `.klayout` file embeds (`file.identity`, KitModel M7a): its content,
-/// checked against `meta.json`'s copy of the docId. `None` for a file that holds no replica: an
+/// The KDM state a `.klayout` file embeds (`file.identity`, KitModel M7a): its content,
+/// checked against `meta.json`'s copy of the docId. `None` for a file that holds no KDM state: an
 /// empty file (one made for the kit before it saved a layout there) or an IDML package (another
-/// program's file, which opens as a new replica each time). Other bytes answer `not-a-layout: …`
+/// program's file, which opens as a new KDM state each time). Other bytes answer `not-a-layout: …`
 /// or `damaged: …`, as [`open_file`] does; never repairs, never writes.
-pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if bytes.is_empty() || kition_layout_idml::is_idml(bytes) {
         return Ok(None);
     }
@@ -127,11 +127,11 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 /// (`file.fork`, KitModel M7a): `content.json` is the snapshot's content, `meta.json`'s docId
 /// the snapshot's, so no earlier identity stays in the file. Entries this build does not know are
 /// kept.
-pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
+pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = container::read(bytes).map_err(container_error)?;
-    let replica = load(snapshot)?;
-    parts.meta.doc_id = replica.doc_id().to_string();
-    parts.content = replica.content_snapshot().map_err(kit_err)?;
+    let kdm_state = load(snapshot)?;
+    parts.meta.doc_id = kdm_state.doc_id().to_string();
+    parts.content = kdm_state.content_snapshot().map_err(kit_err)?;
     container::write(&parts).map_err(kit_err)
 }
 
@@ -139,7 +139,7 @@ fn damaged(error: impl std::fmt::Display) -> KitError {
     KitError::new(format!("damaged: {error}"))
 }
 
-/// A layout snapshot loaded as a replica of a fresh actor: `damaged: …` when it does not load.
-fn load(snapshot: &[u8]) -> Result<Replica> {
-    Replica::load(crate::schema(), snapshot, ActorId::random()).map_err(damaged)
+/// A layout snapshot loaded as a KDM state of a fresh actor: `damaged: …` when it does not load.
+fn load(snapshot: &[u8]) -> Result<KdmState> {
+    KdmState::load(crate::schema(), snapshot, ActorId::random()).map_err(damaged)
 }

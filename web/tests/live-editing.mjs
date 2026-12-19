@@ -42,8 +42,8 @@ await page.addInitScript(() => {
   window.messages = []
   const post = MessagePort.prototype.postMessage
   MessagePort.prototype.postMessage = function (msg, ...args) {
-    if (msg?.method === 'replica/changed') window.changedCount++
-    if (['host/leaseAcquire', 'host/leaseRelease', 'host/notify', 'replica/changed'].includes(msg?.method)) window.messages.push(msg)
+    if (msg?.method === 'kdmState/changed') window.changedCount++
+    if (['host/leaseAcquire', 'host/leaseRelease', 'host/notify', 'kdmState/changed'].includes(msg?.method)) window.messages.push(msg)
     return post.call(this, msg, ...args)
   }
 })
@@ -143,7 +143,7 @@ try {
   }
   assert.deepEqual(await outputs(), clean)
   const before = await run('file.history')
-  const heldVersion = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+  const heldVersion = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
   const layer = (await inspect()).spreads[0].items.find((i) => i.id === made.id).layer
   const refuses = async (command, params) => {
     await f.evaluate(() => {
@@ -170,7 +170,7 @@ try {
   await refuses('layer.set', { id: layer, name: 'blocked' })
   await refuses('layout.pages.move', { from: 0, to: 1 })
   assert.deepEqual(await run('file.history'), before)
-  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version()))), heldVersion)
+  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version()))), heldVersion)
   await kit.locator('[data-kit-ui-id="tool:selection"]').first().click()
   await f.evaluate(() => {
     window.messages.length = 0
@@ -182,7 +182,7 @@ try {
   await f.waitForFunction(() =>
     window.messages.some((m) => m.method === 'host/notify' && m.params.title.includes('Ada') && m.params.color === '#bd4776'),
   )
-  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version()))), heldVersion)
+  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version()))), heldVersion)
   await peers(null, null)
   await kit.locator('[data-kit-ui-id="tool:type"]').first().click()
   await page.mouse.click(p.x, p.y)
@@ -192,10 +192,10 @@ try {
       batch = await conn.live.export()
     await conn.live.accept(1, batch.changes)
     await conn.save()
-    const full = window.devHost.history.replica('Sample.klayout')
+    const full = window.devHost.history.kdmState('Sample.klayout')
     const mod = await import('/engine/kition_layout_kit.js')
     await mod.default()
-    const writer = mod.LayoutDocument.openWithReplica('Sample.klayout', new Uint8Array(), new Uint8Array(full.snapshot), new Uint8Array(full.blobs))
+    const writer = mod.LayoutDocument.openWithKdmState('Sample.klayout', new Uint8Array(), new Uint8Array(full.snapshot), new Uint8Array(full.blobs))
     writer.startLive(1n)
     let seq = 1
     window.remote = async (command, params) => {
@@ -288,7 +288,7 @@ try {
   const centre = { x: box.x + (at.x + 375 - vx) * vz, y: box.y + (at.y + 485 - vy) * vz }
   const otherBounds = async () => boxOf((await inspect()).spreads[0].items.find((i) => i.id === dragged.id).area)
   const placed = await otherBounds()
-  const unchanged = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+  const unchanged = await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
   await f.evaluate(() => {
     window.messages.length = 0
   })
@@ -314,7 +314,7 @@ try {
     window.messages.some((m) => m.method === 'host/notify' && m.params.title === 'Ada is editing this object' && m.params.color === '#bd4776'),
   )
   assert.deepEqual(await otherBounds(), placed, 'a drag whose lease was lost writes nothing')
-  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version()))), unchanged)
+  assert.deepEqual(await page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version()))), unchanged)
   await peers(null, null)
   // Still held at the release: the same drag moves the frame.
   await page.mouse.move(centre.x, centre.y)

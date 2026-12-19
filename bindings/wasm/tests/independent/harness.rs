@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kition_kit::kdm::{FieldKind, ObjectId, Replica, Schema, tool_ids::ToolIds};
+use kition_kit::kdm::{FieldKind, KdmState, ObjectId, Schema, tool_ids::ToolIds};
 use kition_kit::session::model::Exchange;
 use kition_kit::{KitCommand, KitDocument, Under};
 use kition_layout_kit::LayoutDocument;
@@ -127,9 +127,9 @@ fn project_inner(check: &Check, report: &mut Projection) -> Result<(), String> {
         report.notes.push(format!("item-selection fallback modeled with on={on:?}"));
     }
     let mut exchange = Exchange::new();
-    let replica = exchange.replica(&mut fixture.doc).map_err(|error| error.to_string())?;
-    let state = replica.state_json().map_err(|error| error.to_string())?;
-    let guard = Guard::new(replica, &spec, &params, &on, under.as_ref(), &covered)?;
+    let kdm_state = exchange.kdm_state(&mut fixture.doc).map_err(|error| error.to_string())?;
+    let state = kdm_state.state_json().map_err(|error| error.to_string())?;
+    let guard = Guard::new(kdm_state, &spec, &params, &on, under.as_ref(), &covered)?;
     for (role, fields) in check.required {
         let id = fixture.role(role)?;
         let id = guard.resolve(&id, &[]).ok_or_else(|| format!("required role {role} names no live object: {id}"))?;
@@ -174,7 +174,7 @@ fn project_inner(check: &Check, report: &mut Projection) -> Result<(), String> {
         report.changed_editor = true;
         return Ok(());
     }
-    let after = Exchange::new().replica(&mut fixture.doc).map_err(|error| error.to_string())?.state_json().map_err(|error| error.to_string())?;
+    let after = Exchange::new().kdm_state(&mut fixture.doc).map_err(|error| error.to_string())?.state_json().map_err(|error| error.to_string())?;
     report.changed_document = state != after;
     report.changed_editor = editor != fixture.doc.editor_state();
     if !report.changed_document && !report.changed_editor {
@@ -254,44 +254,44 @@ impl Fixture {
         tokens.insert("$THREAD".to_owned(), member(&thread, "thread")?);
         tokens.insert("$COMMENT".to_owned(), member(&thread, "comment")?);
         let mut exchange = Exchange::new();
-        let replica = exchange.replica(&mut doc).map_err(|error| error.to_string())?;
-        let ids = ToolIds::of_replica(replica);
+        let kdm_state = exchange.kdm_state(&mut doc).map_err(|error| error.to_string())?;
+        let ids = ToolIds::of_kdm_state(kdm_state);
         let root = ObjectId::from_string("layout");
-        let spread = replica.list(&root, "spreads").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no spread")?;
-        let page = replica.list(&spread, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no page")?;
+        let spread = kdm_state.list(&root, "spreads").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no spread")?;
+        let page = kdm_state.list(&spread, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no page")?;
         tokens.insert("$SPREAD".to_owned(), json!(ids.show(&spread)));
         tokens.insert("$PAGE".to_owned(), json!(ids.show(&page)));
         for (role, field, name) in [("$INK", "swatches", "Ink"), ("$BODY", "paragraphStyles", "Body"), ("$EM", "characterStyles", "Em")] {
-            let object = replica
+            let object = kdm_state
                 .list(&root, field)
                 .map_err(|error| error.to_string())?
                 .into_iter()
-                .find(|object| replica.get(object, "name").ok().as_ref() == Some(&json!(name)))
+                .find(|object| kdm_state.get(object, "name").ok().as_ref() == Some(&json!(name)))
                 .ok_or_else(|| format!("fixture has no {name}"))?;
             tokens.insert(role.to_owned(), json!(ids.show(&object)));
         }
-        let next = replica.list(&root, "spreads").map_err(|error| error.to_string())?.get(1).cloned().ok_or("fixture has no next spread")?;
-        let next_page = replica.list(&next, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no next page")?;
+        let next = kdm_state.list(&root, "spreads").map_err(|error| error.to_string())?.get(1).cloned().ok_or("fixture has no next spread")?;
+        let next_page = kdm_state.list(&next, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no next page")?;
         tokens.insert("$NEXT_SPREAD".to_owned(), json!(ids.show(&next)));
         tokens.insert("$NEXT_PAGE".to_owned(), json!(ids.show(&next_page)));
-        let parent = replica.list(&root, "parents").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no parent")?;
+        let parent = kdm_state.list(&root, "parents").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no parent")?;
         let parent_page =
-            replica.list(&parent, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no parent page")?;
+            kdm_state.list(&parent, "pages").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no parent page")?;
         tokens.insert("$PARENT".to_owned(), json!(ids.show(&parent)));
         tokens.insert("$PARENT_PAGE".to_owned(), json!(ids.show(&parent_page)));
-        let guide = replica.list(&page, "guides").or_else(|_| replica.list(&spread, "guides")).map_err(|error| error.to_string())?;
+        let guide = kdm_state.list(&page, "guides").or_else(|_| kdm_state.list(&spread, "guides")).map_err(|error| error.to_string())?;
         let guide = guide.into_iter().next().ok_or("fixture has no guide")?;
         tokens.insert("$GUIDE".to_owned(), json!(ids.show(&guide)));
         let table_story = text(&table_story)
-            .and_then(|id| ids.resolve(&format!("story:{id}"), |id| replica.exists(id)).ok())
+            .and_then(|id| ids.resolve(&format!("story:{id}"), |id| kdm_state.exists(id)).ok())
             .ok_or("fixture has no table story")?;
-        let table = replica.list(&table_story, "tables").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no table")?;
+        let table = kdm_state.list(&table_story, "tables").map_err(|error| error.to_string())?.into_iter().next().ok_or("fixture has no table")?;
         tokens.insert("$TABLE_OBJECT".to_owned(), json!(ids.show(&table)));
-        let cells = replica.map_entries(&table, "cells").map_err(|error| error.to_string())?;
-        let rows = replica.list(&table, "rows").map_err(|error| error.to_string())?;
-        let columns = replica.list(&table, "columns").map_err(|error| error.to_string())?;
+        let cells = kdm_state.map_entries(&table, "cells").map_err(|error| error.to_string())?;
+        let rows = kdm_state.list(&table, "rows").map_err(|error| error.to_string())?;
+        let columns = kdm_state.list(&table, "columns").map_err(|error| error.to_string())?;
         for (field, prefix) in [("rows", "$ROW"), ("columns", "$COL")] {
-            for (index, object) in replica.list(&table, field).map_err(|error| error.to_string())?.iter().enumerate() {
+            for (index, object) in kdm_state.list(&table, field).map_err(|error| error.to_string())?.iter().enumerate() {
                 tokens.insert(format!("{prefix}{index}"), json!(ids.show(object)));
             }
         }
@@ -304,9 +304,9 @@ impl Fixture {
         }
         let original = tokens
             .get("$A")
-            .and_then(|id| text(id).and_then(|id| ids.resolve(&format!("shape:{id}"), |id| replica.exists(id)).ok()))
+            .and_then(|id| text(id).and_then(|id| ids.resolve(&format!("shape:{id}"), |id| kdm_state.exists(id)).ok()))
             .ok_or("fixture has no A")?;
-        let layer = replica.get(&original, "layer").map_err(|error| error.to_string())?;
+        let layer = kdm_state.get(&original, "layer").map_err(|error| error.to_string())?;
         let layer = layer.as_str().map(ObjectId::from_string).ok_or("fixture A has no layer")?;
         let layer = ids.show(&layer);
         tokens.insert("$LAYER".to_owned(), json!(layer));
@@ -552,9 +552,9 @@ fn misc_files(fixture: &mut Fixture, command: &str, notes: &mut Vec<String>) -> 
             notes.push("misc fixture: A shows a graphic linked to a file (modified on disk for linkedFile.update)".to_owned());
         }
         let mut exchange = Exchange::new();
-        let replica = exchange.replica(&mut fixture.doc).map_err(|error| error.to_string())?;
-        let ids = ToolIds::of_replica(replica);
-        let asset = replica.list(&ObjectId::from_string("layout"), "assets").map_err(|error| error.to_string())?;
+        let kdm_state = exchange.kdm_state(&mut fixture.doc).map_err(|error| error.to_string())?;
+        let ids = ToolIds::of_kdm_state(kdm_state);
+        let asset = kdm_state.list(&ObjectId::from_string("layout"), "assets").map_err(|error| error.to_string())?;
         let asset = asset.into_iter().last().ok_or("misc fixture placed no asset")?;
         fixture.tokens.insert("$ASSET".to_owned(), json!(ids.show(&asset)));
         fixture.execute("select.set", r#"{"ids":["$A"]}"#)?;
@@ -610,7 +610,7 @@ enum Held {
 }
 
 struct Guard<'a> {
-    replica: &'a Replica,
+    kdm_state: &'a KdmState,
     schema: &'a Schema,
     ids: ToolIds,
     needs: BTreeMap<ObjectId, Need>,
@@ -622,7 +622,7 @@ struct Guard<'a> {
 
 impl<'a> Guard<'a> {
     fn new(
-        replica: &'a Replica,
+        kdm_state: &'a KdmState,
         spec: &KitCommand,
         params: &'a Value,
         on: &[Value],
@@ -630,9 +630,9 @@ impl<'a> Guard<'a> {
         covered: &[Value],
     ) -> Result<Self, String> {
         let mut guard = Self {
-            replica,
-            schema: replica.schema(),
-            ids: ToolIds::of_replica(replica),
+            kdm_state,
+            schema: kdm_state.schema(),
+            ids: ToolIds::of_kdm_state(kdm_state),
             needs: BTreeMap::new(),
             owned: BTreeMap::new(),
             covered: BTreeMap::new(),
@@ -689,7 +689,7 @@ impl<'a> Guard<'a> {
             let mut seen = BTreeSet::from([id.clone()]);
             let mut children = Vec::new();
             while let Some((owner, prefix)) = pending.pop() {
-                let ty = replica.object_type(&owner).map_err(|error| error.to_string())?;
+                let ty = kdm_state.object_type(&owner).map_err(|error| error.to_string())?;
                 let definition = guard.schema.types.get(&ty).ok_or_else(|| format!("unknown type {ty}"))?;
                 for (field, definition) in &definition.fields {
                     if !definition.owning() {
@@ -697,29 +697,29 @@ impl<'a> Guard<'a> {
                     }
                     let path = if prefix.is_empty() { field.clone() } else { format!("{prefix}.{field}") };
                     let held: Vec<_> = match definition.kind {
-                        FieldKind::List => replica
+                        FieldKind::List => kdm_state
                             .list(&owner, field)
                             .map_err(|error| error.to_string())?
                             .into_iter()
                             .enumerate()
                             .map(|(index, id)| (id, index.to_string()))
                             .collect(),
-                        FieldKind::Tree => replica
+                        FieldKind::Tree => kdm_state
                             .tree(&owner, field)
                             .map_err(|error| error.to_string())?
                             .into_iter()
                             .enumerate()
                             .map(|(index, entry)| (entry.object, index.to_string()))
                             .collect(),
-                        FieldKind::Ref => replica
+                        FieldKind::Ref => kdm_state
                             .get(&owner, field)
                             .map_err(|error| error.to_string())?
                             .as_str()
                             .map(|id| vec![(ObjectId::from_string(id), String::new())])
                             .unwrap_or_default(),
                         FieldKind::Map => {
-                            let map = Value::Object(replica.map_entries(&owner, field).map_err(|error| error.to_string())?.into_iter().collect());
-                            kition_kit::kdm::FieldDef::map_held(&map, |id| replica.exists(&ObjectId::from_string(id)))
+                            let map = Value::Object(kdm_state.map_entries(&owner, field).map_err(|error| error.to_string())?.into_iter().collect());
+                            kition_kit::kdm::FieldDef::map_held(&map, |id| kdm_state.exists(&ObjectId::from_string(id)))
                                 .into_iter()
                                 .map(|(id, key)| (ObjectId::from_string(id), key))
                                 .collect()
@@ -747,12 +747,12 @@ impl<'a> Guard<'a> {
         let typed = ["shape:", "story:", "page:", "spread:", "layer:", "table:"]
             .iter()
             .filter(|_| value.parse::<u64>().is_ok())
-            .find_map(|prefix| self.ids.resolve(&format!("{prefix}{value}"), |id| self.replica.exists(id)).ok());
+            .find_map(|prefix| self.ids.resolve(&format!("{prefix}{value}"), |id| self.kdm_state.exists(id)).ok());
         let id = match typed {
             Some(id) => id,
-            None => self.ids.resolve(&value, |id| self.replica.exists(id)).ok()?,
+            None => self.ids.resolve(&value, |id| self.kdm_state.exists(id)).ok()?,
         };
-        (types.is_empty() || self.replica.object_type(&id).ok().is_some_and(|ty| types.contains(&ty.as_str()))).then_some(id)
+        (types.is_empty() || self.kdm_state.object_type(&id).ok().is_some_and(|ty| types.contains(&ty.as_str()))).then_some(id)
     }
 
     fn exists(&self, id: &ObjectId) -> bool {
@@ -763,7 +763,7 @@ impl<'a> Guard<'a> {
     }
 
     fn held(&self, command: &str, id: &ObjectId, field: &str, required: bool) -> Held {
-        let ty = self.replica.object_type(id).ok();
+        let ty = self.kdm_state.object_type(id).ok();
         // The blind reader used the engine story spelling; the model stores link in options.
         let normalized = if ty.as_deref() == Some("Story") { field.strip_prefix("props.").map(|path| format!("options.{path}")) } else { None };
         let field = normalized.as_deref().unwrap_or(field);
@@ -829,8 +829,9 @@ impl<'a> Guard<'a> {
                 | ("list.define" | "list.delete", "setup.lists") => Some(("name", "")),
                 ("variable.define", "textVariables")
                     if self.params.get("name").and_then(Value::as_str).is_some_and(|name| {
-                        self.replica.list(id, "textVariables").ok().is_some_and(|vars| {
-                            vars.iter().any(|v| self.replica.get(v, "name").ok().and_then(|n| n.as_str().map(str::to_owned)).as_deref() == Some(name))
+                        self.kdm_state.list(id, "textVariables").ok().is_some_and(|vars| {
+                            vars.iter()
+                                .any(|v| self.kdm_state.get(v, "name").ok().and_then(|n| n.as_str().map(str::to_owned)).as_deref() == Some(name))
                         })
                     }) =>
                 {
@@ -940,24 +941,24 @@ impl<'a> Guard<'a> {
     }
 
     fn has_composition_for(&self, id: &ObjectId) -> bool {
-        if self.replica.object_type(id).ok().as_deref() == Some("Layout") {
+        if self.kdm_state.object_type(id).ok().as_deref() == Some("Layout") {
             return self.has_composition();
         }
         self.needs.iter().any(|(story, need)| {
             need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == "~compositionFrames"))
-                && self.replica.object_type(story).ok().as_deref() == Some("Story")
-                && self.replica.list(story, "frames").ok().is_some_and(|frames| frames.contains(id))
+                && self.kdm_state.object_type(story).ok().as_deref() == Some("Story")
+                && self.kdm_state.list(story, "frames").ok().is_some_and(|frames| frames.contains(id))
         })
     }
 
     /// Every top-level item on a spread holding a target whose tree place is held, is held at
     /// its tree place.
     fn stacking_held(&self, root: &ObjectId) -> bool {
-        let Ok(tree) = self.replica.tree(root, "items") else { return false };
+        let Ok(tree) = self.kdm_state.tree(root, "items") else { return false };
         let place = |id: &ObjectId| {
             self.needs.get(id).is_some_and(|need| need.positions.as_ref().is_none_or(|positions| positions.iter().any(|p| p == "items")))
         };
-        let spread = |id: &ObjectId| self.replica.get(id, "spread").ok();
+        let spread = |id: &ObjectId| self.kdm_state.get(id, "spread").ok();
         let top: Vec<_> = tree.iter().filter(|entry| entry.parent.is_none()).map(|entry| entry.object.clone()).collect();
         let spreads: Vec<_> = top.iter().filter(|id| place(id)).filter_map(&spread).collect();
         !spreads.is_empty() && top.iter().filter(|id| spread(id).is_some_and(|s| spreads.contains(&s))).all(place)

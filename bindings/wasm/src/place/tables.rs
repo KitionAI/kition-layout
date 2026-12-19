@@ -25,11 +25,11 @@ impl LayoutDocument {
         }
         let Some(kdm) = self.session.kdm() else { return Ok(false) };
         let Some(object) = kdm.model().ids().table(story, table) else { return Ok(false) };
-        let replica = kdm.replica();
-        let ids = ToolIds::of_replica(replica);
+        let kdm_state = kdm.kdm_state();
+        let ids = ToolIds::of_kdm_state(kdm_state);
         let id = json!(ids.show(object));
-        let rows = replica.list(object, "rows").map_err(crate::engine_error)?;
-        let columns = replica.list(object, "columns").map_err(crate::engine_error)?;
+        let rows = kdm_state.list(object, "rows").map_err(crate::engine_error)?;
+        let columns = kdm_state.list(object, "columns").map_err(crate::engine_error)?;
         let cell_edit = matches!(command, "table.setCell" | "table.textCell" | "style.cell.apply") && params.get("stroke").is_none();
         let row_edit = command == "table.setRowHeight";
         let col_edit = matches!(command, "table.setColumnWidth" | "table.distributeColumns");
@@ -99,8 +99,8 @@ impl LayoutDocument {
             }
         }
         let regions = if delete_row || delete_col { source.regions() } else { Vec::new() };
-        for (key, value) in replica.map_entries(object, "cells").map_err(crate::engine_error)? {
-            let Some(cell) = value.as_str().map(ObjectId::from_string).filter(|cell| replica.exists(cell)) else { continue };
+        for (key, value) in kdm_state.map_entries(object, "cells").map_err(crate::engine_error)? {
+            let Some(cell) = value.as_str().map(ObjectId::from_string).filter(|cell| kdm_state.exists(cell)) else { continue };
             let position = key
                 .split_once('/')
                 .and_then(|(row, col)| rows.iter().position(|id| id.as_str() == row).zip(columns.iter().position(|id| id.as_str() == col)));
@@ -150,18 +150,18 @@ impl LayoutDocument {
     pub(super) fn cell_style_sources(&self, wanted: Option<&[Value]>) -> Result<Vec<DerivedValues>, String> {
         let doc = &self.active()?.doc;
         let Some(kdm) = self.session.kdm() else { return Ok(Vec::new()) };
-        let replica = kdm.replica();
-        let ids = ToolIds::of_replica(replica);
+        let kdm_state = kdm.kdm_state();
+        let ids = ToolIds::of_kdm_state(kdm_state);
         let mut sources = Vec::new();
         for (story, content) in &doc.stories {
             for (number, table) in &content.tables {
                 let Some(object) = kdm.model().ids().table(*story, *number) else { continue };
-                let rows = replica.list(object, "rows").map_err(crate::engine_error)?;
-                let columns = replica.list(object, "columns").map_err(crate::engine_error)?;
+                let rows = kdm_state.list(object, "rows").map_err(crate::engine_error)?;
+                let columns = kdm_state.list(object, "columns").map_err(crate::engine_error)?;
                 let row_indices: std::collections::HashMap<_, _> = rows.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
                 let col_indices: std::collections::HashMap<_, _> = columns.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
-                for (key, value) in replica.map_entries(object, "cells").map_err(crate::engine_error)? {
-                    let Some(cell) = value.as_str().map(ObjectId::from_string).filter(|cell| replica.exists(cell)) else { continue };
+                for (key, value) in kdm_state.map_entries(object, "cells").map_err(crate::engine_error)? {
+                    let Some(cell) = value.as_str().map(ObjectId::from_string).filter(|cell| kdm_state.exists(cell)) else { continue };
                     let id = json!(ids.show(&cell));
                     if wanted.is_some_and(|wanted| !wanted.contains(&id)) {
                         continue;
