@@ -86,7 +86,7 @@ async function picture(scheme, kind) {
   assert(pixels >= 4, scheme + ' ' + kind + ' paints Ada’s colour')
 }
 try {
-  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?locale=en-US&live=1&leases=1&replica=1&presence=1')
+  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?locale=en-US&live=1&leases=1&kdm-state=1&presence=1')
   await ready()
   assert(await page.evaluate(() => !!window.devHost.connection().live), 'runtime negotiates live editing')
   const d = await inspect()

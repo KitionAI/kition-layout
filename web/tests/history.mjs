@@ -1,6 +1,6 @@
 // The history lives in the host's stored KDM state, not in the file (kition-sdk Kit UI protocol 7; a
 // `.klayout` holds the content, not its history): node tests/history.mjs [chromium|webkit].
-// Opens the sample layout under the development host with its KDM state store on (`?replica=1`),
+// Opens the sample layout under the development host with its KDM state store on (`?kdm-state=1`),
 // adds a page (a person's edit) and saves: the host stores the KDM state. Reloaded as its save left
 // it (`devHost.reload()`), the layout has the page, its objects keep their ids and the stored
 // KDM state is still kept (undo steps are the session's, so a reload starts with none). The control:
@@ -59,7 +59,7 @@ const reopened = async (reopen, pages) => {
 }
 
 try {
-  await page.goto(`${origin}/dev.html?replica=1`)
+  await page.goto(`${origin}/dev.html?kdm-state=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await page.waitForTimeout(1000)
   const before = await pageCount()

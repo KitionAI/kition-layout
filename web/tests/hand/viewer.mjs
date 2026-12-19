@@ -29,7 +29,7 @@ async function open(fixture) {
       return post.call(this, message, ...args)
     }
   })
-  await page.goto(origin + '/dev.html?role=viewer&locale=en-US&replica=1')
+  await page.goto(origin + '/dev.html?role=viewer&locale=en-US&kdm-state=1')
   const kit = page.frameLocator('#kit')
   const app = kit.locator('.kui-app[data-ready="true"][data-view-only="true"]')
   await app.waitFor()
