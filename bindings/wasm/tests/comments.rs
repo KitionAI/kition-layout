@@ -140,3 +140,25 @@ fn a_commenters_thread_in_the_stored_kdm_state_stays_while_the_file_is_unchanged
     let mut file_wins = LayoutDocument::open_with_kdm_state_keeping("Review.klayout", &file, &snapshot, &blobs, false).unwrap();
     assert_eq!(bodies(&mut file_wins), ["In the file"]);
 }
+
+/// A step the editor runs for its person (an agent origin labelled `ai/run`) writes the person's
+/// display name, never `ai/run`; any other agent writes its own name (document-data-1218 R6).
+#[test]
+fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
+    use kition_kit::comments::CommentMembers;
+    use kition_kit::kdm::Origin;
+    let mut doc = LayoutDocument::create("Review.klayout", 612, 792).unwrap();
+    doc.set_comment_name("Robin");
+    let page = scene_id(&doc, "page", None);
+    let anchor = json!({"page": page, "point": {"x": 100, "y": 100}});
+    let run_step = Origin::agent("person:local").with_label(kition_kit::comments::RUN_LABEL);
+    doc.execute_as("comment.add", json!({"body": "From the page", "anchor": anchor}), &run_step).unwrap();
+    let named = Origin::agent("person:local").with_label("claude-code-x3k9");
+    doc.execute_as("comment.add", json!({"body": "From the agent", "anchor": anchor}), &named).unwrap();
+    let names: Vec<(String, Value)> = threads(&mut doc)
+        .iter()
+        .map(|thread| (thread["comments"][0]["body"].as_str().unwrap().to_owned(), thread["comments"][0]["name"].clone()))
+        .collect();
+    assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
+    assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
+}

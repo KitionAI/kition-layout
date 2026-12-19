@@ -556,7 +556,9 @@ impl Session {
         let local = origin.kind == kition_layout_kdm::kition_kit::kdm::OriginKind::Person;
         let principal = origin.principal.clone();
         let role = self.comment_role;
-        let name = if local { self.comment_name.clone() } else { None };
+        // The person's name goes on their comments and on those of a step the editor runs for them
+        // (an `ai/run` origin); any other agent keeps its own name (`Caller::serving`).
+        let name = kition_layout_kdm::kition_kit::comments::Caller::serving(&origin, role, self.comment_name.as_deref()).name;
         let st = self.doc_mut()?;
         let kdm = st.ensure_kdm(&origin)?;
         let caller = kition_layout_kdm::comments::Caller { principal: &principal, local, now: &now, role, name: name.as_deref() };
