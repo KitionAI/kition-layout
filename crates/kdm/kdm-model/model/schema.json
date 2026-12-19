@@ -1409,7 +1409,16 @@
           "optional": true,
           "description": "The default value, by the kind's value kind: the text of a `text` field, `true` or `false` for a `checkbox`, the chosen option of a `comboBox` or `listBox`; a `signature` has none."
         },
-        "options": { "items": { "kind": "string" }, "optional": true },
+        "options": {
+          "items": {
+            "members": {
+              "value": { "kind": "string", "description": "The value choosing the option gives the field." },
+              "label": { "kind": "string", "description": "The text the field shows for the option." }
+            }
+          },
+          "optional": true,
+          "description": "The choices of a `comboBox` or `listBox`."
+        },
         "multiline": { "kind": "boolean", "optional": true },
         "required": { "kind": "boolean", "optional": true },
         "fontSize": { "kind": "number", "unit": "pt", "description": "0 is automatic." }

@@ -1,7 +1,7 @@
 //! Window › Interactive › Buttons and Forms: objects that act when clicked in an interactive PDF
 //! (go to a page, the next / previous / first / last page, or a URL).
 
-use kition_layout_doc::{ButtonAction, FieldKind, FieldValue, FormField};
+use kition_layout_doc::{ButtonAction, FieldKind, FieldOption, FieldValue, FormField};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, cmd, has_selection, targets};
@@ -53,7 +53,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Convert to Form Field",
             ["Object", "Interactive"],
             None,
-            "{ids?, kind?: text|checkbox|comboBox|listBox|signature (text), name?, value?, options?: [string], multiline?, required?, fontSize?} — makes objects interactive PDF form fields → {ids}",
+            "{ids?, kind?: text|checkbox|comboBox|listBox|signature (text), name?, value?, options?: [{value, label}], multiline?, required?, fontSize?} — makes objects interactive PDF form fields → {ids}",
             has_selection,
             |s, p| {
                 const ID: &str = "form.addField";
@@ -105,7 +105,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Form Field Options",
             [],
             None,
-            "{ids?, kind?: text|checkbox|comboBox|listBox|signature, name?, value?, options?: [string], multiline?, required?, fontSize?} — changes form fields → {ids}",
+            "{ids?, kind?: text|checkbox|comboBox|listBox|signature, name?, value?, options?: [{value, label}], multiline?, required?, fontSize?} — changes form fields → {ids}",
             has_selection,
             |s, p| {
                 const ID: &str = "form.setProps";
@@ -148,7 +148,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Form Fields",
             [],
             None,
-            "{} → {fields: [{id, name, kind, valueKind?: text|boolean|choice, value?, required, options, multiline, fontSize}]}",
+            "{} → {fields: [{id, name, kind, valueKind?: text|boolean|choice, value?, required, options: [{value, label}], multiline, fontSize}]}",
             super::has_doc,
             |s, _| {
                 let d = &s.doc()?.doc;
@@ -207,6 +207,13 @@ fn fits(kind: FieldKind, value: Option<&FieldValue>) -> bool {
     }
 }
 
+/// One entry of `options`: `{value, label}`.
+fn option(o: &Value, id: &str) -> Result<FieldOption> {
+    let text =
+        |key: &str| o.get(key).and_then(Value::as_str).map(str::to_string).ok_or_else(|| bad(id, "`options`: each is {value, label}, both strings"));
+    Ok(FieldOption { value: text("value")?, label: text("label")? })
+}
+
 /// The field properties of `p` on `f`, the `k`-th of `count` targets (a name given to several
 /// targets is numbered). `value` is of the field's value kind: a string for a text field, a combo
 /// box or a list box (empty: none), a boolean for a check box; a signature field takes none.
@@ -234,7 +241,7 @@ fn set_props(f: &mut FormField, p: &Value, id: &str, k: usize, count: usize) -> 
         }
     }
     if let Some(v) = p.get("options").and_then(Value::as_array) {
-        f.options = v.iter().filter_map(Value::as_str).map(str::to_string).collect();
+        f.options = v.iter().map(|o| option(o, id)).collect::<Result<_>>()?;
     }
     if let Some(v) = p.get("multiline").and_then(Value::as_bool) {
         f.multiline = v;
@@ -300,8 +307,14 @@ mod tests {
         assert!(s.execute("form.setProps", &json!({"ids": [a], "value": "On"})).is_err(), "a check box's value is a boolean");
         s.execute("form.setProps", &json!({"ids": [a], "value": true, "required": true})).unwrap();
         assert_eq!((field(&mut s)["value"].clone(), field(&mut s)["required"].clone()), (json!(true), json!(true)));
-        s.execute("form.setProps", &json!({"ids": [a], "kind": "comboBox", "options": ["A", "B"], "value": "B"})).unwrap();
+        assert!(s.execute("form.setProps", &json!({"ids": [a], "options": ["A"]})).is_err(), "an option is {{value, label}}");
+        s.execute(
+            "form.setProps",
+            &json!({"ids": [a], "kind": "comboBox", "options": [{"value": "A", "label": "First"}, {"value": "B", "label": "B"}], "value": "B"}),
+        )
+        .unwrap();
         let f = field(&mut s);
+        assert_eq!(f["options"], json!([{"value": "A", "label": "First"}, {"value": "B", "label": "B"}]));
         assert_eq!((f["kind"].clone(), f["valueKind"].clone(), f["value"].clone()), (json!("comboBox"), json!("choice"), json!("B")));
         s.execute("form.setProps", &json!({"ids": [a], "kind": "signature"})).unwrap();
         assert!(field(&mut s).get("valueKind").is_none() && field(&mut s).get("value").is_none(), "a signature takes no value");

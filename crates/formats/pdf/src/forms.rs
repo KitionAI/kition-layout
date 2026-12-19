@@ -207,7 +207,12 @@ pub(crate) fn add_fields(pdf: &[u8], fields: &[Placed], media: &[PlacedMedia]) -
             }
             FieldKind::ComboBox | FieldKind::ListBox => {
                 let flags = req | if f.kind == FieldKind::ComboBox { 131072 } else { 0 };
-                let opts: Vec<String> = f.options.iter().map(|o| pdf_string(o)).collect();
+                // An option whose text differs from its value is an [export value, text] pair.
+                let opts: Vec<String> = f
+                    .options
+                    .iter()
+                    .map(|o| if o.label == o.value { pdf_string(&o.value) } else { format!("[{}{}]", pdf_string(&o.value), pdf_string(&o.label)) })
+                    .collect();
                 format!("<<{common}/FT/Ch/Ff {flags}/Opt[{}]/V{}>>", opts.join(" "), pdf_string(f.text()))
             }
             FieldKind::Signature => format!("<<{common}/FT/Sig>>"),

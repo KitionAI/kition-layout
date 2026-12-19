@@ -514,7 +514,7 @@ pub struct FormField {
     pub value: Option<FieldValue>,
     /// Choices of a combo box or list box.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub options: Vec<String>,
+    pub options: Vec<FieldOption>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiline: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -560,6 +560,15 @@ impl FieldKind {
             FieldKind::Signature => None,
         }
     }
+}
+
+/// One choice of a combo box or list box: the value a chosen option gives the field, and the text
+/// the field shows for it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldOption {
+    pub value: String,
+    pub label: String,
 }
 
 /// A form field's value: a boolean for a check box, a string for the others.

@@ -2466,7 +2466,16 @@
        "options": {
         "type": "array",
         "items": {
-         "type": "string"
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "value": {
+           "type": "string"
+          },
+          "label": {
+           "type": "string"
+          }
+         }
         }
        },
        "multiline": {
@@ -2474,6 +2483,9 @@
        },
        "fontSize": {
         "type": "number"
+       },
+       "label": {
+        "type": "string"
        }
       }
      }
@@ -2514,6 +2526,28 @@
      }
     ],
     "description": "by the field's value kind: a string for text, comboBox and listBox (one option), a boolean for checkbox; a signature takes none"
+   },
+   "options": {
+    "type": "array",
+    "description": "the choices of a comboBox or listBox",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "value",
+      "label"
+     ],
+     "properties": {
+      "value": {
+       "type": "string",
+       "description": "the value choosing the option gives the field"
+      },
+      "label": {
+       "type": "string",
+       "description": "the text the field shows for it"
+      }
+     }
+    }
    }
   }
  },
@@ -2550,6 +2584,28 @@
      }
     ],
     "description": "by the field's value kind: a string for text, comboBox and listBox (one option), a boolean for checkbox; a signature takes none"
+   },
+   "options": {
+    "type": "array",
+    "description": "the choices of a comboBox or listBox",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "value",
+      "label"
+     ],
+     "properties": {
+      "value": {
+       "type": "string",
+       "description": "the value choosing the option gives the field"
+      },
+      "label": {
+       "type": "string",
+       "description": "the text the field shows for it"
+      }
+     }
+    }
    }
   }
  },

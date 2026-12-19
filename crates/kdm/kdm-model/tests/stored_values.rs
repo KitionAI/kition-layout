@@ -135,7 +135,7 @@ fn every_item_member(id: u64, layer: u64, caption_of: u64, poster: u64) -> Value
         "label": "everything", "altText": "A box",
         "liquid": { "resizeWidth": true, "resizeHeight": false, "pinTop": true, "pinBottom": false, "pinLeft": true, "pinRight": false },
         "exportOptions": { "artifact": true, "rasterize": false, "align": "center", "pageBreakBefore": true },
-        "formField": { "kind": "comboBox", "name": "Choice", "value": "A", "options": ["A", "B"], "multiline": true, "required": true, "fontSize": 10 },
+        "formField": { "kind": "comboBox", "name": "Choice", "value": "A", "options": [{ "value": "A", "label": "Option A" }, { "value": "B", "label": "Option B" }], "multiline": true, "required": true, "fontSize": 10 },
         "liveCaption": { "source": caption_of, "text": "<name>" },
         "pdfHiddenLayers": ["Notes"],
         "media": { "playOnPageLoad": true, "loop": true, "controls": false, "poster": poster },

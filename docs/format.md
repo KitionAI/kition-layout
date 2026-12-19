@@ -1494,10 +1494,17 @@ A PDF form field.
 | `kind` | one of `text`, `checkbox`, `comboBox`, `listBox`, `signature` |  | required |  |
 | `name` | string |  | required |  |
 | `value` | string, or boolean |  |  | The default value, by the kind's value kind: the text of a `text` field, `true` or `false` for a `checkbox`, the chosen option of a `comboBox` or `listBox`; a `signature` has none. |
-| `options` | array of string |  |  |  |
+| `options` | array of object: `value`, `label` |  |  | The choices of a `comboBox` or `listBox`. |
 | `multiline` | boolean |  |  |  |
 | `required` | boolean |  |  |  |
 | `fontSize` | number | points | required | 0 is automatic. |
+
+`FormField.options[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `value` | string |  | required | The value choosing the option gives the field. |
+| `label` | string |  | required | The text the field shows for the option. |
 
 ### `GradientFeather`
 
