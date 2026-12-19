@@ -117,16 +117,16 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string, The writer's display name
 - `comment.reply` (writes): Adds a comment to the end of a thread, written as the caller.
   - `body` string, The comment's text
-  - `id` string, The comment thread's object id
+  - `id` string, The comment thread's id, thread:<its object id>, as comment.list gives it
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name
 - `comment.edit` (writes): Replaces the text of one of the caller's own comments; its mentions become `mentions` (none when left out).
   - `body` string, The new text
-  - `comment` string, The comment's object id
-  - `id` string, The comment thread's object id
+  - `comment` string, The comment's id, comment:<its object id>, as comment.list gives it
+  - `id` string, The comment thread's id, thread:<its object id>, as comment.list gives it
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Resolves a thread, or opens it again with resolved false.
-  - `id` string, The comment thread's object id
+  - `id` string, The comment thread's id, thread:<its object id>, as comment.list gives it
   - `resolved` boolean
 - `text.insertSpecial` (writes): Inserts a marker or break at `at` in the story `id`.
   - `at` integer, required, the place: a count of Unicode scalar values from 0

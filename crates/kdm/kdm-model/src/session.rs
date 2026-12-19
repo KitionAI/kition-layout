@@ -181,7 +181,9 @@ impl LayoutSession {
         use kition_kit::kdm::comment;
         let result = self.kdm_state.transact(&Origin::system("comments"), |tx| {
             for restored in restorations {
-                let id = ObjectId::from_string(&restored.id);
+                let Some(id) = restored.id.strip_prefix(kition_kit::comments::COMMENT).map(ObjectId::from_string) else {
+                    return Err(KdmError::Engine(format!("{:?} is not a comment's id (comment:<id>)", restored.id)));
+                };
                 if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
                     return Err(KdmError::Engine(format!("{:?} is not a comment", restored.id)));
                 }

@@ -124,7 +124,7 @@
   "params": {
    "id": {
     "type": "string",
-    "description": "The comment thread's object id"
+    "description": "The comment thread's id, thread:<its object id>, as comment.list gives it"
    },
    "body": {
     "type": "string",
@@ -178,11 +178,11 @@
   "params": {
    "id": {
     "type": "string",
-    "description": "The comment thread's object id"
+    "description": "The comment thread's id, thread:<its object id>, as comment.list gives it"
    },
    "comment": {
     "type": "string",
-    "description": "The comment's object id"
+    "description": "The comment's id, comment:<its object id>, as comment.list gives it"
    },
    "body": {
     "type": "string",
@@ -228,7 +228,7 @@
   "params": {
    "id": {
     "type": "string",
-    "description": "The comment thread's object id"
+    "description": "The comment thread's id, thread:<its object id>, as comment.list gives it"
    },
    "resolved": {
     "type": "boolean"
@@ -240,7 +240,7 @@
   "params": {
    "id": {
     "type": "string",
-    "description": "The comment thread's object id"
+    "description": "The comment thread's id, thread:<its object id>, as comment.list gives it"
    },
    "anchor": {
     "type": "object",
@@ -284,11 +284,11 @@
   "params": {
    "id": {
     "type": "string",
-    "description": "The comment thread's object id"
+    "description": "The comment thread's id, thread:<its object id>, as comment.list gives it"
    },
    "comment": {
     "type": "string",
-    "description": "The comment's object id"
+    "description": "The comment's id, comment:<its object id>, as comment.list gives it"
    },
    "author": {
     "type": "string",

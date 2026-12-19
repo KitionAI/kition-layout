@@ -32,7 +32,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_kit::comments::{Role, mentions_problem};
+use kition_kit::comments::{COMMENT, Role, THREAD, comment_id, mentions_problem, thread_id};
 use kition_kit::kdm::comment::{self, AnchorPoint, AnchorRange, CommentAnchor, CommentMention, NewComment};
 use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Value, json};
@@ -99,7 +99,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
             if let Some(mentions) = mentions {
                 store_mentions(tx, &first, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&first) }))
         }
         "comment.reply" => {
             let thread = thread(tx, params)?;
@@ -109,7 +109,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
             if let Some(mentions) = mentions {
                 store_mentions(tx, &id, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&id) }))
         }
         "comment.edit" => {
             let thread = thread(tx, params)?;
@@ -126,7 +126,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
             tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
             // The new text's mentions replace the old ones: none when left out.
             store_mentions(tx, &comment, &mentions.unwrap_or_default())?;
-            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&comment) }))
         }
         "comment.resolve" => {
             let thread = thread(tx, params)?;
@@ -136,7 +136,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
                 Some(_) => return Err("`resolved` must be true or false".into()),
             };
             comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
+            Ok(json!({ "thread": thread_id(&thread), "resolved": resolved }))
         }
         "comment.move" => {
             let thread = thread(tx, params)?;
@@ -144,7 +144,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
             own_thread(tx, &thread, caller, &who, "moves")?;
             let anchor = anchor(tx, params.get("anchor"))?;
             tx.set(&thread, "anchor", serde_json::to_value(&anchor).map_err(|error| error.to_string())?).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         "comment.delete" => {
             let thread = thread(tx, params)?;
@@ -162,7 +162,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
                     comment::delete_thread(tx, &thread).map_err(kdm)?;
                 }
             }
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         other => Err(format!("{other} is not a comment command")),
     }
@@ -191,12 +191,12 @@ pub fn list(kdm_state: &KdmState) -> Result<Value> {
                 }
             });
             json!({
-                "id": thread.id.as_str(),
+                "id": thread_id(&thread.id),
                 "anchor": thread.anchor,
                 "resolved": thread.resolved,
                 "orphaned": orphaned,
                 "comments": thread.comments.iter().map(|c| {
-                    let mut comment = json!({ "id": c.id.as_str(), "author": c.author, "body": c.body });
+                    let mut comment = json!({ "id": comment_id(&c.id), "author": c.author, "body": c.body });
                     if let Some(created) = &c.created {
                         comment["created"] = json!(created);
                     }
@@ -214,21 +214,31 @@ pub fn list(kdm_state: &KdmState) -> Result<Value> {
     Ok(json!({ "threads": out }))
 }
 
-/// The thread `id` names.
+/// The thread `id` names (`thread:<id>`, as `comment.list` gives it).
 fn thread(tx: &Tx<'_>, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(params, "id")?.ok_or("`id` must be a comment thread's id")?);
+    let named = opt_str(params, "id")?.ok_or("`id` must be a comment thread's id (thread:<id>)")?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(THREAD)
+            .ok_or_else(|| format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list gives it"))?,
+    );
     if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
-        return Err(format!("not-found: no comment thread {}", id.as_str()));
+        return Err(format!("not-found: no comment thread {named}"));
     }
     Ok(id)
 }
 
-/// The comment `comment` names, one of `thread`'s.
+/// The comment `comment` names (`comment:<id>`, as `comment.list` gives it), one of `thread`'s.
 fn own_comment(tx: &Tx<'_>, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(params, "comment")?.ok_or("`comment` must be a comment's id")?);
+    let named = opt_str(params, "comment")?.ok_or("`comment` must be a comment's id (comment:<id>)")?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(COMMENT)
+            .ok_or_else(|| format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list gives it"))?,
+    );
     let listed = tx.list_items(thread, "comments").map_err(|error| error.to_string())?;
     if !tx.exists(&id) || !listed.contains(&id) {
-        return Err(format!("not-found: no comment {} in thread {}", id.as_str(), thread.as_str()));
+        return Err(format!("not-found: no comment {named} in thread {}", thread_id(thread)));
     }
     Ok(id)
 }

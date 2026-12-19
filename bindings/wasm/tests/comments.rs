@@ -162,3 +162,26 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
     assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
     assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
 }
+
+#[test]
+fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
+    let mut doc = LayoutDocument::create("Ids.klayout", 612, 792).unwrap();
+    let page = scene_id(&doc, "page", None);
+    let added = doc.execute("comment.add", json!({"body":"Here","anchor":{"page":page,"point":{"x":10,"y":10}}})).unwrap();
+    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{added}");
+    let listed = threads(&mut doc);
+    assert_eq!(listed[0]["id"], thread.as_str());
+    assert_eq!(listed[0]["comments"][0]["id"], comment.as_str());
+    // The bare KDM object id, or the comment's id where the thread's is asked, is refused.
+    let bare = thread.trim_start_matches("thread:");
+    assert!(doc.execute("comment.reply", json!({"id": bare, "body":"x"})).is_err(), "a bare id is no thread's id");
+    assert!(doc.execute("comment.reply", json!({"id": comment, "body":"x"})).is_err(), "a comment's id is no thread's id");
+    let bare_comment = comment.trim_start_matches("comment:");
+    assert!(doc.execute("comment.edit", json!({"id": thread, "comment": bare_comment, "body":"x"})).is_err(), "a bare id is no comment's id");
+    let replied = doc.execute("comment.reply", json!({"id": thread, "body":"Re"})).unwrap();
+    assert_eq!(replied["thread"], thread.as_str());
+    assert!(replied["comment"].as_str().unwrap().starts_with("comment:"), "{replied}");
+    let edited = doc.execute("comment.edit", json!({"id": thread, "comment": comment, "body":"There"})).unwrap();
+    assert_eq!(edited, json!({"thread": thread, "comment": comment}));
+}
