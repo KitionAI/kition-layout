@@ -87,6 +87,35 @@
    "created": {
     "type": "string",
     "description": "ISO 8601 UTC; now by default"
+   },
+   "mentions": {
+    "type": "array",
+    "x-khp-type": "kdm.CommentMentions",
+    "description": "The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "person": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "start": {
+       "type": "integer"
+      },
+      "length": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "person",
+      "name",
+      "start",
+      "length"
+     ]
+    }
    }
   }
  },
@@ -112,11 +141,40 @@
    "created": {
     "type": "string",
     "description": "ISO 8601 UTC; now by default"
+   },
+   "mentions": {
+    "type": "array",
+    "x-khp-type": "kdm.CommentMentions",
+    "description": "The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "person": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "start": {
+       "type": "integer"
+      },
+      "length": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "person",
+      "name",
+      "start",
+      "length"
+     ]
+    }
    }
   }
  },
  "comment.edit": {
-  "description": "Replaces the text of one of the caller's own comments.",
+  "description": "Replaces the text of one of the caller's own comments; its mentions become `mentions` (none when left out).",
   "params": {
    "id": {
     "type": "string",
@@ -133,6 +191,35 @@
    "author": {
     "type": "string",
     "description": "The writer's principal (the caller's own)"
+   },
+   "mentions": {
+    "type": "array",
+    "x-khp-type": "kdm.CommentMentions",
+    "description": "The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)",
+    "items": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "person": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "start": {
+       "type": "integer"
+      },
+      "length": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "person",
+      "name",
+      "start",
+      "length"
+     ]
+    }
    }
   }
  },
@@ -149,7 +236,7 @@
   }
  },
  "comment.move": {
-  "description": "Moves a thread to another anchor.",
+  "description": "Moves a thread to another anchor. One who may only comment moves only a thread whose every comment is theirs.",
   "params": {
    "id": {
     "type": "string",
@@ -185,11 +272,15 @@
       "type": "string"
      }
     }
+   },
+   "author": {
+    "type": "string",
+    "description": "The writer's principal (the caller's own)"
    }
   }
  },
  "comment.delete": {
-  "description": "Deletes a thread, or one comment of it (its last comment deletes the thread).",
+  "description": "Deletes a thread, or one comment of it (its last comment deletes the thread). One who may edit deletes any; one who may only comment only their own comments, and a thread only when its every comment is theirs.",
   "params": {
    "id": {
     "type": "string",
@@ -198,6 +289,10 @@
    "comment": {
     "type": "string",
     "description": "The comment's object id"
+   },
+   "author": {
+    "type": "string",
+    "description": "The writer's principal (the caller's own)"
    }
   }
  },

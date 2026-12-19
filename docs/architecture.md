@@ -118,7 +118,13 @@ KDM state, beside the content: the engine's `Document` does not hold them, and n
 points at a thread. `comment.list`, `comment.add`, `comment.reply`, `comment.edit`,
 `comment.resolve`, `comment.move` and `comment.delete` (`crates/kdm/kdm-model/src/comments.rs`,
 `crates/engine/engine/src/cmd/comments.rs`) write them as one transaction each: one undo step of
-whoever wrote it, written as the caller (only its author changes a comment's text). An anchor is
+whoever wrote it, written as the caller (only its author changes a comment's text). Deleting and
+moving follow the one permission rule by the person's role (KitCommon CM-C12; the editor sets it,
+`setCommentRole`): one who may edit deletes and moves any comment or thread, one who may only
+comment only their own comments and a thread whose every comment is theirs, one who may only view
+changes nothing (`read-only`). `comment.add`, `comment.reply` and `comment.edit` keep the people the
+text mentions (`mentions`, `kdm.CommentMentions`, CM-C13), checked against the body; `comment.list`
+gives them back. An anchor is
 on items (`ids`, the page they were shown on, a `point` in points from the first item's top-left
 corner, so the pin follows the item), on text (`ids` naming one story, table cell or footnote,
 `field: "text"`, `range` in characters of that text, `quote`, the `page` its first character was

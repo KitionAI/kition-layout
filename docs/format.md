@@ -470,6 +470,7 @@ tool id `` + `address`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  |  |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional, The people the comment's text mentions, each where its body says `@` and their name; left out: none. |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -2656,6 +2657,7 @@ Told apart by `kind`:
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides)
 
 ## Not yet described

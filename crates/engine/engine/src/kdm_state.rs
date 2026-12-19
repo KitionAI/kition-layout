@@ -555,9 +555,10 @@ impl Session {
         let now = (self.clock)();
         let local = origin.kind == kition_layout_kdm::kition_kit::kdm::OriginKind::Person;
         let principal = origin.principal.clone();
+        let role = self.comment_role;
         let st = self.doc_mut()?;
         let kdm = st.ensure_kdm(&origin)?;
-        let caller = kition_layout_kdm::comments::Caller { principal: &principal, local, now: &now };
+        let caller = kition_layout_kdm::comments::Caller { principal: &principal, local, now: &now, role };
         let (answer, steps) = kdm.write_comments(&origin, id, params, &caller).map_err(|error| EngineError::Other(error.to_string()))?;
         if steps > 0 {
             let labels = st.link.labels_mut(scope_of(&origin));

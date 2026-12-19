@@ -21,11 +21,19 @@
 //!
 //! Every write is one transaction of the session ([`crate::LayoutSession::write_comments`]): one
 //! undo step of whoever wrote it. A comment is written as its caller ([`Caller`]); only its author
-//! changes its text.
+//! changes its text. What else a caller may change follows the one permission rule by the person's
+//! role (KitCommon CM-C12, [`Role`]): one who may edit deletes and moves any comment or thread; one
+//! who may only comment deletes only their own comments, and deletes or moves a thread only when
+//! every comment in it is theirs; one who may only view changes nothing (`read-only`).
+//!
+//! `comment.add`, `comment.reply` and `comment.edit` take the people the text mentions (`mentions`,
+//! `kdm.CommentMentions`, KitCommon CM-C13), checked against the body as the SDK checks them; an
+//! edit replaces them. `comment.list` gives them back.
 
 use std::collections::BTreeMap;
 
-use kition_kit::kdm::comment::{self, AnchorPoint, AnchorRange, CommentAnchor, NewComment};
+use kition_kit::comments::{Role, mentions_problem};
+use kition_kit::kdm::comment::{self, AnchorPoint, AnchorRange, CommentAnchor, CommentMention, NewComment};
 use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use serde_json::{Value, json};
 
@@ -53,6 +61,9 @@ pub struct Caller<'a> {
     pub local: bool,
     /// Now, ISO 8601 UTC, for a comment written without `created`.
     pub now: &'a str,
+    /// What the person the session serves may do with comments (KitCommon CM-C12): the host's
+    /// permission, `setCommentRole`.
+    pub role: Role,
 }
 
 type Result<T> = std::result::Result<T, String>;
@@ -70,18 +81,29 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
     if !params.is_object() {
         return Err("params must be an object".into());
     }
+    if caller.role == Role::View && WRITES.contains(&id) {
+        return Err(format!("read-only: {id} changes comments, and this document is open to view only"));
+    }
     let kdm = |error: kition_kit::kdm::KdmError| error.to_string();
     match id {
         "comment.add" => {
             let anchor = anchor(tx, params.get("anchor"))?;
             let new = new_comment(params, caller)?;
+            let mentions = mentions(params)?;
             let (thread, first) = comment::add_thread(tx, &anchor, &new).map_err(kdm)?;
+            if let Some(mentions) = mentions {
+                store_mentions(tx, &first, &mentions)?;
+            }
             Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
         }
         "comment.reply" => {
             let thread = thread(tx, params)?;
             let new = new_comment(params, caller)?;
+            let mentions = mentions(params)?;
             let id = comment::reply(tx, &thread, &new).map_err(kdm)?;
+            if let Some(mentions) = mentions {
+                store_mentions(tx, &id, &mentions)?;
+            }
             Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
         }
         "comment.edit" => {
@@ -89,15 +111,16 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
             let comment = own_comment(tx, &thread, params)?;
             let body = body(params)?;
             let who = author(params, caller)?;
-            let written = tx.get(&comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
-            if written != who {
-                return Err(format!("the comment is {written:?}'s; only its author changes it"));
-            }
+            // Whoever may edit the layout changes only their own comments' text, as does a commenter.
+            own(tx, &comment, &who, "changes")?;
+            let mentions = mentions(params)?;
             let length = tx.text_len(&comment, "body").map_err(kdm)?;
             if length > 0 {
                 tx.text_delete(&comment, "body", 0, length).map_err(kdm)?;
             }
             tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
+            // The new text's mentions replace the old ones: none when left out.
+            store_mentions(tx, &comment, &mentions.unwrap_or_default())?;
             Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
         }
         "comment.resolve" => {
@@ -112,18 +135,27 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
         }
         "comment.move" => {
             let thread = thread(tx, params)?;
+            let who = author(params, caller)?;
+            own_thread(tx, &thread, caller, &who, "moves")?;
             let anchor = anchor(tx, params.get("anchor"))?;
             tx.set(&thread, "anchor", serde_json::to_value(&anchor).map_err(|error| error.to_string())?).map_err(kdm)?;
             Ok(json!({ "thread": thread.as_str() }))
         }
         "comment.delete" => {
             let thread = thread(tx, params)?;
+            let who = author(params, caller)?;
             match opt_str(params, "comment")? {
                 Some(_) => {
                     let comment = own_comment(tx, &thread, params)?;
+                    if caller.role != Role::Edit {
+                        own(tx, &comment, &who, "deletes")?;
+                    }
                     comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
                 }
-                None => comment::delete_thread(tx, &thread).map_err(kdm)?,
+                None => {
+                    own_thread(tx, &thread, caller, &who, "deletes")?;
+                    comment::delete_thread(tx, &thread).map_err(kdm)?;
+                }
             }
             Ok(json!({ "thread": thread.as_str() }))
         }
@@ -132,7 +164,7 @@ pub fn write(tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> 
 }
 
 /// The threads, oldest first, as `comment.list` answers them: `{ threads: [{ id, anchor, resolved,
-/// orphaned, comments: [{ id, author, name?, body, created }] }] }`. A thread on items whose items
+/// orphaned, comments: [{ id, author, name?, body, created, mentions? }] }] }`. A thread on items whose items
 /// are all gone is `orphaned` (even while their page stays), a thread on a page whose page is gone,
 /// and a thread on text whose text is all gone (its range is empty) or whose story, cell or
 /// footnote is. Undo of the deletion brings the place back, and the thread is not orphaned again.
@@ -166,6 +198,9 @@ pub fn list(kdm_state: &KdmState) -> Result<Value> {
                     if let Some(name) = &c.name {
                         comment["name"] = json!(name);
                     }
+                    if !c.mentions.is_empty() {
+                        comment["mentions"] = json!(c.mentions);
+                    }
                     comment
                 }).collect::<Vec<_>>(),
             })
@@ -191,6 +226,60 @@ fn own_comment(tx: &Tx<'_>, thread: &ObjectId, params: &Value) -> Result<ObjectI
         return Err(format!("not-found: no comment {} in thread {}", id.as_str(), thread.as_str()));
     }
     Ok(id)
+}
+
+/// The principal written as the author of `comment` (empty when none is).
+fn author_of(tx: &Tx<'_>, comment: &ObjectId) -> String {
+    tx.get(comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
+/// Refuses `comment` to a caller who is not its author: `does` is what they tried (`changes`,
+/// `deletes`).
+fn own(tx: &Tx<'_>, comment: &ObjectId, who: &str, does: &str) -> Result<()> {
+    let written = author_of(tx, comment);
+    if written != who {
+        return Err(format!("the comment is {written:?}'s; only its author {does} it"));
+    }
+    Ok(())
+}
+
+/// Refuses `thread` to a caller who may only comment, unless every comment in it is theirs: `does`
+/// is what they tried (`deletes`, `moves`).
+fn own_thread(tx: &Tx<'_>, thread: &ObjectId, caller: &Caller<'_>, who: &str, does: &str) -> Result<()> {
+    if caller.role == Role::Edit {
+        return Ok(());
+    }
+    let listed = tx.list_items(thread, "comments").map_err(|error| error.to_string())?;
+    for comment in listed.iter().filter(|comment| tx.exists(comment)) {
+        let written = author_of(tx, comment);
+        if written != who {
+            return Err(format!(
+                "the thread holds a comment of {written:?}'s: one who may only comment {does} a thread only when its every comment is their own"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `params.mentions` (`kdm.CommentMentions`), or `None` when left out.
+fn mentions(params: &Value) -> Result<Option<Vec<CommentMention>>> {
+    match params.get("mentions") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Array(_)) => serde_json::from_value(value.clone()).map(Some).map_err(|error| {
+            format!("`mentions` is a list of {{person, name, start, length}} (start and length in UTF-16 units of `body`): {error}")
+        }),
+        Some(other) => Err(format!("`mentions` is {other}: a list of {{person, name, start, length}}")),
+    }
+}
+
+/// Stores the people `comment`'s text mentions, checked against its body as the SDK checks them;
+/// an empty list takes them out.
+fn store_mentions(tx: &mut Tx<'_>, comment: &ObjectId, mentions: &[CommentMention]) -> Result<()> {
+    let body = tx.text(comment, "body").map_err(|error| error.to_string())?;
+    if let Some(problem) = mentions_problem(&body, mentions) {
+        return Err(format!("`mentions`: {problem}"));
+    }
+    comment::set_mentions(tx, comment, mentions).map_err(|error| format!("`mentions`: {error}"))
 }
 
 fn body(params: &Value) -> Result<String> {

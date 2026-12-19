@@ -113,15 +113,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `comment.add` (writes): Opens a comment thread on items, on an exact range of a story's, a table cell's or a footnote's text, or at a point of a page, with its first comment written as the caller; answers the thread's and the comment's ids. A thread on text follows its text as it is edited. One undo step; the layout's content is unchanged.
   - `anchor` object, Where the thread is: {ids: [item object ids], page?: page object id, point?: {x, y} in points from the first item's top-left corner, quote?, label?}; or on text {ids: [the story's, table cell's or footnote's object id], field: "text", range: {start, end} in characters of that text, quote? (read from the text when left out), page?, label?}; or {page, point: {x, y} in points from the page's top-left corner, label?}
   - `body` string, The comment's text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name
 - `comment.reply` (writes): Adds a comment to the end of a thread, written as the caller.
   - `body` string, The comment's text
   - `id` string, The comment thread's object id
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name
-- `comment.edit` (writes): Replaces the text of one of the caller's own comments.
+- `comment.edit` (writes): Replaces the text of one of the caller's own comments; its mentions become `mentions` (none when left out).
   - `body` string, The new text
   - `comment` string, The comment's object id
   - `id` string, The comment thread's object id
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Resolves a thread, or opens it again with resolved false.
   - `id` string, The comment thread's object id
   - `resolved` boolean

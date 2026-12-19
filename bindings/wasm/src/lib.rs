@@ -1503,6 +1503,15 @@ pub mod web {
             u32::try_from(self.0.add_font_file(bytes)).unwrap_or(u32::MAX)
         }
 
+        /// `setCommentRole(role)`: what the person the editor serves may do with comments, `edit`,
+        /// `comment` or `view` (KitCommon CM-C12), as `export_kit_session!` answers it.
+        #[wasm_bindgen(js_name = setCommentRole)]
+        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
+            self.0.session.comment_role =
+                kition_kit::comments::Role::parse(role).ok_or_else(|| error(format!("{role:?} is not a comment role: edit, comment or view")))?;
+            Ok(())
+        }
+
         #[wasm_bindgen(js_name = canUndo)]
         pub fn can_undo(&self) -> bool {
             self.0.can_undo()

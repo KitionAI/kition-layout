@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Comments follow the one permission rule by the person's role (KitCommon CM-C12): the editor sets
+  the role (`setCommentRole`); one who may edit deletes and moves any comment or thread, one who may
+  only comment only their own comments and a thread whose every comment is theirs, one who may only
+  view changes nothing. `comment.move` and `comment.delete` take `author` like `comment.edit`.
+- A comment keeps the people its text mentions (`mentions`, `kdm.CommentMentions`, KitCommon
+  CM-C13): `comment.add`, `comment.reply` and `comment.edit` take and check them, `comment.list`
+  gives them back, and the `Comment` type declares the field.
+
 ## 0.2.7
 
 - Changes since 0.2.6.

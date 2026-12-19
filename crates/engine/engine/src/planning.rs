@@ -30,6 +30,7 @@ impl Session {
             agent_gate: self.agent_gate,
             typing_format: self.typing_format.clone(),
             clock: self.clock,
+            comment_role: self.comment_role,
             ..Session::new()
         };
         copy.add_document(base);

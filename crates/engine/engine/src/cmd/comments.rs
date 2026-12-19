@@ -45,22 +45,22 @@ fn write(s: &mut Session, id: &str, p: &Value, label: &str) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(query "comment.list", "Comments", [], None, "{} → {threads: [{id, anchor, resolved, orphaned, comments: [{id, author, name?, body, created}]}]}", has_doc, |s, _| s.comment_threads()),
+        cmd!(query "comment.list", "Comments", [], None, "{} → {threads: [{id, anchor, resolved, orphaned, comments: [{id, author, name?, body, created, mentions?}]}]}", has_doc, |s, _| s.comment_threads()),
         // Cmd/Ctrl+Alt+M is New Comment's in every kit (Drop Shadow took Cmd+Alt+Shift+M).
         cmd!(
             noundo "comment.add",
             "New Comment",
             [],
             Some("Cmd+Alt+M"),
-            "{body, anchor: {ids, page?, point?, quote?, label?} | {ids: [story, cell or footnote], field: text, range: {start, end} (characters), quote?, page?, label?} | {page, point, label?}, author?, name?, created?} → {thread, comment}",
+            "{body, anchor: {ids, page?, point?, quote?, label?} | {ids: [story, cell or footnote], field: text, range: {start, end} (characters), quote?, page?, label?} | {page, point, label?}, author?, name?, created?, mentions?} → {thread, comment}",
             has_doc,
             |s, p| write(s, "comment.add", p, "New Comment")
         ),
-        cmd!(noundo "comment.reply", "Reply", [], None, "{id: thread, body, author?, name?, created?} → {thread, comment}", has_doc, |s, p| write(s, "comment.reply", p, "Reply")),
-        cmd!(noundo "comment.edit", "Edit Comment", [], None, "{id: thread, comment, body, author?} → {thread, comment}", has_doc, |s, p| write(s, "comment.edit", p, "Edit Comment")),
+        cmd!(noundo "comment.reply", "Reply", [], None, "{id: thread, body, author?, name?, created?, mentions?} → {thread, comment}", has_doc, |s, p| write(s, "comment.reply", p, "Reply")),
+        cmd!(noundo "comment.edit", "Edit Comment", [], None, "{id: thread, comment, body, author?, mentions?} → {thread, comment}", has_doc, |s, p| write(s, "comment.edit", p, "Edit Comment")),
         cmd!(noundo "comment.resolve", "Resolve Comment", [], None, "{id: thread, resolved? (true)} → {thread, resolved}", has_doc, |s, p| write(s, "comment.resolve", p, "Resolve Comment")),
-        cmd!(noundo "comment.move", "Move Comment", [], None, "{id: thread, anchor} → {thread}", has_doc, |s, p| write(s, "comment.move", p, "Move Comment")),
-        cmd!(noundo "comment.delete", "Delete Comment", [], None, "{id: thread, comment?} → {thread}", has_doc, |s, p| write(s, "comment.delete", p, "Delete Comment")),
+        cmd!(noundo "comment.move", "Move Comment", [], None, "{id: thread, anchor, author?} → {thread}", has_doc, |s, p| write(s, "comment.move", p, "Move Comment")),
+        cmd!(noundo "comment.delete", "Delete Comment", [], None, "{id: thread, comment?, author?} → {thread}", has_doc, |s, p| write(s, "comment.delete", p, "Delete Comment")),
     ]
 }
 

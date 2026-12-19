@@ -312,6 +312,9 @@ pub struct Session {
     pub(crate) find_kept: Option<(u64, kition_layout_doc::StoryId, usize, usize)>,
     /// Now, ISO 8601 UTC, for a comment written without `created` (the page's clock in the editor).
     pub clock: fn() -> String,
+    /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
+    /// permission says (`setCommentRole`); `edit` until it is set.
+    pub comment_role: kition_layout_kdm::kition_kit::comments::Role,
 }
 
 impl Default for Session {
@@ -355,6 +358,7 @@ impl Session {
             typing_format: None,
             text_unit: None,
             clock: cmd::comments::system_now,
+            comment_role: Default::default(),
         }
     }
 
