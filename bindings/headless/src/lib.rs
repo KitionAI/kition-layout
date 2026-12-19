@@ -33,7 +33,9 @@ pub fn backend(kit: &KitInfo) -> Headless<LayoutDocument> {
     kition_layout_kit::files::serve_hosted();
     // An agent reaches the layout through this process: it serves the agent's face.
     kition_layout_kit::agent::serve_agents();
-    Headless::<LayoutDocument>::with_kdm_state_port(kit.clone()).with_file_identity(FileIdentity::Embedded(Arc::new(LayoutFiles)))
+    Headless::<LayoutDocument>::with_kdm_state_port(kit.clone())
+        .with_comment_members()
+        .with_file_identity(FileIdentity::Embedded(Arc::new(LayoutFiles)))
 }
 
 /// Where a `.klayout` file keeps the layout's KDM state (`file.identity` and `file.fork`, Kit
