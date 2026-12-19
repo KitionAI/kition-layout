@@ -412,6 +412,35 @@ impl kition_kit::session::model::KdmStatePort for LayoutDocument {
     }
 }
 
+/// The comments as `comment.list {}` gives them, and what a `mirror` comments part gives back to
+/// them (`kition_kit::comments::reconcile_own`): a Layout comment's id is the KDM state's object
+/// id, a token the part keeps as it is.
+impl kition_kit::comments::OwnComments for LayoutDocument {
+    fn comment_list(&self) -> kition_kit::session::Result<Value> {
+        self.session.listed_comments().map_err(|error| kition_kit::session::KitError::new(error.to_string()))
+    }
+
+    fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> kition_kit::session::Result<()> {
+        self.session.restore_comments(restorations).map_err(|error| kition_kit::session::KitError::new(error.to_string()))
+    }
+}
+
+/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// `kition_kit::export_comment_members!` beside `export_kit_document!`.
+impl kition_kit::comments::CommentMembers for LayoutDocument {
+    /// Gives the comments the user ids the comments part the host stored holds (Kit UI protocol
+    /// UI-R8): a `.klayout` holds its comments, so its part is a mirror. Answers the damage.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Value, String> {
+        let changed = kition_kit::comments::reconcile_own(self, part)?;
+        Ok(serde_json::to_value(if changed { Damage::Full } else { Damage::None }).unwrap_or(Value::Null))
+    }
+
+    /// What the person the editor serves may do with comments (KitCommon CM-C12).
+    fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
+        self.session.comment_role = role;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use kition_kit::KitDocument;

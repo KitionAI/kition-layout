@@ -173,6 +173,31 @@ impl LayoutSession {
         })
     }
 
+    /// Gives back what a `mirror` comments part restores (`kition_kit::comments::reconcile_own`):
+    /// each named comment's author's user id and its mentioned people's ids, as one `system`
+    /// change labelled `comments` that is no undo step. The layout's content and the view do not
+    /// change. On failure nothing is written.
+    pub fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> Result<()> {
+        use kition_kit::kdm::comment;
+        let result = self.kdm_state.transact(&Origin::system("comments"), |tx| {
+            for restored in restorations {
+                let id = ObjectId::from_string(&restored.id);
+                if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
+                    return Err(KdmError::Engine(format!("{:?} is not a comment", restored.id)));
+                }
+                if let Some(author) = &restored.author {
+                    tx.set(&id, "author", serde_json::json!(author))?;
+                }
+                if let Some(mentions) = &restored.mentions {
+                    comment::set_mentions(tx, &id, mentions)?;
+                }
+            }
+            Ok(())
+        });
+        self.kdm_state.take_changed();
+        result.map_err(kit_err)
+    }
+
     /// Runs comment command `id` ([`crate::comments::write`]) as one transaction of `origin`: the
     /// threads change, the layout's content and the view do not. Answers what it wrote and how many
     /// undo steps that made (as [`LayoutSession::record`] counts them). On failure nothing is written.

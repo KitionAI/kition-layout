@@ -1080,6 +1080,7 @@ impl KitTools for LayoutDocument {
 }
 
 kition_kit::export_kit_document!(LayoutDocument as "LayoutDocument");
+kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "LayoutDocument");
 
 /// Adds a font file's faces (TTF, OTF, TTC) for text the embedded faces do not cover, such as
 /// Chinese in a web build, which has no system fonts to fall back on (standard E9). Returns the
@@ -1501,15 +1502,6 @@ pub mod web {
         #[wasm_bindgen(js_name = addFontFile)]
         pub fn add_font_file(&mut self, bytes: &[u8]) -> u32 {
             u32::try_from(self.0.add_font_file(bytes)).unwrap_or(u32::MAX)
-        }
-
-        /// `setCommentRole(role)`: what the person the editor serves may do with comments, `edit`,
-        /// `comment` or `view` (KitCommon CM-C12), as `export_kit_session!` answers it.
-        #[wasm_bindgen(js_name = setCommentRole)]
-        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
-            self.0.session.comment_role =
-                kition_kit::comments::Role::parse(role).ok_or_else(|| error(format!("{role:?} is not a comment role: edit, comment or view")))?;
-            Ok(())
         }
 
         #[wasm_bindgen(js_name = canUndo)]

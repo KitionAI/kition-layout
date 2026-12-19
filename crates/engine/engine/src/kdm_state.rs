@@ -581,6 +581,26 @@ impl Session {
         kition_layout_kdm::comments::list(kdm.kdm_state()).map_err(EngineError::Other)
     }
 
+    /// The active document's comment threads as `comment.list {}` answers them, without making a
+    /// KDM state (none yet: no threads).
+    pub fn listed_comments(&self) -> Result<serde_json::Value> {
+        match self.kdm() {
+            Some(kdm) => kition_layout_kdm::comments::list(kdm.kdm_state()).map_err(EngineError::Other),
+            None => Ok(serde_json::json!({ "threads": [] })),
+        }
+    }
+
+    /// Gives the active document's comments back what a `mirror` comments part restores
+    /// (`kition_kit::comments::reconcile_own`, [`LayoutSession::restore_comments`]): one `system`
+    /// change labelled `comments`, no undo step. The document stays as saved.
+    pub fn restore_comments(&mut self, restorations: &[kition_layout_kdm::kition_kit::comments::Restoration]) -> Result<()> {
+        let origin = self.origin();
+        let st = self.doc_mut()?;
+        st.ensure_kdm(&origin)?.restore_comments(restorations).map_err(|error| EngineError::Other(error.to_string()))?;
+        st.revision = st.revision.saturating_add(1);
+        Ok(())
+    }
+
     /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
     /// theirs.
     pub fn execute_as(&mut self, id: &str, params: &serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {

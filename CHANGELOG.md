@@ -9,6 +9,9 @@
 - A comment keeps the people its text mentions (`mentions`, `kdm.CommentMentions`, KitCommon
   CM-C13): `comment.add`, `comment.reply` and `comment.edit` take and check them, `comment.list`
   gives them back, and the `Comment` type declares the field.
+- The engine reconciles the comments part the host stored (`reconcileComments`, Kit UI protocol
+  UI-R8): a `.klayout` holds its comments, so the part is a mirror and only gives back the authors'
+  and mentioned people's user ids, by comment id, as one `system` change labelled `comments`.
 
 ## 0.2.7
 
