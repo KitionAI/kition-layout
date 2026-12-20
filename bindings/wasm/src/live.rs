@@ -231,7 +231,7 @@ impl LayoutDocument {
         self.text_rects(&target).map_or(Value::Null, |rects| json!(rects))
     }
 
-    /// Where every thread on text is set now: `{ <thread id>: [[x0, y0, x1, y1], ...] }` in
+    /// Where every thread on text is set now: `{ thread:<id>: [[x0, y0, x1, y1], ...] }` in
     /// document pixels, from the anchors as stored now (a thread whose text is gone has none).
     pub fn comment_marks(&self) -> Value {
         let Some(kdm) = self.active().ok().and_then(|state| state.kdm()) else { return json!({}) };
@@ -241,7 +241,7 @@ impl LayoutDocument {
             if let Value::Array(rects) = self.comment_rects(&anchor)
                 && !rects.is_empty()
             {
-                marks.insert(thread.as_str().to_owned(), Value::Array(rects));
+                marks.insert(kition_kit::comments::thread_id(&thread), Value::Array(rects));
             }
         }
         Value::Object(marks)
