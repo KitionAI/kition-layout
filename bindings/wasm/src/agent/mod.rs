@@ -1,5 +1,5 @@
-//! The layout as an agent sees it: one way per thing (kition-plan `standards/agent-interface.md`,
-//! decisions batch 2). A small set of commands that name objects by typed ids (`shape:12`,
+//! The layout as an agent sees it: one way per thing (the agent interface standard, kition-sdk
+//! `docs/standards/agent-interface.md`). A small set of commands that name objects by typed ids (`shape:12`,
 //! `story:7`, `page:3`, `spread:2`, `layer:4`, `table:9`, `swatch:…`, `style:…`) and take each value
 //! in one form ([`values`]), listed in [`catalog`] and run by [`run`] as the editor's own commands
 //! in one engine call (`agent.call`, one undo step that a failure takes back whole); a read in the

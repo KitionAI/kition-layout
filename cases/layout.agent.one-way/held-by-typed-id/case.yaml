@@ -4,7 +4,7 @@ feature: layout.agent.one-way
 intent: >-
   Concurrency protection still works with typed ids: every write an agent is offered tells the premise guard what it rests on by the tool ids the guard sees in others' changes (or names its items as targets, or makes a new object from its values alone); through the kits' tools with basis, another writer's change of what a write reads refuses it as a conflict naming the object by its typed id, the file as that writer left it, and an unrelated change lets it apply.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T7, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-layout-kit, test: agent_premises, filter: every_offered_write_holds_what_it_reads_by_the_ids_the_guard_sees}

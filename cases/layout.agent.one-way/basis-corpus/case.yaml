@@ -4,7 +4,7 @@ feature: layout.agent.one-way
 intent: >-
   On the kit's own layouts (conformance files), two runs of two steps each with basis are not refused.
 layer: gate
-source: {kind: synthetic, from: kition-plan standards/agent-interface.md section 4, license: Apache-2.0}
+source: {kind: synthetic, from: kition-sdk docs/standards/agent-interface.md T5, license: Apache-2.0}
 input: []
 steps:
   - cargo-test: {package: kition-layout, test: one_way, filter: two_runs_of_two_steps_with_basis_are_not_refused_on_the_corpus}
