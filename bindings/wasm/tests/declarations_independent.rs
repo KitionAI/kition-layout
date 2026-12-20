@@ -163,15 +163,16 @@ fn common_export_and_find_keep_their_independent_projections() {
 // held more narrowed (one effect/field per target; editor axes): -> 100/0/100.
 const LEFT: (usize, usize, usize) = (100, 0, 100);
 // the misc family's own initial baseline (66 commands), measured on the
-// declarations before its fixes: 66/33/65; misc reads held: -> 65/1/65.
-const MISC_LEFT: (usize, usize, usize) = (65, 1, 65);
+// declarations before its fixes: 66/33/65; misc reads held: -> 65/1/65; form.setProps (owner
+// 2026-12-19, split from form.set like form.addField) holds a read and the mode: -> 66/1/66.
+const MISC_LEFT: (usize, usize, usize) = (66, 1, 66);
 const MISC_CLASSES_LEFT: [(&str, usize, usize); 6] = [
     ("parameter resolution", 0, 0),
     ("value naming another object", 0, 0),
     ("default", 0, 0),
     ("two paths", 0, 0),
     ("read", 1, 25),
-    ("editor state", 0, 65),
+    ("editor state", 0, 66), // form.setProps (owner 2026-12-19) holds the mode, as form.addField does
 ];
 const CLASSES_LEFT: [(&str, usize, usize); 6] = [
     ("parameter resolution", 0, 0),
@@ -270,6 +271,6 @@ fn projection_fixtures_execute_and_report_effective_holds() {
     );
     assert_eq!(projected.len(), 334, "the measured command coverage must not shrink");
     assert!(unprojected.is_empty(), "every journaled command has a blind projection: {unprojected:?}");
-    assert_eq!(misc_ids.len(), 72);
+    assert_eq!(misc_ids.len(), 73);
     assert!(differing <= LEFT.0 && less.len() <= LEFT.1 && more.len() <= LEFT.2, "declarations moved away from the independent probes");
 }

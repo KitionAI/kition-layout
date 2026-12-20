@@ -419,9 +419,9 @@ fn stored_values_take_the_forms_of_the_value_rules() {
         members(object, object["$type"].as_str().unwrap(), &mut found);
     }
     for (path, key, value) in &found {
-        // Keys of maps of data: style names (export tags), cells by their address (object ids), the
-        // engine's numbers.
-        let data = path.ends_with(".exportTags") || key.contains('-') || key.parse::<u64>().is_ok();
+        // Keys of maps of data: style names (export tags), cells by their address (`<row>/<column>`,
+        // object ids in the 22-character compact form), the engine's numbers.
+        let data = path.ends_with(".exportTags") || path.ends_with(".cells") || key.parse::<u64>().is_ok();
         assert!(data || *key == "$type" || camel(key), "{path}.{key}: a member name in lower camel case");
         assert!(!value.is_null(), "{path}.{key}: null is never written");
         if *key == "type" {

@@ -35,6 +35,12 @@ const TABLE: &[(&str, &str, Class)] = &[
     ("change.rejectAll", "story", Id),
     ("comment.add", "anchor.range.end", Place),
     ("comment.add", "anchor.range.start", Place),
+    ("comment.add", "mentions[].length", Quantity), // UTF-16 code units of the `@Name` in the comment's body, not the document
+    ("comment.add", "mentions[].start", Quantity), // an offset into the comment's body (kdm.CommentMentions), not the document
+    ("comment.edit", "mentions[].length", Quantity), // as comment.add
+    ("comment.edit", "mentions[].start", Quantity), // as comment.add
+    ("comment.reply", "mentions[].length", Quantity), // as comment.add
+    ("comment.reply", "mentions[].start", Quantity), // as comment.add
     ("condition.apply", "story", Id),
     ("conveyor.collect", "ids", Id),
     ("conveyor.place", "index", Quantity), // an entry of the session conveyor, not an object of this document
