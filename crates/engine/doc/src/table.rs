@@ -285,9 +285,11 @@ pub struct TableOptions {
     /// Header rows repeat at the top of every text column / frame the table continues into.
     pub repeat_header: bool,
     pub repeat_footer: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Stored as `altRows` up to Layout 0.2.6.
+    #[serde(alias = "altRows", skip_serializing_if = "Option::is_none")]
     pub alternate_rows: Option<AltFills>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Stored as `altCols` up to Layout 0.2.6.
+    #[serde(alias = "altCols", skip_serializing_if = "Option::is_none")]
     pub alternate_columns: Option<AltFills>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub row_strokes: Option<AltStrokes>,

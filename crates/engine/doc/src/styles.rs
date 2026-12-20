@@ -437,7 +437,8 @@ pub struct TableStyle {
     pub border: Option<crate::table::CellStroke>,
     #[serde(skip_serializing_if = "no_edge_attrs", with = "crate::stored::sides")]
     pub borders: [CellStrokeAttrs; 4],
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Stored as `altRows` up to Layout 0.2.6.
+    #[serde(alias = "altRows", skip_serializing_if = "Option::is_none")]
     pub alternate_rows: Option<crate::table::AltFills>,
     #[serde(skip_serializing_if = "AltFillsAttrs::is_empty")]
     pub row_fills: AltFillsAttrs,

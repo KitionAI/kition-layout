@@ -68,7 +68,7 @@ pub const NO_CHAR_STYLE: &str = "[None]";
 #[serde(rename_all = "camelCase")]
 pub struct ParaFormat {
     pub style: String,
-    #[serde(default, rename = "paragraph", skip_serializing_if = "ParaAttrs::is_empty")]
+    #[serde(default, rename = "paragraph", alias = "para", skip_serializing_if = "ParaAttrs::is_empty")]
     pub para: ParaAttrs,
     /// Paragraph-level character overrides are stored on the char runs; this holds nothing.
     #[serde(default, skip_serializing_if = "CharAttrs::is_empty")]
@@ -114,7 +114,7 @@ pub struct CharRun {
 pub struct Story {
     pub id: StoryId,
     pub text: String,
-    #[serde(rename = "paragraphs")]
+    #[serde(rename = "paragraphs", alias = "paras")]
     pub paras: Vec<ParaFormat>,
     pub chars: Vec<CharRun>,
     /// Text frames in thread order.
@@ -127,7 +127,7 @@ pub struct Story {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub vertical: bool,
     /// Bumped on every edit (composition cache key).
-    #[serde(default, rename = "revision")]
+    #[serde(default, rename = "revision", alias = "rev")]
     pub rev: u64,
     /// Tables anchored in the story, by id (see [`crate::table`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

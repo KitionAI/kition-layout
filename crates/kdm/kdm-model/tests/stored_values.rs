@@ -476,7 +476,8 @@ fn stored_values_take_the_forms_of_the_value_rules() {
 /// Stored names are whole words and a file's time is a date (vocab-1218): a story's
 /// `paragraphs` (each with its `paragraph` attributes) and `revision`, the notes' `paragraphStyle`,
 /// a table's `alternateRows` and `alternateColumns`, a data source's `modified` as ISO 8601 UTC.
-/// What is written reads back the same; the abbreviated names are not written and not read.
+/// What is written reads back the same; the abbreviated names are not written, and read as the
+/// whole words (a layout Layout 0.2.6 or before stored).
 #[test]
 fn stored_names_are_whole_words_and_a_file_time_is_a_date() {
     let doc = every_stored_value();
@@ -510,14 +511,28 @@ fn stored_names_are_whole_words_and_a_file_time_is_a_date() {
     assert_eq!(layout["settings"]["dataMerge"]["sources"][0]["fingerprint"]["modified"], json!("2023-11-14T22:13:20Z"), "{}", layout["settings"]);
     assert!(objects.iter().any(|o| o["$type"] == "Table" && o["options"]["alternateColumns"].is_object()));
 
-    // An abbreviated name or a time in seconds does not read.
+    // The abbreviated names and the time in seconds Layout 0.2.6 and before stored read as the
+    // same layout, which writes the whole words again (files of a released Desktop keep opening).
+    let rename = |map: &mut Value, from: &str, to: &str| {
+        let value = map.as_object_mut().unwrap().remove(from).unwrap_or_else(|| panic!("no `{from}` in {map}"));
+        map[to] = value;
+    };
     let mut old = v.clone();
-    let paragraphs = old["stories"][&s].as_object_mut().unwrap().remove("paragraphs").unwrap();
-    old["stories"][&s]["paras"] = paragraphs;
-    assert!(serde_json::from_value::<Document>(old).is_err(), "`paras` is not a story's member");
-    let mut old = v.clone();
+    let story = &mut old["stories"][&s];
+    rename(story, "paragraphs", "paras");
+    rename(story, "revision", "rev");
+    rename(&mut story["paras"][0], "paragraph", "para");
+    let table = &mut story["tables"]["77"]["options"];
+    rename(table, "alternateRows", "altRows");
+    rename(table, "alternateColumns", "altCols");
+    for options in ["footnoteOptions", "endnoteOptions"] {
+        rename(&mut old[options], "paragraphStyle", "paraStyle");
+    }
+    let table_style = old["styles"]["table"].as_array_mut().unwrap().iter_mut().find(|t| t["name"] == "Every table").unwrap();
+    rename(table_style, "alternateRows", "altRows");
     old["dataMerge"]["sources"][0]["fingerprint"] = json!({ "size": 20, "mtime": 1_700_000_000 });
-    assert!(serde_json::from_value::<Document>(old).is_err(), "a fingerprint's time is `modified`, a date");
+    let read: Document = serde_json::from_value(old).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), v, "the previous names read as the same layout");
 }
 
 fn repo() -> PathBuf {

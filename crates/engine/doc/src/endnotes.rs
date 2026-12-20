@@ -42,7 +42,8 @@ pub struct EndnoteOptions {
     /// Endnote frame heading (empty: none) and its paragraph style.
     pub heading: String,
     pub heading_style: String,
-    /// Endnote entries' paragraph style.
+    /// Endnote entries' paragraph style (stored as `paraStyle` up to Layout 0.2.6).
+    #[serde(alias = "paraStyle")]
     pub paragraph_style: String,
     /// Between the number and the endnote text.
     pub separator: String,

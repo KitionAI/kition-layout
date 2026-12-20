@@ -186,6 +186,21 @@ pub mod date {
         let text = String::deserialize(d)?;
         parse(&text).ok_or_else(|| D::Error::custom(format!("`{text}` is not an ISO 8601 UTC date")))
     }
+
+    /// [`deserialize`], or Unix seconds: a time stored as seconds up to Layout 0.2.6 (a data
+    /// source's `mtime`).
+    pub fn deserialize_or_seconds<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Time {
+            Seconds(i64),
+            Date(String),
+        }
+        match Time::deserialize(d)? {
+            Time::Seconds(secs) => Ok(secs),
+            Time::Date(text) => parse(&text).ok_or_else(|| D::Error::custom(format!("`{text}` is not an ISO 8601 UTC date"))),
+        }
+    }
 }
 
 /// Four values the engine holds in the order top, left, bottom, right, stored as an object with

@@ -77,8 +77,9 @@ impl Delimiter {
 #[serde(rename_all = "camelCase")]
 pub struct Fingerprint {
     pub size: u64,
-    /// When the file was last changed (Unix seconds, UTC; stored as an ISO 8601 UTC date).
-    #[serde(with = "crate::stored::date")]
+    /// When the file was last changed (Unix seconds, UTC; stored as an ISO 8601 UTC date, up to
+    /// Layout 0.2.6 as `mtime` in Unix seconds).
+    #[serde(alias = "mtime", serialize_with = "crate::stored::date::serialize", deserialize_with = "crate::stored::date::deserialize_or_seconds")]
     pub modified: i64,
 }
 
