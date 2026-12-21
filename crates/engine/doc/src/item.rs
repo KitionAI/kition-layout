@@ -502,7 +502,7 @@ impl ExportOptions {
 
 /// A PDF form field.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(remote = "Self", rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct FormField {
     pub kind: FieldKind,
     /// Field name (unique in the exported PDF).
@@ -524,26 +524,6 @@ pub struct FormField {
     pub font_size: f64,
 }
 
-impl Serialize for FormField {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        FormField::serialize(self, s)
-    }
-}
-
-/// A check box stored up to Layout 0.2.7 held `"On"` when checked (any text but `""` and `"Off"`):
-/// it reads as `true`, and as `false` otherwise.
-impl<'de> Deserialize<'de> for FormField {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let mut field = FormField::deserialize(d)?;
-        if field.kind == FieldKind::Checkbox
-            && let Some(FieldValue::Text(text)) = &field.value
-        {
-            field.value = Some(FieldValue::Boolean(!text.is_empty() && text != "Off"));
-        }
-        Ok(field)
-    }
-}
-
 impl FormField {
     /// Whether the field is a check box that is checked.
     pub fn checked(&self) -> bool {
@@ -562,11 +542,7 @@ impl FormField {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FieldKind {
-    /// Stored as `textField` up to Layout 0.2.7.
-    #[serde(alias = "textField")]
     Text,
-    /// Stored as `checkBox` up to Layout 0.2.7.
-    #[serde(alias = "checkBox")]
     Checkbox,
     ComboBox,
     ListBox,
@@ -587,29 +563,12 @@ impl FieldKind {
 }
 
 /// One choice of a combo box or list box: the value a chosen option gives the field, and the text
-/// the field shows for it. Stored up to Layout 0.2.7 as one string, both its value and its label.
+/// the field shows for it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", from = "StoredOption")]
+#[serde(rename_all = "camelCase")]
 pub struct FieldOption {
     pub value: String,
     pub label: String,
-}
-
-/// A [`FieldOption`] as stored: `{value, label}`, or up to Layout 0.2.7 one string.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum StoredOption {
-    Option { value: String, label: String },
-    Text(String),
-}
-
-impl From<StoredOption> for FieldOption {
-    fn from(stored: StoredOption) -> Self {
-        match stored {
-            StoredOption::Option { value, label } => FieldOption { value, label },
-            StoredOption::Text(text) => FieldOption { value: text.clone(), label: text },
-        }
-    }
 }
 
 /// A form field's value: a boolean for a check box, a string for the others.
@@ -625,9 +584,7 @@ pub enum FieldValue {
 #[serde(rename_all = "camelCase")]
 pub struct LiveCaption {
     pub source: ItemId,
-    /// The caption's text with variables (`{name}`, `{altText}`, ...) filled from the source
-    /// (stored as `template` up to Layout 0.2.7).
-    #[serde(alias = "template")]
+    /// The caption's text with variables (`{name}`, `{altText}`, ...) filled from the source.
     pub text: String,
 }
 

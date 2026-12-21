@@ -2,13 +2,12 @@
 
 ## Unreleased
 
-## 0.2.9
+- A layout is read in the current stored form only: colours as `{kind, ...}`, `paraStyle`,
+  `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`, the form field kinds
+  `textField`/`checkBox`, a check box's text value, options as strings and a live caption's
+  `template` are no longer read; such a file is refused.
 
-- Layouts saved by Kition Desktop 0.2.4 to 0.2.6 (Layout 0.2.4 to 0.2.7) open again: the engine
-  reads the stored forms those releases wrote (colours as `{kind, r, g, b}`, `{kind, c, m, y, k}`,
-  `{kind, k}`; `paraStyle`, `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`;
-  form field kinds `textField`/`checkBox`, a check box's `"On"`, options as strings; a live
-  caption's `template`) and writes the current forms.
+## 0.2.9
 
 ## 0.2.8
 

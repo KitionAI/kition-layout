@@ -282,30 +282,11 @@ impl Serialize for InkColor {
     }
 }
 
-/// The form layouts stored their colours in up to Layout 0.2.6 (Kition Desktop 0.2.5): tagged by
-/// `kind`, every component a fraction, grey as black ink. Read, never written.
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
-enum PreviousColor {
-    Rgb { r: f32, g: f32, b: f32 },
-    Cmyk { c: f32, m: f32, y: f32, k: f32 },
-    Gray { k: f32 },
-}
-
 /// Read from the shared `kdm.Color` by its own reader, then the forms a layout keeps
-/// ([`InkColor::from_kdm`]); a colour in the previous stored form (a `kind` member,
-/// [`PreviousColor`]) reads as the same colour.
+/// ([`InkColor::from_kdm`]).
 impl<'de> Deserialize<'de> for InkColor {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let value = serde_json::Value::deserialize(d)?;
-        if value.get("kind").is_some() {
-            return Ok(match serde_json::from_value(value).map_err(serde::de::Error::custom)? {
-                PreviousColor::Rgb { r, g, b } => InkColor::rgb(r, g, b),
-                PreviousColor::Cmyk { c, m, y, k } => InkColor::cmyk(c, m, y, k),
-                PreviousColor::Gray { k } => InkColor::gray(k),
-            });
-        }
-        let c = kition_kdm::color::Color::deserialize(value).map_err(serde::de::Error::custom)?;
+        let c = kition_kdm::color::Color::deserialize(d)?;
         InkColor::from_kdm(&c).map_err(serde::de::Error::custom)
     }
 }
@@ -363,18 +344,6 @@ impl Paint {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A colour stored by Layout 0.2.6 and before (`kind` with fractions, grey as black ink) reads
-    /// as the same colour and is written in the shared form.
-    #[test]
-    fn the_previous_stored_form_reads_as_the_same_colour() {
-        let read = |text: &str| serde_json::from_str::<InkColor>(text).unwrap();
-        assert_eq!(read(r#"{"kind":"rgb","r":1,"g":0.5,"b":0}"#), InkColor::rgb(1.0, 0.5, 0.0));
-        assert_eq!(read(r#"{"kind":"cmyk","c":0.1,"m":0.2,"y":0.3,"k":0.4}"#), InkColor::cmyk(0.1, 0.2, 0.3, 0.4));
-        assert_eq!(read(r#"{"kind":"gray","k":0.3}"#), InkColor::gray(0.3));
-        assert_eq!(serde_json::to_value(read(r#"{"kind":"rgb","r":1,"g":1,"b":1}"#)).unwrap(), serde_json::json!({"rgb": "#FFFFFF"}));
-        assert!(serde_json::from_str::<InkColor>(r#"{"kind":"rgb","r":1,"g":1,"b":1,"a":1}"#).is_err());
-    }
 
     #[test]
     fn hex_roundtrip() {
@@ -446,8 +415,7 @@ mod tests {
 
     /// What a layout cannot print or keep is refused, naming the forms it takes: an opacity,
     /// transforms, the bases it does not draw (theme, auto, Lab, an index, by layer), a spot colour
-    /// (a swatch of its own), and other kits' spellings (`"#rrggbb"`, CMYK in percent). The `{kind, …}`
-    /// form layouts stored up to Layout 0.2.6 reads (`the_previous_stored_form_reads_as_the_same_colour`).
+    /// (a swatch of its own), and the old `{kind, …}` form.
     #[test]
     fn a_colour_a_layout_does_not_keep_is_refused_naming_its_forms() {
         for text in [
@@ -463,7 +431,7 @@ mod tests {
             let error = serde_json::from_str::<InkColor>(text).unwrap_err().to_string();
             assert!(error.contains("{cmyk: [c, m, y, k]}"), "{text}: {error}");
         }
-        for text in [r##""#ff0000""##, r#"{"cmyk":[10,20,30,40]}"#] {
+        for text in [r#"{"kind":"gray","k":0.5}"#, r#"{"kind":"rgb","r":1,"g":0,"b":0}"#, r##""#ff0000""##, r#"{"cmyk":[10,20,30,40]}"#] {
             assert!(serde_json::from_str::<InkColor>(text).is_err(), "{text}");
         }
     }

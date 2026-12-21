@@ -98,8 +98,7 @@ pub struct FootnoteOptions {
     /// Footnote reference number in text.
     pub ref_position: Position,
     pub ref_char_style: String,
-    /// Footnote text formatting (stored as `paraStyle` up to Layout 0.2.6).
-    #[serde(alias = "paraStyle")]
+    /// Footnote text formatting.
     pub paragraph_style: String,
     /// Between the number and the footnote text.
     pub separator: String,
