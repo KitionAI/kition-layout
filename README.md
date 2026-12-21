@@ -169,7 +169,7 @@ can run that fix, or leave the choice to you. The agent's guide is [agent/guide.
 
 ## Maturity
 
-Version 0.2.8 · KHP 202612, conformance level `basic`.
+Version 0.2.9 · KHP 202612, conformance level `basic`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.9
+
 - Layouts saved by Kition Desktop 0.2.4 to 0.2.6 (Layout 0.2.4 to 0.2.7) open again: the engine
   reads the stored forms those releases wrote (colours as `{kind, r, g, b}`, `{kind, c, m, y, k}`,
   `{kind, k}`; `paraStyle`, `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`;
