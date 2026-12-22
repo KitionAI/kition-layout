@@ -164,7 +164,7 @@ try {
   const before = await attrsAt(story, 15, 16)
   step('the text before it stays as it was', before?.chars?.underline === false)
   const kern = await attrsAt(story, 0, 1)
-  step('Alt+Right kerns the pair at the caret', kern?.chars?.kerning?.kind === 'manual' && kern.chars.kerning.value === 20, JSON.stringify(kern?.chars?.kerning))
+  step('Alt+Right kerns the pair at the caret', kern?.chars?.kerning?.kind === 'manual' && kern.chars.kerning.amount === 20, JSON.stringify(kern?.chars?.kerning))
 
   // A click in an empty frame makes it a text frame.
   const empty = await one('frame.add', { frame: { x: x0, y: y0 + 200, width: 150, height: 60 }, content: 'unassigned' })

@@ -238,9 +238,9 @@ fn alt_arrows_kern_the_pair_at_the_caret_and_track_a_selection() {
     // The caret between W and a: the pair's kerning, from its manual value.
     let s = Selection::text(TextSel::caret(sid, 1));
     let cx = ctx(&d, &s, &c, &l);
-    assert_eq!(t.key(&cx, ToolKey::Right, alt), exec("text.char", json!({"attrs": {"kerning": {"kind": "manual", "value": -20.0}}})));
+    assert_eq!(t.key(&cx, ToolKey::Right, alt), exec("text.char", json!({"attrs": {"kerning": {"kind": "manual", "amount": -20.0}}})));
     let cmd_alt = Mods { alt: true, cmd: true, ..Default::default() };
-    assert_eq!(t.key(&cx, ToolKey::Left, cmd_alt), exec("text.char", json!({"attrs": {"kerning": {"kind": "manual", "value": -140.0}}})));
+    assert_eq!(t.key(&cx, ToolKey::Left, cmd_alt), exec("text.char", json!({"attrs": {"kerning": {"kind": "manual", "amount": -140.0}}})));
     // A caret at the story's start or end has no pair.
     for at in [0, 5] {
         let s = Selection::text(TextSel::caret(sid, at));

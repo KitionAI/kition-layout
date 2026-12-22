@@ -323,7 +323,7 @@
         "fill": { "kind": "json", "optional": true, "type": "SwatchFill" },
         "stroke": { "kind": "json", "optional": true, "type": "SwatchStroke" },
         "corners": { "kind": "json", "optional": true, "type": "Corners" },
-        "opacity": { "kind": "number", "optional": true, "minimum": 0, "maximum": 1 },
+        "opacity": { "kind": "number", "unit": "ratio", "optional": true, "minimum": 0, "maximum": 1 },
         "blend": { "kind": "string", "optional": true },
         "effects": { "kind": "json", "optional": true, "type": "ObjectEffects" },
         "wrap": { "kind": "json", "optional": true, "type": "TextWrap" },
@@ -940,7 +940,7 @@
       "toolId": { "field": "address" },
       "fields": {
         "address": { "kind": "string", "optional": true, "readOnly": true },
-        "anchor": { "kind": "json" },
+        "anchor": { "kind": "json", "type": "kdm.CommentAnchor" },
         "resolved": { "kind": "boolean", "optional": true },
         "comments": { "kind": "list", "of": "Comment" }
       }
@@ -1441,7 +1441,7 @@
     },
     "GradientStop": {
       "members": {
-        "offset": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
+        "position": { "kind": "number", "unit": "ratio", "description": "Where along the gradient." },
         "color": { "type": "kdm.Color" },
         "opacity": { "kind": "number", "unit": "ratio" },
         "midpoint": { "kind": "number", "unit": "ratio", "description": "Where the blend to the next stop is half way." }
@@ -1558,7 +1558,7 @@
         "metrics": {},
         "optical": {},
         "none": {},
-        "manual": { "members": { "value": { "kind": "number", "description": "In thousandths of an em." } } }
+        "manual": { "members": { "amount": { "kind": "number", "description": "In thousandths of an em." } } }
       }
     },
     "Kinsoku": {

@@ -304,7 +304,7 @@ fn kern_step(cx: &ToolContext, steps: f64) -> Vec<Action> {
             _ => 0.0,
         };
         let v = clamp(current + amount);
-        return vec![Action::Exec("text.char".into(), json!({"attrs": {"kerning": {"kind": "manual", "value": v}}}))];
+        return vec![Action::Exec("text.char".into(), json!({"attrs": {"kerning": {"kind": "manual", "amount": v}}}))];
     }
     let current = resolved(floor_char_boundary(text, r.start)).tracking;
     let current = if current.is_finite() { current } else { 0.0 };

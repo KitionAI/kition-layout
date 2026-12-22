@@ -345,7 +345,7 @@ pub enum ChangeMark {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "kind", content = "value")]
+#[serde(rename_all = "camelCase", tag = "kind", content = "amount")]
 pub enum Kerning {
     #[default]
     Metrics,

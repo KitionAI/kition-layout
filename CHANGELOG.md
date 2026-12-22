@@ -6,6 +6,10 @@
   `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`, the form field kinds
   `textField`/`checkBox`, a check box's text value, options as strings and a live caption's
   `template` are no longer read; such a file is refused.
+- A gradient stop's place is stored as `position` (it was `offset`) and manual kerning's value as
+  `amount` (it was `value`), also in `text.char`'s `kerning`: the forms of the shared types. A file
+  with the earlier names is refused.
+- The schema names a comment thread's `anchor` (`kdm.CommentAnchor`) and an item's `opacity` unit.
 
 ## 0.2.9
 

@@ -134,8 +134,8 @@ fn build() -> kition_layout_doc::Result<Document> {
             gradient: InkGradient {
                 kind: GradientKind::Linear,
                 stops: vec![
-                    GradientStop { offset: 0.0, color: InkColor::cmyk(0.62, 0.95, 0.30, 0.25), opacity: 1.0, midpoint: 0.5 },
-                    GradientStop { offset: 1.0, color: InkColor::cmyk(0.0, 0.62, 0.78, 0.0), opacity: 1.0, midpoint: 0.5 },
+                    GradientStop { position: 0.0, color: InkColor::cmyk(0.62, 0.95, 0.30, 0.25), opacity: 1.0, midpoint: 0.5 },
+                    GradientStop { position: 1.0, color: InkColor::cmyk(0.0, 0.62, 0.78, 0.0), opacity: 1.0, midpoint: 0.5 },
                 ],
             },
         },

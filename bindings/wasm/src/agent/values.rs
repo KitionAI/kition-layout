@@ -215,7 +215,7 @@ pub fn swatch_out(n: &Named<'_>, w: &kition_layout_doc::color::Swatch) -> Value 
             let stops: Vec<Value> = gradient
                 .stops
                 .iter()
-                .map(|s| json!({"position": round(s.offset.into()), "color": color_out(&s.color), "midpoint": round(s.midpoint.into())}))
+                .map(|s| json!({"position": round(s.position.into()), "color": color_out(&s.color), "midpoint": round(s.midpoint.into())}))
                 .collect();
             v["gradient"] = json!({"kind": gradient.kind, "stops": stops});
         }

@@ -54,14 +54,14 @@ fn a_format_chosen_at_the_caret_goes_to_the_next_typing() {
 fn kerning_at_a_caret_kerns_the_pair_there() {
     let (mut s, sid, _) = with_text("AV");
     s.execute("text.move", &json!({"dir": "left"})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"kerning": {"kind": "manual", "value": -60.0}}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"kerning": {"kind": "manual", "amount": -60.0}}})).unwrap();
     let story = s.doc().unwrap().doc.story(kition_layout_doc::StoryId(sid)).unwrap().clone();
     assert_eq!(story.format_after(0).over.kerning, Some(kition_layout_doc::Kerning::Manual(-60.0)));
     assert_eq!(story.format_after(1).over.kerning, None);
     assert_eq!(selected(&s), (1, 1), "the caret stays");
     // At the story's end there is no pair: kerning waits for the typing like any format.
     s.execute("text.move", &json!({"dir": "storyEnd"})).unwrap();
-    s.execute("text.char", &json!({"attrs": {"kerning": {"kind": "manual", "value": 40.0}}})).unwrap();
+    s.execute("text.char", &json!({"attrs": {"kerning": {"kind": "manual", "amount": 40.0}}})).unwrap();
     s.type_text("A").unwrap();
     let story = s.doc().unwrap().doc.story(kition_layout_doc::StoryId(sid)).unwrap().clone();
     assert_eq!(story.format_after(2).over.kerning, Some(kition_layout_doc::Kerning::Manual(40.0)));

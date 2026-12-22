@@ -298,7 +298,7 @@ fn colors(doc: &Document) -> Value {
                 .map(|stop| {
                     let [r, g, b, _] = stop.color.to_rgba8(1.0);
                     json!({
-                        "hex": format!("#{r:02x}{g:02x}{b:02x}"), "color": stop.color, "location": ratio(stop.offset), "midpoint": ratio(stop.midpoint)
+                        "hex": format!("#{r:02x}{g:02x}{b:02x}"), "color": stop.color, "location": ratio(stop.position), "midpoint": ratio(stop.midpoint)
                     })
                 })
                 .collect();

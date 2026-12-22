@@ -109,7 +109,7 @@ fn a_gradient_swatch_survives_save_and_reopen_and_idml() {
     assert_eq!(g.kind, before.kind);
     assert_eq!(g.stops.len(), 2);
     for (a, b) in g.stops.iter().zip(&before.stops) {
-        assert!((a.offset - b.offset).abs() < 1e-4 && (a.midpoint - b.midpoint).abs() < 1e-4, "{a:?} vs {b:?}");
+        assert!((a.position - b.position).abs() < 1e-4 && (a.midpoint - b.midpoint).abs() < 1e-4, "{a:?} vs {b:?}");
         assert_eq!(a.color.to_rgba8(1.0), b.color.to_rgba8(1.0));
     }
     let item =

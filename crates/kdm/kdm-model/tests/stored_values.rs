@@ -21,9 +21,9 @@ use kition_layout_kdm::kition_kit::session::MemoryBlobs;
 use kition_layout_kdm::{read_document, schema};
 use serde_json::{Value, json};
 
-/// The value the schema leaves undescribed: a comment thread's `anchor`, which keeps the reserved
-/// definition `kition_kdm::comment::COMMENT_THREAD_TYPE_JSON` gives it (`{"kind": "json"}`).
-const UNDESCRIBED: &[&str] = &["CommentThread.anchor"];
+/// The values the schema leaves undescribed: none. A comment thread's `anchor` is a
+/// `kdm.CommentAnchor`, as `kition_kdm::comment::COMMENT_THREAD_TYPE_DESCRIBED_JSON` gives it.
+const UNDESCRIBED: &[&str] = &[];
 
 /// Whether `kdm_state` conforms (the schema describes every value but [`UNDESCRIBED`], every type
 /// it names resolves, and the content holds what it describes), and the report.
@@ -42,7 +42,7 @@ fn cell_stroke() -> Value {
 fn every_char_attr() -> Value {
     json!({
         "fontFamily": "Inter", "fontStyle": "Bold", "size": 11, "leading": { "kind": "points", "value": 14 },
-        "kerning": { "kind": "manual", "value": -20 }, "tracking": 25, "leadingAki": 0.25, "trailingAki": 0.25, "tsume": 0.1,
+        "kerning": { "kind": "manual", "amount": -20 }, "tracking": 25, "leadingAki": 0.25, "trailingAki": 0.25, "tsume": 0.1,
         "jidori": 3, "characterAlignment": "emCenter", "leadingModel": "akiBelow", "kentenCharacter": "*", "hScale": 0.9,
         "vScale": 1.1, "baselineShift": 1.5, "skew": 10, "fill": "Brand", "fillTint": 0.8, "stroke": "Brand 30", "strokeTint": 0.5,
         "strokeWidth": 0.25, "capitalization": "smallCaps", "position": "superscript", "underline": true, "strikethrough": true,
@@ -246,8 +246,8 @@ fn every_stored_value() -> Document {
     // Swatches: a gradient, a spot colour and a grey.
     let swatches = v["swatches"].as_array_mut().unwrap();
     swatches.push(json!({ "name": "Sunset", "value": { "kind": "gradient", "gradient": { "kind": "linear", "stops": [
-        { "offset": 0, "color": { "rgbFloat": [1, 0.5, 0] }, "opacity": 1, "midpoint": 0.5 },
-        { "offset": 1, "color": { "cmyk": [0, 1, 0, 0] }, "opacity": 0.5, "midpoint": 0.4 }
+        { "position": 0, "color": { "rgbFloat": [1, 0.5, 0] }, "opacity": 1, "midpoint": 0.5 },
+        { "position": 1, "color": { "cmyk": [0, 1, 0, 0] }, "opacity": 0.5, "midpoint": 0.4 }
     ] } }, "locked": false, "named": true }));
     swatches.push(json!({ "name": "Spot Red", "value": { "kind": "color", "color": { "cmyk": [0, 1, 1, 0] }, "colorType": "spot" }, "locked": false, "named": true, "hidden": true }));
     swatches.push(
@@ -518,6 +518,19 @@ fn stored_names_are_whole_words_and_a_file_time_is_a_date() {
     let mut old = v.clone();
     old["dataMerge"]["sources"][0]["fingerprint"] = json!({ "size": 20, "mtime": 1_700_000_000 });
     assert!(serde_json::from_value::<Document>(old).is_err(), "a fingerprint's time is `modified`, a date");
+
+    // A gradient stop's place is its `position`, and manual kerning has an `amount`.
+    let swatch = v["swatches"].as_array().unwrap().iter().position(|w| w["name"] == "Sunset").unwrap();
+    let stop = &v["swatches"][swatch]["value"]["gradient"]["stops"][1];
+    assert_eq!(stop["position"], json!(1.0), "{stop}");
+    assert!(stop.get("offset").is_none(), "{stop}");
+    let mut old = v.clone();
+    let stop = old["swatches"][swatch]["value"]["gradient"]["stops"][1].as_object_mut().unwrap();
+    let place = stop.remove("position").unwrap();
+    stop.insert("offset".into(), place);
+    assert!(serde_json::from_value::<Document>(old).is_err(), "`offset` is not a gradient stop's member");
+    assert_eq!(serde_json::to_value(Kerning::Manual(-20.0)).unwrap(), json!({ "kind": "manual", "amount": -20.0 }));
+    assert!(serde_json::from_value::<Kerning>(json!({ "kind": "manual", "value": -20.0 })).is_err(), "`value` is not manual kerning's member");
 }
 
 fn repo() -> PathBuf {

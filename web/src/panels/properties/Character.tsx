@@ -16,7 +16,7 @@ export type CharAttrs = {
   fontStyle?: string
   fontSize?: number
   leading?: { kind: string; value?: number }
-  kerning?: { kind: string; value?: number }
+  kerning?: { kind: string; amount?: number }
   tracking?: number
   hScale?: number
   vScale?: number

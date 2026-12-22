@@ -889,7 +889,12 @@ fn parse_gradient(d: &kition_layout_doc::Document, v: &Value, id: &str) -> Resul
                     .ok_or_else(|| bad(id, format!("`{k}` is from {min} to {max}, not {x}")))? as f32),
             }
         };
-        stops.push(GradientStop { offset: number("location", 0.0, 0.0, 1.0)?, color, opacity: 1.0, midpoint: number("midpoint", 0.5, 0.13, 0.87)? });
+        stops.push(GradientStop {
+            position: number("location", 0.0, 0.0, 1.0)?,
+            color,
+            opacity: 1.0,
+            midpoint: number("midpoint", 0.5, 0.13, 0.87)?,
+        });
     }
     let mut g = kition_layout_color::InkGradient { kind, stops };
     g.sort();
@@ -1552,7 +1557,7 @@ fn gradient_json(name: &str, g: &kition_layout_color::InkGradient) -> Value {
     let stops: Vec<Value> = g
         .stops
         .iter()
-        .map(|s| json!({"location": super::short(s.offset), "color": s.color, "opacity": super::short(s.opacity), "midpoint": super::short(s.midpoint)}))
+        .map(|s| json!({"location": super::short(s.position), "color": s.color, "opacity": super::short(s.opacity), "midpoint": super::short(s.midpoint)}))
         .collect();
     json!({"swatch": name, "kind": if g.kind == kition_layout_color::GradientKind::Radial { "radial" } else { "linear" }, "stops": stops})
 }
@@ -1573,7 +1578,7 @@ fn apply_gradient(s: &mut Session, p: &Value) -> Result<Value> {
                     parse_color(st.get("color").unwrap_or(&Value::Null)).map_err(|e| bad("object.gradient", format!("a stop's `color` is {e}")))?;
                 let ratio = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d).clamp(0.0, 1.0) as f32;
                 v.push(GradientStop {
-                    offset: ratio("location", 0.0),
+                    position: ratio("location", 0.0),
                     color,
                     opacity: ratio("opacity", 1.0),
                     midpoint: ratio("midpoint", 0.5).clamp(0.13, 0.87),

@@ -28,7 +28,7 @@ impl GradientKind {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GradientStop {
     /// 0..=1 along the gradient.
-    pub offset: f32,
+    pub position: f32,
     pub color: InkColor,
     #[serde(default = "one")]
     pub opacity: f32,
@@ -56,8 +56,8 @@ impl Default for InkGradient {
         Self {
             kind: GradientKind::Linear,
             stops: vec![
-                GradientStop { offset: 0.0, color: InkColor::WHITE, opacity: 1.0, midpoint: 0.5 },
-                GradientStop { offset: 1.0, color: InkColor::BLACK, opacity: 1.0, midpoint: 0.5 },
+                GradientStop { position: 0.0, color: InkColor::WHITE, opacity: 1.0, midpoint: 0.5 },
+                GradientStop { position: 1.0, color: InkColor::BLACK, opacity: 1.0, midpoint: 0.5 },
             ],
         }
     }
@@ -70,14 +70,14 @@ impl InkGradient {
         if stops.is_empty() {
             return (InkColor::BLACK, 1.0);
         }
-        if t <= stops[0].offset {
+        if t <= stops[0].position {
             return (stops[0].color, stops[0].opacity);
         }
         for w in stops.windows(2) {
             let (a, b) = (&w[0], &w[1]);
-            if t <= b.offset {
-                let span = (b.offset - a.offset).max(1e-6);
-                let u = (t - a.offset) / span;
+            if t <= b.position {
+                let span = (b.position - a.position).max(1e-6);
+                let u = (t - a.position) / span;
                 // Map through the midpoint: u=mid → 0.5.
                 let m = a.midpoint.clamp(0.01, 0.99);
                 let v = if u < m { 0.5 * u / m } else { 0.5 + 0.5 * (u - m) / (1.0 - m) };
@@ -93,11 +93,11 @@ impl InkGradient {
     pub fn expanded_stops(&self) -> Vec<(f32, InkColor, f32)> {
         let mut out = Vec::new();
         for (i, s) in self.stops.iter().enumerate() {
-            out.push((s.offset, s.color, s.opacity));
+            out.push((s.position, s.color, s.opacity));
             if let Some(n) = self.stops.get(i + 1)
                 && (s.midpoint - 0.5).abs() > 1e-3
             {
-                let t = s.offset + (n.offset - s.offset) * s.midpoint;
+                let t = s.position + (n.position - s.position) * s.midpoint;
                 let (c, o) = self.sample(t);
                 out.push((t, c, o));
             }
@@ -107,11 +107,11 @@ impl InkGradient {
     pub fn reverse(&mut self) {
         self.stops.reverse();
         for s in &mut self.stops {
-            s.offset = 1.0 - s.offset;
+            s.position = 1.0 - s.position;
         }
     }
     pub fn sort(&mut self) {
-        self.stops.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+        self.stops.sort_by(|a, b| a.position.total_cmp(&b.position));
     }
 }
 
@@ -222,6 +222,6 @@ mod tests {
         let mut g = InkGradient::default();
         g.reverse();
         assert_eq!(g.stops[0].color.to_hex(), "#000000");
-        assert_eq!(g.stops[0].offset, 0.0);
+        assert_eq!(g.stops[0].position, 0.0);
     }
 }

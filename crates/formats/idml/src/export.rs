@@ -590,7 +590,7 @@ impl<'a> Ex<'a> {
                 let mut e = El::new("GradientStop")
                     .attr("Self", format!("{}GradientStop{i}", id.replace(['/', ' '], "_")))
                     .attr("StopColor", cid)
-                    .attr("Location", pct(stop.offset as f64));
+                    .attr("Location", pct(stop.position as f64));
                 if i > 0 {
                     e.set("Midpoint", pct(gradient.stops[i - 1].midpoint as f64));
                 }

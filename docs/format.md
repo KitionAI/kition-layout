@@ -480,7 +480,7 @@ tool id `` + `address`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `address` | string |  | optional, read-only |
-| `anchor` | json | **not described** |  |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) |  |
 | `comments` | list | `Comment` |  |
 | `resolved` | boolean |  | optional |
 
@@ -635,7 +635,7 @@ tool id `shape:` + `number`.
 | `nonprinting` | boolean |  | optional |
 | `number` | integer |  | optional, read-only |
 | `objectStyle` | ref | `Style` | optional |
-| `opacity` | number |  | optional, ≥ 0, ≤ 1 |
+| `opacity` | number | fraction | optional, ≥ 0, ≤ 1 |
 | `overrides` | ref | `Item` | optional |
 | `path` | json | [`PathData`](#pathdata) | optional |
 | `props` | json | [`ItemExtras`](#itemextras) | optional |
@@ -1528,7 +1528,7 @@ A PDF form field.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `offset` | number | fraction | required | Where along the gradient. |
+| `position` | number | fraction | required | Where along the gradient. |
 | `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `opacity` | number | fraction | required |  |
 | `midpoint` | number | fraction | required | Where the blend to the next stop is half way. |
@@ -1658,7 +1658,7 @@ Told apart by `kind`:
 - `metrics`: no further members
 - `optical`: no further members
 - `none`: no further members
-- `manual`: `value`: number
+- `manual`: `amount`: number
 
 ### `Kinsoku`
 
@@ -2664,14 +2664,13 @@ Told apart by `kind`:
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
+- [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`office.Sides`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#officesides)
 
 ## Not yet described
 
-The schema does not yet describe 1 values (KitModel M31); their shape is the kit's code:
-
-- `CommentThread.anchor`
+The schema describes every value.
 
 <!-- kition-format:end -->
 
