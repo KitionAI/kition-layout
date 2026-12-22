@@ -145,20 +145,21 @@ A real session on a copy of the brochure above, trimmed:
 ```text
 > layout_inspect {"path":"brochure.klayout"}
 Opened `brochure.klayout`: 936 × 1440
-{"details":{"pageCount":2,"paragraphStyles":["[No Paragraph Style]","[Basic Paragraph]","Panel Head","Label","Copy","Leader Row",…],
-  "stories":[…,{"frames":[34],"id":35,"overset":false,
-  "preview":"Visit\nOpen hours\nSaturday\t9:00 – 13:00\nSunday\t10:00 – 16:00\nWednesday evening\t17"},…],…},"revision":"hhv0",…}
+{…,"details":{"document":{"facingPages":false,"height":612.0,"pages":2,"width":792.0},…,
+  "stories":[…,{…,"frames":["shape:34"],"id":"story:35","length":196,"overset":false,"paragraphs":[…,{"range":{"end":59,"start":39},…},…],…,
+    "text":"Visit\nOpen hours\nSaturday\t9:00 – 13:00\nSunday\t10:00 – 16:00\nWednesday evening\t17:00 – 20:00\nFind us\n…"},…],
+  "styles":[…,{"id":"style:41eb0c2e-…","kind":"paragraph","name":"Panel Head"},…],…},…,"revision":"zvj0",…}
 
-> layout_run {"path":"brochure.klayout","basis":"hhv0","steps":[
-    {"command":"edit.replace","params":{"find":"10:00 – 16:00","change":"10:00 – 17:00","story":35,"scope":"story"}}]}
+> layout_run {"path":"brochure.klayout","basis":"zvj0","steps":[
+    {"command":"story.replaceRange","params":{"id":"story:35","range":{"start":46,"end":59},"text":"10:00 – 17:00"}}]}
 Ran 1 commands on `brochure.klayout` (saved): 936 × 1440 Changes: objects 1 changed.
 {"changes":{"changed":[{"edits":[{"after":{"excerpt":"…:00\nSunday\t10:00 – 17:00\nWednesday evening\t17:00 – 20:00\nFind us\nAlder Street,…",…},
-  "before":{"excerpt":"…:00\nSunday\t10:00 – 16:00\nWednesday evening\t17:00 – 20:00\nFind us\nAlder Street,…",…},…}],"id":35,"type":"Story"}],…},
-  "completed":[{"command":"edit.replace","result":{"count":1}}],"diagnostics":{"new":[],"resolved":[]},"revision":"hhv1","saved":true}
+  "before":{"excerpt":"…:00\nSunday\t10:00 – 16:00\nWednesday evening\t17:00 – 20:00\nFind us\nAlder Street,…",…},…}],…,"id":"story:35","type":"Story"}],…},
+  "completed":[{"command":"story.replaceRange","result":{}}],"diagnostics":{"new":[],"resolved":[]},…,"revision":"zvj1","saved":true}
 
 > layout_check {"path":"brochure.klayout"}
 Checked `brochure.klayout`: 1 error, no warnings, no notes.
-{"diagnostics":[{"code":"layout.missing-font","fix":{"command":"font.replace","params":{"family":"Lora","toFamily":"Source Serif 4"}},
+{"diagnostics":[{"code":"layout.missing-font","fix":{"command":"font.replace","params":{"fontFamily":"Lora","toFontFamily":"Source Serif 4"}},
   "message":"Missing font: Lora.","severity":"error","target":{}}]}
 ```
 
