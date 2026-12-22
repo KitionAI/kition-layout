@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-sample-replaces-unasked
+feature: layout.ui.dialogs
+intent: >-
+  Help › Sample Document asks before the sample takes the document's place, also when the document's
+  edits are saved: the editor saves by itself a moment after an edit, and the sample then replaced the
+  layout and its undo history without a word. Cancel keeps the document as it is.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/dialogs.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/dialogs.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 180
+since: "2026-12-22"

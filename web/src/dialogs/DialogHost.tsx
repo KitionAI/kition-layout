@@ -158,11 +158,10 @@ export function LayoutDialogs({ api, info, place, onShowPage, onShowArea }: { ap
           return
         }
         if (command === 'file.newSample') {
-          if (now.session.doc?.info.dirty) {
-            void confirm({ title: now.phrase('Sample Document'), message: now.t('dialog.sampleNote'), confirmLabel: now.t('dialog.openSample'), cancelLabel: now.t('cancel'), variant: 'danger', testId: 'layout-sample-confirm' })
-              .then((confirmed) => { if (confirmed) void run(command, {}) })
-          }
-          else void run(command, {})
+          // Always asked: the sample takes the document's place and its undo history with it, also
+          // when the document is saved (the editor saves by itself a moment after an edit).
+          void confirm({ title: now.phrase('Sample Document'), message: now.t('dialog.sampleNote'), confirmLabel: now.t('dialog.openSample'), cancelLabel: now.t('cancel'), variant: 'danger', testId: 'layout-sample-confirm' })
+            .then((confirmed) => { if (confirmed) void run(command, {}) })
           return
         }
         void run(command, params)

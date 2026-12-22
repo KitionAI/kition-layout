@@ -221,6 +221,12 @@ try {
   step('the sample asks before it replaces an edited document', await kit.getByTestId('layout-sample-confirm').isVisible())
   await kit.getByTestId('layout-sample-confirm').getByTestId('cancel-btn').click()
   step('Cancel keeps the document', (await details()).pageCount === pages && (await itemOf(frame.id)) != null)
+  // The editor saves by itself a moment after an edit; a saved document is not replaced unasked either.
+  const saved = await until(async () => !(await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).dirty)
+  await menu('Help', 'layout-cmd-file.newSample')
+  step('the sample asks also when the edits are saved', saved && await until(() => kit.getByTestId('layout-sample-confirm').isVisible(), 20), `saved ${saved}`)
+  await kit.getByTestId('layout-sample-confirm').getByTestId('cancel-btn').click()
+  step('Cancel keeps the saved document', (await details()).pageCount === pages && (await itemOf(frame.id)) != null)
 
   // File › New…: an A4 layout in millimetres, four margins of its own, written beside the document.
   await kit.getByTestId('layout-menu-File').click()

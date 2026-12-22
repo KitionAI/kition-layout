@@ -16,6 +16,8 @@
   (it was `butt`, `round`, `projecting`); a file with the earlier words is refused.
   `object.stroke` refuses any other cap word instead of ignoring it.
 - The schema names a comment thread's `anchor` (`kdm.CommentAnchor`) and an item's `opacity` unit.
+- Help › Sample Document always asks before the sample takes the document's place. A moment after an
+  edit, when the editor had saved it, the sample replaced the layout and its undo history unasked.
 - The line the tools say about an open layout is its pages and their size ("2 pages, 792 × 612 pt");
   it was the size of the canvas with the pasteboard.
 - What a refused command names instead is a thing to use, or "nothing" with the reason, and only
