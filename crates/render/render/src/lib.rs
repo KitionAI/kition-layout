@@ -644,9 +644,9 @@ impl Renderer {
         let Some(c) = f.doc.resolve_color(&st.swatch, st.tint) else { return };
         let mut stroke = kurbo::Stroke::new(st.width)
             .with_caps(match st.cap {
-                kition_layout_doc::Cap::Butt => kurbo::Cap::Butt,
+                kition_layout_doc::Cap::Flat => kurbo::Cap::Butt,
                 kition_layout_doc::Cap::Round => kurbo::Cap::Round,
-                kition_layout_doc::Cap::Projecting => kurbo::Cap::Square,
+                kition_layout_doc::Cap::Square => kurbo::Cap::Square,
             })
             .with_join(match st.join {
                 kition_layout_doc::Join::Miter => kurbo::Join::Miter,

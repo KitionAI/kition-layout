@@ -86,7 +86,7 @@ export function AppearanceGroup({ info, item }: { info: DocumentInfo; item: Insp
           <Choice label={t('props.strokeType')} value={stroke?.type?.kind ?? 'solid'} choices={STROKE_TYPES.map((kind) => [kind, t(`stroke.${kind}`)] as const)} onChange={(kind) => strokeParams({ type: strokeType(kind, weight) })} testId="layout-stroke-type" />
         </div>
         <Segmented label={t('props.strokeAlign')} value={stroke?.align ?? 'center'} segments={(['center', 'inside', 'outside'] as const).map((value) => ({ value, label: t(`strokeAlign.${value}`) }))} onChange={(align) => strokeParams({ align })} testId="layout-stroke-align" />
-        <Segmented label={t('props.cap')} value={stroke?.cap ?? 'butt'} segments={(['butt', 'round', 'projecting'] as const).map((value) => ({ value, label: t(`cap.${value}`) }))} onChange={(cap) => strokeParams({ cap })} testId="layout-stroke-cap" />
+        <Segmented label={t('props.cap')} value={stroke?.cap ?? 'flat'} segments={(['flat', 'round', 'square'] as const).map((value) => ({ value, label: t(`cap.${value}`) }))} onChange={(cap) => strokeParams({ cap })} testId="layout-stroke-cap" />
         <Segmented label={t('props.join')} value={stroke?.join ?? 'miter'} segments={(['miter', 'round', 'bevel'] as const).map((value) => ({ value, label: t(`join.${value}`) }))} onChange={(join) => strokeParams({ join })} testId="layout-stroke-join" />
         <div className="layout-grid layout-grid-tight">
           <Choice label={t('props.arrowStart')} value={stroke?.start ?? 'none'} choices={ARROWHEADS.map((value) => [value, t(`arrow.${value}`)] as const)} onChange={(start) => strokeParams({ start })} testId="layout-arrow-start" />

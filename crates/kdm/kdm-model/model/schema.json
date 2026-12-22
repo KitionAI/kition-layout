@@ -2368,7 +2368,7 @@
             "width": { "kind": "number", "unit": "pt", "optional": true },
             "type": { "type": "StrokeType", "optional": true },
             "align": { "values": [ "center", "inside", "outside" ], "optional": true },
-            "cap": { "values": [ "butt", "round", "projecting" ], "optional": true },
+            "cap": { "values": [ "flat", "round", "square" ], "optional": true },
             "join": { "values": [ "miter", "round", "bevel" ], "optional": true },
             "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight.", "optional": true },
             "start": {
@@ -2455,7 +2455,7 @@
         "width": { "kind": "number", "unit": "pt" },
         "type": { "type": "StrokeType" },
         "align": { "values": [ "center", "inside", "outside" ] },
-        "cap": { "values": [ "butt", "round", "projecting" ] },
+        "cap": { "values": [ "flat", "round", "square" ] },
         "join": { "values": [ "miter", "round", "bevel" ] },
         "miterLimit": { "kind": "number", "description": "The miter limit, a multiple of the weight." },
         "start": {

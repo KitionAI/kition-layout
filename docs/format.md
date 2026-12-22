@@ -2496,7 +2496,7 @@ An item's stroke.
 | `width` | number | points | required |  |
 | `type` | [`StrokeType`](#stroketype) |  | required |  |
 | `align` | one of `center`, `inside`, `outside` |  | required |  |
-| `cap` | one of `butt`, `round`, `projecting` |  | required |  |
+| `cap` | one of `flat`, `round`, `square` |  | required |  |
 | `join` | one of `miter`, `round`, `bevel` |  | required |  |
 | `miterLimit` | number |  | required | The miter limit, a multiple of the weight. |
 | `start` | one of `none`, `simpleWide`, `simple`, `triangle`, `triangleWide`, `barbed`, `curved`, `circle`, `circleSolid`, `square`, `squareSolid`, `bar` |  | required |  |

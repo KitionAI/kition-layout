@@ -195,10 +195,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Stroke",
             [],
             None,
-            "{swatch?, tint?, width? (pt), align?: center|inside|outside, type?: {kind:…}, cap?: butt|round|projecting, join?: miter|round|bevel, miterLimit?, start?, end?: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar, gapSwatch?, gapTint?, gapOverprint?: bool, ids?}",
+            "{swatch?, tint?, width? (pt), align?: center|inside|outside, type?: {kind:…}, cap?: flat|round|square, join?: miter|round|bevel, miterLimit?, start?, end?: none|simple|simpleWide|triangle|triangleWide|barbed|curved|circle|circleSolid|square|squareSolid|bar, gapSwatch?, gapTint?, gapOverprint?: bool, ids?}",
             has_selection,
             |s, p| {
                 let p2 = p.clone();
+                let cap = super::choice_param::<kition_layout_doc::Cap>("object.stroke", p, "cap", "flat, round, square")?;
                 set_flag(
                     s,
                     p,
@@ -225,14 +226,16 @@ pub fn specs() -> Vec<CommandSpec> {
                         if let Some(v) = p2.get("gapOverprint").and_then(Value::as_bool) {
                             st.gap_overprint = v;
                         }
-                        for (k, apply) in [("align", 0), ("type", 1), ("cap", 2), ("join", 3), ("start", 4), ("end", 5)] {
+                        if let Some(cap) = cap {
+                            st.cap = cap;
+                        }
+                        for (k, apply) in [("align", 0), ("type", 1), ("join", 2), ("start", 3), ("end", 4)] {
                             if let Some(v) = p2.get(k).cloned() {
                                 let _ = match apply {
                                     0 => serde_json::from_value(v).map(|x| st.align = x),
                                     1 => serde_json::from_value(v).map(|x| st.kind = x),
-                                    2 => serde_json::from_value(v).map(|x| st.cap = x),
-                                    3 => serde_json::from_value(v).map(|x| st.join = x),
-                                    4 => serde_json::from_value(v).map(|x| st.start = x),
+                                    2 => serde_json::from_value(v).map(|x| st.join = x),
+                                    3 => serde_json::from_value(v).map(|x| st.start = x),
                                     _ => serde_json::from_value(v).map(|x| st.end = x),
                                 };
                             }
@@ -2388,6 +2391,28 @@ mod polygon_tests {
 #[cfg(test)]
 mod scale_tests {
     use super::*;
+
+    /// `object.stroke` takes the three cap words; any other is refused naming them, and the
+    /// refused call changes nothing.
+    #[test]
+    fn a_stroke_cap_is_flat_round_or_square() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({})).unwrap();
+        let r = s.execute("frame.add", &json!({"frame": {"x": 100, "y": 100, "width": 100, "height": 50}})).unwrap();
+        let id = ItemId(r["id"].as_u64().unwrap());
+        let cap = |s: &Session| serde_json::to_value(&s.doc().unwrap().doc.item(id).unwrap().stroke).unwrap()["cap"].clone();
+        assert_eq!(cap(&s), json!("flat"));
+        for word in ["round", "square", "flat", "square"] {
+            s.execute("object.stroke", &json!({"cap": word})).unwrap();
+            assert_eq!(cap(&s), json!(word));
+        }
+        for bad in [json!("butt"), json!("projecting"), json!("Round"), json!(1)] {
+            let refused = s.execute("object.stroke", &json!({"width": 9, "cap": bad})).unwrap_err().to_string();
+            assert!(refused.contains("`cap` is one of flat, round, square"), "{bad}: {refused}");
+            assert_eq!(cap(&s), json!("square"));
+            assert_ne!(s.doc().unwrap().doc.item(id).unwrap().stroke.width, 9.0);
+        }
+    }
 
     #[test]
     fn scale_strokes_and_dimensions_with_stroke() {

@@ -1076,9 +1076,9 @@ impl Exporter<'_> {
         let paint = |c: &krilla::color::Color| -> krilla::paint::Paint { gradient.clone().unwrap_or_else(|| c.clone().into()) };
         let closed = it.path.is_closed();
         let mut cap = match st.cap {
-            kition_layout_doc::Cap::Butt => krilla::paint::LineCap::Butt,
+            kition_layout_doc::Cap::Flat => krilla::paint::LineCap::Butt,
             kition_layout_doc::Cap::Round => krilla::paint::LineCap::Round,
-            kition_layout_doc::Cap::Projecting => krilla::paint::LineCap::Square,
+            kition_layout_doc::Cap::Square => krilla::paint::LineCap::Square,
         };
         let kind = self.doc.stroke_kind(&st.kind);
         // Stripes, wavy and hash strokes: a filled outline (gap colour under it).

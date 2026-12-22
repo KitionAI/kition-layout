@@ -227,16 +227,16 @@ pub fn stroke_align_in(s: &str) -> StrokeAlign {
 }
 pub fn cap_out(c: Cap) -> &'static str {
     match c {
-        Cap::Butt => "ButtEndCap",
+        Cap::Flat => "ButtEndCap",
         Cap::Round => "RoundEndCap",
-        Cap::Projecting => "ProjectingEndCap",
+        Cap::Square => "ProjectingEndCap",
     }
 }
 pub fn cap_in(s: &str) -> Cap {
     match s {
         "RoundEndCap" => Cap::Round,
-        "ProjectingEndCap" => Cap::Projecting,
-        _ => Cap::Butt,
+        "ProjectingEndCap" => Cap::Square,
+        _ => Cap::Flat,
     }
 }
 pub fn join_out(j: Join) -> &'static str {

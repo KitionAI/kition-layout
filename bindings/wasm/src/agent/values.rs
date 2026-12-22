@@ -260,12 +260,7 @@ pub fn stroke_in(n: &Named<'_>, param: &str, v: &Value) -> Res<Value> {
             "tint" => json!(ratio(&at, val)?),
             "width" | "miterLimit" => json!(val.as_f64().filter(|x| *x >= 0.0).ok_or_else(|| wrong(&at, val, "a number of points, 0 or more"))?),
             "align" => word(&at, val, &["center", "inside", "outside"])?,
-            "cap" => match val.as_str() {
-                Some("flat") => json!("butt"),
-                Some("square") => json!("projecting"),
-                Some("round") => json!("round"),
-                _ => return Err(wrong(&at, val, "one of flat, round, square")),
-            },
+            "cap" => word(&at, val, &["flat", "round", "square"])?,
             "join" => word(&at, val, &["miter", "round", "bevel"])?,
             _ => word(&at, val, &ARROWS)?,
         };
@@ -293,12 +288,7 @@ pub fn fill_out(n: &Named<'_>, f: &kition_layout_doc::SwatchFill) -> Value {
 
 pub fn stroke_out(n: &Named<'_>, s: &kition_layout_doc::SwatchStroke) -> Value {
     let stored = serde_json::to_value(s).unwrap_or_default();
-    let cap = match stored["cap"].as_str() {
-        Some("butt") | None => "flat",
-        Some("projecting") => "square",
-        Some(other) => other,
-    };
-    let mut v = json!({"swatch": n.swatch_id(&s.swatch), "width": s.width, "align": stored["align"], "cap": cap, "join": stored["join"], "miterLimit": stored["miterLimit"], "start": stored["start"], "end": stored["end"]});
+    let mut v = json!({"swatch": n.swatch_id(&s.swatch), "width": s.width, "align": stored["align"], "cap": stored["cap"], "join": stored["join"], "miterLimit": stored["miterLimit"], "start": stored["start"], "end": stored["end"]});
     if (s.tint - 1.0).abs() > 1e-6 {
         v["tint"] = json!(round(s.tint.into()));
     }

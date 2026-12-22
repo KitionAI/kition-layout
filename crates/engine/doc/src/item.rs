@@ -57,9 +57,9 @@ pub enum StrokeAlign {
 #[serde(rename_all = "camelCase")]
 pub enum Cap {
     #[default]
-    Butt,
+    Flat,
     Round,
-    Projecting,
+    Square,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,7 +237,7 @@ impl Default for SwatchStroke {
             width: 1.0,
             kind: StrokeType::Solid,
             align: StrokeAlign::Center,
-            cap: Cap::Butt,
+            cap: Cap::Flat,
             join: Join::Miter,
             miter_limit: 4.0,
             start: Arrowhead::None,
