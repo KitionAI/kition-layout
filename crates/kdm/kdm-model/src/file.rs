@@ -48,10 +48,11 @@ fn container_error(error: ContainerError) -> KitError {
     KitError::new(error.to_string())
 }
 
-/// The container's parts with the docId its content holds, checked against `meta.json`.
+/// The container's parts with the docId its content holds, checked against `meta.json`. A host's
+/// snapshot (the content with its `version`) in the content's place is refused as `damaged`.
 fn read(bytes: &[u8]) -> Result<(Container, KdmState)> {
     let parts = container::read(bytes).map_err(container_error)?;
-    let kdm_state = load(&parts.content)?;
+    let kdm_state = KdmState::load_content(crate::schema(), &parts.content, ActorId::random()).map_err(damaged)?;
     let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
@@ -62,12 +63,9 @@ fn read(bytes: &[u8]) -> Result<(Container, KdmState)> {
 /// Opens a `.klayout` file as a KDM state of a fresh actor: the document the file holds, with its
 /// docId and object ids, on a new line of changes.
 pub fn open_file(bytes: &[u8]) -> Result<(LayoutSession, FileBase)> {
-    let parts = container::read(bytes).map_err(container_error)?;
-    let (session, version) = LayoutSession::open_with_version(&parts.content, MemoryBlobs::default()).map_err(damaged)?;
+    let (parts, kdm_state) = read(bytes)?;
+    let (session, version) = LayoutSession::from_kdm_state(kdm_state, MemoryBlobs::default()).map_err(damaged)?;
     let doc_id = session.doc_id().to_string();
-    if parts.meta.doc_id != doc_id {
-        return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
-    }
     Ok((session, FileBase { version, doc_id, extra: parts.extra }))
 }
 

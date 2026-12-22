@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.
+- A `.klayout` whose `content.json` holds a host's snapshot (the content with its `version`) is
+  refused as `damaged`; it was taken for the file's content.
 - A layout is read in the current stored form only: colours as `{kind, ...}`, `paraStyle`,
   `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`, the form field kinds
   `textField`/`checkBox`, a check box's text value, options as strings and a live caption's

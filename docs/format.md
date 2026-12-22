@@ -34,7 +34,8 @@ Kition Layout edits one kind of file and imports another:
   `mimetype` first entry naming the layout's media type, or a `meta.json` that names another
   format), `too-new` (a newer `formatVersion`, or a minimum schema version newer than the kit's)
   and `damaged` (a missing entry, an unsafe or repeated entry name, encryption, ZIP64, a size or
-  count over the limits, a `meta.json` whose `docId` is not the content's, a `blobs/` entry).
+  count over the limits, a `meta.json` whose `docId` is not the content's, a `content.json` that holds a `version` (a host's
+  snapshot), a `blobs/` entry).
 - **`.idml`** is imported only: opening one builds a new layout from it (File › Save as Kition
   Layout writes the `.klayout`), and IDML is written only as an export, with no promise of a round
   trip. The other exports (PDF, PNG, JPEG, HTML, EPUB, text, XML) are written from the layout and

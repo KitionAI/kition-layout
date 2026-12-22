@@ -127,7 +127,12 @@ impl LayoutSession {
     /// [`LayoutSession::open`], also answering the version the snapshot holds (before the
     /// repair), which is what the file holds.
     pub fn open_with_version(snapshot: &[u8], blobs: MemoryBlobs) -> Result<(Self, Version)> {
-        let mut kdm_state = KdmState::load(LayoutModel::schema(), snapshot, ActorId::random()).map_err(kit_err)?;
+        Self::from_kdm_state(KdmState::load(LayoutModel::schema(), snapshot, ActorId::random()).map_err(kit_err)?, blobs)
+    }
+
+    /// [`LayoutSession::open_with_version`] of a KDM state already loaded (a file's content, which
+    /// [`crate::file`] reads).
+    pub(crate) fn from_kdm_state(mut kdm_state: KdmState, blobs: MemoryBlobs) -> Result<(Self, Version)> {
         let loaded = kdm_state.version();
         repair_all(&mut kdm_state)?;
         kdm_state.take_changed();

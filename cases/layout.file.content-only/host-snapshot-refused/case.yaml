@@ -1,0 +1,21 @@
+format: 1
+id: layout.file.content-only/host-snapshot-refused
+feature: layout.file.content-only
+intent: >-
+  A .klayout whose content.json holds a host's snapshot (the content with its version, which a file
+  never holds), with the version among the keys or last, is refused as damaged where a file is
+  opened and where a host asks what document it is; the same container with the file's own content
+  opens, and a fork that writes a host's snapshot writes its content without the version.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/content.rs (a_file_holding_a_hosts_snapshot_is_refused)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kdm, test: content, filter: a_file_holding_a_hosts_snapshot_is_refused }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"
