@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.
 - A layout is read in the current stored form only: colours as `{kind, ...}`, `paraStyle`,
   `paras`/`para`/`rev`, `altRows`/`altCols`, a fingerprint's `mtime`, the form field kinds
   `textField`/`checkBox`, a check box's text value, options as strings and a live caption's

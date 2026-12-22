@@ -1,7 +1,7 @@
 {
   "$schema": "https://github.com/KitionAI/kition-sdk/schemas/kit.schema.json",
   "khp": "202612",
-  "level": "basic",
+  "level": "agent-ready",
   "common": "1.0",
   "commonExempt": [
     { "rule": "CM-S9", "reason": "At compact window sizes the tested single column combines navigation and properties to leave room for the spread. Wide windows place navigation on the left and properties on the right." }

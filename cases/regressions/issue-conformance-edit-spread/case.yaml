@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-conformance-edit-spread
+feature: layout.agent.act
+intent: >-
+  The kit passes kition-sdk's in-process Agent-ready phases on its conformance fixtures: edit.json's
+  step names the spread its frame goes on, as frame.add takes it from an agent, every code of the
+  check catalogue is reported by its fixture, and the layout exports to every format it declares.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (edit.json's frame.add had no spread and was refused)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

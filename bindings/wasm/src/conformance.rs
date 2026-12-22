@@ -118,7 +118,7 @@ fn fixture(code: &str) -> LayoutDocument {
 
 fn edit() -> Value {
     json!({ "steps": [
-        { "command": "frame.add", "params": { "frame": {"x": 72, "y": 300, "width": 468, "height": 60}, "content": "text", "text": "Saturday 8 pm" } },
+        { "command": "frame.add", "params": { "spread": "spread:5", "frame": {"x": 72, "y": 300, "width": 468, "height": 60}, "content": "text", "text": "Saturday 8 pm" } },
     ] })
 }
 
