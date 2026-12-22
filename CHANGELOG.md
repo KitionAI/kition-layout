@@ -22,6 +22,9 @@
   commands an agent is offered: `edit.replace` names `story.replaceRange`.
 - `story.replaceRange` no longer describes its required `range` as one that can be left out, and the
   comment commands and `font.replace` list the members they require as required.
+- `layout_check` and `layout_inspect` list a stored value the schema does not allow as the warning
+  `layout.invalid-value`, with its object, what is stored and what is expected; the file still opens
+  and saves the same bytes. A tool call with an argument the tool does not have is refused.
 
 ## 0.2.9
 
