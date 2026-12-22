@@ -305,6 +305,14 @@ pub fn agent_commands(commands: &mut Vec<KitCommand>) {
             None => commands.push(command),
         }
     }
+    // What a call of a command an agent runs as the editor has it cannot do without.
+    for command in commands {
+        for key in catalog::needed_members(&command.id) {
+            if let Some(Value::Object(member)) = command.schema.as_mut().and_then(|schema| schema.get_mut(*key)) {
+                member.insert("required".into(), json!(true));
+            }
+        }
+    }
 }
 
 /// Diagnostics as an agent reads them: the object by its typed id (`objectId`, the `part` its

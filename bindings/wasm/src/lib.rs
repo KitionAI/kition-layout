@@ -772,6 +772,28 @@ impl KitDocument for LayoutDocument {
         self.bounds().height().round().max(1.0) as u32
     }
 
+    /// The layout, not the canvas: `width` and `height` add the pasteboard around the spreads and
+    /// stack every spread.
+    fn summary(&self) -> String {
+        let Ok(state) = self.active() else { return "no document is open".to_owned() };
+        let mut sizes: Vec<(f64, f64)> = Vec::new();
+        for (_, _, page) in state.doc.pages() {
+            let size = (page.width.round(), page.height.round());
+            if !sizes.contains(&size) {
+                sizes.push(size);
+            }
+        }
+        let count = state.doc.page_count();
+        let pages = format!("{count} page{}", if count == 1 { "" } else { "s" });
+        match sizes.as_slice() {
+            [] => pages,
+            [(width, height)] => format!("{pages}, {width} × {height} pt"),
+            [(width, height), others @ ..] => {
+                format!("{pages}, {width} × {height} pt and {} more size{}", others.len(), if others.len() == 1 { "" } else { "s" })
+            }
+        }
+    }
+
     fn revision(&self) -> u64 {
         self.active().map_or(0, |state| state.revision)
     }

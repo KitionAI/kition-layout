@@ -21,6 +21,18 @@ pub struct Kept {
 pub const PASSTHROUGH: &[&str] =
     &["edit.undo", "edit.redo", "file.properties", "font.replace", "comment.list", "comment.add", "comment.reply", "comment.edit", "comment.resolve"];
 
+/// The members a call of a command of [`PASSTHROUGH`] is refused without.
+pub fn needed_members(command: &str) -> &'static [&'static str] {
+    match command {
+        "comment.add" => &["anchor", "body"],
+        "comment.edit" => &["id", "comment", "body"],
+        "comment.reply" => &["id", "body"],
+        "comment.resolve" => &["id"],
+        "font.replace" => &["fontFamily", "toFontFamily"],
+        _ => &[],
+    }
+}
+
 /// Commands the kits' tools run for an agent themselves (the preview, the export, the read):
 /// the SDK keeps them from an agent's steps by default.
 pub const SHARED: &[&str] = &["file.inspect", "file.render", "file.export"];
@@ -82,8 +94,16 @@ fn frame(what: &str) -> Value {
     req(json!({"type": "object", "description": format!("{what}: {FRAME_FORM}")}))
 }
 
+const RANGE_FORM: &str =
+    "{start, end}: characters counted in Unicode scalar values from 0, end excluded, as layout_inspect reads a paragraph's `range`";
+
 fn range() -> Value {
-    json!({"type": "object", "description": "{start, end}: characters counted in Unicode scalar values from 0, end excluded, as layout_inspect reads a paragraph's `range` (left out: the whole story)"})
+    json!({"type": "object", "description": format!("{RANGE_FORM} (left out: the whole story)")})
+}
+
+/// The range of a command that has to be given one.
+fn required_range() -> Value {
+    req(json!({"type": "object", "description": RANGE_FORM}))
 }
 
 fn cell() -> Value {
@@ -270,7 +290,7 @@ pub fn kept() -> Vec<Kept> {
         "story.replaceRange",
         "Replace Text",
         "Replaces the characters in `range` of the story `id` with `text`, which takes the formatting of the first character replaced (of the one before, at an insertion). The one way to write text: the whole story is the range {start: 0, end: <its length>}.",
-        json!({"id": story(), "range": req(range()), "text": req(text("the new text; paragraphs end with \\n"))}),
+        json!({"id": story(), "range": required_range(), "text": req(text("the new text; paragraphs end with \\n"))}),
     ));
     list.push(k(
         "text.char",

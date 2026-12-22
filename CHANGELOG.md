@@ -16,6 +16,12 @@
   (it was `butt`, `round`, `projecting`); a file with the earlier words is refused.
   `object.stroke` refuses any other cap word instead of ignoring it.
 - The schema names a comment thread's `anchor` (`kdm.CommentAnchor`) and an item's `opacity` unit.
+- The line the tools say about an open layout is its pages and their size ("2 pages, 792 × 612 pt");
+  it was the size of the canvas with the pasteboard.
+- What a refused command names instead is a thing to use, or "nothing" with the reason, and only
+  commands an agent is offered: `edit.replace` names `story.replaceRange`.
+- `story.replaceRange` no longer describes its required `range` as one that can be left out, and the
+  comment commands and `font.replace` list the members they require as required.
 
 ## 0.2.9
 

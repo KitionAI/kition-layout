@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-summary-canvas-size
+feature: layout.agent.observe
+intent: >-
+  The one line the tools say about an open layout is its pages and their size in points ("2 pages,
+  792 × 612 pt"). It was the size of the canvas: the spreads stacked with the pasteboard around
+  them, 936 × 1440 for the same layout.
+layer: gate
+source:
+  kind: probe
+  from: "layout_inspect of a two-page brochure"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: agent_told, filter: a_layout_is_summed_up_by_its_pages }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"

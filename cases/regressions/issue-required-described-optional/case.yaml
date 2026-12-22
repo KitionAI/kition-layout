@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-required-described-optional
+feature: layout.agent.one-way
+intent: >-
+  A parameter a command requires is not described as one that can be left out: story.replaceRange
+  requires `range`, whose description, shared with commands where it is optional, ended "(left out:
+  the whole story)". And what a call is refused without is listed as required: the comment commands
+  and font.replace listed all their members as optional.
+layer: gate
+source:
+  kind: probe
+  from: "layout_commands of story.replaceRange in detail"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: agent_told, filter: a_required_parameter_is_not_described }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"
