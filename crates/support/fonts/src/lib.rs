@@ -49,6 +49,12 @@ pub fn japanese_document_fonts() -> Vec<&'static KitionFont> {
     v
 }
 
+/// The kition-fonts faces for Korean (`"Hang"`), the fallback for Hangul: the CJK face has almost
+/// none. Empty without kition-fonts.
+pub fn korean_fonts() -> impl Iterator<Item = &'static KitionFont> {
+    KITION_FONTS.iter().filter(|f| f.scripts.contains(&"Hang"))
+}
+
 /// Japanese faces in UI order: BIZ UDPGothic first (the UI face), then the others; `bold` puts
 /// bold styles before regular ones.
 pub fn japanese_ui_fonts(bold: bool) -> Vec<&'static KitionFont> {

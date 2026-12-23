@@ -28,7 +28,8 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # The faces the web build does not embed, from the kition-fonts checkout next to the repository
 # (or KITION_FONTS_DIR); the editor gives them to the engine before a document opens (E9):
 # a CJK face for Chinese and Japanese text, and the four OFL families Kition's designs use
-# (Inter, Lora, JetBrains Mono, Bricolage Grotesque).
+# (Inter, Lora, JetBrains Mono, Bricolage Grotesque); and one for Korean, of which the CJK face has
+# almost nothing, given once text wants it (src/engine.ts LAZY_FONTS).
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
 rm -rf "$web/public/fonts"
 mkdir -p "$web/public/fonts"
@@ -41,6 +42,7 @@ copy() { # <dir> <font file> <licence file> <licence name in the package>
   fi
 }
 copy droid-sans-fallback DroidSansFallbackFull.ttf NOTICE DroidSansFallback-NOTICE.txt
+copy nanum-gothic NanumGothic-Regular.ttf OFL.txt NanumGothic-OFL.txt
 copy inter Inter-Variable.ttf OFL.txt Inter-OFL.txt
 copy lora Lora-Variable.ttf OFL.txt Lora-OFL.txt
 copy jetbrains-mono JetBrainsMono-Variable.ttf OFL.txt JetBrainsMono-OFL.txt

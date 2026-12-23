@@ -85,6 +85,8 @@ pub struct LayoutDocument {
     /// own canvas size, so the view's stays allocated).
     painted: RefCell<Option<Painted>>,
     patcher: RefCell<Renderer>,
+    /// The font generation ([`FONT_GENERATION`]) the text was laid out with.
+    fonts: std::cell::Cell<u64>,
     /// The document and canvas as the tool event in progress found them, for the area it changed
     /// (`take_damage`: without it the page repainted the whole view after a key).
     event_start: Option<EventStart>,
@@ -207,6 +209,7 @@ impl LayoutDocument {
             clicks: 1,
             painted: RefCell::new(None),
             patcher: RefCell::new(Renderer::new()),
+            fonts: std::cell::Cell::new(FONT_GENERATION.load(std::sync::atomic::Ordering::Relaxed)),
             event_start: None,
         };
         document.commands();
@@ -271,6 +274,13 @@ impl LayoutDocument {
     /// screen pixels per point: paper-white pages on the pasteboard, as on screen.
     fn draw(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         let state = self.active()?;
+        // Faces added since the last picture may have characters it drew as missing glyphs (the
+        // editor's lazy fonts): the text is laid out again, and an SVG picture's text drawn again.
+        let fonts = FONT_GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+        if self.fonts.replace(fonts) != fonts {
+            self.session.cache.clear();
+            kition_layout_render::images::clear();
+        }
         let origin = self.origin();
         let layout = self.session.layout();
         let placed: Vec<Placed> = layout.slots.iter().map(|slot| Placed { spread: slot.spread, xf: slot.xf }).collect();
@@ -289,7 +299,7 @@ impl LayoutDocument {
         };
         let ghost = self.session.content_ghost();
         let key = (x.to_bits(), y.to_bits(), scale.to_bits(), width, height);
-        let look = format!("{options:?} {}", FONT_GENERATION.load(std::sync::atomic::Ordering::Relaxed));
+        let look = format!("{options:?} {fonts}");
         // The same view as the last picture, after an edit: repaint only what it changed.
         if ghost.is_none()
             && !preview
@@ -1146,6 +1156,12 @@ pub fn add_font(bytes: &[u8]) -> usize {
     added
 }
 
+/// Whether text laid out since the last call had a character no face covers (it drew as a missing
+/// glyph); the call clears it (engine contract E9a: the editor loads its `lazyFonts` then).
+pub fn wants_fonts() -> bool {
+    kition_layout_fonts::FontDb::global().take_wanted()
+}
+
 impl LayoutDocument {
     /// Adds a font file's faces (TTF, OTF, TTC) the person chose (a system font, a file), so the
     /// family can be set; text already set in it is laid out again. Returns the faces added.
@@ -1307,6 +1323,12 @@ pub mod web {
     #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
     pub fn add_font(bytes: &[u8]) -> u32 {
         crate::add_font(bytes) as u32
+    }
+
+    /// Whether text laid out since the last call had a character no face covers; the call clears it.
+    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
+    pub fn wants_fonts() -> bool {
+        crate::wants_fonts()
     }
 
     fn error(message: String) -> JsError {

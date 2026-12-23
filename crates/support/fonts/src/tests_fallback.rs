@@ -105,6 +105,54 @@ fn without_a_chain_font_the_fallback_is_unchanged() {
     assert_eq!(family(&db, BOPOMOFO, Some("zh-Hant")).as_deref(), droid);
 }
 
+/// Korean text takes the kition-fonts Korean face, and nothing else moves to it: what the CJK face
+/// draws (ideographs, kana, its few syllables) stays in that one, which is given first. Until the
+/// Korean face is there the text asks for it (`wantsFonts`), which Latin and Chinese text do not.
+#[test]
+fn hangul_takes_the_korean_face_and_what_the_cjk_face_draws_stays_in_it() {
+    let bytes = |family: &str| {
+        let font = crate::KITION_FONTS.iter().find(|f| f.family == family);
+        font.unwrap_or_else(|| panic!("{family} is embedded from the kition-fonts checkout (KITION_FONTS_DIR)")).bytes.to_vec()
+    };
+    let db = FontDb::with_font_dirs(vec![]);
+    db.set_system_fallback(false);
+    // As in the page: the engine's own faces, then those it is given.
+    db.faces.write().unwrap().retain(|face| face.family.starts_with("Source S"));
+    db.add_font(bytes("Droid Sans Fallback"));
+    let chinese = [HAN, '中', '。', KANA, '가'];
+    let korean = "안녕하세요한국어";
+    for c in chinese {
+        assert_eq!(family(&db, c, None).as_deref(), Some("Droid Sans Fallback"), "{c}");
+    }
+    assert!(!db.take_wanted(), "no character was missing");
+    assert_eq!(family(&db, HANGUL, Some("ko")), None, "the missing-glyph box");
+    assert!(db.take_wanted(), "a character no face has");
+    assert!(!db.take_wanted(), "asking clears it");
+
+    assert_eq!(db.add_font(bytes("NanumGothic")), 1);
+    for c in korean.chars() {
+        assert_eq!(family(&db, c, None).as_deref(), Some("NanumGothic"), "{c}");
+    }
+    for language in [None, Some("ko"), Some("zh-Hans")] {
+        for c in chinese {
+            assert_eq!(family(&db, c, language).as_deref(), Some("Droid Sans Fallback"), "{c} {language:?}");
+        }
+    }
+    assert!(!db.take_wanted());
+}
+
+/// The headless kit draws the page's Korean face too (KHP A26): the process's fonts have it, last.
+#[test]
+fn the_process_has_the_korean_face_after_every_other() {
+    let nanum = crate::korean_fonts().map(|f| f.family).collect::<Vec<_>>();
+    assert_eq!(nanum, ["NanumGothic"], "one weight, from the kition-fonts checkout (KITION_FONTS_DIR)");
+    let global = FontDb::global();
+    let faces = global.faces.read().unwrap();
+    let at = |name: &str| faces.iter().position(|f| f.family == name);
+    assert!(at("NanumGothic") > at("Droid Sans Fallback") && at("Droid Sans Fallback").is_some());
+    assert!(faces[at("NanumGothic").unwrap()].covers(HANGUL));
+}
+
 #[test]
 fn chain_fonts_load_from_the_font_folders_when_first_needed() {
     let dir = std::env::temp_dir().join(format!("dc-cjk-fallback-{}", std::process::id()));

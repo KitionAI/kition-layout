@@ -350,10 +350,10 @@ features:
     priority: P1
     status: partial
     commands: [text.convertToOutlines, text.onPath, text.pathOptions, text.fillWithPlaceholder, text.char, text.para, text.align, format.alignLeft, format.alignCenter, format.alignRight, format.justify, format.bold, format.italic, format.underline, text.allCaps, text.tateChuYoko, text.ruby, text.kenten, text.warichu, text.storyDirection, format.increaseFontSize, format.decreaseFontSize, text.changeCase, text.openType, text.selectionAttrs, style.compositeFont.list, style.compositeFont.set, font.families, font.list, font.replace, hyphenation.addException, hyphenation.removeException, hyphenation.list]
-    paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/style.rs]
+    paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/style.rs, crates/support/fonts/src/fontdb.rs, web/src/packageFonts.ts]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1]
+    cases: [regressions/issue-1, regressions/issue-korean-text]
     since: "2026-11-17"
   - id: layout.table.edit
     title: "Tables, cells, table and cell styles"

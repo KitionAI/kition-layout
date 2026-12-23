@@ -11,6 +11,9 @@
 - `comment.add` takes the ids the tools answer in its `anchor` (`shape:7`, `story:8`, `page:3`), as
   `comment.list` gives them back. It refused every one of them, so an agent could not comment on a
   frame. A story named without `field` and `range` is refused saying that it takes them.
+- Korean text shows in the editor and in what an agent draws: the package carries Nanum Gothic (2 MB),
+  loaded only once a layout has text the other fonts cannot draw. Every syllable was a box. Chinese and
+  Japanese text looks as before.
 - A layout opened again on a busy machine shows the view you left. It could open fitted to the window
   instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.

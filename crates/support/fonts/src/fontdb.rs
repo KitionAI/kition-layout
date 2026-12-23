@@ -329,6 +329,8 @@ pub struct FontDb {
     /// Variable font instances (`Style {wght:650}`), made on first use, by base face and style.
     instances: RwLock<HashMap<(u32, String), Arc<FontFace>>>,
     outlines: Mutex<HashMap<(u32, u32), Arc<BezPath>>>,
+    /// A character no loaded face covers was asked for since [`FontDb::take_wanted`].
+    wanted: AtomicBool,
     #[cfg(not(target_arch = "wasm32"))]
     catalog: RwLock<Vec<CatalogEntry>>,
     /// The folders the system font scan reads (the platform's font folders for [`FontDb::global`]).
@@ -787,6 +789,12 @@ fn style_italic(style: &str) -> bool {
     s.contains("italic") || s.contains("oblique") || s == "it"
 }
 
+/// The faces of a font file built into this binary.
+fn embedded_faces(data: &'static [u8]) -> Vec<FontFace> {
+    let faces = enumerate_faces(data).into_iter();
+    faces.filter_map(|(i, family, style, coords)| make_face(FontBytes::Static(data), FontSource::Bundled, i, family, style, coords)).collect()
+}
+
 impl FontDb {
     /// A database holding the bundled fonts, then the kition-fonts Japanese faces (Mincho first,
     /// so they are the fallback for Japanese text after the requested and bundled fonts; empty
@@ -795,11 +803,7 @@ impl FontDb {
         let mut faces = Vec::new();
         let kition_fonts = crate::japanese_document_fonts().into_iter().map(|f| f.bytes);
         for data in BUNDLED.iter().copied().chain(kition_fonts) {
-            for (i, family, style, coords) in enumerate_faces(data) {
-                if let Some(f) = make_face(FontBytes::Static(data), FontSource::Bundled, i, family, style, coords) {
-                    faces.push(Arc::new(f));
-                }
-            }
+            faces.extend(embedded_faces(data).into_iter().map(Arc::new));
         }
         Self {
             faces: RwLock::new(faces),
@@ -808,6 +812,7 @@ impl FontDb {
             document_files: Mutex::new(HashMap::new()),
             instances: RwLock::new(HashMap::new()),
             outlines: Mutex::new(HashMap::new()),
+            wanted: AtomicBool::new(false),
             #[cfg(not(target_arch = "wasm32"))]
             catalog: RwLock::new(Vec::new()),
             font_dirs,
@@ -831,12 +836,26 @@ impl FontDb {
         let _ = on;
     }
 
-    /// Process-wide database: the bundled fonts, then the installed system fonts, cataloged the
-    /// first time a lookup by family name needs them (or ahead of time by
-    /// [`FontDb::scan_in_background`]).
+    /// Process-wide database: the bundled fonts and the kition-fonts Korean face, then the
+    /// installed system fonts, cataloged the first time a lookup by family name needs them (or
+    /// ahead of time by [`FontDb::scan_in_background`]).
     pub fn global() -> &'static FontDb {
         static DB: std::sync::OnceLock<FontDb> = std::sync::OnceLock::new();
-        DB.get_or_init(|| FontDb::with_font_dirs(system_font_dirs()))
+        DB.get_or_init(|| {
+            let db = FontDb::with_font_dirs(system_font_dirs());
+            // After every other face, as the editor adds it: what those cover stays in them.
+            for font in crate::korean_fonts() {
+                db.insert_faces(embedded_faces(font.bytes));
+            }
+            db
+        })
+    }
+
+    /// Whether text laid out since the last call had a character no loaded face covers (it drew as
+    /// a missing glyph); the call clears it. The web editor gives the engine the fonts it keeps for
+    /// such text only then (engine contract E9a, `wantsFonts`).
+    pub fn take_wanted(&self) -> bool {
+        self.wanted.swap(false, Ordering::Relaxed)
     }
 
     fn read_faces(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<FontFace>>> {
@@ -1436,6 +1455,9 @@ impl ScopedFonts<'_> {
         #[cfg(not(target_arch = "wasm32"))]
         if self.db.system_fallback(c) {
             return self.loaded_fallback(c, exclude);
+        }
+        if !c.is_control() && !c.is_whitespace() {
+            self.db.wanted.store(true, Ordering::Relaxed);
         }
         None
     }

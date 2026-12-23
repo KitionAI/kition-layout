@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-korean-text
+feature: layout.type.format
+intent: >-
+  Korean text draws in Nanum Gothic when the font it asks for is missing (it showed a box for every
+  syllable, in the editor and in the headless kit), and text the engine already drew keeps its face.
+  The editor gives its engine that font only once a layout's text has a character no other face covers,
+  and the open layout is laid out again then.
+layer: gate
+source:
+  kind: issue
+  from: Korean text showed as boxes in the editor (2026-12-22)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-fonts, filter: korean_face }
+  - cargo-test: { package: kition-layout-kit, test: korean_text }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"
