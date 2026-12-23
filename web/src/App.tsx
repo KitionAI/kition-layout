@@ -617,8 +617,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // double-clicked goes to its place. Editorial notes (`note.*`) stay in the text.
   const viewNow = useRef(view)
   viewNow.current = view
-  // The person's view (Y9): the page and camera, kept by the host per person and device.
-  const keptView = useLayoutViewState(host, doc, canvas, view !== null)
+  // The person's view (Y9): the page and camera, kept by the host per person and device. Restored
+  // once the canvas is placed (`viewMemory` is set from then on): placing it overwrites a view given before.
+  const keptView = useLayoutViewState(host, doc, canvas, view !== null && viewMemory.current !== null)
   // Where a new thread goes (comments-by-hand-1216): the selected text or items; a place a menu
   // was opened at; else the person presses a place on a page (Escape cancels, H2).
   const commentLabels = useMemo(() => ({ item: (name: string) => (name ? t('commentOn', { name }) : t('commentObject')), page: (page: number) => t('commentHere', { page }) }), [t])

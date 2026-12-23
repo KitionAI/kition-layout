@@ -694,7 +694,7 @@ features:
     priority: P2
     status: has
     paths: [web/src/viewState.ts, web/src/App.tsx]
-    cases: [layout.editor.view-state/reopen]
+    cases: [layout.editor.view-state/reopen, regressions/issue-view-lost-late-size]
     since: "2026-12-03"
   - id: layout.file.idml-import
     title: "An IDML package opens read-only as an import and File › Save as Kition Layout writes a .klayout beside it, which the host opens in the same tab; writing IDML is only an export, with no promise of a round trip; fonts are not in the file, and the fonts a layout uses that this computer lacks are named when it opens"

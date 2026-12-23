@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A layout opened again on a busy machine shows the view you left. It could open fitted to the window
+  instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.
 - A `.klayout` whose `content.json` holds a host's snapshot (the content with its `version`) is
   refused as `damaged`; it was taken for the file's content.

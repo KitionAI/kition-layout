@@ -55,6 +55,33 @@ try {
     const [z2, x2, y2] = await viewOf()
     return near(z2, zoom, 1e-6) && near(x2, x) && near(y2, y)
   }, 100), JSON.stringify({ now: await viewOf(), was: [zoom, x, y] }))
+  // On a busy machine the canvas can draw before it learns its size: the view is restored after the
+  // canvas is placed, not before, where fitting the first spread would overwrite it.
+  await page.addInitScript(() => {
+    const Real = window.ResizeObserver
+    window.ResizeObserver = class extends Real {
+      constructor(callback) {
+        let waiting = true
+        super((entries, observer) => {
+          if (!waiting || !entries.some((entry) => entry.target.tagName === 'CANVAS')) return callback(entries, observer)
+          setTimeout(() => {
+            waiting = false
+            callback(entries, observer)
+            window.sizedLate = true
+          }, 600)
+        })
+      }
+    }
+  })
+  await page.evaluate(() => window.devHost.reload())
+  await ready()
+  step('the canvas learned its size late', await until(() => kit.locator('body').evaluate(() => window.sizedLate === true)))
+  await page.waitForTimeout(1500)
+  step('opened again so, with the camera they left', await until(async () => {
+    const [z3, x3, y3] = await viewOf()
+    return near(z3, zoom, 1e-6) && near(x3, x) && near(y3, y)
+  }, 30), JSON.stringify({ now: await viewOf(), was: [zoom, x, y] }))
+  step('and the host still keeps it', near((await kept())?.camera?.zoom ?? 0, zoom, 1e-6), JSON.stringify(await kept()))
 } finally {
   await browser.close()
   await server.close()

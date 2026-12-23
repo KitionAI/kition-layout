@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-view-lost-late-size
+feature: layout.editor.view-state
+intent: >-
+  A layout opened again shows the view the person left also when the canvas draws before it learns
+  its size, as on a busy machine, and the host still keeps that view. Before, the view was restored
+  first, and placing the canvas then fitted the layout over it and wrote that as the kept view.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/view-state.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/view-state.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-22"
