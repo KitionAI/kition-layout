@@ -37,6 +37,7 @@ features:
       - regressions/issue-outside-writer
       - regressions/issue-file-reread
       - regressions/issue-kdm-state-identity
+      - regressions/issue-open-document-premise-ids
       - regressions/issue-premise-places
       - regressions/issue-premise-sources
       - regressions/issue-premise-hyperlink-settings

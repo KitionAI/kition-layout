@@ -30,9 +30,25 @@ pub fn serve_agents() {
     FACE.store(true, Ordering::SeqCst);
 }
 
-/// Whether this process serves the agent's face ([`serve_agents`]).
+thread_local! {
+    /// Set for the length of one call that serves the agent in a process that serves the person
+    /// ([`as_agent`]).
+    static THIS_CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether this process serves the agent's face ([`serve_agents`]), or this call does ([`as_agent`]).
 pub fn face() -> bool {
-    FACE.load(Ordering::SeqCst)
+    FACE.load(Ordering::SeqCst) || THIS_CALL.get()
+}
+
+/// Runs `call` in the agent's face, whatever the process serves: the page's engine serves the person
+/// and answers the guard of an agent working on the same open document
+/// (`KitDocument::as_agent`, `ai/premise`).
+pub fn as_agent<T>(call: impl FnOnce() -> T) -> T {
+    let before = THIS_CALL.replace(true);
+    let answer = call();
+    THIS_CALL.set(before);
+    answer
 }
 
 /// An id as its typed tool id, as the guard sees it in others' changes: a number by what it is

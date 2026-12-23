@@ -592,6 +592,12 @@ impl KitDocument for LayoutDocument {
         }
     }
 
+    /// The guard of an agent's write asks the page's engine too, when the layout is open there
+    /// (`ai/premise`): it is answered as the headless kit answers it.
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        agent::as_agent(|| read(self))
+    }
+
     /// To the guard of an agent's calls (the agent's face), objects are named by their typed tool
     /// ids (`shape:12`), and by their numbers in the editor's premise code: each answer is typed on
     /// its way out, each id untyped on its way in.

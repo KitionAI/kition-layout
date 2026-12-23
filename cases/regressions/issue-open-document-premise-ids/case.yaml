@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-open-document-premise-ids
+feature: layout.agent.premises
+intent: >-
+  With a layout open in the editor, the page's engine tells the guard of an agent's write what it
+  rests on by the typed tool ids, as the headless kit does: what a step reads (`under`), what was at
+  its place (`covered`), and the values objects derive and carry. It read the agent's typed ids with
+  the editor's code and named objects by bare numbers, which match nothing in others' changes. The
+  person's own answers stay the editor's.
+layer: gate
+source:
+  kind: issue
+  from: An agent's edit with basis on a document open in the editor (2026-12-23)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: open_document_premises }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"
