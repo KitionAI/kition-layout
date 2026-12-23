@@ -245,11 +245,11 @@ impl KitModel for LayoutModel {
 
     /// `.idml` when `name` says so, otherwise a `.klayout` file holding `kdm_state`'s content (no
     /// history, rule M16b); placed files are references, never bytes.
-    fn export(&self, kdm_state: &KdmState, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    fn export(&self, kdm_state: &KdmState, name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         if name.to_ascii_lowercase().ends_with(".idml") {
             return Ok(kition_layout_idml::export_idml(&self.document));
         }
-        file::export_file(kdm_state)
+        file::export_file(kdm_state, blobs)
     }
 }
 

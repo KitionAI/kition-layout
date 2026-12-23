@@ -1626,7 +1626,7 @@ pub mod web {
             self.0.model_batch(&request).map(|answer| answer.to_string()).map_err(error)
         }
 
-        /// The blobs a peer needs: none (placed files are the host's assets), an empty bundle.
+        /// The blobs another KDM state needs: an empty bundle (the host keeps the placed files).
         pub fn blobs(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(error)
         }
@@ -1636,7 +1636,7 @@ pub mod web {
             self.0.add_blobs(bytes).map_err(error)
         }
 
-        /// The blobs newly needed since `since`: none, an empty bundle.
+        /// The blobs for the changes since `since`: an empty bundle, as `blobs`.
         #[wasm_bindgen(js_name = blobsSince)]
         pub fn blobs_since(&mut self, since: &[u8]) -> Result<Vec<u8>, JsError> {
             self.0.blobs_since(since).map_err(error)

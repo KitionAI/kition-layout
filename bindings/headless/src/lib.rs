@@ -11,6 +11,9 @@
 //! it makes is hosted (`kition_layout_kit::files::serve_hosted`), so its engine reads a file a
 //! command or a document names only through the host, by its path in the workspace, reaches
 //! nothing else by path, starts no program, and the process reads no font folder of the machine.
+//!
+//! No host keeps attachments for it, so the `.klayout` files and the KDM states it writes carry
+//! the placed files' bytes (`kition_layout_kdm::file::package_every_file`).
 
 use std::sync::Arc;
 
@@ -33,6 +36,8 @@ pub fn backend(kit: &KitInfo) -> Headless<LayoutDocument> {
     kition_layout_kit::files::serve_hosted();
     // An agent reaches the layout through this process: it serves the agent's face.
     kition_layout_kit::agent::serve_agents();
+    // No host keeps attachments for this process: what it writes carries the placed files.
+    kition_layout_kdm::file::package_every_file(true);
     Headless::<LayoutDocument>::with_kdm_state_port(kit.clone())
         .with_comment_members()
         .with_file_identity(FileIdentity::Embedded(Arc::new(LayoutFiles)))

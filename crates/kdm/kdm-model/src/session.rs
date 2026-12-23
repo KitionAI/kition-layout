@@ -517,6 +517,17 @@ impl LayoutSession {
         &self.blobs
     }
 
+    /// The bytes that travel with this KDM state, by hash: every placed file it refers to whose
+    /// bytes this session has, in a process that keeps them itself
+    /// ([`crate::file::package_every_file`]: a draft of the headless kit is written away with them);
+    /// none where the host keeps them.
+    pub fn carried_blobs(&self) -> MemoryBlobs {
+        if !crate::file::packages_every_file() {
+            return MemoryBlobs::default();
+        }
+        MemoryBlobs(crate::file::carried(&self.kdm_state, &self.blobs).into_iter().collect())
+    }
+
     /// The references the state holds whose bytes this session has, with each one's type.
     pub fn held_assets(&self) -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = self
@@ -537,8 +548,9 @@ impl LayoutSession {
         out
     }
 
-    /// Adds placed files' bytes the host handed back for references the document holds
-    /// ([`crate::assets`]; never a peer's: changes carry no bytes). Answers whether the view
+    /// Adds placed files' bytes for references the document holds: the ones the host handed back
+    /// ([`crate::assets`]), a package's, or those that travelled with a headless KDM state
+    /// ([`Self::carried_blobs`]). Answers whether the view
     /// changed: bytes the state references that were missing reload the files that show them.
     pub fn add_blobs(&mut self, blobs: &MemoryBlobs) -> Result<bool> {
         let needed = referenced(&self.kdm_state);

@@ -134,9 +134,9 @@ features:
     dimension: [ai]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/collab.rs, bindings/headless/tests/kdm_state.rs]
+    paths: [bindings/wasm/src/collab.rs, crates/kdm/kdm-model/src/file.rs, bindings/headless/tests/kdm_state.rs, bindings/headless/tests/pictures_kept.rs]
     requirements: [AX13]
-    cases: [regressions/issue-draft-kdm-state-blobs]
+    cases: [regressions/issue-draft-kdm-state-blobs, regressions/issue-agent-pictures]
     since: "2026-11-17"
   - id: layout.agent.render
     title: An agent previews the layout, a page, a spread or an object

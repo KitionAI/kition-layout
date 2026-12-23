@@ -182,6 +182,7 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
         });
     }
     // Items.
+    let no_host = kition_layout_kdm::file::packages_every_file();
     for (si, sp) in d.spreads.iter().enumerate() {
         for top in &sp.items {
             top.walk(&mut |it| {
@@ -196,17 +197,21 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
                             page,
                             details: Value::Null,
                         }),
-                        // No bytes and no reference to any (a file whose graphic is gone); bytes the
-                        // host keeps but the engine was not handed yet are not missing.
-                        Some(a) if a.data.is_empty() && a.stored.as_ref().is_none_or(|stored| stored.size == 0) => out.push(Issue {
-                            severity: "error",
-                            kind: "missingLink",
-                            message: format!("Missing link: {}", a.link.as_deref().unwrap_or(&a.name)),
-                            item: Some(it.id.0),
-                            page,
-                            details: json!({"name": a.link.as_deref().unwrap_or(&a.name)}),
-                        }),
                         Some(a) => {
+                            // No bytes and no reference to any (a file whose graphic is gone). Bytes
+                            // a host keeps but the engine was not handed yet are not missing; where
+                            // no host keeps any (the headless kit), a reference without them is.
+                            let gone = a.data.is_empty() && a.stored.as_ref().is_none_or(|stored| stored.size == 0);
+                            if gone || (no_host && a.data.is_empty()) {
+                                out.push(Issue {
+                                    severity: "error",
+                                    kind: "missingLink",
+                                    message: format!("Missing link: {}", a.link.as_deref().unwrap_or(&a.name)),
+                                    item: Some(it.id.0),
+                                    page,
+                                    details: json!({"name": a.link.as_deref().unwrap_or(&a.name)}),
+                                });
+                            }
                             // Effective ppi: pixels per inch at the placed size. Placed PDF and
                             // SVG pages export as vectors; their `pixels` is only the preview's.
                             let vector = if a.data.is_empty() {
@@ -214,7 +219,7 @@ pub fn check(s: &Session, min_ppi: f64) -> Vec<Issue> {
                             } else {
                                 kition_layout_images::is_pdf(&a.data) || kition_layout_images::is_svg(&a.data)
                             };
-                            if let Some((pw, _)) = a.pixels.filter(|_| !vector) {
+                            if let Some((pw, _)) = a.pixels.filter(|_| !vector && !gone) {
                                 let placed_w = (g.xf * it.xf).as_coeffs()[0].hypot((g.xf * it.xf).as_coeffs()[1]) * g.size.0;
                                 let ppi = pw as f64 / (placed_w / 72.0).max(1e-6);
                                 if d.settings.intent == Intent::Print && ppi < min_ppi {

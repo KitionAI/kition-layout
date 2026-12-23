@@ -21,7 +21,7 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L3 | `idml` | IDML import and export (designmap, spreads, parents, stories, styles, graphics, preferences; CJK and Arabic attributes) |
 | L3 | `epub` | EPUB 3 reflowable and fixed-layout export |
 | L3 | `textimport` | Word (.docx), RTF, Excel (.xlsx), Tagged Text import; text export |
-| L3 | `format` | the `.klayout` file, kition-sdk's Kition document file (`kition-container`, KitModel M25 to M27) for the layout's format (a ZIP holding the document's content, not its history: `content.json`, the KDM state's content (kition-sdk data model 7.4), placed files as asset references (`kition-asset:<sha256>`, M30) and never their bytes; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only; a `blobs/` entry refused) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
+| L3 | `format` | the `.klayout` file, kition-sdk's Kition document file (`kition-container`, KitModel M25 to M27) for the layout's format (a ZIP holding the document's content, not its history: `content.json`, the KDM state's content (kition-sdk data model 7.4), placed files as asset references (`kition-asset:<sha256>`, M30), with a copy of their bytes as `assets/<sha256>` only in a package the headless kit wrote; `meta.json` with format, formatVersion, kit, kdm, schemaVersion and docId only; a `blobs/` entry refused) and the engine's own document snapshot (`document.json`) for the clipboard, libraries and recovery |
 | L4 | `tools` | tool state machines: pointer events and modifiers to commands and overlays; snapping and smart guides |
 | L4 | `kdm` | `kition-layout-kdm`: the `kit.layout` KDM schema, the bridge between the engine's `Document` and a KDM state, the KDM state session (undo, change exchange, repair) and the `.klayout` file as the document's content: opened alone or taken into the host's stored KDM state, which keeps the history |
 | L5 | `engine` | `Session`: documents and their KDM states (undo is the KDM state's, `kdm_state.rs`), selection, the command registry (`cmd/`), compose cache, preflight, find/change, scripts, recovery, links |
@@ -184,18 +184,26 @@ reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime
 `link`), for example `{"asset":"kition-asset:<sha256>","mime":"image/png","name":"photo.png",
 "size":48213,"pixels":{"width":400,"height":400},"page":0,"link":"Links/photo.png"}`; the engine's own snapshot
 writes a reference it holds without the bytes the same way. The host keeps the bytes
-(`asset.put`, `asset.get`).
-No `.klayout` file, change, KDM state or blob bundle holds them, and a file with a `blobs/` entry is
-refused as damaged. The engine draws, exports and checks placed files from their bytes: the editor
-keeps what the engine places in the host's store and hands the engine the bytes of each reference
+(`asset.put`, `asset.get`). No `.klayout` file, change, KDM state or blob bundle the editor writes
+holds them, and a file with a `blobs/` entry is refused as damaged. The engine draws, exports and
+checks placed files from their bytes: the editor keeps what the engine places in the host's store and hands the engine the bytes of each reference
 it lacks (`wantedAssets`, `addAsset`; `web/src/assets.ts`), which is not an edit. A host without the
 asset store takes no placed file. A linked file's `link` is a property of the reference and only a
 path inside the workspace is written: relative to the layout's folder, with no `..`, drive, scheme,
 backslash or leading `/` (an absolute disk path or a URL stays in the session and never reaches the
 file). Updating a link reads that file through the host, and the new bytes become a new reference
-the editor keeps in the host's store. The headless kit reads the bytes it is handed only; reading them
-from the host (`asset.get` through `kition-headless`) comes with the next SDK. The engine's own
-snapshot (clipboard, snippets, object libraries, recovery, packages) still carries bytes; in a
+the editor keeps in the host's store.
+
+No host keeps attachments for the headless kit, so what it writes carries them
+(`kition_layout_kdm::file::package_every_file`; kit-assets standard K3, K4): a `.klayout` it saves is
+a package, with one `assets/<sha256>` entry beside `content.json` for each placed file the content
+names, and its blob bundles hold the same bytes, so an agent's draft keeps its pictures. A copy counts
+only while its bytes hash to its name. A file opened from a package saves as one again, in the
+editor too, which also keeps the bytes in the host's store. The headless kit does not read the
+host's store: `layout_check` there reports each placed file of a plain `.klayout` as
+`layout.missing-link`, and every edit keeps the reference.
+
+The engine's own snapshot (clipboard, snippets, object libraries, recovery, packages) still carries bytes; in a
 host's session it is never written to the workspace (writes there are refused, and the editor
 hides the library and snippet commands).
 

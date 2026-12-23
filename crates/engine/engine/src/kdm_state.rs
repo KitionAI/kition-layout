@@ -672,14 +672,14 @@ impl Session {
         self.active_kdm()?.export_changes(since).map_err(kdm_error)
     }
 
-    /// The placed files' bytes the active document's KDM state has (never shipped: changes and files
-    /// carry references, `kition-asset:<sha256>`).
+    /// The placed files' bytes the active document's KDM state has (changes and plain files carry
+    /// references, `kition-asset:<sha256>`).
     pub fn blobs(&mut self) -> Result<MemoryBlobs> {
         Ok(self.active_kdm()?.blobs().clone())
     }
 
-    /// Hands the engine placed files' bytes the host keeps (`asset.get`), for the references the
-    /// document holds: the files that show them reload. Not an edit: no undo step, and a document
+    /// Hands the engine placed files' bytes (the host's, `asset.get`, or those a headless KDM state
+    /// travelled with), for the references the document holds: the files that show them reload. Not an edit: no undo step, and a document
     /// that was saved stays saved.
     pub fn add_blobs(&mut self, blobs: &MemoryBlobs) -> Result<()> {
         self.active_kdm()?;

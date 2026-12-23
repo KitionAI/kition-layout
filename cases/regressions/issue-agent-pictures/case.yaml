@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-agent-pictures
+feature: layout.agent.draft
+intent: >-
+  A picture an agent placed was gone the next time the layout was opened: the headless kit saved a
+  layout that only names its placed files (kition-asset:<sha256>), as the editor does, but no host
+  keeps attachments for the headless kit, so the bytes were nowhere, the exported page was blank and
+  layout_check found nothing. A .klayout the headless kit writes now carries them as
+  assets/<sha256> (kit-assets standard K3, K4), a draft travels with them, and a placed file whose
+  bytes are nowhere is a layout.missing-link. Through the kits' MCP server's tools, each step in a
+  server of its own.
+layer: gate
+source:
+  kind: issue
+  from: Kition Layout quality work, 2026-12-22
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: pictures_kept }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

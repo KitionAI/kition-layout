@@ -1,8 +1,8 @@
 //! Placed files by reference (the kit asset standard): an `Asset` object is an asset reference
 //! (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `name` and `size`) with
 //! the members that describe the bytes for the layout beside it (`pixels`, `page`, `link`); the
-//! bytes are the host's (`asset.put`, `asset.get`) and are never in the KDM state, a change or a
-//! `.klayout` file. The reference's prefix and hash are kition-kdm's ([`kition_kit::kdm::asset`]).
+//! bytes are the host's (`asset.put`, `asset.get`) and are never in the KDM state or a change, and in a
+//! `.klayout` file only as a package's copies ([`crate::file`]). The reference's prefix and hash are kition-kdm's ([`kition_kit::kdm::asset`]).
 //!
 //! The engine draws, exports and checks placed files from their bytes, so the bytes it has are
 //! kept by hash while some document of this process still holds them ([`remember`], [`recall`]):

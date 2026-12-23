@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A picture an agent placed is there the next time the layout is opened: the headless kit has no
+  host that keeps placed files, so the `.klayout` it saves carries them (`assets/<sha256>`), a layout
+  opened from such a file saves as one again, and an agent's draft travels with its pictures.
+  Before, the file only named them, and the page came out blank after a restart.
+- `layout_check` reports a placed file whose bytes are neither in the layout's file nor at hand
+  (`layout.missing-link`) when an agent checks it with no editor open.
 - A layout opened again on a busy machine shows the view you left. It could open fitted to the window
   instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.

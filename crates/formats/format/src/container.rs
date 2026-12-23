@@ -9,9 +9,10 @@
 //! | `content.json` | DEFLATE (level 6) | the document's content: the KDM content encoding (kition-sdk data model 7.4), its state and nothing else |
 //!
 //! The file holds no history (kition-sdk data model 7.3, rule M16b): no change log, no deleted
-//! content, no person's or agent's origin. The history lives in the host's history store. It
-//! holds no placed file's bytes either: the content refers to them by asset references
-//! (`kition-asset:<sha256>`, `KitModel` M30), and the host keeps them (the kit asset standard).
+//! content, no person's or agent's origin. The history lives in the host's history store. The
+//! content refers to placed files by asset references (`kition-asset:<sha256>`, `KitModel` M30), and
+//! the host keeps their bytes (the kit asset standard); a file written where no host does (the
+//! headless kit) carries them as `assets/<sha256>` entries (`kition-layout-kdm` reads and writes them).
 //! Any other entry with a safe name is kept byte for byte and written back ([`Container::extra`]).
 //! This module knows bytes only: what `content.json` holds is the KDM's business
 //! (`kition-layout-kdm` opens it).
