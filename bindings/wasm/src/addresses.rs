@@ -704,6 +704,9 @@ fn ensure_schema(schema: &mut Value, path: &str) {
 /// numeric object parameters; counts, indexes, points, and new names keep their values.
 pub(crate) fn resolve(command: &str, params: &Value, kdm_state: Option<&KdmState>) -> Result<Value, String> {
     let mut params = params.clone();
+    if let (Some(anchor), Some(kdm_state)) = (params.get_mut("anchor").filter(|_| command.starts_with("comment.")), kdm_state) {
+        resolve_anchor(anchor, kdm_state);
+    }
     let Some(declaration) = DECLARATIONS.get().and_then(|declarations| declarations.get(command)) else { return Ok(params) };
     let ids = kdm_state.map(ToolIds::of_kdm_state);
     let original = params.clone();
@@ -760,6 +763,28 @@ pub(crate) fn resolve(command: &str, params: &Value, kdm_state: Option<&KdmState
         visit(&mut params, path, &mut convert)?;
     }
     Ok(params)
+}
+
+/// What a comment is on, named by the ids the tools answer (`shape:7`, `story:8`, `page:3`), as the
+/// object ids its thread keeps. A name of nothing the anchor can be on stays as it was given: the
+/// command refuses it by that name.
+fn resolve_anchor(anchor: &mut Value, kdm_state: &KdmState) {
+    let on: &[&str] = if anchor["field"].is_null() { &["Item"] } else { kition_layout_kdm::comments::TEXT_OWNERS };
+    let tool_ids = ToolIds::of_kdm_state(kdm_state);
+    let name = |value: &mut Value, types: &[&str]| {
+        if let Some(text) = value.as_str()
+            && let Ok(object) = tool_ids.resolve(text, |object| kdm_state.exists(object))
+            && kdm_state.object_type(&object).is_ok_and(|ty| types.contains(&ty.as_str()))
+        {
+            *value = Value::from(object.as_str());
+        }
+    };
+    if let Some(ids) = anchor.get_mut("ids").and_then(Value::as_array_mut) {
+        ids.iter_mut().for_each(|id| name(id, on));
+    }
+    if let Some(page) = anchor.get_mut("page") {
+        name(page, &["Page"]);
+    }
 }
 
 pub(crate) fn visit(value: &mut Value, path: &str, convert: &mut impl FnMut(&mut Value) -> Result<(), String>) -> Result<(), String> {

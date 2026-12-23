@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-comment-typed-ids
+feature: layout.review.comments
+intent: >-
+  An agent could not comment on a frame, on a story's words or on a page: frame.add answers shape:7,
+  and comment.add with that id in its anchor answered "no item shape:7", because the anchor was
+  looked up as a stored object id. The anchor takes the ids the tools answer (shape:7, story:8,
+  page:3), comment.list gives the same ids back, and a name of nothing is refused by the name given.
+layer: gate
+source:
+  kind: issue
+  from: Kition Layout quality work, 2026-12-22
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: one_way, filter: a_comment_is_on_what_the_tools_answered }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

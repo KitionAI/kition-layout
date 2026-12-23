@@ -128,7 +128,9 @@ gives them back. An anchor is
 on items (`ids`, the page they were shown on, a `point` in points from the first item's top-left
 corner, so the pin follows the item), on text (`ids` naming one story, table cell or footnote,
 `field: "text"`, `range` in characters of that text, `quote`, the `page` its first character was
-on), or on a point of a page (`page`, `point`). A thread on text follows its text: every write of
+on), or on a point of a page (`page`, `point`). It names them by object id, or by the ids the tools
+answer (`shape:7`, `story:8`, `page:3`), which the thread keeps as object ids
+(`bindings/wasm/src/addresses.rs`). A thread on text follows its text: every write of
 the content (`LayoutSession::record`, a reread) maps the range through what changed in that text in
 the same transaction, so one undo takes both back; typing before it moves it, typing inside widens
 it, deleting in it narrows it, and once all of it is gone the range is empty and the thread is

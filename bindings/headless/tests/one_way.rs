@@ -775,3 +775,58 @@ async fn each_check_target_previews_as_given() {
     assert!(previewed >= 3, "the fixtures' problems have targets: {previewed}");
     ws.close().await;
 }
+
+// A comment on what the tools answered.
+
+/// regressions/issue-comment-typed-ids: `comment.add` takes the ids the tools answer in its
+/// anchor, a frame's (`shape:7`), a story's (`story:8`) and a page's (`page:3`), and `comment.list`
+/// gives the same ids back; before, it looked them up as stored object ids and refused each. What
+/// names nothing the anchor can be on is refused by the name it was given.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_comment_is_on_what_the_tools_answered() {
+    let ws = Workspace::new("comment-ids");
+    let path = "Zine.klayout";
+    ws.ok("layout_create", json!({ "path": path })).await;
+    let new = ws.read(path).await;
+    let (spread, page) = (new["spreads"][0]["id"].clone(), new["spreads"][0]["pages"][0]["id"].clone());
+    let frame = json!({ "x": 72, "y": 72, "width": 300, "height": 100 });
+    let shape = ws.step(path, "frame.add", json!({ "spread": spread, "frame": frame, "text": "The tide comes in" })).await["id"].clone();
+    let story = item(&ws.read(path).await, &shape)["story"].clone();
+
+    let anchors = [
+        json!({ "ids": [shape] }),
+        json!({ "ids": [shape], "page": page, "point": { "x": 4, "y": 8 } }),
+        json!({ "ids": [story], "field": "text", "range": { "start": 4, "end": 8 } }),
+        json!({ "page": page, "point": { "x": 80, "y": 90 } }),
+    ];
+    for anchor in &anchors {
+        ws.step(path, "comment.add", json!({ "body": "Look here", "anchor": anchor })).await;
+    }
+    let listed = ws.step(path, "comment.list", json!({})).await;
+    let threads = listed["threads"].as_array().unwrap();
+    assert_eq!(threads.len(), anchors.len(), "{listed}");
+    for (thread, anchor) in threads.iter().zip(&anchors) {
+        assert_eq!(thread["orphaned"], false, "{thread}");
+        for (key, value) in anchor.as_object().unwrap() {
+            assert_eq!(&thread["anchor"][key], value, "{key}: {thread}");
+        }
+    }
+    assert_eq!(threads[2]["anchor"]["quote"], "tide");
+
+    // The threads are on the objects themselves: they follow a frame that moves and end with it.
+    ws.step(path, "edit.delete", json!({ "ids": [shape] })).await;
+    let listed = ws.step(path, "comment.list", json!({})).await;
+    let orphaned: Vec<bool> = listed["threads"].as_array().unwrap().iter().map(|thread| thread["orphaned"].as_bool().unwrap()).collect();
+    assert_eq!(orphaned, [true, true, true, false], "{listed}");
+
+    for (anchor, named) in [
+        (json!({ "ids": ["shape:9999"] }), "shape:9999"),
+        (json!({ "ids": [page] }), page.as_str().unwrap()),
+        (json!({ "ids": ["story:9999"], "field": "text", "range": { "start": 0, "end": 1 } }), "story:9999"),
+        (json!({ "page": "page:9999", "point": { "x": 1, "y": 1 } }), "page:9999"),
+    ] {
+        let refused = ws.step_refused(path, "comment.add", json!({ "body": "Nowhere", "anchor": anchor })).await;
+        assert!(refused.contains(named), "{anchor}: {refused}");
+    }
+    ws.close().await;
+}

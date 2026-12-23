@@ -118,9 +118,10 @@ layout_check {"path": "Zine.klayout"}
 → {"diagnostics": []}
 ```
 
-A comment can be on exact words of a story: `comment.add` with `{"body": "…", "anchor": {"ids":
-["story:10"], "field": "text", "range": {"start": 4, "end": 11}}}` (characters of the story's text;
-the quote is read from the text). The thread follows those words as the text is edited, and
+A comment is on objects, `comment.add` with `{"body": "…", "anchor": {"ids": ["shape:9"]}}`, on a
+point of a page, `{"page": "page:3", "point": {"x": 72, "y": 90}}`, or on exact words of a story,
+`{"ids": ["story:10"], "field": "text", "range": {"start": 4, "end": 11}}` (characters of the story's
+text; the quote is read from the text). The thread follows those words as the text is edited, and
 `comment.list` gives the anchor back, `orphaned` once all of the words are deleted. A thread on
 items is `orphaned` once its items are deleted, even while their page stays.
 

@@ -8,6 +8,9 @@
   Before, the file only named them, and the page came out blank after a restart.
 - `layout_check` reports a placed file whose bytes are neither in the layout's file nor at hand
   (`layout.missing-link`) when an agent checks it with no editor open.
+- `comment.add` takes the ids the tools answer in its `anchor` (`shape:7`, `story:8`, `page:3`), as
+  `comment.list` gives them back. It refused every one of them, so an agent could not comment on a
+  frame. A story named without `field` and `range` is refused saying that it takes them.
 - A layout opened again on a busy machine shows the view you left. It could open fitted to the window
   instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.

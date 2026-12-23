@@ -48,7 +48,7 @@ pub const MAX_QUOTE: usize = 2_000;
 /// The field of a thread on text.
 pub const TEXT_FIELD: &str = "text";
 /// The objects whose `text` a thread can be on: a story, a table cell, a footnote.
-const TEXT_OWNERS: &[&str] = &["Story", "Cell", "Inline"];
+pub const TEXT_OWNERS: &[&str] = &["Story", "Cell", "Inline"];
 
 /// The commands that write threads.
 pub const WRITES: &[&str] = &["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
@@ -368,7 +368,12 @@ fn anchor(tx: &Tx<'_>, value: Option<&Value>) -> Result<CommentAnchor> {
                         return Err(format!("not-found: no story, table cell or footnote {id}"));
                     }
                 } else if !is(&object, "Item") {
-                    return Err(format!("not-found: no item {id}"));
+                    let text = if TEXT_OWNERS.iter().any(|ty| is(&object, ty)) || id.starts_with("story:") {
+                        " (a thread on a story's words also takes `field`: \"text\" and `range`)"
+                    } else {
+                        ""
+                    };
+                    return Err(format!("not-found: no item {id}{text}"));
                 }
                 if !ids.iter().any(|known| known == id) {
                     ids.push(id.to_owned());
