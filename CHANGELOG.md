@@ -14,6 +14,8 @@
 - Korean text shows in the editor and in what an agent draws: the package carries Nanum Gothic (2 MB),
   loaded only once a layout has text the other fonts cannot draw. Every syllable was a box. Chinese and
   Japanese text looks as before.
+- An agent's write on an object that holds many others is checked against all of them; the check read
+  200 and took the rest as untouched.
 - A layout opened again on a busy machine shows the view you left. It could open fitted to the window
   instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`; the headless tests run the shared check.
