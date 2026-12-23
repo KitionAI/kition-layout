@@ -5,6 +5,7 @@
 //!   commands it is offered.
 //! - A parameter a command requires is not described as one that can be left out.
 //! - The one line on an open layout says its pages and their size, not the canvas around them.
+//! - A new layout has the page `kit.json` gives one, unless a size is named.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::collections::BTreeSet;
@@ -150,5 +151,26 @@ async fn a_layout_is_summed_up_by_its_pages() {
     let step = json!({ "command": "page.add", "params": {} });
     let ran = ws.done("layout_run", json!({ "path": "New.klayout", "steps": [step] })).await;
     assert!(ran.summary.contains("2 pages, 420 × 595 pt"), "{}", ran.summary);
+    ws.close().await;
+}
+
+/// The page a new document has in the host's own New (`kit.json` `creates[].size`), a Letter page:
+/// it was one of 1920 × 1080 points. A size the agent names wins, each side for itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_layout_has_the_manifests_page_unless_a_size_is_given() {
+    let ws = Workspace::new("create-size");
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    assert_eq!(manifest["creates"][0]["size"], json!({ "width": 612, "height": 792 }));
+    for (name, input, page) in [
+        ("Plain.klayout", json!({}), "612 × 792"),
+        ("Poster.klayout", json!({ "size": { "width": 1920, "height": 1080 } }), "1920 × 1080"),
+        ("Narrow.klayout", json!({ "size": { "width": 300 } }), "300 × 792"),
+    ] {
+        let mut input = input;
+        input["path"] = json!(name);
+        ws.done("layout_create", input).await;
+        let seen = ws.done("layout_inspect", json!({ "path": name })).await;
+        assert!(seen.summary.contains(&format!("1 page, {page} pt")), "{name}: {}", seen.summary);
+    }
     ws.close().await;
 }

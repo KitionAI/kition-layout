@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-new-document-size
+feature: layout.agent.act
+intent: >-
+  A layout an agent creates without a size is a Letter page (612 x 792 pt, the size kit.json gives a
+  new document), as one a person makes in the host is. It was a page of 1920 x 1080 pt (27 x 15
+  inches). A size the agent names wins.
+layer: gate
+source:
+  kind: issue
+  from: layout_create without a size made pages of 1920 x 1080 points (2026-12-23)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: agent_told, filter: a_new_layout_has_the_manifests_page_unless_a_size_is_given }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

@@ -6,6 +6,8 @@
   host that keeps placed files, so the `.klayout` it saves carries them (`assets/<sha256>`), a layout
   opened from such a file saves as one again, and an agent's draft travels with its pictures.
   Before, the file only named them, and the page came out blank after a restart.
+- `layout_create` without a `size` makes a Letter page (612 × 792 pt), as New does in the host. It
+  made one of 1920 × 1080 pt (27 × 15 inches).
 - `layout_check` reports a placed file whose bytes are neither in the layout's file nor at hand
   (`layout.missing-link`) when an agent checks it with no editor open.
 - `comment.add` takes the ids the tools answer in its `anchor` (`shape:7`, `story:8`, `page:3`), as
