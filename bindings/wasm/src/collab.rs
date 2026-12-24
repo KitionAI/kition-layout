@@ -160,9 +160,10 @@ impl LayoutDocument {
     /// 1's [`KitDocument::execute`] is this with the local person.
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         // An agent's step (through the person's editor too, where its steps arrive with an agent
-        // origin) and the headless kit's calls: an offered command runs in its one form.
+        // origin), a host's through the tools and the headless kit's calls: an offered command runs
+        // in its one form.
         let agent = origin.kind == kition_layout_kdm::kition_kit::kdm::OriginKind::Agent;
-        if (crate::agent::face() || agent) && crate::agent::catalog::is_kept(command) {
+        if (crate::agent::face() || kition_kit::dispatch::takes_listed_form(origin.kind)) && crate::agent::catalog::is_kept(command) {
             return self.agent_execute(command, &params, Some(origin));
         }
         // The kit's own check, an allow-list: an agent reaches only what its face lists.

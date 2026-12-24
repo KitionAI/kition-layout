@@ -112,7 +112,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [layout.agent.observe/headline-details, regressions/issue-4, regressions/issue-stable-ids, regressions/issue-summary-canvas-size]
+    cases: [layout.agent.observe/headline-details, regressions/issue-4, regressions/issue-stable-ids, regressions/issue-summary-canvas-size, regressions/issue-summary-is-a-size]
     since: "2026-11-17"
   - id: layout.agent.act
     title: An agent edits text in its frame
@@ -120,7 +120,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [layout.agent.act/retitle, regressions/issue-new-document-size, regressions/issue-conformance-edit-spread, regressions/issue-deterministic-save, regressions/issue-object-params, regressions/issue-agent-context, regressions/issue-property-places, regressions/issue-saved-fixtures, regressions/issue-schema-sampling, regressions/issue-content-kind-writes, regressions/issue-saved-command-families, regressions/issue-unreadable-param-notes]
+    cases: [layout.agent.act/retitle, regressions/issue-new-document-size, regressions/issue-conformance-edit-spread, regressions/issue-deterministic-save, regressions/issue-object-params, regressions/issue-agent-context, regressions/issue-property-places, regressions/issue-saved-fixtures, regressions/issue-schema-sampling, regressions/issue-content-kind-writes, regressions/issue-saved-command-families, regressions/issue-unreadable-param-notes, regressions/issue-host-steps-refused]
     since: "2026-11-17"
   - id: layout.agent.recover
     title: An agent fixes what the check reports

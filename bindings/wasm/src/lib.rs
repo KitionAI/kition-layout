@@ -788,8 +788,9 @@ impl KitDocument for LayoutDocument {
         self.bounds().height().round().max(1.0) as u32
     }
 
-    /// The layout, not the canvas: `width` and `height` add the pasteboard around the spreads and
-    /// stack every spread.
+    /// What is in the layout: its pages, their size and the items on them, those in a group among
+    /// them (`empty` with none). Not the canvas: `width` and `height` add the pasteboard around the
+    /// spreads and stack every spread.
     fn summary(&self) -> String {
         let Ok(state) = self.active() else { return "no document is open".to_owned() };
         let mut sizes: Vec<(f64, f64)> = Vec::new();
@@ -801,12 +802,17 @@ impl KitDocument for LayoutDocument {
         }
         let count = state.doc.page_count();
         let pages = format!("{count} page{}", if count == 1 { "" } else { "s" });
-        match sizes.as_slice() {
+        let pages = match sizes.as_slice() {
             [] => pages,
             [(width, height)] => format!("{pages}, {width} × {height} pt"),
             [(width, height), others @ ..] => {
                 format!("{pages}, {width} × {height} pt and {} more size{}", others.len(), if others.len() == 1 { "" } else { "s" })
             }
+        };
+        match state.doc.all_items().len() {
+            0 => format!("{pages}, empty"),
+            1 => format!("{pages}, 1 item"),
+            items => format!("{pages}, {items} items"),
         }
     }
 
@@ -1595,12 +1601,15 @@ pub mod web {
             self.0.can_redo()
         }
 
-        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`.
+        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`; `published`
+        /// says the parameters are in the form the kit's tools list (a host's step from the tools).
         #[wasm_bindgen(js_name = executeAs)]
-        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str) -> Result<String, JsError> {
+        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str, published: Option<bool>) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(error)?;
             let origin = origin_of(origin)?;
-            self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(error)
+            kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || self.0.execute_as(command, params, &origin))
+                .map(|value| value.to_string())
+                .map_err(error)
         }
 
         /// A draft's changes taken in as one undo step, recorded with `origin` (`[kind, principal,

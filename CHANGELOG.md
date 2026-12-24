@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A host's steps through the tools (`origin: "system"`) take the parameters and ids `layout_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `frame.add`.
+- The summary of a layout says what is in it (`8 pages, 612 × 792 pt, 21 items`, or `empty`). It named the pages and their size alone.
+
 ## 0.2.10
 
 - A picture an agent placed is there the next time the layout is opened: the headless kit has no

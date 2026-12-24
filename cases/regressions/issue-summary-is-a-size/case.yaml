@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-summary-is-a-size
+feature: layout.agent.observe
+intent: >-
+  The one line `layout_inspect` sums a layout up with says what is in it (`8 pages, 612 × 792 pt, 21
+  items`, `1 page, 612 × 792 pt, empty` for a new one). It named the pages and their size alone.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: host_steps, filter: a_layout_is_summed_up_by_what_is_in_it }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900

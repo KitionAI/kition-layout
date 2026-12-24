@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-host-steps-refused
+feature: layout.agent.act
+intent: >-
+  A host's steps through the tools (`origin: "system"`) are in the form `layout_commands` lists, as an
+  agent's are: the guide's example runs for both and answers the same typed ids (`spread:…`, `frame:…`), on
+  a closed file and on an open one. Before, only an agent's call was read in that form in the editor; a
+  closed layout took them.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: host_steps, filter: a_hosts_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900
