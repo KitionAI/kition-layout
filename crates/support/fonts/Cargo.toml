@@ -14,9 +14,13 @@ workspace = true
 testing = []
 
 [dependencies]
+kition-fontbook = { workspace = true }
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }
 unicode-bidi = { workspace = true }
 unicode-script = { workspace = true }
 log = { workspace = true }
+
+[dev-dependencies]
+kition-fontbook = { workspace = true, features = ["testing"] }

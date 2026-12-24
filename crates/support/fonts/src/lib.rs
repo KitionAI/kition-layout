@@ -11,11 +11,13 @@ mod fontdb;
 mod group;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod to_come;
 mod vertical;
 
 pub use fontdb::{
     DOCUMENT_FONTS_FOLDER, DocumentFonts, FALLBACK_FAMILY, FaceRef, FontDb, FontFace, FontSource, MAX_DOCUMENT_FONT_BYTES, MAX_DOCUMENT_FONT_FILES,
-    MAX_DOCUMENT_FONTS_TOTAL, ScopedFonts, base_style, bundled, no_system_fonts, system_font_dirs,
+    MAX_DOCUMENT_FONTS_TOTAL, ScopedFonts, base_style, bundled, font_covers, fonts_from_package, no_system_fonts, style_italic, style_name,
+    style_weight, system_font_dirs,
 };
 pub use group::{FamilyInfo, FontGroup, sort_for_menu};
 pub use harfrust::Feature;
@@ -23,6 +25,7 @@ use harfrust::{Direction, Language, ShapeOptions, Tag, UnicodeBuffer};
 pub use kurbo::BezPath;
 use skrifa::MetadataProvider;
 use skrifa::instance::Size;
+pub use to_come::PACKAGE;
 
 /// A font from the optional kition-fonts build input (https://github.com/KitionAI/kition-fonts;
 /// empty unless built with `KITION_FONTS_DIR`, see `build.rs`).

@@ -2,8 +2,8 @@
 //! `docs/integration.md`). With `KITION_FONTS_DIR=<checkout>` the fonts in its
 //! `fonts/manifest.txt` are embedded as `KITION_FONTS`; unset, `KITION_FONTS` is empty.
 //!
-//! The web (wasm32) build embeds none of it: the kit's own editor serves the same fonts to the
-//! engine at run time instead (Kition platform E9, `addFont`; see `web/scripts/build-engine.sh`).
+//! The web (wasm32) build embeds none of it: the fonts are files of the kit's package, which the
+//! engine asks for once a text needs them (engine contract E9c; `src/to_come.rs`).
 use std::fmt::Write as _;
 use std::path::PathBuf;
 

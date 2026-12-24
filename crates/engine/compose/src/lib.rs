@@ -13,6 +13,7 @@
 mod bidi;
 pub mod breaker;
 mod cache;
+mod fonts_needed;
 pub mod hyphen;
 mod incremental;
 mod notes;
@@ -38,6 +39,7 @@ use kition_layout_geom::{Point, Rect};
 
 use crate::breaker::{Break, Spacing};
 pub use crate::cache::Cache;
+pub use crate::fonts_needed::{NamedFonts, need_fonts, need_fonts_for};
 pub use crate::incremental::{Prev, Trace, paragraphs_laid_on_this_thread};
 use crate::notes::Notes;
 pub use crate::notes::{find_note, hit_note, note_caret};
@@ -2304,6 +2306,7 @@ fn line_metrics(
     let src: &[Glyph] = if line.is_empty() { all.get(s..(s + 1).min(all.len())).unwrap_or(&[]) } else { line };
     if src.is_empty() {
         let face = db.face(&base.font_family, &base.font_style);
+        face.need_file();
         let k = base_size / face.upem;
         return (face.ascent * k, face.descent * k, base_leading);
     }

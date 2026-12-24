@@ -202,62 +202,7 @@ pub(crate) fn shape_para(
 ) -> ShapedPara {
     let _ = pi;
     let mut glyphs = Vec::with_capacity(range.len());
-    // Nested line styles lie under nested and GREP styles (later overlays win).
-    let mut overlays: Vec<(std::ops::Range<usize>, String)> = lines.to_vec();
-    if !nested.is_empty() || !grep.is_empty() {
-        overlays.extend(crate::overlay::overlays(&story.text, range.clone(), nested, grep));
-    }
-    // Each run, cut where nested / GREP styles start and end.
-    let mut segments: Vec<(usize, usize, Option<&str>, &kition_layout_doc::CharFormat)> = Vec::new();
-    for (rr, fmt) in story.runs() {
-        let a = rr.start.max(range.start);
-        let b = rr.end.min(range.end);
-        if a >= b {
-            continue;
-        }
-        if overlays.is_empty() {
-            segments.push((a, b, None, fmt));
-            continue;
-        }
-        let mut cuts: Vec<usize> = overlays.iter().flat_map(|(r, _)| [r.start, r.end]).filter(|x| *x > a && *x < b).collect();
-        cuts.push(a);
-        cuts.push(b);
-        cuts.sort_unstable();
-        cuts.dedup();
-        for w in cuts.windows(2) {
-            let top = overlays.iter().rev().find(|(r, _)| r.start <= w[0] && w[0] < r.end).map(|(_, s)| s.as_str());
-            segments.push((w[0], w[1], top, fmt));
-        }
-    }
-    let mut resolved = Vec::new();
-    for (a, b, overlay, fmt) in segments {
-        // A nested / GREP character style sits under the run's own style and overrides.
-        let base;
-        let para_chars = match overlay {
-            Some(st) => {
-                base = styles.resolve_char(para_chars, &kition_layout_doc::CharFormat { style: st.to_string(), over: Default::default() });
-                &base
-            }
-            None => para_chars,
-        };
-        let props = styles.resolve_char(para_chars, fmt);
-        let family = props.font_family.trim_start_matches("CompositeFont/");
-        if let Some(font) = styles.composite_fonts.iter().find(|f| f.name == family) {
-            let mut start = a;
-            let mut selected = None;
-            for (offset, c) in story.text.get(a..b).unwrap_or("").char_indices() {
-                let entry = font.entry(c);
-                if entry != selected && a + offset > start {
-                    resolved.push((start, a + offset, composite_props(db, &props, selected), fmt, para_chars.clone()));
-                    start = a + offset;
-                }
-                selected = entry;
-            }
-            resolved.push((start, b, composite_props(db, &props, selected), fmt, para_chars.clone()));
-        } else {
-            resolved.push((a, b, props, fmt, para_chars.clone()));
-        }
-    }
+    let resolved = resolved_runs(db, styles, story, range.clone(), para_chars, nested, grep, lines);
     for (a, b, props, fmt, resolved_base) in resolved {
         let style = table.intern(db, &props);
         // A missing font's substitute stands in for the whole font: fallback fonts help it.
@@ -318,6 +263,82 @@ pub(crate) fn shape_para(
     }
     collapse_tcy(&mut glyphs, sub.vertical);
     ShapedPara { glyphs, range }
+}
+
+/// A stretch of a paragraph set in one set of properties: its byte range, those properties, the
+/// run's own formatting and the properties under it.
+type ResolvedRun<'a> = (usize, usize, CharProps, &'a kition_layout_doc::CharFormat, CharProps);
+
+/// The runs of the paragraph `range`, cut where nested, GREP and nested line styles start and end
+/// and where a composite font changes its entry.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn resolved_runs<'a>(
+    db: &ScopedFonts<'_>,
+    styles: &Styles,
+    story: &'a Story,
+    range: std::ops::Range<usize>,
+    para_chars: &CharProps,
+    nested: &[kition_layout_doc::NestedStyle],
+    grep: &[kition_layout_doc::GrepStyle],
+    lines: &[(std::ops::Range<usize>, String)],
+) -> Vec<ResolvedRun<'a>> {
+    // Nested line styles lie under nested and GREP styles (later overlays win).
+    let mut overlays: Vec<(std::ops::Range<usize>, String)> = lines.to_vec();
+    if !nested.is_empty() || !grep.is_empty() {
+        overlays.extend(crate::overlay::overlays(&story.text, range.clone(), nested, grep));
+    }
+    // Each run, cut where nested / GREP styles start and end.
+    let mut segments: Vec<(usize, usize, Option<&str>, &kition_layout_doc::CharFormat)> = Vec::new();
+    for (rr, fmt) in story.runs() {
+        let a = rr.start.max(range.start);
+        let b = rr.end.min(range.end);
+        if a >= b {
+            continue;
+        }
+        if overlays.is_empty() {
+            segments.push((a, b, None, fmt));
+            continue;
+        }
+        let mut cuts: Vec<usize> = overlays.iter().flat_map(|(r, _)| [r.start, r.end]).filter(|x| *x > a && *x < b).collect();
+        cuts.push(a);
+        cuts.push(b);
+        cuts.sort_unstable();
+        cuts.dedup();
+        for w in cuts.windows(2) {
+            let top = overlays.iter().rev().find(|(r, _)| r.start <= w[0] && w[0] < r.end).map(|(_, s)| s.as_str());
+            segments.push((w[0], w[1], top, fmt));
+        }
+    }
+    let mut resolved = Vec::new();
+    for (a, b, overlay, fmt) in segments {
+        // A nested / GREP character style sits under the run's own style and overrides.
+        let base;
+        let para_chars = match overlay {
+            Some(st) => {
+                base = styles.resolve_char(para_chars, &kition_layout_doc::CharFormat { style: st.to_string(), over: Default::default() });
+                &base
+            }
+            None => para_chars,
+        };
+        let props = styles.resolve_char(para_chars, fmt);
+        let family = props.font_family.trim_start_matches("CompositeFont/");
+        if let Some(font) = styles.composite_fonts.iter().find(|f| f.name == family) {
+            let mut start = a;
+            let mut selected = None;
+            for (offset, c) in story.text.get(a..b).unwrap_or("").char_indices() {
+                let entry = font.entry(c);
+                if entry != selected && a + offset > start {
+                    resolved.push((start, a + offset, composite_props(db, &props, selected), fmt, para_chars.clone()));
+                    start = a + offset;
+                }
+                selected = entry;
+            }
+            resolved.push((start, b, composite_props(db, &props, selected), fmt, para_chars.clone()));
+        } else {
+            resolved.push((a, b, props, fmt, para_chars.clone()));
+        }
+    }
+    resolved
 }
 
 /// Tate-chu-yoko: in vertical text each run of marked glyphs takes one em along the line, its
@@ -406,7 +427,7 @@ fn features_for(p: &CharProps) -> Vec<Feature> {
     v
 }
 
-fn is_mark(c: char) -> bool {
+pub(crate) fn is_mark(c: char) -> bool {
     unicode_bidi::bidi_class(c) == unicode_bidi::BidiClass::NSM || matches!(c, '\u{200C}' | '\u{200D}')
 }
 
@@ -484,6 +505,35 @@ fn shape_run(
     }
 }
 
+/// A character that is no text: a tab, a break, a mark, or a place other text is put in (a page
+/// number, a note's reference, a variable). It is measured, and what it stands for set, in the
+/// run's own font.
+pub(crate) fn is_special(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | story::FORCED_LINE_BREAK
+            | story::PAGE_NUMBER
+            | story::NEXT_PAGE_NUMBER
+            | story::PREV_PAGE_NUMBER
+            | story::SECTION_MARKER
+            | story::COLUMN_BREAK
+            | story::FRAME_BREAK
+            | story::PAGE_BREAK
+            | story::ODD_PAGE_BREAK
+            | story::EVEN_PAGE_BREAK
+            | story::INDENT_HERE
+            | story::RIGHT_INDENT_TAB
+            | story::TABLE_ANCHOR
+            | kition_layout_doc::FOOTNOTE_REF
+            | kition_layout_doc::ENDNOTE_REF
+            | kition_layout_doc::NOTE_MARK
+            | kition_layout_doc::XREF_MARK
+            | kition_layout_doc::ANCHOR_MARK
+            | kition_layout_doc::INDEX_MARK
+            | kition_layout_doc::OBJECT_MARK
+    ) || kition_layout_doc::vars::var_index(c).is_some()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn shape_run_raw(
     db: &ScopedFonts<'_>,
@@ -542,29 +592,7 @@ fn shape_run_raw(
                 continue;
             }
         }
-        let special = matches!(
-            c,
-            '\t' | story::FORCED_LINE_BREAK
-                | story::PAGE_NUMBER
-                | story::NEXT_PAGE_NUMBER
-                | story::PREV_PAGE_NUMBER
-                | story::SECTION_MARKER
-                | story::COLUMN_BREAK
-                | story::FRAME_BREAK
-                | story::PAGE_BREAK
-                | story::ODD_PAGE_BREAK
-                | story::EVEN_PAGE_BREAK
-                | story::INDENT_HERE
-                | story::RIGHT_INDENT_TAB
-                | story::TABLE_ANCHOR
-                | kition_layout_doc::FOOTNOTE_REF
-                | kition_layout_doc::ENDNOTE_REF
-                | kition_layout_doc::NOTE_MARK
-                | kition_layout_doc::XREF_MARK
-                | kition_layout_doc::ANCHOR_MARK
-                | kition_layout_doc::INDEX_MARK
-                | kition_layout_doc::OBJECT_MARK
-        ) || kition_layout_doc::vars::var_index(c).is_some();
+        let special = is_special(c);
         if special {
             flush(seg_start, i, &seg_face, out);
             seg_start = i + c.len_utf8();
@@ -729,6 +757,7 @@ fn shape_cached(
 
 fn metrics(face: &FontFace, p: &CharProps, auto_leading: TypeEnv) -> (f64, f64, f64, f64, f64, f64, f64, f64) {
     let (size, shift) = effective_size(p, &auto_leading.adv);
+    face.need_file();
     let k = size / face.upem;
     let vs = p.v_scale;
     let leading = match p.leading {

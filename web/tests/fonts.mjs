@@ -1,12 +1,12 @@
-// The fonts the editor serves its engine (src/packageFonts.ts), with the built engine and no browser:
+// The fonts of the package (its `fonts/` folder), with the built engine and no browser:
 //   node tests/fonts.mjs
-// Every listed file is in the package with its licence; a layout of Latin and Chinese text never asks
-// for the lazy ones; Korean text does, and once it has them the open layout draws real glyphs, each
-// syllable its own, not the missing-glyph box. Needs `pnpm engine`. Prints PASS or FAIL per step.
+// Every file the engine may ask for is there, with its licence; a layout asks only for the fonts its
+// text is set in: Latin and Chinese text never for the Korean face; Korean text does, and once the
+// engine has it the open layout draws real glyphs, each syllable its own, not the missing-glyph box.
+// Needs `pnpm engine`. Prints PASS or FAIL per step.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { LAZY_FONTS, PACKAGE_FONTS } from '../src/packageFonts.ts'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
 const fonts = path.join(web, 'public/fonts')
@@ -17,14 +17,45 @@ const step = (what, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}: ${what}${detail ? ` (${detail})` : ''}`)
 }
 
-const absent = [...PACKAGE_FONTS, ...LAZY_FONTS].filter((file) => !fs.existsSync(path.join(fonts, file)))
-step('every served font is in the package', absent.length === 0, absent.join(', '))
-step('Nanum Gothic is served lazily, with its licence', LAZY_FONTS.includes('NanumGothic-Regular.ttf') && fs.existsSync(path.join(fonts, 'NanumGothic-OFL.txt')))
+/** The files of the package beside the engine, Source Sans 3 Regular (which the engine has) for the font menu. */
+const PACKAGE = [
+  'BricolageGrotesque-Variable.ttf',
+  'DroidSansFallbackFull.ttf',
+  'Inter-Medium.ttf',
+  'Inter-Regular.ttf',
+  'Inter-SemiBold.ttf',
+  'Inter-Variable.ttf',
+  'JetBrainsMono-Regular.ttf',
+  'JetBrainsMono-Variable.ttf',
+  'Lora-Variable.ttf',
+  'NanumGothic-Regular.ttf',
+  'SourceSans3-Bold.ttf',
+  'SourceSans3-It.ttf',
+  'SourceSans3-Regular.ttf',
+  'SourceSans3-Semibold.ttf',
+  'SourceSerif4-Bold.ttf',
+  'SourceSerif4-BoldIt.ttf',
+  'SourceSerif4-It.ttf',
+  'SourceSerif4-Regular.ttf',
+  'SourceSerif4-Semibold.ttf',
+]
+const absent = PACKAGE.filter((file) => !fs.existsSync(path.join(fonts, file)))
+step('every font is in the package', absent.length === 0, absent.join(', '))
+const korean = 'NanumGothic-Regular.ttf'
 
 const engine = await import(pathToFileURL(path.join(engineDir, 'kition_layout_kit.js')).href)
 await engine.default({ module_or_path: fs.readFileSync(path.join(engineDir, 'kition_layout_kit_bg.wasm')) })
-const give = (files) => files.reduce((faces, file) => faces + engine.addFont(fs.readFileSync(path.join(fonts, file))), 0)
-give(PACKAGE_FONTS)
+const wanted = (doc) => JSON.parse(doc.packageFonts())
+const give = (files) => files.reduce((faces, file) => faces + engine.LayoutDocument.addPackageFont(file, new Uint8Array(fs.readFileSync(path.join(fonts, file)))), 0)
+/** Gives the engine what `doc` asks for until it needs nothing new, as the editor's worker does; answers the files. */
+function settle(doc) {
+  const given = []
+  for (let files = wanted(doc); files.length; files = wanted(doc)) {
+    if (!(give(files) > 0)) throw new Error(`${files} have no face`)
+    given.push(...files)
+  }
+  return given
+}
 
 /** A layout whose one frame says `text`. */
 function layout(text) {
@@ -37,21 +68,23 @@ const picture = (doc) => Buffer.from(doc.render(0, 0, 2, 800, 500))
 const same = (a, b) => Buffer.compare(a, b) === 0
 
 const latin = layout('Quarterly report \u4e2d\u6587')
+const files = settle(latin)
+step('Latin and Chinese text asks for its two fonts', files.join() === 'SourceSerif4-Regular.ttf,DroidSansFallbackFull.ttf', files.join())
 picture(latin)
-step('Latin and Chinese text asks for no more fonts', engine.wantsFonts() === false)
+step('Latin and Chinese text asks for no more fonts', wanted(latin).length === 0)
 
 const [an, nyeong] = [layout('\uc548'), layout('\ub155')]
 const boxes = [picture(an), picture(nyeong)]
-step('Korean text asks for them', engine.wantsFonts() === true)
-step('... once', engine.wantsFonts() === false)
-step('without them each syllable is the same box', same(boxes[0], boxes[1]))
+step('Korean text asks for the Korean font', wanted(an).join() === korean && wanted(nyeong).join() === korean, wanted(an).join())
+step('without it each syllable is the same', same(boxes[0], boxes[1]))
 
 const before = picture(latin)
-step('the lazy fonts add faces', give(LAZY_FONTS) > 0)
+step('the Korean font adds faces, and comes with its licence', give([korean]) > 0 && fs.existsSync(path.join(fonts, 'NanumGothic-OFL.txt')))
+step('... and is asked for once', wanted(an).length === 0 && wanted(nyeong).length === 0)
 const glyphs = [picture(an), picture(nyeong)]
-step('with them each syllable of the open layouts is its own glyph', !same(glyphs[0], glyphs[1]) && !same(glyphs[0], boxes[0]) && !same(glyphs[1], boxes[1]))
+step('with it each syllable of the open layouts is its own glyph', !same(glyphs[0], glyphs[1]) && !same(glyphs[0], boxes[0]) && !same(glyphs[1], boxes[1]))
 step('Latin and Chinese text looks as it did', same(picture(latin), before))
-step('nothing is missing any more', engine.wantsFonts() === false)
+step('nothing is missing any more', [latin, an, nyeong].every((doc) => wanted(doc).length === 0))
 
 if (failed) {
   console.log(`${failed} failed`)

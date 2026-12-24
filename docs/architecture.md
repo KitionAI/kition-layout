@@ -13,7 +13,7 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L0 | `geom` | kurbo re-export, units and measurement parsing (`1p6`, `12mm`, `3in+2p`), corner shapes, polygons, transforms, hit testing |
 | L0 | `color` | CMYK/RGB/Gray (Lab in CMS), swatches, tints, gradients, blend modes, ASE, ICC colour management (`cms/`), colour harmony |
 | L1 | `doc` | the document model: spreads, pages, parents, layers, items, stories (text + run lists), tables, notes, styles of five kinds, swatches, sections, variables, CJK and Arabic attributes |
-| L1 | `fonts` | font database (bundled OFL fonts, system fonts, document fonts, optional kition-fonts build input), metrics, outlines (skrifa), shaping (harfrust), variable instances, font classification for menus |
+| L1 | `fonts` | font database (bundled OFL fonts, system fonts, document fonts, fonts the host lends, optional kition-fonts build input; in the page, the fonts of the package, read when a text needs them), metrics, outlines (skrifa), shaping (harfrust), variable instances, font classification for menus |
 | L2 | `compose` | the text engine: style resolution, shaping, Knuth–Plass and single-line breaking, Liang hyphenation, justification, tabs, keeps, columns, span/split, baseline grid, vertical justification, wrap, threading, overset, anchored objects, footnotes, tables, bidi, CJK (ruby, warichu, kinsoku), caret and hit testing |
 | L2 | `images` | decoding placed graphics (PNG, JPEG, GIF, WebP, TIFF incl. CMYK, BMP, PSD composite, EPS preview) |
 | L3 | `render` | document to pixels with vello_cpu (SIMD, multithreaded): items, composed text, images with mips, gradients, effects, damage regions, placed PDF via hayro |
@@ -179,6 +179,21 @@ Fonts are not in the file: a layout names its font families, and text in a famil
 lacks is drawn in a fallback font (its lines and pages may differ). The editor names the missing
 families when the layout opens (`font.list`); carrying fonts with a layout is not part of this
 version.
+
+The page's engine has one font compiled in, Source Sans 3 Regular, which everything falls back to.
+The others are files of the package's `fonts/` folder (kition-sdk's engine contract, E9c), of which
+the engine knows the names, the styles and the characters (`crates/support/fonts/src/to_come.rs`):
+it picks the face of a text as if every file were here, and asks for the file of a face text is
+shaped, measured or drawn with (`packageFonts()`). So a layout reads only the fonts it is set in and
+looks the same whichever came first, and a list of families reads none. The fonts of a layout's text
+(`crates/engine/compose/src/fonts_needed.rs`) and of its SVG pictures are found before the text is
+laid out, so that is done once. Native builds have the same fonts compiled in.
+
+The fonts installed where the host runs are the host's to lend (E9b): the kit names the families the
+text and the SVG pictures use (`fontFamilies()`), and those a command sets text in before it runs
+(`commandFonts()`). A lent face comes before one of the same name the kit has, and draws only text
+that names its family, so a layout never looks different for what was open before it. `font.families`
+offers what the host can lend beside the kit's own.
 
 Placed files (images, PDF, PSD, TIFF, EPS) follow the kit asset standard: an `Asset` is an asset
 reference (kition-sdk KitModel M30: `asset`, `kition-asset:<sha256>`, with `mime`, `size` and

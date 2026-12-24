@@ -1,7 +1,7 @@
 /**
- * Fonts beyond the engine's own. The engine sets text only in faces it
- * has: those it embeds, the package's, and faces the editor gives it (`addFontFile`). A person
- * adds a face two ways: a font installed on the computer, through the browser's Local Font Access
+ * Fonts beyond the kit's own. The engine sets text only in faces it is given: the package's, read
+ * when a layout's text needs them, those the host lends (which the font lists offer), and faces the
+ * editor gives it (`addFontFile`). A person adds a face two ways: a font installed on the computer, through the browser's Local Font Access
  * API (`queryLocalFonts`, Chromium browsers only, after the person allows it, and only where the
  * host lets the editor's frame ask), or a font file (TTF, OTF, TTC) the host picks. Either is
  * for this editor session: the document names the family, it does not carry the font.
@@ -47,7 +47,7 @@ export async function localFamilyFiles(family: LocalFamily): Promise<Uint8Array[
   return files
 }
 
-/** The package's faces and the engine's own document faces, by family, for the menu's previews. */
+/** The package's faces, by family, for the menu's previews. */
 const PREVIEW_FACES: Readonly<Record<string, string>> = {
   Inter: 'Inter-Variable.ttf',
   Lora: 'Lora-Variable.ttf',

@@ -28,6 +28,7 @@ pub use describe::NO_OUTPUT;
 #[cfg(test)]
 mod conformance;
 pub mod files;
+mod fonts;
 mod params;
 mod place;
 mod readback;
@@ -39,6 +40,7 @@ use kition_kit::tools::{KitTools, PointerAction, ToolInfo, ToolMods, ToolOverlay
 use kition_kit::{KitCommand, KitDocument, MAX_RENDER_SIDE};
 use kition_layout_engine::{DocState, Session};
 use kition_layout_engine::{UiRequest, ViewInfo};
+use kition_layout_fonts::FontDb;
 use kition_layout_geom::{Affine, Point, Rect};
 use kition_layout_kdm::FileBase;
 use kition_layout_render::{Placed, RenderOptions, Renderer};
@@ -85,8 +87,13 @@ pub struct LayoutDocument {
     /// own canvas size, so the view's stays allocated).
     painted: RefCell<Option<Painted>>,
     patcher: RefCell<Renderer>,
-    /// The font generation ([`FONT_GENERATION`]) the text was laid out with.
+    /// The revision of the fonts ([`FontDb::revision`]) the text was laid out with.
     fonts: std::cell::Cell<u64>,
+    /// The layout's revision and that of the fonts when its fonts were last looked for
+    /// ([`fonts::package_fonts`]).
+    fonts_sought: std::cell::Cell<Option<(u64, u64)>>,
+    /// The fonts it names ([`fonts::font_families`]).
+    named: RefCell<fonts::Named>,
     /// The document and canvas as the tool event in progress found them, for the area it changed
     /// (`take_damage`: without it the page repainted the whole view after a key).
     event_start: Option<EventStart>,
@@ -105,16 +112,13 @@ struct Painted {
     doc: std::sync::Arc<kition_layout_doc::Document>,
     /// `x`, `y`, `scale` (bits), width and height.
     view: (u64, u64, u64, u32, u32),
-    /// The render options and the font generation it was drawn with.
+    /// The render options and the revision of the fonts it was drawn with.
     look: String,
     slots: Vec<Placed>,
     pixels: Vec<u8>,
     /// The size of the last patch drawn into it (tests bound the repaint with it).
     patch: Option<(u32, u32)>,
 }
-
-/// Bumped whenever fonts are added: text already drawn may now draw in another face.
-static FONT_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Document pixels added around a tool event's damage (antialiased edges, a caret's overhang).
 const DAMAGE_MARGIN: f64 = 2.0;
@@ -209,7 +213,9 @@ impl LayoutDocument {
             clicks: 1,
             painted: RefCell::new(None),
             patcher: RefCell::new(Renderer::new()),
-            fonts: std::cell::Cell::new(FONT_GENERATION.load(std::sync::atomic::Ordering::Relaxed)),
+            fonts: std::cell::Cell::new(FontDb::global().revision()),
+            fonts_sought: std::cell::Cell::new(None),
+            named: RefCell::default(),
             event_start: None,
         };
         document.commands();
@@ -270,17 +276,23 @@ impl LayoutDocument {
         Point::new(origin.x + x, origin.y + y)
     }
 
-    /// `width × height` straight-alpha pixels of the area at document pixel (`x`, `y`), `scale`
-    /// screen pixels per point: paper-white pages on the pasteboard, as on screen.
-    fn draw(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
-        let state = self.active()?;
-        // Faces added since the last picture may have characters it drew as missing glyphs (the
-        // editor's lazy fonts): the text is laid out again, and an SVG picture's text drawn again.
-        let fonts = FONT_GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+    /// Lays the text out again when fonts came since it was, and draws an SVG picture's text again:
+    /// a face added, lent by the host or read from the package may be the one it is set in. Answers
+    /// the fonts' revision.
+    fn follow_fonts(&self) -> u64 {
+        let fonts = FontDb::global().revision();
         if self.fonts.replace(fonts) != fonts {
             self.session.cache.clear();
             kition_layout_render::images::clear();
         }
+        fonts
+    }
+
+    /// `width × height` straight-alpha pixels of the area at document pixel (`x`, `y`), `scale`
+    /// screen pixels per point: paper-white pages on the pasteboard, as on screen.
+    fn draw(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
+        let state = self.active()?;
+        let fonts = self.follow_fonts();
         let origin = self.origin();
         let layout = self.session.layout();
         let placed: Vec<Placed> = layout.slots.iter().map(|slot| Placed { spread: slot.spread, xf: slot.xf }).collect();
@@ -410,6 +422,7 @@ impl LayoutDocument {
 
     /// Notes the document a tool event starts from (`take_damage` compares with it).
     fn start_event(&mut self) {
+        self.follow_fonts();
         self.event_start = self.active().ok().map(|state| EventStart { doc: state.doc.clone(), slots: self.slots(), origin: self.origin() });
     }
 
@@ -847,6 +860,7 @@ impl KitDocument for LayoutDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        self.follow_fonts();
         // The agent's face (the headless kit): an offered command runs in its one form.
         if agent::face() && agent::catalog::is_kept(command) {
             return self.agent_execute(command, &params, None);
@@ -869,6 +883,30 @@ impl KitDocument for LayoutDocument {
         self.command_result(command, answer?)
     }
 
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        fonts::font_families(self)
+    }
+
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        fonts::command_fonts(command, params)
+    }
+
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        fonts::add_fonts(files)
+    }
+
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        fonts::set_font_families(families);
+    }
+
+    fn package_fonts(&self) -> Vec<String> {
+        fonts::package_fonts(self)
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        fonts::add_package_font(file, bytes)
+    }
+
     fn take_output(&mut self, id: &str, max: Option<usize>) -> Result<Vec<u8>, String> {
         self.outputs.take(id, max)
     }
@@ -876,6 +914,7 @@ impl KitDocument for LayoutDocument {
     /// The layout as JSON: pages, spreads, items, stories, styles, selection, and whether undo and
     /// redo have a step.
     fn inspect(&self) -> Result<Value, String> {
+        self.follow_fonts();
         let state = self.active()?;
         place::history::remember(&state.doc);
         let mut scratch = files::session();
@@ -1157,32 +1196,13 @@ impl KitTools for LayoutDocument {
 kition_kit::export_kit_document!(LayoutDocument as "LayoutDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "LayoutDocument");
 
-/// Adds a font file's faces (TTF, OTF, TTC) for text the embedded faces do not cover, such as
-/// Chinese in a web build, which has no system fonts to fall back on (standard E9). Returns the
-/// faces added.
-pub fn add_font(bytes: &[u8]) -> usize {
-    let added = kition_layout_fonts::FontDb::global().add_font(bytes.to_vec());
-    if added > 0 {
-        FONT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-    added
-}
-
-/// Whether text laid out since the last call had a character no face covers (it drew as a missing
-/// glyph); the call clears it (engine contract E9a: the editor loads its `lazyFonts` then).
-pub fn wants_fonts() -> bool {
-    kition_layout_fonts::FontDb::global().take_wanted()
-}
-
 impl LayoutDocument {
     /// Adds a font file's faces (TTF, OTF, TTC) the person chose (a system font, a file), so the
     /// family can be set; text already set in it is laid out again. Returns the faces added.
     /// Editor state: the document and its history do not change (the font is not embedded).
     pub fn add_font_file(&mut self, bytes: &[u8]) -> usize {
-        let added = add_font(bytes);
-        if added > 0 {
-            self.session.cache.clear();
-        }
+        let added = FontDb::global().add_font(bytes.to_vec());
+        self.follow_fonts();
         added
     }
 
@@ -1330,18 +1350,6 @@ pub mod web {
     use kition_kit::wasm_bindgen::prelude::*;
 
     use crate::__kition_kit_export::WebDocument;
-
-    /// Adds a font file's faces for text the embedded faces do not cover; returns how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        crate::add_font(bytes) as u32
-    }
-
-    /// Whether text laid out since the last call had a character no face covers; the call clears it.
-    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn wants_fonts() -> bool {
-        crate::wants_fonts()
-    }
 
     fn error(message: String) -> JsError {
         JsError::new(&message)
@@ -1920,6 +1928,7 @@ mod tests {
 
     #[test]
     fn takes_a_font_for_text_its_own_faces_do_not_cover() {
+        let add_font = |bytes: &[u8]| LayoutDocument::create("Fonts.klayout", 612, 792).unwrap().add_font_file(bytes);
         assert_eq!(add_font(b"not a font"), 0);
         // A synthetic family, never one of the engine's bundled or kition-fonts faces, so this is
         // deterministically new regardless of what KITION_FONTS_DIR points at.

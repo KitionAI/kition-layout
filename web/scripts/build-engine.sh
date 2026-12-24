@@ -25,31 +25,28 @@ if ! command -v wasm-pack >/dev/null 2>&1 && [ -n "${CI:-}" ]; then
 fi
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
-# The faces the web build does not embed, from the kition-fonts checkout next to the repository
-# (or KITION_FONTS_DIR); the editor gives them to the engine before a document opens (E9):
-# a CJK face for Chinese and Japanese text, and the four OFL families Kition's designs use
-# (Inter, Lora, JetBrains Mono, Bricolage Grotesque); and one for Korean, of which the CJK face has
-# almost nothing, given once text wants it (src/engine.ts LAZY_FONTS).
+# The engine has one font compiled in and knows what the others hold
+# (crates/support/fonts/src/to_come.rs): the editor gives it the files a layout's text needs, and
+# shows a family in its own face in the font menu with some of them. The kit's own fonts come from
+# the repository; the others from the kition-fonts checkout next to it, or KITION_FONTS_DIR: a CJK
+# face for Chinese and Japanese text, one for Korean, of which the CJK face has almost nothing, and
+# the four OFL families Kition's designs use (Inter, Lora, JetBrains Mono, Bricolage Grotesque).
+# Each comes with its licence.
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
 rm -rf "$web/public/fonts"
 mkdir -p "$web/public/fonts"
-copy() { # <dir> <font file> <licence file> <licence name in the package>
-  if [ -f "$fonts/$1/$2" ]; then
-    cp "$fonts/$1/$2" "$web/public/fonts/"
-    cp "$fonts/$1/$3" "$web/public/fonts/$4"
+cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/fonts/"
+copy() { # <font file in the checkout> <licence file beside it> <licence name in the package>
+  if [ -f "$fonts/$1" ]; then
+    cp "$fonts/$1" "$web/public/fonts/"
+    cp "$fonts/${1%/*}/$2" "$web/public/fonts/$3"
   else
-    echo "warning: no $1/$2 in the kition-fonts checkout at $fonts" >&2
+    echo "warning: no $1 in the kition-fonts checkout at $fonts" >&2
   fi
 }
-copy droid-sans-fallback DroidSansFallbackFull.ttf NOTICE DroidSansFallback-NOTICE.txt
-copy nanum-gothic NanumGothic-Regular.ttf OFL.txt NanumGothic-OFL.txt
-copy inter Inter-Variable.ttf OFL.txt Inter-OFL.txt
-copy lora Lora-Variable.ttf OFL.txt Lora-OFL.txt
-copy jetbrains-mono JetBrainsMono-Variable.ttf OFL.txt JetBrainsMono-OFL.txt
-copy bricolage-grotesque BricolageGrotesque-Variable.ttf OFL.txt BricolageGrotesque-OFL.txt
-# The engine's own document faces, for the font menu to show each family in its face (the engine
-# embeds them; the browser has no copy of its own).
-for face in SourceSerif4-Regular SourceSans3-Regular; do
-  cp "$repo/assets/fonts/$face.ttf" "$web/public/fonts/"
-done
-cp "$repo/assets/fonts/OFL-SourceSerif4.txt" "$repo/assets/fonts/OFL-SourceSans3.txt" "$web/public/fonts/"
+copy droid-sans-fallback/DroidSansFallbackFull.ttf NOTICE DroidSansFallback-NOTICE.txt
+copy nanum-gothic/NanumGothic-Regular.ttf OFL.txt NanumGothic-OFL.txt
+copy inter/Inter-Variable.ttf OFL.txt Inter-OFL.txt
+copy lora/Lora-Variable.ttf OFL.txt Lora-OFL.txt
+copy jetbrains-mono/JetBrainsMono-Variable.ttf OFL.txt JetBrainsMono-OFL.txt
+copy bricolage-grotesque/BricolageGrotesque-Variable.ttf OFL.txt BricolageGrotesque-OFL.txt

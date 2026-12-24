@@ -56,6 +56,21 @@ fn group_of_language(platform: u16, language: u16) -> Option<FontGroup> {
     }
 }
 
+/// The group of a family's name in its own language: kana is Japanese, Hangul Korean, ideographs
+/// alone Simplified Chinese.
+pub(crate) fn group_of_name(name: &str) -> FontGroup {
+    let any = |ranges: &[(char, char)]| name.chars().any(|c| ranges.iter().any(|(first, last)| (*first..=*last).contains(&c)));
+    if any(&[('\u{3040}', '\u{30FF}')]) {
+        FontGroup::Japanese
+    } else if any(&[('\u{1100}', '\u{11FF}'), ('\u{AC00}', '\u{D7AF}')]) {
+        FontGroup::Korean
+    } else if any(&[('\u{3400}', '\u{4DBF}'), ('\u{4E00}', '\u{9FFF}')]) {
+        FontGroup::ChineseSimplified
+    } else {
+        FontGroup::Western
+    }
+}
+
 /// The group of a `meta` script and language tag (`Jpan`, `ja`, `zh-Hant`, `ko-Kore`, …).
 fn group_of_tag(tag: &str) -> Option<FontGroup> {
     let tag = tag.trim().to_ascii_lowercase();

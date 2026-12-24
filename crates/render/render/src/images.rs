@@ -133,3 +133,28 @@ pub fn clear() {
         c.bytes = 0;
     });
 }
+
+/// Asks for the fonts the text of a document's placed SVG pictures is set in, before they are drawn.
+pub fn need_fonts(doc: &kition_layout_doc::Document) {
+    for asset in doc.assets.values() {
+        kition_layout_images::need_fonts(&asset.data);
+    }
+}
+
+/// The families the text of placed SVG pictures names, kept for each picture as long as it is the
+/// same.
+#[derive(Default)]
+pub struct NamedFonts(HashMap<kition_layout_doc::AssetId, (Arc<Vec<u8>>, Vec<String>)>);
+
+impl NamedFonts {
+    /// The families the pictures of `doc` name.
+    pub fn of(&mut self, doc: &kition_layout_doc::Document) -> Vec<String> {
+        self.0.retain(|id, _| doc.assets.contains_key(id));
+        for (id, asset) in &doc.assets {
+            if self.0.get(id).is_none_or(|(data, _)| !Arc::ptr_eq(data, &asset.data)) {
+                self.0.insert(*id, (asset.data.clone(), kition_layout_images::named_families(&asset.data)));
+            }
+        }
+        doc.assets.keys().filter_map(|id| self.0.get(id)).flat_map(|(_, families)| families.iter().cloned()).collect()
+    }
+}

@@ -100,11 +100,16 @@ kition-fonts is an optional build input, never a `Cargo.toml` dependency:
 `KITION_FONTS_DIR=/abs/path/to/kition-fonts cargo build` makes `crates/support/fonts/build.rs`
 embed the fonts of its `fonts/manifest.txt` as `kition_layout_fonts::KITION_FONTS` in native
 builds (Japanese: BIZ UDPGothic for the UI, Mincho first for document text). The web build embeds
-none of them. Unset, `KITION_FONTS` is empty and the engine uses its bundled and system fonts;
+none of them (they are files of its package). Unset, `KITION_FONTS` is empty and the engine uses its bundled and system fonts;
 code and tests must work that way (tests on its glyphs skip). Releases build with it.
 
-`pnpm engine` copies fonts from a kition-fonts checkout next to this repository (or the one
-`KITION_FONTS_DIR` names) into the editor's package, which serves them to the engine at run time.
+`pnpm engine` copies the fonts of `assets/fonts/` and some of a kition-fonts checkout next to this
+repository (or the one `KITION_FONTS_DIR` names) into the `fonts/` folder of the editor's package.
+The web engine has only Source Sans 3 Regular compiled in and asks for the files a layout's text
+needs ([architecture](architecture.md)). What it knows of each file is written by kition-sdk's
+`cargo run -p kition-fontbook --example catalogue -- <kit>/assets/fonts/*.ttf`
+(`crates/support/fonts/src/own_fonts.rs`; `kition_fontbook::kition_fonts` for the others); a file
+that changed, or one more, needs its description, and the fonts crate's tests hold them together.
 
 ## Run the headless kit for an agent
 

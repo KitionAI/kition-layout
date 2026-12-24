@@ -25,7 +25,7 @@ use kition_layout_kit::LayoutDocument as Doc;
 use serde_json::{Map, Value, json};
 
 fn add_font(bytes: &[u8]) -> usize {
-    kition_layout_kit::add_font(bytes)
+    kition_layout_fonts::FontDb::global().add_font(bytes.to_vec())
 }
 
 fn resolve(value: &Value, results: &Map<String, Value>) -> Result<Value, String> {

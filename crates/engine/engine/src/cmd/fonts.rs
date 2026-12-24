@@ -16,7 +16,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!(query "font.families", "Font Families", [], None, "{fontFamily?} → the families text can be set in (bundled, installed, added), sorted; with `fontFamily`, {fontFamily, fontStyles}", super::always, |_, p| {
             let db = kition_layout_fonts::FontDb::global();
             match str_param(p, "fontFamily") {
-                Some(family) => Ok(json!({"fontFamily": family, "fontStyles": db.styles(family)})),
+                Some(family) => Ok(json!({"fontFamily": family, "fontStyles": db.scoped(0).offered_styles(family)})),
                 None => {
                     let mut families = db.families();
                     families.sort_by_key(|f| f.to_lowercase());
@@ -88,7 +88,7 @@ fn list(d: &Document) -> Vec<Value> {
             let style_missing = !missing && !db.styles(&family).iter().any(|s| s.eq_ignore_ascii_case(&style));
             let source = (!missing).then(|| match db.face(&family, &style).source {
                 FontSource::Bundled => "bundled",
-                FontSource::Installed(_) => "installed",
+                FontSource::Installed(_) | FontSource::Lent => "installed",
                 FontSource::Document(_) => "document",
                 FontSource::Memory => "added",
             });
