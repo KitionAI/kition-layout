@@ -19,6 +19,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
+use kition_kit::kdm::list::{align_named, sync_list, sync_set};
 use kition_kit::kdm::{NodeRef, ObjectId, Tx};
 use kition_kit::session::{BlobSink, TextRun, write_rich_text};
 use kition_layout_doc::{Cell, Content, Document, Item, ItemId, Story, StoryId};
@@ -31,7 +32,6 @@ use crate::ids::{
     FAMILIES, FAMILY_FIELDS, IdMap, Ids, InlineKey, InlineKind, NAMED, NAMED_LISTS, TableIds, VARIABLES, check_unique, has_own_id, index,
 };
 use crate::inline::{InlineRef, inline_fields, inline_list, placeholder_objects, same_inline};
-use crate::list::{align, sync_list, sync_set};
 use crate::refs::{Mapper, SETTINGS_WITH_IDS, map_setting, swatches_out};
 use crate::text::{Anchors, NamesOut, story_runs};
 use crate::{KdmResult, MAX_DEPTH, kdm_err, root_id};
@@ -735,7 +735,7 @@ impl<'w, 'tx> Writer<'w, 'tx> {
         } else {
             let b: Vec<(Value, &String)> = before.iter().map(|x| Ok((serde_json::to_value(x).map_err(kit)?, name(x)))).collect::<KdmResult<_>>()?;
             let a: Vec<(Value, &String)> = after.iter().map(|x| Ok((serde_json::to_value(x).map_err(kit)?, name(x)))).collect::<KdmResult<_>>()?;
-            align(&b, &a)
+            align_named(&b, &a)
         };
         let kept: HashSet<usize> = partner.iter().flatten().copied().collect();
         if before.len() == before_objects.len() {
@@ -904,7 +904,7 @@ impl<'w, 'tx> Writer<'w, 'tx> {
         let before = if before.len() == objects.len() { before } else { &[] };
         let b: Vec<(&Value, ())> = before.iter().map(|v| (v, ())).collect();
         let a: Vec<(&Value, ())> = after.iter().map(|v| (v, ())).collect();
-        let partner = align(&b, &a);
+        let partner = align_named(&b, &a);
         let kept: HashSet<usize> = partner.iter().flatten().copied().collect();
         for (i, object) in objects.iter().enumerate() {
             if before.is_empty() || !kept.contains(&i) {

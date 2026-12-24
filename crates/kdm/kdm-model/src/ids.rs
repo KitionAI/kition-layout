@@ -13,7 +13,7 @@
 //!
 //! Styles, swatches, conditions, text variables and cross-reference formats have no id in the
 //! engine (they are named): their objects are kept in the view's list order and paired between
-//! two versions of a list by content, then by name ([`crate::list::align`]).
+//! two versions of a list by content, then by name ([`kition_kit::kdm::list::align_named`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
