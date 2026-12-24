@@ -11,10 +11,10 @@ asset files.
 
 Generated-in-code art is original and has no file to list: default swatches, and the sample magazine's imagery (`crates/engine/engine/src/sample.rs`).
 
+The English word list with break points and the patterns trained from it are compiled in from kition-sdk's `kition-hyphenation`: the Moby Hyphenator II list by Grady Ward, public domain.
+
 | Asset | Author | Source | License | Notes |
 |---|---|---|---|---|
-| `assets/hyphenation/en-us.dic` | Grady Ward (Moby Hyphenator II word list); converted by Kition Layout contributors | https://www.gutenberg.org/ebooks/3204 (file `https://www.gutenberg.org/files/3204/files/mhyph.txt`, SHA-256 `eeb30474c86b8af3469035ec1a0913e35905325ca885290db9dfed9881e230ac`) | Public Domain ("Public Domain material by grant from the author, January, 2001"; Project Gutenberg: "Public domain in the USA") | ~165k words with break points, front-coded + deflate; regenerate with `cargo run --release -p kition-layout-compose --example hyphgen -- mhyph.txt assets/hyphenation` |
-| `assets/hyphenation/en-us.pat` | Kition Layout contributors (generated) | trained from `en-us.dic`'s source list by `crates/engine/compose/src/hyphen/patgen.rs` (`examples/hyphgen.rs`) | Public Domain (CC0-1.0) | Our own Liang hyphenation patterns (no TeX/hyph-utf8 patterns used) |
 | `assets/icc/sRGB-v2-magic.icc` | Clinton Ingram (Compact ICC Profiles) | https://github.com/saucecontrol/Compact-ICC-Profiles, `profiles/sRGB-v2-magic.icc` at `abb1b6f48570b4eb0fabd8566e517dca07e617d4`, SHA-256 `af4efe28f6d311799865f325ba39184a2e978b113ca74124d60af7de22b105f4` | Public Domain (CC0-1.0) | ICC v2.1 sRGB profile, 736 bytes. PDF/X-4 export tags RGB images that have no profile of their own with it |
 | `assets/fonts/Inter-Medium.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface |
 | `assets/fonts/Inter-Regular.ttf` | Rasmus Andersson / The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) | Open-source typeface |

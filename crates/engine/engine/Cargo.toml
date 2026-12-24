@@ -10,6 +10,7 @@ description = "Kition Layout engine: session, documents and their KDM states, se
 workspace = true
 
 [dependencies]
+kition-hyphenation = { workspace = true }
 kition-media-playback = { workspace = true }
 kition-layout-images = { workspace = true }
 kition-layout-geom = { workspace = true }

@@ -1,7 +1,7 @@
 //! Edit → Spelling: check spelling against the bundled US English word list (the public-domain
 //! Moby list used for hyphenation) plus the document's user dictionary; suggestions by edit distance.
 
-use kition_layout_compose::hyphen::Dictionary;
+use kition_hyphenation::Dictionary;
 use kition_layout_doc::StoryId;
 use serde_json::{Value, json};
 

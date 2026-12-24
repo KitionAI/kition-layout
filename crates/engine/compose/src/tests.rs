@@ -1422,10 +1422,18 @@ fn spanish_text_gets_spanish_hyphenation() {
     for l in &hy {
         let last: String = l.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
         let whole = text[text.find(l).unwrap() + l.len() - last.len()..].split(|c: char| !c.is_alphabetic()).next().unwrap();
-        let es = hyphen::Lang::for_language("Spanish").unwrap();
-        let pts = hyphen::hyphen_points_in(whole, &hyphen::Limits::default(), es);
+        let es = hyphenator_of("Spanish").unwrap();
+        let pts = kition_hyphenation::hyphen_points(whole, &kition_hyphenation::Limits::default(), es);
         assert!(pts.contains(&last.chars().count()), "break {last}- in {whole} is a Bezos point");
     }
+}
+
+#[test]
+fn a_language_has_its_hyphenator() {
+    assert_eq!(hyphenator_of("Spanish"), Some(Lang::Spanish));
+    assert_eq!(hyphenator_of("Spanish"), hyphenator_of("es_ES"));
+    assert_eq!(hyphenator_of("English: USA"), Some(Lang::English));
+    assert!(hyphenator_of("French").is_none(), "only languages built in");
 }
 
 #[test]

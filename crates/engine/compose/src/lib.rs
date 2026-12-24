@@ -14,7 +14,6 @@ mod bidi;
 pub mod breaker;
 mod cache;
 mod fonts_needed;
-pub mod hyphen;
 mod incremental;
 mod notes;
 mod overlay;
@@ -30,6 +29,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use kition_hyphenation::Lang;
 use kition_layout_doc::{
     Align, Composer, Document, FirstBaseline, GridAlign, ItemId, ParaProps, SpanColumns, StartParagraph, Story, StoryId, TabAlign, TextFrameOptions,
     VerticalJustification, WrapMode, story,
@@ -2936,6 +2936,15 @@ pub fn is_english(language: &str) -> bool {
     language.starts_with("English") || kition_layout_doc::language_tag(language).is_some_and(|t| kition_layout_doc::language_subtag(t) == "en")
 }
 
+/// The hyphenator for a language name or locale code (see [`kition_layout_doc::language_tag`]); None when
+/// the language has no hyphenation built in.
+fn hyphenator_of(language: &str) -> Option<Lang> {
+    if language.starts_with("English") {
+        return Some(Lang::English);
+    }
+    Lang::from_code(kition_layout_doc::language_subtag(kition_layout_doc::language_tag(language)?))
+}
+
 /// Byte ranges of paragraph `prange` set in a language other than English, with the hyphenator
 /// for that language (None: not hyphenated).
 fn foreign_ranges(
@@ -2943,7 +2952,7 @@ fn foreign_ranges(
     story: &kition_layout_doc::Story,
     prange: Range<usize>,
     base: &kition_layout_doc::CharProps,
-) -> Vec<(Range<usize>, Option<hyphen::Lang>)> {
+) -> Vec<(Range<usize>, Option<Lang>)> {
     if is_english(&base.language)
         && story.runs().all(|(_, f)| f.over.language.as_deref().is_none_or(is_english) && f.style == kition_layout_doc::story::NO_CHAR_STYLE)
     {
@@ -2954,7 +2963,7 @@ fn foreign_ranges(
         .filter(|(r, _)| r.start < prange.end && r.end > prange.start)
         .map(|(r, f)| (r, doc.styles.resolve_char(base, f).language.clone()))
         .filter(|(_, l)| !is_english(l))
-        .map(|(r, l)| (r, hyphen::Lang::for_language(&l)))
+        .map(|(r, l)| (r, hyphenator_of(&l)))
         .collect()
 }
 
@@ -2963,20 +2972,20 @@ fn hyphenation_points(
     glyphs: &[Glyph],
     pp: &ParaProps,
     exceptions: &HashMap<String, Vec<usize>>,
-    foreign: &[(Range<usize>, Option<hyphen::Lang>)],
+    foreign: &[(Range<usize>, Option<Lang>)],
 ) -> Vec<bool> {
     let mut out = vec![false; glyphs.len()];
     if !pp.hyphenate {
         return out;
     }
-    let lim = hyphen::Limits {
+    let lim = kition_hyphenation::Limits {
         min_word: pp.hyph_min_word as usize,
         after_first: pp.hyph_after_first as usize,
         before_last: pp.hyph_before_last as usize,
         capitalized: pp.hyph_capitalized,
     };
     // Words repeat a lot: remember their points per set of limits.
-    static CACHE: Mutex<Vec<(LimitsKey, HashMap<(hyphen::Lang, Box<str>), Box<[usize]>>)>> = Mutex::new(Vec::new());
+    static CACHE: Mutex<Vec<(LimitsKey, HashMap<(Lang, Box<str>), Box<[usize]>>)>> = Mutex::new(Vec::new());
     let key = (lim.min_word, lim.after_first, lim.before_last, lim.capitalized);
     let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let idx = match guard.iter().position(|e| e.0 == key) {
@@ -3015,13 +3024,15 @@ fn hyphenation_points(
             let word = &text[a..b];
             // Do not hyphenate the paragraph's last word unless allowed.
             let is_last_word = !pp.hyph_last_word && glyphs[j..].iter().all(|g| !g.is_letter());
-            let lang = foreign.iter().find(|(r, _)| r.contains(&a)).map_or(Some(hyphen::Lang::English), |(_, l)| *l);
+            let lang = foreign.iter().find(|(r, _)| r.contains(&a)).map_or(Some(Lang::English), |(_, l)| *l);
             if !is_last_word && let Some(lang) = lang {
                 let user = (!exceptions.is_empty()).then(|| exceptions.get(&word.to_lowercase())).flatten();
                 let pts: &[usize] = match user {
                     // User dictionary exceptions win over the patterns and the built-in list.
                     Some(v) => v,
-                    None => cache.entry((lang, word.into())).or_insert_with(|| hyphen::hyphen_points_in(word, &lim, lang).into_boxed_slice()),
+                    None => {
+                        cache.entry((lang, word.into())).or_insert_with(|| kition_hyphenation::hyphen_points(word, &lim, lang).into_boxed_slice())
+                    }
                 };
                 for &p in pts.iter() {
                     // char index p → byte → glyph whose cluster ends at that byte.

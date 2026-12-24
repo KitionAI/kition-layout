@@ -17,8 +17,8 @@ Third-party material
 - NanumGothic (from kition-fonts, in the package's `fonts/` and compiled into native builds):
   Copyright (c) 2010, NHN Corporation, with Reserved Font Names Nanum and
   NanumGothic, SIL Open Font License 1.1 (below).
-- English hyphenation word list (assets/hyphenation/en-us.dic): from the Moby Hyphenator II list by
-  Grady Ward, public domain.
+- English hyphenation word list (compiled in from kition-sdk's kition-hyphenation): from the Moby
+  Hyphenator II list by Grady Ward, public domain.
 - sRGB-v2-magic.icc (assets/icc/): Clinton Ingram, CC0-1.0.
 - Spanish hyphenation patterns (hyph-es.tex 5.0, compiled in through hypher): Copyright (C) 1993, 1997
   Javier Bezos, 2001-2019 Javier Bezos, CervanTeX, MIT License (below).

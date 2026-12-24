@@ -65,7 +65,7 @@ fn esc_in_a_cell_selects_it_and_typing_then_stops() {
 /// with the word they mistype among the suggestions; the user dictionary still wins.
 #[test]
 fn spelling_flags_teh_and_the_other_listed_typos() {
-    if kition_layout_compose::hyphen::Dictionary::en_us().is_empty() {
+    if kition_hyphenation::Dictionary::en_us().is_empty() {
         return; // the word list is not bundled in this build
     }
     let mut s = Session::new();

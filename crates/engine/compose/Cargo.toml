@@ -10,16 +10,14 @@ description = "Kition Layout text composition: paragraph composer (Knuth–Plass
 workspace = true
 
 [dependencies]
+kition-hyphenation = { workspace = true }
 unicode-bidi = { workspace = true }
 unicode-bidi-mirroring = { workspace = true }
 kition-layout-geom = { workspace = true }
 kition-layout-color = { workspace = true }
 kition-layout-doc = { workspace = true }
 kition-layout-fonts = { workspace = true }
-log = { workspace = true }
 regex = { workspace = true }
-miniz_oxide = "0.8"
-hypher = { version = "0.1.8", default-features = false, features = ["alloc", "spanish"] }
 
 [dev-dependencies]
 kition-layout-fonts = { workspace = true, features = ["testing"] }
