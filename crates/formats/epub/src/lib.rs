@@ -2,8 +2,10 @@
 //!
 //! Stories become XHTML in reading order (page, then top-to-bottom, left-to-right of their first
 //! frame); paragraph styles become CSS classes (`p.<slug>`), character styles become `span`
-//! classes, local overrides become inline styles. Placed graphics become `<figure>` elements at
-//! their position in the reading order. Parent-page items (folios, running heads) are skipped.
+//! classes, local overrides become inline styles. Anchored tables become `<table>` elements, and a
+//! story's footnotes follow it, linked to and from their references. Placed graphics become
+//! `<figure>` elements at their position in the reading order. Parent-page items (folios, running
+//! heads) are skipped.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -11,7 +13,10 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::Write;
 
-use kition_layout_doc::{Align, CharAttrs, CharProps, Content, Document, Item, ItemId, ParaProps, SpreadRef, StoryId, Styles, story};
+use kition_layout_doc::{
+    Align, Asset, CharAttrs, CharFormat, CharProps, Content, Document, FOOTNOTE_REF, Item, ItemId, ParaProps, Position, RowKind, SpreadRef, Story,
+    StoryId, Styles, Table, TextDirection, story,
+};
 
 #[derive(Clone, Debug)]
 pub struct EpubOptions {
@@ -307,7 +312,7 @@ pub fn stylesheet(doc: &Document) -> String {
     let (_, basic) = st.resolve_para_style(story::BASIC_PARAGRAPH);
     let base = basic.font_size.max(1.0);
     let mut css = String::from(
-        "body { margin: 0 5%; font-size: 1em; }\nfigure { margin: 1em 0; text-align: center; }\nfigure img { max-width: 100%; }\nh1, h2, h3 { font-size: inherit; margin: 0; }\n",
+        "body { margin: 0 5%; font-size: 1em; }\nfigure { margin: 1em 0; text-align: center; }\nfigure img { max-width: 100%; }\nh1, h2, h3 { font-size: inherit; margin: 0; }\ntable { border-collapse: collapse; margin: 1em 0; }\ntd, th { border: 1px solid; padding: 0.2em 0.4em; vertical-align: top; }\n.footnotes { font-size: 0.85em; }\n",
     );
     let (pc, cc) = (para_classes(st), char_classes(st));
     for ps in &st.paragraph {
@@ -386,70 +391,206 @@ fn is_tag(t: &str, character: bool) -> bool {
     }
 }
 
-/// One story as XHTML paragraphs.
+/// One story as XHTML: its paragraphs and tables, then the footnotes they refer to.
 pub fn story_html(doc: &Document, sid: StoryId) -> String {
+    story_with(doc, sid, &mut |a| format!("data:{};base64,{}", safe_mime(&a.mime), base64(&a.data)))
+}
+
+/// [`story_html`] with `image` naming each picture in a table cell for its `src`.
+fn story_with<'a>(doc: &'a Document, sid: StoryId, image: &mut dyn FnMut(&'a Asset) -> String) -> String {
     let Some(st) = doc.story(sid) else { return String::new() };
-    let (pc, cc) = (para_classes(&doc.styles), char_classes(&doc.styles));
-    let mut out = String::new();
-    for (pi, r) in st.para_ranges().iter().enumerate() {
-        let pf = &st.paras[pi];
-        // Export Tagging: the style's element and class.
-        let et = doc.styles.export_tag(&pf.style, false);
-        let tag = et.map(|e| e.tag.as_str()).filter(|t| is_tag(t, false)).unwrap_or("p");
-        let class =
-            et.map(|e| e.class.clone()).filter(|c| !c.is_empty()).or_else(|| pc.get(pf.style.as_str()).cloned()).unwrap_or_else(|| slug(&pf.style));
-        let text_empty = st.text[r.clone()].trim().is_empty();
-        let rtl = doc.styles.resolve_para(pf).0.direction == kition_layout_doc::TextDirection::RightToLeft;
-        let _ = write!(out, "<{tag} class=\"{}\"{}>", xml_attr(&class), if rtl { " dir=\"rtl\"" } else { "" });
-        if text_empty {
-            out.push_str("&#160;");
+    let mut w = StoryWriter {
+        doc,
+        sid,
+        para_class: para_classes(&doc.styles),
+        char_class: char_classes(&doc.styles),
+        image,
+        notes: Vec::new(),
+        lead: String::new(),
+        out: String::new(),
+    };
+    w.paragraphs(st);
+    w.footnotes();
+    w.out
+}
+
+/// Hidden conditional text and tracked deletions aren't exported.
+fn left_out(doc: &Document, f: &CharFormat) -> bool {
+    f.over.conditions.as_deref().is_some_and(|c| doc.conditions_hide(c)) || f.over.change == Some(kition_layout_doc::ChangeMark::Deleted)
+}
+
+struct StoryWriter<'a, 'f> {
+    doc: &'a Document,
+    sid: StoryId,
+    para_class: BTreeMap<&'a str, String>,
+    char_class: BTreeMap<&'a str, String>,
+    image: &'f mut dyn FnMut(&'a Asset) -> String,
+    /// Footnotes referred to so far: the number shown and the text.
+    notes: Vec<(u32, &'a Story)>,
+    /// Markup that opens the next paragraph (a footnote's number).
+    lead: String,
+    out: String,
+}
+
+impl<'a> StoryWriter<'a, '_> {
+    fn paragraphs(&mut self, st: &'a Story) {
+        let doc = self.doc;
+        for (pi, r) in st.para_ranges().iter().enumerate() {
+            let pf = &st.paras[pi];
+            if let Some(table) = pf.table.and_then(|id| st.tables.get(&id)) {
+                let anchor = st.text[r.clone()].find(story::TABLE_ANCHOR).map(|k| r.start + k);
+                if !st.runs().any(|(rr, f)| anchor.is_some_and(|a| rr.contains(&a)) && left_out(doc, f)) {
+                    self.table(table);
+                }
+                if st.text[r.clone()].chars().all(|c| c == story::TABLE_ANCHOR) {
+                    continue;
+                }
+            }
+            // Export Tagging: the style's element and class.
+            let et = doc.styles.export_tag(&pf.style, false);
+            let tag = et.map(|e| e.tag.as_str()).filter(|t| is_tag(t, false)).unwrap_or("p");
+            let class = et
+                .map(|e| e.class.clone())
+                .filter(|c| !c.is_empty())
+                .or_else(|| self.para_class.get(pf.style.as_str()).cloned())
+                .unwrap_or_else(|| slug(&pf.style));
+            let text_empty = st.text[r.clone()].trim().is_empty();
+            let rtl = doc.styles.resolve_para(pf).0.direction == TextDirection::RightToLeft;
+            let _ = write!(self.out, "<{tag} class=\"{}\"{}>", xml_attr(&class), if rtl { " dir=\"rtl\"" } else { "" });
+            self.out.push_str(&std::mem::take(&mut self.lead));
+            if text_empty {
+                self.out.push_str("&#160;");
+            }
+            for (rr, f) in st.runs() {
+                let a = rr.start.max(r.start);
+                let b = rr.end.min(r.end);
+                if a >= b || left_out(doc, f) {
+                    continue;
+                }
+                let raw = &st.text[a..b];
+                let mut t = String::new();
+                let mut from = 0;
+                for (at, mark) in raw.match_indices(FOOTNOTE_REF) {
+                    t.push_str(&self.text(&raw[from..at]));
+                    t.push_str(&self.note_reference(st, a + at));
+                    from = at + mark.len();
+                }
+                t.push_str(&self.text(&raw[from..]));
+                let et = (f.style != story::NO_CHAR_STYLE).then(|| doc.styles.export_tag(&f.style, true)).flatten();
+                let ctag = et.map(|e| e.tag.as_str()).filter(|t| is_tag(t, true)).unwrap_or("span");
+                let cls = if f.style != story::NO_CHAR_STYLE {
+                    let class = et
+                        .map(|e| e.class.clone())
+                        .filter(|c| !c.is_empty())
+                        .or_else(|| self.char_class.get(f.style.as_str()).cloned())
+                        .unwrap_or_else(|| slug(&f.style));
+                    format!(" class=\"{}\"", xml_attr(&class))
+                } else {
+                    String::new()
+                };
+                let style = override_css(doc, &f.over);
+                let style_attr = if style.is_empty() { String::new() } else { format!(" style=\"{}\"", xml_attr(&style)) };
+                if cls.is_empty() && style_attr.is_empty() {
+                    self.out.push_str(&t);
+                } else {
+                    let _ = write!(self.out, "<{ctag}{cls}{style_attr}>{t}</{ctag}>");
+                }
+            }
+            let _ = writeln!(self.out, "</{tag}>");
         }
-        for (rr, f) in st.runs() {
-            let a = rr.start.max(r.start);
-            let b = rr.end.min(r.end);
-            if a >= b {
-                continue;
-            }
-            // Hidden conditional text isn't exported.
-            if f.over.conditions.as_deref().is_some_and(|c| doc.conditions_hide(c)) || f.over.change == Some(kition_layout_doc::ChangeMark::Deleted) {
-                continue;
-            }
-            let raw = &st.text[a..b];
-            let t = if raw.chars().any(|c| kition_layout_doc::vars::var_index(c).is_some()) {
-                let sub: String = raw
-                    .chars()
-                    .map(|c| match kition_layout_doc::vars::var_index(c) {
-                        Some(i) => doc.variable_value(i, None).unwrap_or_default(),
-                        None => c.to_string(),
-                    })
-                    .collect();
-                story_markup(&sub)
-            } else {
-                story_markup(raw)
-            };
-            let et = (f.style != story::NO_CHAR_STYLE).then(|| doc.styles.export_tag(&f.style, true)).flatten();
-            let ctag = et.map(|e| e.tag.as_str()).filter(|t| is_tag(t, true)).unwrap_or("span");
-            let cls = if f.style != story::NO_CHAR_STYLE {
-                let class = et
-                    .map(|e| e.class.clone())
-                    .filter(|c| !c.is_empty())
-                    .or_else(|| cc.get(f.style.as_str()).cloned())
-                    .unwrap_or_else(|| slug(&f.style));
-                format!(" class=\"{}\"", xml_attr(&class))
-            } else {
-                String::new()
-            };
-            let style = override_css(doc, &f.over);
-            let style_attr = if style.is_empty() { String::new() } else { format!(" style=\"{}\"", xml_attr(&style)) };
-            if cls.is_empty() && style_attr.is_empty() {
-                out.push_str(&t);
-            } else {
-                let _ = write!(out, "<{ctag}{cls}{style_attr}>{t}</{ctag}>");
-            }
-        }
-        let _ = writeln!(out, "</{tag}>");
     }
-    out
+
+    /// Story text as markup, with text variables filled in.
+    fn text(&self, raw: &str) -> String {
+        if raw.chars().any(|c| kition_layout_doc::vars::var_index(c).is_some()) {
+            let sub: String = raw
+                .chars()
+                .map(|c| match kition_layout_doc::vars::var_index(c) {
+                    Some(i) => self.doc.variable_value(i, None).unwrap_or_default(),
+                    None => c.to_string(),
+                })
+                .collect();
+            story_markup(&sub)
+        } else {
+            story_markup(raw)
+        }
+    }
+
+    fn table(&mut self, table: &'a Table) {
+        let rtl = table.options.direction == TextDirection::RightToLeft;
+        let _ = writeln!(self.out, "<table{}>", if rtl { " dir=\"rtl\"" } else { "" });
+        let (nr, nc) = (table.nrows(), table.ncols());
+        let owners = table.owners();
+        for (kind, group) in [(RowKind::Header, "thead"), (RowKind::Body, "tbody"), (RowKind::Footer, "tfoot")] {
+            let rows: Vec<usize> = (0..nr).filter(|r| table.rows[*r].kind == kind).collect();
+            if rows.is_empty() {
+                continue;
+            }
+            let _ = writeln!(self.out, "<{group}>");
+            let name = if kind == RowKind::Header { "th" } else { "td" };
+            for r in rows {
+                self.out.push_str("<tr>\n");
+                // A merged region is written once, at its top left cell.
+                for c in (0..nc).filter(|c| owners[r * nc + c] == (r, *c)) {
+                    let cell = &table.cells[r * nc + c];
+                    let _ = write!(self.out, "<{name}");
+                    for (span, attr) in [(cell.column_span, "colspan"), (cell.row_span, "rowspan")] {
+                        if span > 1 {
+                            let _ = write!(self.out, " {attr}=\"{span}\"");
+                        }
+                    }
+                    self.out.push_str(">\n");
+                    match cell.graphic.as_ref().and_then(|g| self.doc.assets.get(&g.asset)) {
+                        Some(a) if !a.data.is_empty() => {
+                            let src = (self.image)(a);
+                            let _ = writeln!(self.out, "<img src=\"{}\" alt=\"{}\"/>", xml_attr(&src), xml_attr(&a.name));
+                        }
+                        _ => self.paragraphs(&cell.text),
+                    }
+                    let _ = writeln!(self.out, "</{name}>");
+                }
+                self.out.push_str("</tr>\n");
+            }
+            let _ = writeln!(self.out, "</{group}>");
+        }
+        self.out.push_str("</table>\n");
+    }
+
+    /// The link at the reference character at byte `at` of `st`, numbered as the page shows it
+    /// (numbering that restarts per page, spread or section restarts per story here).
+    fn note_reference(&mut self, st: &'a Story, at: usize) -> String {
+        let k = st.notes_before(at);
+        let Some(note) = st.notes.get(k) else { return String::new() };
+        let o = &self.doc.footnote_options;
+        let number = self.doc.footnote_start(st.id) + k as u32;
+        self.notes.push((number, &note.text));
+        let id = format!("{}-{}", self.sid.0, self.notes.len());
+        let link = format!("<a id=\"fnref{id}\" href=\"#fn{id}\" role=\"doc-noteref\">{}</a>", xml_text(&o.label(number, false)));
+        match o.ref_position {
+            Position::Superscript | Position::OtSuperscript => format!("<sup>{link}</sup>"),
+            Position::Subscript | Position::OtSubscript => format!("<sub>{link}</sub>"),
+            _ => link,
+        }
+    }
+
+    /// The footnotes referred to, after the story, each linking back.
+    fn footnotes(&mut self) {
+        if self.notes.is_empty() {
+            return;
+        }
+        self.out.push_str("<div class=\"footnotes\">\n<hr/>\n");
+        let mut i = 0;
+        while let Some(&(number, text)) = self.notes.get(i) {
+            i += 1;
+            let id = format!("{}-{i}", self.sid.0);
+            let _ = writeln!(self.out, "<div class=\"footnote\" id=\"fn{id}\">");
+            let label = xml_text(&self.doc.footnote_options.label(number, true));
+            self.lead = format!("<a href=\"#fnref{id}\">{label}</a> ");
+            self.paragraphs(text);
+            self.out.push_str("</div>\n");
+        }
+        self.out.push_str("</div>\n");
+    }
 }
 
 /// Reading order of document content: (page, y, x) of each story's first frame and of graphics.
@@ -557,7 +698,13 @@ fn body_html<'a>(
                         toc.push((anchor.clone(), first));
                     }
                 }
-                let _ = write!(body, "<section id=\"{anchor}\">\n{}</section>\n", story_html(doc, *sid));
+                let story = story_with(doc, *sid, &mut |a| {
+                    let mime = safe_mime(&a.mime);
+                    let name = format!("images/{}.{}", a.id.0, ext(mime));
+                    images.insert(name.clone(), (mime, a.data.as_slice()));
+                    img_src(&name, mime, &a.data)
+                });
+                let _ = write!(body, "<section id=\"{anchor}\">\n{story}</section>\n");
             }
             Block::Image(iid) => {
                 let Some(Content::Graphic(g)) = doc.item(*iid).map(|i| &i.content) else { continue };
@@ -733,7 +880,7 @@ mod tests {
     use super::*;
     use kition_layout_doc::build::NewDocument;
     use kition_layout_doc::geom::{Affine, Rect, shapes};
-    use kition_layout_doc::{Asset, AssetId, Content, Graphic, Item, ItemId, ParaFormat, Shape, SpreadRef};
+    use kition_layout_doc::{Asset, AssetId, CellRange, CharFormat, Content, Graphic, Item, ItemId, ParaFormat, RowKind, Shape, SpreadRef, Table};
     use std::io::Read;
     use std::sync::Arc;
 
@@ -813,6 +960,87 @@ mod tests {
         assert_eq!(base64(b"Man"), "TWFu");
         assert_eq!(base64(b"Ma"), "TWE=");
         assert_eq!(base64(b"M"), "TQ==");
+    }
+
+    /// The HTML export and the EPUB's one content file.
+    fn both(d: &Document) -> [String; 2] {
+        let bytes = export_epub(d, &EpubOptions::default()).unwrap();
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut content = String::new();
+        z.by_name("OEBPS/content.xhtml").unwrap().read_to_string(&mut content).unwrap();
+        [export_html(d, &HtmlOptions::default()), content]
+    }
+
+    #[test]
+    fn tables_are_exported_as_tables() {
+        let mut d = Document::new(&NewDocument::default());
+        let lid = d.default_layer();
+        let (_, sid) = d.add_text_frame(SpreadRef::Doc(0), Rect::new(36.0, 36.0, 500.0, 300.0), lid, "Before", ParaFormat::default()).unwrap();
+        let rows = [["Head", "", ""], ["高 <&>", "wide", ""], ["last", "b", "c"]].map(|r| r.map(String::from).to_vec());
+        let mut t = Table::from_strings(d.alloc(), &rows, 300.0, &ParaFormat::default(), &CharFormat::default());
+        t.rows[0].kind = RowKind::Header;
+        t.merge(CellRange::new(0, 0, 0, 2)).unwrap();
+        t.merge(CellRange::new(1, 1, 1, 2)).unwrap();
+        let st = d.story_mut(sid).unwrap();
+        st.insert_table(st.len(), t);
+        for out in both(&d) {
+            let at = |s: &str| out.find(s).unwrap_or_else(|| panic!("`{s}` in\n{out}"));
+            assert!(at("Before") < at("<table>") && at("<table>") < at("Head"), "{out}");
+            assert!(out.contains("<thead>\n<tr>\n<th colspan=\"3\">"), "{out}");
+            assert!(out.contains("高 &lt;&amp;&gt;</p>\n</td>\n<td colspan=\"2\">"), "{out}");
+            assert!(at("last") < at("</tbody>\n</table>"), "{out}");
+            assert_eq!(out.matches("<tr>").count(), 3);
+            assert_eq!(out.matches("<td").count() + out.matches("<th ").count(), 6, "covered cells are left out");
+        }
+    }
+
+    #[test]
+    fn a_picture_in_a_table_cell_is_exported() {
+        let mut d = Document::new(&NewDocument::default());
+        let lid = d.default_layer();
+        let (_, sid) = d.add_text_frame(SpreadRef::Doc(0), Rect::new(36.0, 36.0, 500.0, 300.0), lid, "", ParaFormat::default()).unwrap();
+        let aid = AssetId(d.alloc());
+        d.assets.insert(
+            aid,
+            Arc::new(Asset {
+                stored: None,
+                page: 0,
+                id: aid,
+                name: "Chart".into(),
+                mime: "image/png".into(),
+                link: None,
+                data: Arc::new(vec![1]),
+                pixels: Some((1, 1)),
+            }),
+        );
+        let mut t = Table::new(d.alloc(), 1, 1, 0, 0, 300.0);
+        t.cells[0].graphic =
+            Some(Graphic { asset: aid, size: (1.0, 1.0), xf: Affine::IDENTITY, auto_fit: Default::default(), fit_align: 4, crop: [0.0; 4] });
+        d.story_mut(sid).unwrap().insert_table(0, t);
+        let [html, content] = both(&d);
+        assert!(html.contains("<td>\n<img src=\"data:image/png;base64,AQ==\" alt=\"Chart\"/>"), "{html}");
+        assert!(content.contains(&format!("<td>\n<img src=\"images/{}.png\" alt=\"Chart\"/>", aid.0)), "{content}");
+    }
+
+    #[test]
+    fn footnotes_are_exported_as_linked_notes() {
+        let mut d = Document::new(&NewDocument::default());
+        let lid = d.default_layer();
+        let (_, sid) = d.add_text_frame(SpreadRef::Doc(0), Rect::new(36.0, 36.0, 500.0, 300.0), lid, "one two", ParaFormat::default()).unwrap();
+        let st = d.story_mut(sid).unwrap();
+        st.insert_note(st.len(), "脚注内容 <&>", ParaFormat::default());
+        st.insert_note(3, "about one", ParaFormat::default());
+        for out in both(&d) {
+            let reference = |n: u32| format!("<sup><a id=\"fnref{0}-{n}\" href=\"#fn{0}-{n}\" role=\"doc-noteref\">{n}</a></sup>", sid.0);
+            assert!(out.contains(&format!("one{} two{}</p>", reference(1), reference(2))), "{out}");
+            for (n, text) in [(1, "about one"), (2, "脚注内容 &lt;&amp;&gt;")] {
+                let note = format!(
+                    "<div class=\"footnote\" id=\"fn{0}-{n}\">\n<p class=\"basic-paragraph\"><a href=\"#fnref{0}-{n}\">{n}</a> {text}</p>",
+                    sid.0
+                );
+                assert!(out.contains(&note), "{out}");
+            }
+        }
     }
 
     #[test]

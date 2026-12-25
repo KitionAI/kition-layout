@@ -1,6 +1,6 @@
 format: 1
 kit: layout
-updated: "2026-12-16"
+updated: "2026-12-25"
 gate_budget_s: 600
 protected: []
 features:
@@ -221,7 +221,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, crates/engine/engine/src/cmd/export_image.rs, web/src/App.tsx, web/src/exporting.ts, web/tests/export.mjs]
     target: "InDesign"
     gap: "File › Export… (the shared export dialog over file.export) writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host. File › Print… sends a PDF to a host that supports printing. Booklets, text, XML and packaging have engine coverage only."
-    cases: [regressions/issue-export-through-host, regressions/issue-export-bytes]
+    cases: [regressions/issue-export-through-host, regressions/issue-export-bytes, regressions/issue-export-tables-footnotes]
     since: "2026-11-17"
   - id: layout.file.place
     title: "Place files and styles, links, snippets, libraries and the content conveyor"

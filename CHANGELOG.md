@@ -4,6 +4,10 @@
 
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `layout_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `frame.add`.
 - The summary of a layout says what is in it (`8 pages, 612 × 792 pt, 21 items`, or `empty`). It named the pages and their size alone.
+- The HTML and EPUB exports keep tables and footnotes. Both were left out without a word: a table's text was
+  nowhere in the file, and a footnote's text and number were gone. A table is now a `<table>` with its header
+  and footer rows, merged cells and pictures, and a story's footnotes follow it, linked to and from their
+  numbers.
 
 ## 0.2.10
 
