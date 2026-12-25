@@ -8,7 +8,7 @@ const FAMILY: &str = "Sysfont Sans3";
 
 /// A Source Sans 3 file renamed [`FAMILY`] (as long as the original name).
 fn renamed(file: &str) -> Vec<u8> {
-    let mut data = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/fonts").join(file)).unwrap();
+    let mut data = std::fs::read(Path::new(env!("KITION_RESOURCES_DIR")).join("fonts").join(file)).unwrap();
     let utf16 = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
     for (from, to) in [(utf16("Source Sans 3"), utf16(FAMILY)), (b"Source Sans 3".to_vec(), FAMILY.as_bytes().to_vec())] {
         let mut i = 0;

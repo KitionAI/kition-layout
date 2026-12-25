@@ -17,7 +17,10 @@ fn folder() -> PathBuf {
 /// The starter layout's preview: its page at a quarter of a pixel per point, in the kit's fonts.
 fn preview(doc: kition_layout_doc::Document) -> Vec<u8> {
     let fonts = kition_layout_fonts::FontDb::global();
-    assert!(["Inter", "Lora"].iter().all(|family| fonts.has_family(family)), "previews need kition-fonts (KITION_FONTS_DIR) with Inter and Lora");
+    assert!(
+        ["Inter", "Lora"].iter().all(|family| fonts.has_family(family)),
+        "previews need kition-resources (KITION_RESOURCES_DIR) with Inter and Lora"
+    );
     let mut s = Session::new();
     s.add_document(DocState::new(doc, None));
     let out = s.execute("file.export", &json!({"format": "png", "dpi": 18})).unwrap();

@@ -8,7 +8,7 @@ License (below). Modified by the Kition authors.
 
 Third-party material
 
-- Source Sans 3 (assets/fonts/source-sans-3/): Copyright 2010-2024 Adobe, SIL Open Font License 1.1
+- Source Sans 3: Copyright 2010-2024 Adobe, SIL Open Font License 1.1
   (below). Its regular face is compiled into the engine and the kition-layout executable.
 - English hyphenation word list (compiled in from kition-sdk's kition-hyphenation): from the Moby
   Hyphenator II list by Grady Ward, public domain.
@@ -24,7 +24,7 @@ resources.lock.json lists them, each with its license file, and the host brings 
 it names.
 
 - The other faces of Source Sans 3, as above.
-- Source Serif 4 (assets/fonts/source-serif-4/): Copyright 2014 - 2023 Adobe, SIL Open Font License 1.1
+- Source Serif 4: Copyright 2014 - 2023 Adobe, SIL Open Font License 1.1
   (below).
 - Inter: Copyright (c) 2016 (the static faces) and 2020 (the variable font) The Inter Project Authors,
   SIL Open Font License 1.1 (below).

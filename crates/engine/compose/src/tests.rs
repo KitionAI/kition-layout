@@ -2110,16 +2110,16 @@ fn vertical_test_font() -> &'static str {
     FAMILY
 }
 
-/// Shippori Mincho (vertical forms, `vpal`) with a kition-fonts checkout; else `None`, with a note.
+/// Shippori Mincho (vertical forms, `vpal`) with a kition-resources checkout; else `None`, with a note.
 fn shippori() -> Option<&'static str> {
     if !kition_layout_fonts::FontDb::global().has_family("Shippori Mincho") {
-        eprintln!("skipped Shippori Mincho: no kition-fonts checkout next to the repository");
+        eprintln!("skipped Shippori Mincho: no kition-resources checkout next to the repository");
         return None;
     }
     Some("Shippori Mincho")
 }
 
-/// The fonts vertical layout is checked in: the synthetic one, and Shippori Mincho with kition-fonts.
+/// The fonts vertical layout is checked in: the synthetic one, and Shippori Mincho with kition-resources.
 fn vertical_families() -> Vec<&'static str> {
     std::iter::once(vertical_test_font()).chain(shippori()).collect()
 }

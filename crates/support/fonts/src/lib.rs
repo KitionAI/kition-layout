@@ -485,7 +485,7 @@ mod tests {
         let fonts: Vec<_> =
             repository::fonts().iter().filter(|(file, _)| ["biz-", "shippori-", "droid-"].iter().any(|group| file.starts_with(group))).collect();
         if fonts.is_empty() {
-            eprintln!("skipped: no kition-fonts checkout next to the repository");
+            eprintln!("skipped: no kition-resources checkout next to the repository");
             return;
         }
         for (file, data) in &fonts {

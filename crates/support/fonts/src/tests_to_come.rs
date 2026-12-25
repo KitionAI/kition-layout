@@ -30,12 +30,12 @@ const STYLES: &[&str] = &["Regular", "Bold", "Italic", "Bold Italic", "Semibold"
 /// Latin, Greek, Cyrillic, Hebrew, Chinese, Japanese, Korean, a sign, an arrow, Thai, a picture.
 const CHARACTERS: &str = "Aé…αЖשﬁ中文の한안→■☑ก😀";
 
-/// The files of the kit: Kition Layout's own fonts, and those of the kition-fonts checkout next to the
+/// The files of the kit: Kition Layout's own fonts, and those of the kition-resources checkout next to the
 /// repository. `None` (and a note) without one.
 fn files() -> Option<Vec<(&'static str, Vec<u8>)>> {
     let found = crate::repository::fonts();
     if found.len() < PACKAGE.len() {
-        eprintln!("skipped: no kition-fonts checkout next to the repository");
+        eprintln!("skipped: no kition-resources checkout next to the repository");
         return None;
     }
     Some(found.iter().map(|(file, data)| (*file, data.to_vec())).collect())
@@ -77,11 +77,9 @@ fn first_difference(found: &[String], expected: &[String]) -> Option<String> {
 
 #[test]
 fn the_package_is_described_as_its_files_are() {
-    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/fonts");
-    for font in own::ALL {
-        let data = std::fs::read(assets.join(font.file)).unwrap();
-        assert!(describe(font.file, &data).is_some_and(|description| description == **font), "{}", font.file);
-    }
+    let compiled_in = &kition_fonts::SOURCE_SANS3_REGULAR;
+    let data = std::fs::read(Path::new(env!("KITION_RESOURCES_DIR")).join("fonts").join(compiled_in.file)).unwrap();
+    assert!(describe(compiled_in.file, &data).is_some_and(|description| description == *compiled_in));
     for (file, data) in files().unwrap_or_default() {
         let font = PACKAGE.iter().find(|font| font.file == file).unwrap();
         assert!(describe(file, &data).is_some_and(|description| description == **font), "{file}");
@@ -98,7 +96,7 @@ fn the_page_is_built_with_the_whole_package() {
     }
     let script = std::fs::read_to_string(root.join("web/scripts/build-engine.sh")).unwrap();
     assert!(script.contains("tools/resources.mjs\" folder"));
-    assert!(PACKAGE.iter().all(|font| font.file != own::SOURCE_SANS3_REGULAR.file), "the font compiled in");
+    assert!(PACKAGE.iter().all(|font| font.file != kition_fonts::SOURCE_SANS3_REGULAR.file), "the font compiled in");
 }
 
 /// Whichever files are here, and in whatever order they came, a lookup answers as with all of them.

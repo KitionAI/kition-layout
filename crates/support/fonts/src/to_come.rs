@@ -12,27 +12,18 @@ use kition_fontbook::{Package, PackagedFont, kition_fonts};
 
 use crate::group::FontGroup;
 
-/// Kition Layout's own fonts, described (`cargo run -p kition-fontbook --example catalogue` of
-/// kition-sdk writes this over `assets/fonts`). The one compiled in is described with them and is
-/// no file to ask for; the tests hold the descriptions against the files.
-pub(crate) mod own {
-    use kition_fontbook::PackagedFont;
-
-    include!("own_fonts.rs");
-}
-
 /// The fonts the kit brings (`kit.json` `resources`), in the order a character is looked for in them:
 /// the kit's own, Chinese, the families a layout can be set in besides, the Japanese faces Japanese
 /// text is drawn in (`JAPANESE_FALLBACKS`), Korean.
 pub static PACKAGE: &[&PackagedFont] = &[
-    &own::SOURCE_SANS3_SEMIBOLD,
-    &own::SOURCE_SANS3_BOLD,
-    &own::SOURCE_SANS3_IT,
-    &own::SOURCE_SERIF4_REGULAR,
-    &own::SOURCE_SERIF4_IT,
-    &own::SOURCE_SERIF4_SEMIBOLD,
-    &own::SOURCE_SERIF4_BOLD,
-    &own::SOURCE_SERIF4_BOLD_IT,
+    &kition_fonts::SOURCE_SANS3_SEMIBOLD,
+    &kition_fonts::SOURCE_SANS3_BOLD,
+    &kition_fonts::SOURCE_SANS3_IT,
+    &kition_fonts::SOURCE_SERIF4_REGULAR,
+    &kition_fonts::SOURCE_SERIF4_IT,
+    &kition_fonts::SOURCE_SERIF4_SEMIBOLD,
+    &kition_fonts::SOURCE_SERIF4_BOLD,
+    &kition_fonts::SOURCE_SERIF4_BOLD_IT,
     &kition_fonts::INTER_REGULAR,
     &kition_fonts::INTER_MEDIUM,
     &kition_fonts::INTER_SEMI_BOLD,
@@ -51,15 +42,15 @@ pub static PACKAGE: &[&PackagedFont] = &[
 /// The fonts the text of a picture (SVG) is set in when it names none of its own: serif, sans-serif
 /// and monospace, in the order they are tried.
 pub(crate) static PICTURE_FONTS: &[&PackagedFont] = &[
-    &own::SOURCE_SANS3_REGULAR,
-    &own::SOURCE_SANS3_SEMIBOLD,
-    &own::SOURCE_SANS3_BOLD,
-    &own::SOURCE_SANS3_IT,
-    &own::SOURCE_SERIF4_REGULAR,
-    &own::SOURCE_SERIF4_IT,
-    &own::SOURCE_SERIF4_SEMIBOLD,
-    &own::SOURCE_SERIF4_BOLD,
-    &own::SOURCE_SERIF4_BOLD_IT,
+    &kition_fonts::SOURCE_SANS3_REGULAR,
+    &kition_fonts::SOURCE_SANS3_SEMIBOLD,
+    &kition_fonts::SOURCE_SANS3_BOLD,
+    &kition_fonts::SOURCE_SANS3_IT,
+    &kition_fonts::SOURCE_SERIF4_REGULAR,
+    &kition_fonts::SOURCE_SERIF4_IT,
+    &kition_fonts::SOURCE_SERIF4_SEMIBOLD,
+    &kition_fonts::SOURCE_SERIF4_BOLD,
+    &kition_fonts::SOURCE_SERIF4_BOLD_IT,
     &kition_fonts::INTER_REGULAR,
     &kition_fonts::INTER_MEDIUM,
     &kition_fonts::INTER_SEMI_BOLD,

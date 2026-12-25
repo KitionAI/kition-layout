@@ -38,7 +38,7 @@ that was not there before.
 | `features.yaml`, `cases/` | The feature catalogue and its gating tests ([quality.md](quality.md)) |
 | `README.md`, `CHANGELOG.md` | Overview, release notes |
 | `docs/` | This guide, [architecture](architecture.md), [gaps](gaps.md), [roadmap](roadmap.md), [quality](quality.md), [attribution](attribution.md), [writing format](writing-format.md); target-app parity in `parity/`, feature notes in `features/` |
-| `assets/` | Fonts, hyphenation patterns and ICC profiles bundled with the engine, and `readme/`, the README's pictures; each file is attributed in [attribution.md](attribution.md) |
+| `assets/` | The ICC profile bundled with the engine, and `readme/`, the README's pictures; each file is attributed in [attribution.md](attribution.md) |
 | `tools/` | Repository tooling: `xtask` (`cargo xtask …`) |
 | `LICENSE`, `NOTICE` | Apache-2.0 and third-party notices |
 | `Cargo.toml`, `Cargo.lock` | The Cargo workspace |
@@ -96,20 +96,19 @@ No large binary fixtures are committed to this repository.
 
 Neither package of the kit holds a font. `kit.json` names the groups the kit draws with (`resources`:
 `kit` come with the kit, `use` once a layout needs them), and `resources.lock.json` lists their files
-with their SHA-256, license and npm package. The kit's own are in `assets/fonts/`, a folder for each
-group; the others live in [kition-fonts](https://github.com/KitionAI/kition-fonts), where any new font
-goes. kition-sdk's `tools/resources.mjs lock --kit .` writes the lock from this repository and a
-kition-fonts checkout beside it (or the one `KITION_FONTS_DIR` names). The packages have the list and
+with their SHA-256, license and npm package. They live in [kition-resources](https://github.com/KitionAI/kition-resources),
+where any new font goes. kition-sdk's `tools/resources.mjs lock --kit .` writes the lock from a
+kition-resources checkout beside this repository (or the one `KITION_RESOURCES_DIR` names); a build of the
+engine takes its compiled-in font there too. The packages have the list and
 not the fonts, which the host lends.
 
 `pnpm engine` copies the files into `web/public/resources`, and `bindings/headless/build.rs` puts them
 beside the executable it builds. The crates' tests read them there too (feature `testing` of
-`kition-layout-fonts`); without a kition-fonts checkout, tests on its glyphs skip.
+`kition-layout-fonts`); without a kition-resources checkout, tests on its glyphs skip.
 
 The engine has only Source Sans 3 Regular compiled in and asks for the files a layout's text needs
 ([architecture](architecture.md)). What it knows of each file is written by kition-sdk's
-`cargo run -p kition-fontbook --example catalogue` (`crates/support/fonts/src/own_fonts.rs`;
-`kition_fontbook::kition_fonts` for the others); a file that changed, or one more, needs its
+`cargo run -p kition-fontbook --example catalogue` (`kition_fontbook::kition_fonts`); a file that changed, or one more, needs its
 description, and the fonts crate's tests hold them together.
 
 ## Run the headless kit for an agent

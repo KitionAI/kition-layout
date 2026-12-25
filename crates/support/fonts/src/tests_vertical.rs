@@ -1,7 +1,7 @@
 //! Vertical metrics (`vmtx`, `vhea`, `VORG`), the ideographic em box and top-to-bottom shaping.
 //!
 //! The synthetic font (Source Sans 3 with `vhea`/`vmtx`, and `VORG` where asked) runs everywhere;
-//! the checks against Shippori Mincho's own tables run with a kition-fonts checkout.
+//! the checks against Shippori Mincho's own tables run with a kition-resources checkout.
 
 use skrifa::raw::TableProvider;
 
@@ -30,10 +30,10 @@ fn gid_in(font: &[u8], c: char) -> u16 {
     u16::try_from(gid).unwrap()
 }
 
-/// Shippori Mincho from kition-fonts, or `None` (with a note) without a checkout.
+/// Shippori Mincho from kition-resources, or `None` (with a note) without a checkout.
 fn shippori() -> Option<Arc<FontFace>> {
     if !FontDb::with_font_dirs(Vec::new()).has_family("Shippori Mincho") {
-        eprintln!("skipped: no kition-fonts checkout next to the repository");
+        eprintln!("skipped: no kition-resources checkout next to the repository");
         return None;
     }
     let face = FontDb::global().face("Shippori Mincho", "Regular");

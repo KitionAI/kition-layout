@@ -193,7 +193,7 @@ laid out, so that is done once.
 
 A process with no host to lend them (a test, a tool) has the font compiled in and the installed ones.
 The crates' tests turn on the feature `testing` of `kition-layout-fonts`, in `[dev-dependencies]` only:
-with it the database reads the kit's files out of this repository and its kition-fonts checkout. They
+with it the database reads the kit's files out of this repository and its kition-resources checkout. They
 are read, not compiled in, so no build of the executable holds them.
 
 The fonts installed where the host runs are the host's to lend (E9b): the kit names the families the

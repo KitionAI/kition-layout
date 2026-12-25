@@ -27,9 +27,9 @@ come as Middle East editions with an English or French interface and right-to-le
 | French | fr | ✓ | ✗ | Latin ✓; no French hyphenation |
 | Portuguese (Brazil) | pt-br | ✓ (pt) | ✗ | Latin ✓; no Portuguese hyphenation |
 | Indonesian | id | ✗ | ✗ | Latin ✓ |
-| Japanese | ja | ✓ | ✗ | vertical text, kinsoku, aki, ruby, warichu ✓ (partial depth, [cjk-typography.md](../features/cjk-typography.md)); input methods compose at the caret (`web/src/ime.ts`); Mincho fonts from kition-fonts |
+| Japanese | ja | ✓ | ✗ | vertical text, kinsoku, aki, ruby, warichu ✓ (partial depth, [cjk-typography.md](../features/cjk-typography.md)); input methods compose at the caret (`web/src/ime.ts`); Mincho fonts from kition-resources |
 | German | de | ✓ | ✗ | Latin ✓; no German hyphenation (InDesign ships 2006 reform patterns) |
-| Korean | ko | ✓ | ✗ | Korean line breaking at spaces ✓; input methods compose at the caret (`web/src/ime.ts`); NanumGothic (Regular) from kition-fonts |
+| Korean | ko | ✓ | ✗ | Korean line breaking at spaces ✓; input methods compose at the caret (`web/src/ime.ts`); NanumGothic (Regular) from kition-resources |
 | Vietnamese | vi | ✗ | ✗ | Latin with stacked diacritics via harfrust, untested |
 
 A language is `full` only when every user-visible string is translated and its script renders

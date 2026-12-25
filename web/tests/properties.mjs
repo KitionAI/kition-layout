@@ -145,7 +145,7 @@ try {
   await lora.click()
   step('a family from the font menu sets the text', await until(async () => (await attrsOf(text.id))?.chars?.fontFamily === 'Lora'))
   // Load Font File…: the host picks a font from the workspace; its family is set.
-  await page.evaluate(async (bytes) => window.devHost.files.set('Source Sans 3.ttf', { bytes: new Uint8Array(bytes).buffer, version: 1 }), [...readFileSync(new URL('../../assets/fonts/source-sans-3/SourceSans3-Regular.ttf', import.meta.url))])
+  await page.evaluate(async (bytes) => window.devHost.files.set('Source Sans 3.ttf', { bytes: new Uint8Array(bytes).buffer, version: 1 }), [...readFileSync(new URL('../../../kition-resources/fonts/source-sans-3/SourceSans3-Regular.ttf', import.meta.url))])
   await kit.getByTestId('layout-font-browse').click()
   await kit.getByTestId('layout-font-file').click()
   step('Load Font File… gives the engine the font and sets its family', await until(async () => (await attrsOf(text.id))?.chars?.fontFamily === 'Source Sans 3'), String((await attrsOf(text.id))?.chars?.fontFamily))

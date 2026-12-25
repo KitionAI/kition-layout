@@ -24,7 +24,7 @@ fn family(db: &FontDb, c: char, language: Option<&str>) -> Option<String> {
 }
 
 /// The families the Japanese chain finds, in order: the kit's Japanese faces (none without a
-/// kition-fonts checkout), then `installed`, the stand-ins for system fonts (in chain order).
+/// kition-resources checkout), then `installed`, the stand-ins for system fonts (in chain order).
 fn japanese_chain_with(installed: &[&'static str]) -> Vec<&'static str> {
     let kits = FontDb::with_font_dirs(vec![]);
     JAPANESE_FALLBACKS.iter().filter(|family| kits.has_family(family) || installed.contains(family)).copied().collect()
@@ -89,7 +89,7 @@ fn the_script_decides_where_it_is_unambiguous() {
 #[test]
 fn without_a_chain_font_the_fallback_is_unchanged() {
     let db = db_with(&[("Other CJK", &[HANGUL])]);
-    // Without a kition-fonts checkout nothing covers the ideograph; with it, the kit's first CJK face
+    // Without a kition-resources checkout nothing covers the ideograph; with it, the kit's first CJK face
     // does, in Japanese text its first Japanese one.
     let kits = |found: &'static str| (found != "none").then_some(found);
     for language in ["zh-Hans", "zh-Hant", "ko"] {
@@ -110,7 +110,7 @@ fn without_a_chain_font_the_fallback_is_unchanged() {
 fn hangul_takes_the_korean_face_and_what_the_cjk_face_draws_stays_in_it() {
     let bytes = |file: &str| {
         let font = crate::repository::fonts().iter().find(|(name, _)| *name == file);
-        font.unwrap_or_else(|| panic!("{file} is in the kition-fonts checkout (KITION_FONTS_DIR)")).1.to_vec()
+        font.unwrap_or_else(|| panic!("{file} is in the kition-resources checkout (KITION_RESOURCES_DIR)")).1.to_vec()
     };
     let (droid, nanum) = ("droid-sans-fallback/DroidSansFallbackFull.ttf", "nanum-gothic/NanumGothic-Regular.ttf");
     // As in the page: the face compiled in, the others given when a text needs them.
