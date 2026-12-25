@@ -33,13 +33,13 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # the four OFL families Kition's designs use (Inter, Lora, JetBrains Mono, Bricolage Grotesque).
 # Each comes with its licence.
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
-rm -rf "$web/public/fonts"
-mkdir -p "$web/public/fonts"
-cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/fonts/"
+rm -rf "$web/public/resources/fonts"
+mkdir -p "$web/public/resources/fonts"
+cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/resources/fonts/"
 copy() { # <font file in the checkout> <licence file beside it> <licence name in the package>
   if [ -f "$fonts/$1" ]; then
-    cp "$fonts/$1" "$web/public/fonts/"
-    cp "$fonts/${1%/*}/$2" "$web/public/fonts/$3"
+    cp "$fonts/$1" "$web/public/resources/fonts/"
+    cp "$fonts/${1%/*}/$2" "$web/public/resources/fonts/$3"
   else
     echo "warning: no $1 in the kition-fonts checkout at $fonts" >&2
   fi

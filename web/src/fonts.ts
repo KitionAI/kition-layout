@@ -71,7 +71,7 @@ export function loadPreviews(families: readonly string[]) {
     const file = PREVIEW_FACES[family]
     if (!file || registered.has(family)) continue
     registered.add(family)
-    const face = new FontFace(`kition-preview-${family}`, `url(${new URL(`./fonts/${file}`, document.baseURI).href})`)
+    const face = new FontFace(`kition-preview-${family}`, `url(${new URL(`./resources/fonts/${file}`, document.baseURI).href})`)
     document.fonts.add(face)
     void face.load().catch(() => undefined)
   }

@@ -104,7 +104,7 @@ none of them (they are files of its package). Unset, `KITION_FONTS` is empty and
 code and tests must work that way (tests on its glyphs skip). Releases build with it.
 
 `pnpm engine` copies the fonts of `assets/fonts/` and some of a kition-fonts checkout next to this
-repository (or the one `KITION_FONTS_DIR` names) into the `fonts/` folder of the editor's package.
+repository (or the one `KITION_FONTS_DIR` names) into the `resources/fonts/` folder of the editor's package.
 The web engine has only Source Sans 3 Regular compiled in and asks for the files a layout's text
 needs ([architecture](architecture.md)). What it knows of each file is written by kition-sdk's
 `cargo run -p kition-fontbook --example catalogue -- <kit>/assets/fonts/*.ttf`

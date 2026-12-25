@@ -14,8 +14,5 @@ export function engineManifest(): KitModuleManifest {
     // A person who may only comment on a read-only layout writes threads all the same, and
     // selects the text they comment on (H9).
     commentCommands: [...kitManifest.collaboration.comments.commands, 'text.select'],
-    // The engine names the font files a layout's text needs (`scripts/build-engine.sh` puts them
-    // there); the worker reads those and no others.
-    packageFonts: new URL('./fonts/', document.baseURI).href,
   }
 }

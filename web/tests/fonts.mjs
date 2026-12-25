@@ -1,4 +1,4 @@
-// The fonts of the package (its `fonts/` folder), with the built engine and no browser:
+// The fonts of the package (its `resources/fonts/` folder), with the built engine and no browser:
 //   node tests/fonts.mjs
 // Every file the engine may ask for is there, with its licence; a layout asks only for the fonts its
 // text is set in: Latin and Chinese text never for the Korean face; Korean text does, and once the
@@ -9,7 +9,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const web = fileURLToPath(new URL('..', import.meta.url))
-const fonts = path.join(web, 'public/fonts')
+const fonts = path.join(web, 'public/resources/fonts')
 const engineDir = path.join(web, 'public/engine')
 let failed = 0
 const step = (what, ok, detail = '') => {
@@ -45,8 +45,14 @@ const korean = 'NanumGothic-Regular.ttf'
 
 const engine = await import(pathToFileURL(path.join(engineDir, 'kition_layout_kit.js')).href)
 await engine.default({ module_or_path: fs.readFileSync(path.join(engineDir, 'kition_layout_kit_bg.wasm')) })
-const wanted = (doc) => JSON.parse(doc.packageFonts())
-const give = (files) => files.reduce((faces, file) => faces + engine.LayoutDocument.addPackageFont(file, new Uint8Array(fs.readFileSync(path.join(fonts, file)))), 0)
+/** The font files the engine asks for, by name; the page reads each from its package's `resources/` folder. */
+const FONTS = 'fonts/'
+const names = (paths) => JSON.parse(paths).map((file) => {
+  if (!file.startsWith(FONTS)) throw new Error(`${file} is no font`)
+  return file.slice(FONTS.length)
+})
+const wanted = (doc) => names(doc.packageResources())
+const give = (files) => files.filter((file) => engine.LayoutDocument.addPackageResource(FONTS + file, new Uint8Array(fs.readFileSync(path.join(fonts, file))))).length
 /** Gives the engine what `doc` asks for until it needs nothing new, as the editor's worker does; answers the files. */
 function settle(doc) {
   const given = []

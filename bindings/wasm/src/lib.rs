@@ -899,12 +899,12 @@ impl KitDocument for LayoutDocument {
         fonts::set_font_families(families);
     }
 
-    fn package_fonts(&self) -> Vec<String> {
-        fonts::package_fonts(self)
+    fn package_resources(&self) -> Vec<String> {
+        kition_kit::resources::paths(kition_kit::resources::FONTS, fonts::package_fonts(self))
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        fonts::add_package_font(file, bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| fonts::add_package_font(file, bytes) > 0)
     }
 
     fn take_output(&mut self, id: &str, max: Option<usize>) -> Result<Vec<u8>, String> {

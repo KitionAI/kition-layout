@@ -7,6 +7,21 @@ use kition_kit::KitDocument;
 use kition_layout_kit::LayoutDocument;
 use serde_json::json;
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for LayoutDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
 /// A layout with `text` in a frame.
 fn layout(text: &str) -> LayoutDocument {
     let mut doc = LayoutDocument::create("Korean.klayout", 612, 792).unwrap();
@@ -45,7 +60,7 @@ fn korean_text_draws_with_the_kits_own_fonts() {
     let mut private = layout("\u{F8F0}");
     let boxed = drawn(&private);
     assert!(!every_character_has_a_face("\u{F8F0}"));
-    assert!(private.package_fonts().is_empty(), "none has it");
+    assert!(private.fonts_wanted().is_empty(), "none has it");
     // A face with it, added while the layout is open: the text is laid out again.
     let face = kition_layout_fonts::testing::font_with("Late Test Face", &['\u{F8F0}']).unwrap();
     assert_eq!(private.add_font_file(&face), 1);

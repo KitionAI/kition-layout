@@ -181,10 +181,10 @@ families when the layout opens (`font.list`); carrying fonts with a layout is no
 version.
 
 The page's engine has one font compiled in, Source Sans 3 Regular, which everything falls back to.
-The others are files of the package's `fonts/` folder (kition-sdk's engine contract, E9c), of which
+The others are files of the package's `resources/fonts/` folder (kition-sdk's engine contract, E9c), of which
 the engine knows the names, the styles and the characters (`crates/support/fonts/src/to_come.rs`):
 it picks the face of a text as if every file were here, and asks for the file of a face text is
-shaped, measured or drawn with (`packageFonts()`). So a layout reads only the fonts it is set in and
+shaped, measured or drawn with (`packageResources()`). So a layout reads only the fonts it is set in and
 looks the same whichever came first, and a list of families reads none. The fonts of a layout's text
 (`crates/engine/compose/src/fonts_needed.rs`) and of its SVG pictures are found before the text is
 laid out, so that is done once. Native builds have the same fonts compiled in.

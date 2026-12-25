@@ -88,7 +88,7 @@ pub(crate) fn set_font_families(families: &[FontFamilyEntry]) {
     FontDb::global().set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
 }
 
-/// The files of the package's `fonts/` folder the layout needs and the engine has not got: those of
+/// The files of the package's `resources/fonts/` folder the layout needs and the engine has not got: those of
 /// its text and its pictures, found before it is laid out, then those laying it out finds.
 pub(crate) fn package_fonts(document: &LayoutDocument) -> Vec<String> {
     let fonts = FontDb::global();

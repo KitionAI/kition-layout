@@ -1,5 +1,5 @@
 //! The fonts of the kit's own package that are not here until a text needs them (engine contract
-//! E9c): files of its `fonts/` folder, known by their descriptions.
+//! E9c): files of its `resources/fonts/` folder, known by their descriptions.
 //!
 //! A face to come answers a lookup by what its description says: its names, its style and the
 //! characters it has. So a text gets the face it would get with every file here, and a layout in
@@ -21,7 +21,7 @@ pub(crate) mod own {
     include!("own_fonts.rs");
 }
 
-/// The files of the package's `fonts/` folder, in the order a character is looked for in them: the
+/// The files of the package's `resources/fonts/` folder, in the order a character is looked for in them: the
 /// kit's own fonts, Chinese, the families a layout can be set in besides, Korean.
 /// `web/scripts/build-engine.sh` copies them there.
 pub static PACKAGE: &[&PackagedFont] = &[

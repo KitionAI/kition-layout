@@ -11,6 +11,26 @@ use kition_layout_fonts::PACKAGE;
 use kition_layout_kit::LayoutDocument;
 use serde_json::{Value, json};
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for LayoutDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    LayoutDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 /// The bytes of a file of the package, which `web/scripts/build-engine.sh` copies from the
 /// repository and from its kition-fonts checkout.
 fn read(file: &str) -> Option<Vec<u8>> {
@@ -25,12 +45,12 @@ fn read(file: &str) -> Option<Vec<u8>> {
 fn settle(doc: &LayoutDocument) -> Vec<String> {
     let mut given = Vec::new();
     loop {
-        let files = doc.package_fonts();
+        let files = doc.fonts_wanted();
         if files.is_empty() {
             return given;
         }
         for file in files {
-            assert!(LayoutDocument::add_package_font(&file, read(&file).unwrap()) > 0, "{file}");
+            assert!(give_font(&file, read(&file).unwrap()), "{file}");
             given.push(file);
         }
     }
@@ -72,7 +92,7 @@ fn a_layout_reads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() {
     kition_layout_fonts::fonts_from_package();
     // A layout without text: the font the first words typed into it are set in.
     let empty = LayoutDocument::create("Empty.klayout", 612, 792).unwrap();
-    assert_eq!(empty.package_fonts(), ["SourceSerif4-Regular.ttf"]);
+    assert_eq!(empty.fonts_wanted(), ["SourceSerif4-Regular.ttf"]);
 
     // Listing the fonts reads none.
     let mut lists = LayoutDocument::create("Lists.klayout", 612, 792).unwrap();
@@ -90,18 +110,18 @@ fn a_layout_reads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() {
     ];
     let report = layout(&frames);
     let before = compositions();
-    assert_eq!(report.package_fonts(), ["SourceSerif4-Regular.ttf", "SourceSerif4-Bold.ttf", "DroidSansFallbackFull.ttf", "Lora-Variable.ttf"]);
+    assert_eq!(report.fonts_wanted(), ["SourceSerif4-Regular.ttf", "SourceSerif4-Bold.ttf", "DroidSansFallbackFull.ttf", "Lora-Variable.ttf"]);
     assert_eq!(compositions(), before, "nothing is laid out to find them out");
     assert_eq!(settle(&report).len(), 4);
     let picture = drawn(&report);
     report.inspect().unwrap();
     assert_eq!(compositions() - before, frames.len() as u64, "each story once");
-    assert!(report.package_fonts().is_empty());
+    assert!(report.fonts_wanted().is_empty());
 
     // Korean text asks for its font, and an open layout is drawn again with it.
     let korean = layout(&[(json!({}), "안녕하세요")]);
     let waiting = drawn(&korean);
-    assert_eq!(korean.package_fonts(), ["NanumGothic-Regular.ttf"]);
+    assert_eq!(korean.fonts_wanted(), ["NanumGothic-Regular.ttf"]);
     settle(&korean);
     assert!(drawn(&korean) != waiting);
 
@@ -128,14 +148,14 @@ fn a_layout_reads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() {
     let rest: Vec<&str> = PACKAGE.iter().map(|font| font.file).collect();
     // One that cannot be read leaves its text to the font everything falls back to.
     let grotesque = layout(&[(json!({ "fontFamily": "Bricolage Grotesque" }), "Harvest")]);
-    assert_eq!(grotesque.package_fonts(), ["BricolageGrotesque-Variable.ttf"]);
-    assert_eq!(LayoutDocument::add_package_font("BricolageGrotesque-Variable.ttf", Vec::new()), 0);
-    assert!(grotesque.package_fonts().is_empty());
+    assert_eq!(grotesque.fonts_wanted(), ["BricolageGrotesque-Variable.ttf"]);
+    assert!(!give_font("BricolageGrotesque-Variable.ttf", Vec::new()));
+    assert!(grotesque.fonts_wanted().is_empty());
     let sans = layout(&[(json!({ "fontFamily": "Source Sans 3" }), "Harvest")]);
     assert!(settle(&sans).is_empty());
     assert!(drawn(&grotesque) != drawn(&empty));
     for file in rest {
-        LayoutDocument::add_package_font(file, read(file).unwrap());
+        give_font(file, read(file).unwrap());
     }
     assert!(drawn(&report) == picture, "the report");
     assert!(drawn(&placed) == label, "the picture");

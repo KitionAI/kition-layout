@@ -14,7 +14,7 @@ Third-party material
   License 1.1 (below).
 - JetBrains Mono (assets/fonts/JetBrainsMono-Regular.ttf): Copyright 2020 The JetBrains Mono Project
   Authors, SIL Open Font License 1.1 (below).
-- NanumGothic (from kition-fonts, in the package's `fonts/` and compiled into native builds):
+- NanumGothic (from kition-fonts, in the package's `resources/fonts/` and compiled into native builds):
   Copyright (c) 2010, NHN Corporation, with Reserved Font Names Nanum and
   NanumGothic, SIL Open Font License 1.1 (below).
 - English hyphenation word list (compiled in from kition-sdk's kition-hyphenation): from the Moby
