@@ -10,6 +10,7 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_layout_kit',
     documentClass: 'LayoutDocument',
+    locked: true,
     setup: canvas ? [{ method: 'setBackdrop', args: [canvas] }] : [],
     // A person who may only comment on a read-only layout writes threads all the same, and
     // selects the text they comment on (H9).

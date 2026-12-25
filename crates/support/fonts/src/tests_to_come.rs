@@ -1,7 +1,7 @@
 //! Fonts that are not here until a text needs them: a text gets the face it would get with every
 //! one here, and only what it is shaped, measured or drawn with is asked for.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use kition_fontbook::packaged::describe;
 use kition_fontbook::testing::TestFont;
@@ -19,6 +19,9 @@ const FAMILIES: &[&str] = &[
     "Lora",
     "Bricolage Grotesque",
     "Droid Sans Fallback",
+    "BIZ UDMincho",
+    "BIZ UDPゴシック",
+    "Shippori Mincho",
     "NanumGothic",
     "나눔고딕",
     "No Such Font",
@@ -27,21 +30,15 @@ const STYLES: &[&str] = &["Regular", "Bold", "Italic", "Bold Italic", "Semibold"
 /// Latin, Greek, Cyrillic, Hebrew, Chinese, Japanese, Korean, a sign, an arrow, Thai, a picture.
 const CHARACTERS: &str = "Aé…αЖשﬁ中文の한안→■☑ก😀";
 
-/// The files of the package: Kition Layout's own fonts, and those of the kition-fonts checkout
-/// next to the repository. `None` (and a note) without one.
+/// The files of the kit: Kition Layout's own fonts, and those of the kition-fonts checkout next to the
+/// repository. `None` (and a note) without one.
 fn files() -> Option<Vec<(&'static str, Vec<u8>)>> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map_or_else(|| root.join("../kition-fonts"), PathBuf::from).join("fonts");
-    let folders: Vec<PathBuf> = std::fs::read_dir(&fonts).into_iter().flatten().flatten().map(|entry| entry.path()).collect();
-    let read = |file: &str| {
-        let own = root.join("assets/fonts").join(file);
-        std::iter::once(own).chain(folders.iter().map(|folder| folder.join(file))).find_map(|path| std::fs::read(path).ok())
-    };
-    let found: Option<Vec<_>> = PACKAGE.iter().map(|font| Some((font.file, read(font.file)?))).collect();
-    if found.is_none() {
+    let found = crate::repository::fonts();
+    if found.len() < PACKAGE.len() {
         eprintln!("skipped: no kition-fonts checkout next to the repository");
+        return None;
     }
-    found
+    Some(found.iter().map(|(file, data)| (*file, data.to_vec())).collect())
 }
 
 /// What a face is, whether its file is here or not.
@@ -91,15 +88,16 @@ fn the_package_is_described_as_its_files_are() {
     }
 }
 
-/// The page is built with every file the engine may ask for.
+/// The page is built with every file the engine may ask for: those the kit's lock lists.
 #[test]
 fn the_page_is_built_with_the_whole_package() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let script = std::fs::read_to_string(root.join("web/scripts/build-engine.sh")).unwrap();
+    let listed = kition_resources::Lock::beside(&root).unwrap().unwrap();
     for font in PACKAGE {
-        let own = root.join("assets/fonts").join(font.file).exists();
-        assert!(own || script.contains(&format!("/{}", font.file.trim_end_matches(".ttf"))), "{}", font.file);
+        assert!(listed.file(&format!("fonts/{}", font.file)).is_some(), "{}", font.file);
     }
+    let script = std::fs::read_to_string(root.join("web/scripts/build-engine.sh")).unwrap();
+    assert!(script.contains("tools/resources.mjs\" folder"));
     assert!(PACKAGE.iter().all(|font| font.file != own::SOURCE_SANS3_REGULAR.file), "the font compiled in");
 }
 
@@ -118,7 +116,12 @@ fn a_lookup_answers_as_with_every_file_here() {
     assert_eq!(first_difference(&answers(&db), &expected), None, "with every file here");
     assert!(db.package_wants().is_empty());
 
-    // The same fonts added one after another, as the page gave them before.
+    // The same fonts, in memory from the start.
+    let every = FontDb::with_font_dirs(Vec::new());
+    every.set_system_fallback(false);
+    assert_eq!(first_difference(&answers(&every), &expected), None, "as with every font in memory");
+
+    // The same fonts added one after another.
     let before = FontDb::from_package();
     for font in PACKAGE {
         before.add_package_font(font.file, Vec::new());
@@ -140,12 +143,12 @@ fn only_what_a_text_is_set_with_is_asked_for() {
     assert!(db.package_wants().is_empty(), "the face everything falls back to is always here");
 
     shape(&db.face("Lora", "Bold"), "Report", &[], |c| c);
-    assert_eq!(db.package_wants(), ["Lora-Variable.ttf"]);
+    assert_eq!(db.package_wants(), ["lora/Lora-Variable.ttf"]);
     let latin = db.face("Lora", "Regular");
     let chinese = db.fallback_for('中', latin.id(), None).unwrap();
-    assert_eq!(db.package_wants(), ["Lora-Variable.ttf"]);
+    assert_eq!(db.package_wants(), ["lora/Lora-Variable.ttf"]);
     chinese.vertical_metrics();
-    assert_eq!(db.package_wants(), ["DroidSansFallbackFull.ttf", "Lora-Variable.ttf"], "in the package's order");
+    assert_eq!(db.package_wants(), ["droid-sans-fallback/DroidSansFallbackFull.ttf", "lora/Lora-Variable.ttf"], "in the package's order");
     assert!(db.outline(&chinese, 0).elements().is_empty() && db.missing_box(&chinese).is_none(), "no box while the font is on its way");
 }
 
@@ -157,7 +160,7 @@ fn a_file_brings_its_faces_and_is_asked_for_no_more() {
     let to_come = db.face("Lora", "Bold");
     shape(&to_come, "Report", &[], |c| c);
     let revision = db.revision();
-    assert_eq!(give(&db, "Lora-Variable.ttf"), 4, "every style the variable font names");
+    assert_eq!(give(&db, "lora/Lora-Variable.ttf"), 4, "every style the variable font names");
     assert!(db.revision() > revision, "layouts are made again");
     assert!(db.package_wants().is_empty());
     let bold = db.face("Lora", "Bold");
@@ -165,18 +168,39 @@ fn a_file_brings_its_faces_and_is_asked_for_no_more() {
     let advance = |face: &FontFace| shape(face, "Report", &[], |c| c).iter().map(|glyph| glyph.x_advance).sum::<i32>();
     assert!(advance(&bold) > advance(&db.face("Lora", "Regular")), "at its own weight");
     assert_eq!(db.axes("Lora", "Regular").len(), 1);
-    assert_eq!(give(&db, "Lora-Variable.ttf"), 0, "a file comes once");
+    assert_eq!(give(&db, "lora/Lora-Variable.ttf"), 0, "a file comes once");
     // A style with axis settings is made of the font's file.
     assert_eq!(db.face("Lora", "Bold {wght:650}").weight, 650.0);
     let black = db.face("Inter", "Black {wght:850}");
     assert!(db.package_wants().is_empty());
     shape(&black, "Report", &[], |c| c);
-    assert_eq!(db.package_wants(), ["Inter-Variable.ttf"]);
+    assert_eq!(db.package_wants(), ["inter/Inter-Variable.ttf"]);
     // The kit's own Regular, Medium and SemiBold stay before the variable font's.
-    assert_eq!(give(&db, "Inter-Variable.ttf"), 6);
+    assert_eq!(give(&db, "inter/Inter-Variable.ttf"), 6);
     assert!(db.face("Inter", "Medium").is_to_come());
     assert_eq!(db.face("Inter", "Black {wght:850}").weight, 850.0);
-    assert_eq!(db.add_package_font("Arial.ttf", Vec::new()), 0, "and only one of the package");
+    assert_eq!(db.add_package_font("lora/Arial.ttf", Vec::new()), 0, "and only one of the package");
+}
+
+/// Chinese, Japanese and Korean text takes, before its font came, the room it takes in it: its lines
+/// and frames stay when it comes.
+#[test]
+fn east_asian_text_keeps_its_width_when_its_font_comes() {
+    let Some(files) = files() else { return };
+    let db = FontDb::from_package();
+    for (family, text) in [("Droid Sans Fallback", "中文字体，"), ("BIZ UDMincho", "日本語の文書"), ("NanumGothic", "한국어문서")] {
+        let width = || {
+            let face = db.face(family, "Regular");
+            let ems = shape(&face, text, &[], |c| c).iter().map(|glyph| f64::from(glyph.x_advance)).sum::<f64>() / face.units_per_em();
+            (ems * 1000.0).round()
+        };
+        let before = width();
+        let wanted = db.package_wants();
+        assert_eq!(wanted.len(), 1, "{family}: {wanted:?}");
+        let (file, data) = files.iter().find(|(file, _)| *file == wanted[0]).unwrap();
+        assert!(db.add_package_font(file, data.clone()) > 0);
+        assert_eq!(width(), before, "{family}");
+    }
 }
 
 /// A file that cannot be read leaves its text to the next font that would do.
@@ -186,10 +210,14 @@ fn a_file_that_cannot_be_read_is_done_without() {
     let latin = db.face("Source Sans 3", "Regular");
     let said = |db: &FontDb, c: char| db.fallback_for(c, latin.id(), None).map(|face| face.family.clone());
     assert_eq!(said(&db, '가').as_deref(), Some("Droid Sans Fallback"));
-    assert_eq!(db.add_package_font("DroidSansFallbackFull.ttf", Vec::new()), 0);
+    assert_eq!(db.add_package_font("droid-sans-fallback/DroidSansFallbackFull.ttf", Vec::new()), 0);
     assert_eq!(said(&db, '가').as_deref(), Some("NanumGothic"));
+    assert_eq!(said(&db, '中').as_deref(), Some("BIZ UDMincho"), "the next that has it");
+    for japanese in ["biz-udmincho/BIZUDMincho-Regular.ttf", "shippori-mincho/ShipporiMincho-Regular.ttf", "biz-udpgothic/BIZUDPGothic-Regular.ttf"] {
+        assert_eq!(db.add_package_font(japanese, Vec::new()), 0);
+    }
     assert_eq!(said(&db, '中'), None, "nothing else has it");
-    assert_eq!(db.add_package_font("SourceSerif4-BoldIt.ttf", b"not a font".to_vec()), 0);
+    assert_eq!(db.add_package_font("source-serif-4/SourceSerif4-BoldIt.ttf", b"not a font".to_vec()), 0);
     assert_eq!(db.face("Source Serif 4", "Bold Italic").style, "Italic", "the family's nearest face");
 }
 

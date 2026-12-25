@@ -8,6 +8,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+mod given_fonts;
+
 use std::collections::BTreeSet;
 
 use kition_headless::template_ready::{self, Object, Page, Template, TemplateProbe};
@@ -67,6 +69,7 @@ fn layouts_instantiate_from_templates_by_the_rules() {
         Template::new("flyer.klayout", reviewed).comments(1),
         Template::new("letterhead.klayout", letterhead).objects([(hash, Object { bytes: PICTURE.to_vec(), mime: "image/png".into() })]),
     ];
+    given_fonts::give();
     let backend = || kition_layout::backend(&kition_layout::kit().unwrap());
     if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &LayoutProbe, Page::of::<LayoutDocument>(), backend) {
         panic!("{failures:#?}");

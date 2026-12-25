@@ -13,7 +13,7 @@ pnpm project. Pure Rust, no C dependencies by default, `unsafe_code = "forbid"` 
 | L0 | `geom` | kurbo re-export, units and measurement parsing (`1p6`, `12mm`, `3in+2p`), corner shapes, polygons, transforms, hit testing |
 | L0 | `color` | CMYK/RGB/Gray (Lab in CMS), swatches, tints, gradients, blend modes, ASE, ICC colour management (`cms/`), colour harmony |
 | L1 | `doc` | the document model: spreads, pages, parents, layers, items, stories (text + run lists), tables, notes, styles of five kinds, swatches, sections, variables, CJK and Arabic attributes |
-| L1 | `fonts` | font database (bundled OFL fonts, system fonts, document fonts, fonts the host lends, optional kition-fonts build input; in the page, the fonts of the package, read when a text needs them), metrics, outlines (skrifa), shaping (harfrust), variable instances, font classification for menus |
+| L1 | `fonts` | font database (the kit's OFL fonts, read when a text needs them, document fonts, fonts the host lends, system fonts in tests), metrics, outlines (skrifa), shaping (harfrust), variable instances, font classification for menus |
 | L2 | `compose` | the text engine: style resolution, shaping, Knuth–Plass and single-line breaking, Liang hyphenation, justification, tabs, keeps, columns, span/split, baseline grid, vertical justification, wrap, threading, overset, anchored objects, footnotes, tables, bidi, CJK (ruby, warichu, kinsoku), caret and hit testing |
 | L2 | `images` | decoding placed graphics (PNG, JPEG, GIF, WebP, TIFF incl. CMYK, BMP, PSD composite, EPS preview) |
 | L3 | `render` | document to pixels with vello_cpu (SIMD, multithreaded): items, composed text, images with mips, gradients, effects, damage regions, placed PDF via hayro |
@@ -180,14 +180,21 @@ lacks is drawn in a fallback font (its lines and pages may differ). The editor n
 families when the layout opens (`font.list`); carrying fonts with a layout is not part of this
 version.
 
-The page's engine has one font compiled in, Source Sans 3 Regular, which everything falls back to.
-The others are files of the package's `resources/fonts/` folder (kition-sdk's engine contract, E9c), of which
+The engine has one font compiled in, Source Sans 3 Regular, which everything falls back to: in a page
+and in the `kition-layout` executable alike. The others are files the kit brings (`kit.json`
+`resources`), which `resources.lock.json` lists with their SHA-256, license and package. No package of
+the kit holds one; the host lends each when a text needs it (kition-sdk's engine contract, E9c). Of each
 the engine knows the names, the styles and the characters (`crates/support/fonts/src/to_come.rs`):
 it picks the face of a text as if every file were here, and asks for the file of a face text is
 shaped, measured or drawn with (`packageResources()`). So a layout reads only the fonts it is set in and
 looks the same whichever came first, and a list of families reads none. The fonts of a layout's text
 (`crates/engine/compose/src/fonts_needed.rs`) and of its SVG pictures are found before the text is
-laid out, so that is done once. Native builds have the same fonts compiled in.
+laid out, so that is done once.
+
+A process with no host to lend them (a test, a tool) has the font compiled in and the installed ones.
+The crates' tests turn on the feature `testing` of `kition-layout-fonts`, in `[dev-dependencies]` only:
+with it the database reads the kit's files out of this repository and its kition-fonts checkout. They
+are read, not compiled in, so no build of the executable holds them.
 
 The fonts installed where the host runs are the host's to lend (E9b): the kit names the families the
 text and the SVG pictures use (`fontFamilies()`), and those a command sets text in before it runs

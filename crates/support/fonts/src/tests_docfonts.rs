@@ -163,6 +163,6 @@ fn restricted_licence_reads_the_embedding_bits() {
         assert_eq!(db.add_font(with_fs_type(font_with(&family, &['l']).unwrap(), fs_type).unwrap()), 1);
         assert_eq!(db.face(&family, "Regular").restricted_licence(), restricted, "fsType {fs_type:#06x}");
     }
-    assert!(!db.face(FALLBACK_FAMILY, "Regular").restricted_licence(), "the bundled fonts are OFL");
+    assert!(!db.face(FALLBACK_FAMILY, "Regular").restricted_licence(), "the kit's fonts are OFL");
     assert_eq!(db.face(FALLBACK_FAMILY, "Regular").source, FontSource::Bundled);
 }

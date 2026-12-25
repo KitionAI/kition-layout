@@ -1,6 +1,6 @@
-//! Font database: bundled OFL fonts, user fonts, the fonts the host lends, the installed system
-//! fonts (cataloged the first time a lookup needs them, native only), outline cache. In the page
-//! the bundled fonts are files of the kit's package, read once a text needs them
+//! Font database: the kit's fonts, user fonts, the fonts the host lends, the installed system fonts
+//! (cataloged the first time a lookup needs them, native only), outline cache. One of the kit's fonts
+//! is compiled in; the others are files it brings, asked for once a text needs them
 //! ([`crate::to_come`]).
 
 use std::collections::HashMap;
@@ -22,32 +22,13 @@ use crate::to_come::{self, ToCome, lock};
 /// The family used when a requested family is unknown (the UI sans).
 pub const FALLBACK_FAMILY: &str = "Source Sans 3";
 
-/// The fonts compiled in (OFL), as font file bytes: in the page only the face everything falls back
-/// to, the rest being files of its package ([`crate::PACKAGE`]). Japanese fonts are not bundled:
-/// they come from the optional kition-fonts build input ([`crate::japanese_document_fonts`]).
-pub fn bundled() -> &'static [&'static [u8]] {
-    BUNDLED
+/// The one font compiled into the engine, as the bytes of its file: Source Sans 3 Regular, which
+/// everything falls back to. The others are files the kit brings ([`crate::PACKAGE`]).
+pub fn compiled_in() -> &'static [u8] {
+    COMPILED_IN
 }
 
-#[cfg(target_arch = "wasm32")]
-static BUNDLED: &[&[u8]] = &[include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf")];
-
-#[cfg(not(target_arch = "wasm32"))]
-static BUNDLED: &[&[u8]] = &[
-    include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSans3-Semibold.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSans3-Bold.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSans3-It.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSerif4-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSerif4-It.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSerif4-Semibold.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSerif4-Bold.ttf"),
-    include_bytes!("../../../../assets/fonts/SourceSerif4-BoldIt.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-Regular.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-Medium.ttf"),
-    include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf"),
-    include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf"),
-];
+static COMPILED_IN: &[u8] = include_bytes!("../../../../assets/fonts/source-sans-3/SourceSans3-Regular.ttf");
 
 #[derive(Clone)]
 enum FontBytes {
@@ -58,7 +39,7 @@ enum FontBytes {
 /// Where a face's font came from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FontSource {
-    /// One of the fonts Kition Layout ships, compiled in or a file of its package.
+    /// One of the kit's fonts: the one compiled in, or a file it brings.
     Bundled,
     /// The host lent it (engine contract E9b): a font installed where it runs. It draws only text
     /// that names its family.
@@ -279,6 +260,11 @@ impl FontFace {
         self.need_file();
         (self.ascent, self.descent)
     }
+    /// The room, in font units, `c` takes while the face's file is on its way, when the file is known
+    /// to give it another than the fallback face has: a character of East Asian text.
+    pub(crate) fn room_to_come(&self, c: char) -> Option<f64> {
+        self.to_come.as_ref()?.room(c).map(|thousandths| f64::from(thousandths) * self.upem / 1000.0)
+    }
     /// Every mapped character and its glyph id, sorted by code point (the Glyphs panel).
     pub fn chars(&self) -> Vec<(char, u32)> {
         let Some(f) = self.skrifa() else { return vec![] };
@@ -364,7 +350,7 @@ struct ScannedFace {
     native: Option<String>,
 }
 
-/// Process-wide font database: the fonts every document shares (bundled, installed, added), and
+/// Process-wide font database: the fonts every document shares (the kit's, installed, added), and
 /// each open document's own fonts under its scope (see [`FontDb::scoped`]).
 pub struct FontDb {
     faces: RwLock<Vec<Arc<FontFace>>>,
@@ -379,7 +365,7 @@ pub struct FontDb {
     outlines: Mutex<HashMap<(u32, u32), Arc<BezPath>>>,
     /// The files of the package texts need that are not here ([`crate::to_come`]).
     wants: Arc<Mutex<Package>>,
-    /// Whether the fonts shipped are files of the package ([`FontDb::from_package`]).
+    /// Whether the kit's fonts are files its host brings ([`FontDb::from_package`]).
     from_package: bool,
     /// Moves when text may be drawn in another face than before ([`FontDb::revision`]).
     revision: AtomicU64,
@@ -460,8 +446,12 @@ const SYSTEM_FALLBACKS: &[&str] = &[
 /// CJK fallback chains: the families tried first (user-added, else installed) for characters of
 /// each language that the primary font lacks. Each lists macOS, then Windows, then Linux /
 /// cross-platform families, serif first; a platform only has its own installed. Japanese tries
-/// the kition-fonts Japanese faces before these ([`japanese_chain`]).
+/// the kit's own faces before these, Mincho (serif) first as the default text font is a serif.
 const JAPANESE_FALLBACKS: &[&str] = &[
+    "BIZ UDMincho",
+    "Shippori Mincho",
+    "Droid Sans Fallback",
+    "BIZ UDPGothic",
     "Hiragino Mincho ProN",
     "YuMincho",
     "Hiragino Sans",
@@ -510,29 +500,13 @@ const KOREAN_FALLBACKS: &[&str] = &[
     "Source Han Sans K",
 ];
 
-/// The Japanese fallback chain: the kition-fonts Japanese faces' families in document order
-/// (Mincho first; none without kition-fonts), then [`JAPANESE_FALLBACKS`].
-fn japanese_chain() -> &'static [&'static str] {
-    static CHAIN: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
-    CHAIN.get_or_init(|| {
-        let mut chain: Vec<&'static str> = Vec::new();
-        for f in crate::japanese_document_fonts() {
-            if !chain.contains(&f.family) {
-                chain.push(f.family);
-            }
-        }
-        chain.extend_from_slice(JAPANESE_FALLBACKS);
-        chain
-    })
-}
-
 /// The CJK fallback chain for `c` in `language` (a BCP 47 tag). The script decides where it is
 /// unambiguous (Hangul is Korean, kana Japanese, Bopomofo Traditional Chinese); ideographs and CJK
 /// punctuation follow the language, and have no chain without a CJK one.
 fn cjk_chain(c: char, language: Option<&str>) -> Option<&'static [&'static str]> {
     match c as u32 {
         0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xFFA0..=0xFFDC => return Some(KOREAN_FALLBACKS),
-        0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F | 0x1B000..=0x1B16F => return Some(japanese_chain()),
+        0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F | 0x1B000..=0x1B16F => return Some(JAPANESE_FALLBACKS),
         0x3100..=0x312F | 0x31A0..=0x31BF => return Some(TRADITIONAL_CHINESE_FALLBACKS),
         // Radicals, CJK symbols and punctuation, kanbun, strokes, enclosed and compatibility
         // characters, ideographs, compatibility and vertical forms, full-width forms.
@@ -553,7 +527,7 @@ fn cjk_chain(c: char, language: Option<&str>) -> Option<&'static [&'static str]>
     // The language decides, whatever the region (`ja-JP`, `ko-KR`).
     let language = language?;
     match language.split('-').next()? {
-        "ja" => Some(japanese_chain()),
+        "ja" => Some(JAPANESE_FALLBACKS),
         "ko" => Some(KOREAN_FALLBACKS),
         "zh" if language.starts_with("zh-Hant") => Some(TRADITIONAL_CHINESE_FALLBACKS),
         "zh" => Some(SIMPLIFIED_CHINESE_FALLBACKS),
@@ -661,30 +635,32 @@ fn file_face_names(path: &std::path::Path) -> Vec<ScannedFace> {
         .collect()
 }
 
-/// Whether this process reads the machine's font folders ([`no_system_fonts`]).
+/// Whether this process reads the machine's font folders (`no_system_fonts`).
 static SYSTEM_FONTS: AtomicBool = AtomicBool::new(true);
 
-/// Whether this process has its fonts as files of its package ([`fonts_from_package`]).
+/// Whether this process draws with the files the kit brings ([`fonts_from_package`]).
 static FROM_PACKAGE: AtomicBool = AtomicBool::new(cfg!(target_arch = "wasm32"));
 
-/// From now on, before the first font is looked up, this process has its fonts as the page does:
-/// only the face everything falls back to, the others being files of the package, each asked for
-/// once a text needs it ([`FontDb::package_wants`], engine contract E9c).
+/// From now on, before the first font is looked up, this process draws with the kit's fonts and those
+/// a host lends, each asked for once a text needs it ([`FontDb::package_wants`], engine contract E9c):
+/// what a page does from the start, and `kition-layout` before it serves. It reads no font folder of
+/// the machine (KHP A29: it reads only its workspace's files, through its host; A26: what it draws does
+/// not depend on the machine). Without it a process has the face compiled in, the installed fonts,
+/// and those added ([`FontDb::add_font`]).
 pub fn fonts_from_package() {
     FROM_PACKAGE.store(true, Ordering::Relaxed);
 }
 
-/// From now on, this process reads no font folder of the machine: only the bundled faces, the
-/// kition-fonts faces built in, and those added ([`FontDb::add_font`]), as in the page. A kit
-/// served headless calls it at start (KHP A29: it reads only its workspace's files, through its
-/// host; A26: what it draws does not depend on the machine).
+/// From now on, this process reads no font folder of the machine: for a test that draws with the
+/// kit's fonts alone.
+#[cfg(any(test, feature = "testing"))]
 pub fn no_system_fonts() {
     SYSTEM_FONTS.store(false, Ordering::Relaxed);
     FontDb::global().set_system_fallback(false);
 }
 
 /// The platform's font folders (the system's and the user's), scanned by [`FontDb::global`].
-/// Empty on wasm and after [`no_system_fonts`].
+/// Empty on wasm and after `no_system_fonts`.
 pub fn system_font_dirs() -> Vec<std::path::PathBuf> {
     let mut dirs: Vec<std::path::PathBuf> = Vec::new();
     if cfg!(target_arch = "wasm32") || !SYSTEM_FONTS.load(Ordering::Relaxed) {
@@ -772,7 +748,7 @@ pub(crate) fn last_resort_face() -> Arc<FontFace> {
         // The font is compiled in (`include_bytes!`), so parsing it can't depend on input; the
         // `last_resort_face_parses` test proves it on every run.
         #[allow(clippy::expect_used)]
-        let face = make_face(FontBytes::Static(BUNDLED[0]), FontSource::Bundled, 0, FALLBACK_FAMILY.into(), "Regular".into(), Vec::new())
+        let face = make_face(FontBytes::Static(COMPILED_IN), FontSource::Bundled, 0, FALLBACK_FAMILY.into(), "Regular".into(), Vec::new())
             .expect("the compiled-in Source Sans 3 Regular parses");
         Arc::new(face)
     })
@@ -825,10 +801,10 @@ fn make_face(bytes: FontBytes, source: FontSource, index: u32, family: String, s
     })
 }
 
-/// A face of the package whose file is not here.
+/// A face of a file the kit brings that is not here.
 fn face_to_come(style: &str, weight: u16, to_come: ToCome) -> Option<FontFace> {
     let family = to_come.font.family.to_owned();
-    let face = make_face(FontBytes::Static(BUNDLED.first()?), FontSource::Bundled, 0, family, style.to_owned(), Vec::new())?;
+    let face = make_face(FontBytes::Static(COMPILED_IN), FontSource::Bundled, 0, family, style.to_owned(), Vec::new())?;
     Some(FontFace { weight: f32::from(weight), italic: to_come.font.italic, to_come: Some(to_come), ..face })
 }
 
@@ -916,30 +892,31 @@ pub fn style_italic(style: &str) -> bool {
     s.contains("italic") || s.contains("oblique") || s == "it"
 }
 
-/// The faces of a font file built into this binary.
+/// The faces of a font file that is in memory for the process's life.
 fn embedded_faces(data: &'static [u8]) -> Vec<FontFace> {
     let faces = enumerate_faces(data).into_iter();
     faces.filter_map(|(i, family, style, coords)| make_face(FontBytes::Static(data), FontSource::Bundled, i, family, style, coords)).collect()
 }
 
 impl FontDb {
-    /// A database holding the bundled fonts, then the kition-fonts Japanese faces (Mincho first,
-    /// so they are the fallback for Japanese text after the requested and bundled fonts; empty
-    /// without `KITION_FONTS_DIR`), whose system font scan reads `font_dirs`.
+    /// A database holding the face compiled in, whose system font scan reads `font_dirs`; in tests also
+    /// the kit's other fonts, out of its repository (feature `testing`).
     pub fn with_font_dirs(font_dirs: Vec<std::path::PathBuf>) -> Self {
-        let mut faces = Vec::new();
-        let kition_fonts = crate::japanese_document_fonts().into_iter().map(|f| f.bytes);
-        for data in BUNDLED.iter().copied().chain(kition_fonts) {
-            faces.extend(embedded_faces(data).into_iter().map(Arc::new));
+        let mut faces: Vec<Arc<FontFace>> = Vec::new();
+        for data in std::iter::once(COMPILED_IN).chain(crate::repository_fonts()) {
+            // A static face comes before a variable font's instance of the same style.
+            let new = embedded_faces(data).into_iter().filter(|face| !has_face(&faces, &face.family, &face.style));
+            let new: Vec<_> = new.map(Arc::new).collect();
+            faces.extend(new);
         }
         Self::holding(faces, font_dirs)
     }
 
-    /// A database with only the face everything falls back to, and the files of the package
+    /// A database with only the face everything falls back to, and the files the kit brings
     /// ([`crate::PACKAGE`]) to come: a lookup answers as if they were all here, and those a text
     /// needs are named ([`FontDb::package_wants`]).
     pub fn from_package() -> Self {
-        let mut faces: Vec<Arc<FontFace>> = BUNDLED.first().into_iter().flat_map(|data| embedded_faces(data)).map(Arc::new).collect();
+        let mut faces: Vec<Arc<FontFace>> = embedded_faces(COMPILED_IN).into_iter().map(Arc::new).collect();
         let wants = Arc::new(Mutex::new(Package::new(to_come::PACKAGE)));
         for (style, weight, to_come) in to_come::package_styles(&wants) {
             // A static face comes before a variable font's instance of the same style.
@@ -985,26 +962,16 @@ impl FontDb {
         let _ = on;
     }
 
-    /// Process-wide database: the bundled fonts and the kition-fonts Korean face, then the
-    /// installed system fonts, cataloged the first time a lookup by family name needs them (or
-    /// ahead of time by [`FontDb::scan_in_background`]). In the page, the files of the package
-    /// ([`fonts_from_package`]).
+    /// Process-wide database: the kit's fonts, their files to come ([`fonts_from_package`]). In a
+    /// process that did not say so (a test, a tool), [`FontDb::with_font_dirs`] over the installed system
+    /// fonts, cataloged the first time a lookup by family name needs them (or ahead of time by
+    /// [`FontDb::scan_in_background`]).
     pub fn global() -> &'static FontDb {
         static DB: std::sync::OnceLock<FontDb> = std::sync::OnceLock::new();
-        DB.get_or_init(|| {
-            if FROM_PACKAGE.load(Ordering::Relaxed) {
-                return FontDb::from_package();
-            }
-            let db = FontDb::with_font_dirs(system_font_dirs());
-            // After every other face, as the editor adds it: what those cover stays in them.
-            for font in crate::korean_fonts() {
-                db.insert_faces(embedded_faces(font.bytes));
-            }
-            db
-        })
+        DB.get_or_init(|| if FROM_PACKAGE.load(Ordering::Relaxed) { FontDb::from_package() } else { FontDb::with_font_dirs(system_font_dirs()) })
     }
 
-    /// Whether the fonts shipped are files of the package, given one by one
+    /// Whether the kit's fonts are files its host brings, given one by one
     /// ([`FontDb::from_package`]).
     pub fn is_from_package(&self) -> bool {
         self.from_package
@@ -1096,14 +1063,14 @@ impl FontDb {
         self.scoped(0).find(family, style).filter(|face| face.is_lent())
     }
 
-    /// Kition Layout's own fonts, in the order they are tried, whether their files are here or to
-    /// come (those a picture's text is set in).
-    pub fn own_faces(&self) -> Vec<Arc<FontFace>> {
+    /// The faces a picture's text is set in, in the order they are tried, whether their files are here
+    /// or to come.
+    pub fn picture_faces(&self) -> Vec<Arc<FontFace>> {
         let faces = self.read_faces();
         let face = |font: &kition_fontbook::PackagedFont| {
             faces.iter().find(|f| f.source == FontSource::Bundled && f.family == font.family && f.style == font.style).cloned()
         };
-        to_come::own::ALL.iter().filter_map(|font| face(font)).collect()
+        to_come::PICTURE_FONTS.iter().filter_map(|font| face(font)).collect()
     }
 
     fn read_faces(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<FontFace>>> {
@@ -1501,7 +1468,7 @@ impl FontDb {
 }
 
 /// One document's view of the [`FontDb`] ([`FontDb::scoped`]): the fonts of its `Document Fonts`
-/// folder, then the shared fonts (bundled, installed, added). Other documents' fonts aren't in it.
+/// folder, then the shared fonts (the kit's, installed, added). Other documents' fonts aren't in it.
 #[derive(Clone)]
 pub struct ScopedFonts<'a> {
     db: &'a FontDb,

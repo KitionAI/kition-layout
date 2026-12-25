@@ -354,7 +354,7 @@ features:
     paths: [crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/fonts.rs, crates/engine/engine/src/cmd/spelling.rs, crates/engine/engine/src/cmd/style.rs, crates/support/fonts/src/fontdb.rs, crates/support/fonts/src/to_come.rs, crates/engine/compose/src/fonts_needed.rs, bindings/wasm/src/fonts.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1, regressions/issue-korean-text, regressions/issue-host-fonts, regressions/issue-package-fonts]
+    cases: [regressions/issue-1, regressions/issue-korean-text, regressions/issue-host-fonts, regressions/issue-package-fonts, regressions/issue-headless-package-fonts]
     since: "2026-11-17"
   - id: layout.table.edit
     title: "Tables, cells, table and cell styles"

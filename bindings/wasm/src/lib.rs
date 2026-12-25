@@ -1930,8 +1930,7 @@ mod tests {
     fn takes_a_font_for_text_its_own_faces_do_not_cover() {
         let add_font = |bytes: &[u8]| LayoutDocument::create("Fonts.klayout", 612, 792).unwrap().add_font_file(bytes);
         assert_eq!(add_font(b"not a font"), 0);
-        // A synthetic family, never one of the engine's bundled or kition-fonts faces, so this is
-        // deterministically new regardless of what KITION_FONTS_DIR points at.
+        // A synthetic family, never one of the kit's faces, so this is deterministically new.
         let bytes = kition_layout_fonts::testing::font_with("Host-Served Test Face", &['A']).unwrap();
         assert!(add_font(&bytes) > 0);
         // A face it already has is not added twice.

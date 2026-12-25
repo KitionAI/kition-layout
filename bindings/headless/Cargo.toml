@@ -17,7 +17,11 @@ kition-layout-kdm = { workspace = true }
 kition-kit = { workspace = true }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+kition-resources = { workspace = true }
 # workspace_only.rs: the pictures it plants and reads back, and the IDML packages it writes.
 image = { workspace = true }
 zip = { workspace = true }

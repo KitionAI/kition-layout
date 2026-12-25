@@ -89,7 +89,7 @@ test('new objects go on the selection\'s layer, not on an empty layer a document
 })
 
 test('a font file names its family', () => {
-  const bytes = readFileSync(new URL('../../../assets/fonts/SourceSerif4-Regular.ttf', import.meta.url))
+  const bytes = readFileSync(new URL('../../../assets/fonts/source-serif-4/SourceSerif4-Regular.ttf', import.meta.url))
   assert.deepEqual(fontFamilies(new Uint8Array(bytes)), ['Source Serif 4'])
   assert.deepEqual(fontFamilies(new Uint8Array([1, 2, 3])), [])
 })

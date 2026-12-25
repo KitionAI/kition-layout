@@ -10,7 +10,9 @@
 //! Its documents reach files only through the host (KHP A29, A45, section 10.6): every document
 //! it makes is hosted (`kition_layout_kit::files::serve_hosted`), so its engine reads a file a
 //! command or a document names only through the host, by its path in the workspace, reaches
-//! nothing else by path, starts no program, and the process reads no font folder of the machine.
+//! nothing else by path, starts no program, and the process reads no font folder of the machine. Its
+//! fonts are files the kit brings (`resources.lock.json`), asked of the host once a layout's text needs
+//! one.
 //!
 //! No host keeps attachments for it, so the `.klayout` files and the KDM states it writes carry
 //! the placed files' bytes (`kition_layout_kdm::file::package_every_file`).
@@ -25,10 +27,13 @@ pub const MANIFEST: &str = include_str!("../../../kit.json");
 /// `inspect()` keys about the editing session rather than the file.
 const VOLATILE: &[&str] = kition_layout_kit::EDITOR_STATE;
 
-/// The kit as `kit.json` declares it, with the commands that name files an agent may run: they
+/// The files the kit brings.
+const RESOURCES: &str = include_str!("../../../resources.lock.json");
+
+/// The kit as `kit.json` declares it and with the files it brings, with the commands that name files an agent may run: they
 /// read only what the host lends from the workspace.
 pub fn kit() -> Result<KitInfo, String> {
-    KitInfo::from_manifest(MANIFEST, kition_layout_kit::files::AGENT_FILE_COMMANDS, VOLATILE)
+    KitInfo::from_manifest(MANIFEST, kition_layout_kit::files::AGENT_FILE_COMMANDS, VOLATILE)?.with_resources(RESOURCES)
 }
 
 /// The backend the executable serves: from now on every document this process makes is hosted.

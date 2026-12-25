@@ -1,7 +1,7 @@
 //! Vertical metrics (`vmtx`, `vhea`, `VORG`), the ideographic em box and top-to-bottom shaping.
 //!
 //! The synthetic font (Source Sans 3 with `vhea`/`vmtx`, and `VORG` where asked) runs everywhere;
-//! the checks against Shippori Mincho's own tables run when built with kition-fonts.
+//! the checks against Shippori Mincho's own tables run with a kition-fonts checkout.
 
 use skrifa::raw::TableProvider;
 
@@ -30,10 +30,10 @@ fn gid_in(font: &[u8], c: char) -> u16 {
     u16::try_from(gid).unwrap()
 }
 
-/// Shippori Mincho from kition-fonts, or `None` (with a note) when built without it.
+/// Shippori Mincho from kition-fonts, or `None` (with a note) without a checkout.
 fn shippori() -> Option<Arc<FontFace>> {
-    if !crate::japanese_fonts().any(|f| f.family == "Shippori Mincho") {
-        eprintln!("skipped: built without kition-fonts (set KITION_FONTS_DIR to a checkout)");
+    if !FontDb::with_font_dirs(Vec::new()).has_family("Shippori Mincho") {
+        eprintln!("skipped: no kition-fonts checkout next to the repository");
         return None;
     }
     let face = FontDb::global().face("Shippori Mincho", "Regular");
@@ -131,7 +131,7 @@ fn broken_vertical_tables_do_not_panic() {
     let mut cases = vec![
         ("synthetic: VORG cut short".to_string(), with_table_len(vorg.clone(), b"VORG", 6).unwrap()),
         ("synthetic: more origins than VORG holds".to_string(), with_table_u16(vorg, b"VORG", 6, u16::MAX).unwrap()),
-        ("BASE cut short".to_string(), with_table_len(crate::bundled()[0].to_vec(), b"BASE", 6).unwrap()),
+        ("BASE cut short".to_string(), with_table_len(crate::compiled_in().to_vec(), b"BASE", 6).unwrap()),
     ];
     for (name, font) in fonts {
         cases.extend([

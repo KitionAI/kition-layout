@@ -1,6 +1,6 @@
 //! Placed graphics: format sniffing, sizes and decoding for the renderer and PDF export.
 //! Rasters go through `image` (PNG, JPEG, GIF, WebP, TIFF, BMP) or [`psd`] (the PSD's merged
-//! composite); SVG is parsed with usvg (text set in the bundled fonts, then the shared ones) and
+//! composite); SVG is parsed with usvg (text set in the kit's fonts, then the shared ones) and
 //! rasterised with resvg for the screen — PDF export draws the same tree as vectors.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -54,13 +54,13 @@ pub fn mime(bytes: &[u8]) -> &'static str {
     }
 }
 
-/// How pictures are read, made again when the fonts they are set in changed: where those are files
-/// of the kit's package, a picture is set in the ones that are here ([`FontDb::revision`]).
+/// How pictures are read, made again when the fonts they are set in changed: a picture is set in the
+/// ones that are here ([`FontDb::revision`]).
 fn svg_options() -> Arc<usvg::Options<'static>> {
     type Made = Option<(u64, Arc<usvg::Options<'static>>)>;
     static OPTIONS: Mutex<Made> = Mutex::new(None);
     let fonts = FontDb::global();
-    let revision = if fonts.is_from_package() { fonts.revision() } else { 0 };
+    let revision = fonts.revision();
     let mut made = OPTIONS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((of, options)) = made.as_ref()
         && *of == revision
@@ -74,30 +74,19 @@ fn svg_options() -> Arc<usvg::Options<'static>> {
 
 fn make_options(fonts: &FontDb) -> usvg::Options<'static> {
     let mut db = usvg::fontdb::Database::new();
-    // The kit's own fonts where they are files of its package: those to come stand here by what is
-    // known of them.
-    let mut own = Vec::new();
-    if fonts.is_from_package() {
-        for face in fonts.own_faces() {
-            if face.is_to_come() {
-                own.push((push_known(&mut db, &face), face));
-            } else {
-                load_face(&mut db, face);
-            }
-        }
-    } else {
-        for f in kition_layout_fonts::bundled() {
-            db.load_font_data(f.to_vec());
-        }
-        // Japanese text in SVGs: the kition-fonts faces (none without KITION_FONTS_DIR).
-        for f in kition_layout_fonts::japanese_document_fonts() {
-            db.load_font_data(f.bytes.to_vec());
+    // The kit's fonts: those to come stand here by what is known of them.
+    let mut to_come = Vec::new();
+    for face in fonts.picture_faces() {
+        if face.is_to_come() {
+            to_come.push((push_known(&mut db, &face), face));
+        } else {
+            load_face(&mut db, face);
         }
     }
     db.set_serif_family("Source Serif 4");
     db.set_sans_serif_family("Source Sans 3");
     db.set_monospace_family("JetBrains Mono");
-    let font_resolver = usvg::FontResolver { select_font: select_font(), select_fallback: select_fallback(own) };
+    let font_resolver = usvg::FontResolver { select_font: select_font(), select_fallback: select_fallback(to_come) };
     // An `<image>` names its picture by `data:` URL only: a file path or `file:` URL in an SVG
     // is the document's data, never read from the machine (KHP A29, A42).
     let image_href_resolver =
@@ -105,10 +94,10 @@ fn make_options(fonts: &FontDb) -> usvg::Options<'static> {
     usvg::Options { fontdb: Arc::new(db), font_family: "Source Sans 3".into(), font_resolver, image_href_resolver, ..Default::default() }
 }
 
-/// The PostScript name, which nothing else reads, of a font of the package whose file is not here.
+/// The PostScript name, which nothing else reads, of a font of the kit whose file is not here.
 const TO_COME: &str = "(to come)";
 
-/// Puts a font of the package whose file is not here in `db`, to be chosen by its names and style.
+/// Puts a font of the kit whose file is not here in `db`, to be chosen by its names and style.
 /// Setting text in it reads its bytes, which asks for the file.
 fn push_known(db: &mut usvg::fontdb::Database, face: &Arc<FontFace>) -> usvg::fontdb::ID {
     db.push_face_info(usvg::fontdb::FaceInfo {
@@ -124,10 +113,10 @@ fn push_known(db: &mut usvg::fontdb::Database, face: &Arc<FontFace>) -> usvg::fo
     })
 }
 
-/// A family the SVG names that isn't bundled comes from the shared fonts (installed ones too),
-/// as it would in a text frame; one the host lent comes before a bundled one of the same name.
+/// A family the SVG names that isn't among those comes from the shared fonts (installed ones too),
+/// as it would in a text frame; one the host lent comes before the kit's of the same name.
 fn select_font() -> usvg::FontSelectionFn<'static> {
-    let bundled = usvg::FontResolver::default_font_selector();
+    let among_those = usvg::FontResolver::default_font_selector();
     Box::new(move |font, db| {
         let fonts = FontDb::global();
         let mut found = false;
@@ -149,17 +138,17 @@ fn select_font() -> usvg::FontSelectionFn<'static> {
                 }
             }
         }
-        bundled(font, db)
+        among_those(font, db)
     })
 }
 
 /// Characters the chosen fonts lack (Korean, Arabic…) fall back to a shared face that has them.
-/// `own` are the kit's own fonts whose files are not here: whether one has a character is known of
+/// `to_come` are the kit's fonts whose files are not here: whether one has a character is known of
 /// it, and only the one chosen is asked for.
-fn select_fallback(own: Vec<(usvg::fontdb::ID, Arc<FontFace>)>) -> usvg::FallbackSelectionFn<'static> {
+fn select_fallback(to_come: Vec<(usvg::fontdb::ID, Arc<FontFace>)>) -> usvg::FallbackSelectionFn<'static> {
     let loaded = usvg::FontResolver::default_fallback_selector();
     Box::new(move |c, exclude, db| {
-        let found = if own.is_empty() { loaded(c, exclude, db) } else { fallback_among(&own, c, exclude, db) };
+        let found = if to_come.is_empty() { loaded(c, exclude, db) } else { fallback_among(&to_come, c, exclude, db) };
         found.or_else(|| {
             let id = add_face(db, FontDb::global().fallback_for(c, 0, None)?)?;
             // usvg asks again until we run out: a face it already tried ends the search.
@@ -169,15 +158,15 @@ fn select_fallback(own: Vec<(usvg::fontdb::ID, Arc<FontFace>)>) -> usvg::Fallbac
 }
 
 /// The first face of `db` that has `c`, chosen as usvg does ([`usvg::FontResolver`]) without reading
-/// the files of `own`.
+/// the files of `to_come`.
 fn fallback_among(
-    own: &[(usvg::fontdb::ID, Arc<FontFace>)],
+    to_come: &[(usvg::fontdb::ID, Arc<FontFace>)],
     c: char,
     exclude: &[usvg::fontdb::ID],
     db: &usvg::fontdb::Database,
 ) -> Option<usvg::fontdb::ID> {
     let base = db.face(*exclude.first()?)?;
-    let has = |id: usvg::fontdb::ID| match own.iter().find(|(known, _)| *known == id) {
+    let has = |id: usvg::fontdb::ID| match to_come.iter().find(|(known, _)| *known == id) {
         Some((_, face)) => face.covers(c),
         None => db.with_face_data(id, |data, index| kition_layout_fonts::font_covers(data, index, c)).unwrap_or(false),
     };
@@ -517,7 +506,7 @@ mod tests {
         // A family named in the SVG.
         let set = glyph_families(&text(named, "한글"));
         assert!(set.len() == 2 && set.iter().all(|(f, gid)| f == "DC Test SVG Hangul" && *gid != 0), "{set:?}");
-        // Characters the bundled default lacks: a shared face that has them, not the default.
+        // Characters the default lacks: a shared face that has them, not the default.
         let set = glyph_families(&text("", "한글"));
         assert!(set.len() == 2 && set.iter().all(|(f, gid)| f != "Source Sans 3" && *gid != 0), "{set:?}");
     }

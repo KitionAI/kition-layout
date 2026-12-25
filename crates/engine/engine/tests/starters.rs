@@ -14,16 +14,10 @@ fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/public/starters")
 }
 
-/// The starter layout's preview: its page at a quarter of a pixel per point, in the package's fonts
-/// (the kition-fonts faces the editor gives its engine; native builds only register the Japanese
-/// ones by themselves).
+/// The starter layout's preview: its page at a quarter of a pixel per point, in the kit's fonts.
 fn preview(doc: kition_layout_doc::Document) -> Vec<u8> {
-    let families = ["Inter", "Lora"];
-    let fonts: Vec<_> = kition_layout_fonts::KITION_FONTS.iter().filter(|f| families.contains(&f.family)).collect();
-    assert_eq!(fonts.len(), families.len(), "previews need kition-fonts (KITION_FONTS_DIR) with Inter and Lora");
-    for font in fonts {
-        kition_layout_fonts::FontDb::global().add_font(font.bytes.to_vec());
-    }
+    let fonts = kition_layout_fonts::FontDb::global();
+    assert!(["Inter", "Lora"].iter().all(|family| fonts.has_family(family)), "previews need kition-fonts (KITION_FONTS_DIR) with Inter and Lora");
     let mut s = Session::new();
     s.add_document(DocState::new(doc, None));
     let out = s.execute("file.export", &json!({"format": "png", "dpi": 18})).unwrap();

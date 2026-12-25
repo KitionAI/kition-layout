@@ -4,17 +4,20 @@ version.workspace = true
 publish.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Kition Layout fonts: font database (bundled OFL + system), metrics, glyph outlines, shaping"
+description = "Kition Layout fonts: font database (the kit's OFL fonts + the host's), metrics, glyph outlines, shaping"
 
 [lints]
 workspace = true
 
 [features]
-# Synthetic fonts for other crates' tests (`kition_layout_fonts::testing`).
-testing = []
+# For the tests of other crates: synthetic fonts (`kition_layout_fonts::testing`), and the kit's fonts in
+# memory from the start, read from its repository, where no host brings them. Only ever in
+# [dev-dependencies].
+testing = ["dep:kition-resources"]
 
 [dependencies]
 kition-fontbook = { workspace = true }
+kition-resources = { workspace = true, optional = true }
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }
@@ -24,3 +27,4 @@ log = { workspace = true }
 
 [dev-dependencies]
 kition-fontbook = { workspace = true, features = ["testing"] }
+kition-resources = { workspace = true }

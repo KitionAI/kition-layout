@@ -1,4 +1,4 @@
-//! Kition Layout fonts: the font database (bundled OFL families + user/system fonts), vertical
+//! Kition Layout fonts: the font database (the kit's OFL families + user/system fonts), vertical
 //! metrics, glyph outlines and OpenType shaping.
 //!
 //! Shaping here is style-agnostic: [`shape`] turns a string in one face into glyph ids, clusters
@@ -10,14 +10,18 @@
 mod fontdb;
 mod group;
 #[cfg(any(test, feature = "testing"))]
+mod repository;
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod to_come;
 mod vertical;
 
+#[cfg(any(test, feature = "testing"))]
+pub use fontdb::no_system_fonts;
 pub use fontdb::{
     DOCUMENT_FONTS_FOLDER, DocumentFonts, FALLBACK_FAMILY, FaceRef, FontDb, FontFace, FontSource, MAX_DOCUMENT_FONT_BYTES, MAX_DOCUMENT_FONT_FILES,
-    MAX_DOCUMENT_FONTS_TOTAL, ScopedFonts, base_style, bundled, font_covers, fonts_from_package, no_system_fonts, style_italic, style_name,
-    style_weight, system_font_dirs,
+    MAX_DOCUMENT_FONTS_TOTAL, ScopedFonts, base_style, compiled_in, font_covers, fonts_from_package, style_italic, style_name, style_weight,
+    system_font_dirs,
 };
 pub use group::{FamilyInfo, FontGroup, sort_for_menu};
 pub use harfrust::Feature;
@@ -27,43 +31,13 @@ use skrifa::MetadataProvider;
 use skrifa::instance::Size;
 pub use to_come::PACKAGE;
 
-/// A font from the optional kition-fonts build input (https://github.com/KitionAI/kition-fonts;
-/// empty unless built with `KITION_FONTS_DIR`, see `build.rs`).
-pub struct KitionFont {
-    pub family: &'static str,
-    pub style: &'static str,
-    /// ISO 15924 scripts the font is for, e.g. `"Jpan"`.
-    pub scripts: &'static [&'static str],
-    pub bytes: &'static [u8],
-}
-
-include!(concat!(env!("OUT_DIR"), "/kition_fonts.rs"));
-
-/// The kition-fonts faces for Japanese (`"Jpan"`), in manifest order. Empty without kition-fonts.
-pub fn japanese_fonts() -> impl Iterator<Item = &'static KitionFont> {
-    KITION_FONTS.iter().filter(|f| f.scripts.contains(&"Jpan"))
-}
-
-/// Japanese faces in document-fallback order: Mincho (serif) families first, matching the
-/// serif default text font, then the others; Regular before other styles.
-pub fn japanese_document_fonts() -> Vec<&'static KitionFont> {
-    let mut v: Vec<_> = japanese_fonts().collect();
-    v.sort_by_key(|f| (!f.family.contains("Mincho"), f.style != "Regular"));
-    v
-}
-
-/// The kition-fonts faces for Korean (`"Hang"`), the fallback for Hangul: the CJK face has almost
-/// none. Empty without kition-fonts.
-pub fn korean_fonts() -> impl Iterator<Item = &'static KitionFont> {
-    KITION_FONTS.iter().filter(|f| f.scripts.contains(&"Hang"))
-}
-
-/// Japanese faces in UI order: BIZ UDPGothic first (the UI face), then the others; `bold` puts
-/// bold styles before regular ones.
-pub fn japanese_ui_fonts(bold: bool) -> Vec<&'static KitionFont> {
-    let mut v: Vec<_> = japanese_fonts().collect();
-    v.sort_by_key(|f| (f.family != "BIZ UDPGothic", (f.style == "Bold") != bold));
-    v
+/// The kit's fonts but the one compiled in, which a process without a host has in memory: in tests all
+/// of them, in the order of [`PACKAGE`], and none in what is shipped.
+fn repository_fonts() -> Vec<&'static [u8]> {
+    #[cfg(any(test, feature = "testing"))]
+    return repository::fonts().iter().map(|(_, data)| *data).collect();
+    #[cfg(not(any(test, feature = "testing")))]
+    Vec::new()
 }
 
 /// The default text font is a serif, Source Serif 4.
@@ -218,11 +192,15 @@ fn shape_dir(
         buf.guess_segment_properties();
         buf.set_direction(if rtl { Direction::RightToLeft } else { Direction::LeftToRight });
         let gb = shaper.shape(buf, ShapeOptions::new().features(features));
+        // Text whose font is on its way takes the width that font has, where it is known.
+        let room = |cluster: usize| text.get(cluster..)?.chars().next().and_then(|c| face.room_to_come(map(c)));
         for (info, pos) in gb.glyph_infos().iter().zip(gb.glyph_positions()) {
+            let cluster = info.cluster as usize;
+            let to_come = if face.is_to_come() { room(cluster) } else { None };
             out.push(ShapedGlyph {
                 gid: info.glyph_id,
-                cluster: info.cluster as usize,
-                x_advance: pos.x_advance,
+                cluster,
+                x_advance: to_come.map_or(pos.x_advance, |room| room.round() as i32),
                 y_advance: 0,
                 x_offset: pos.x_offset,
                 y_offset: pos.y_offset,
@@ -345,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn bundled_families_load() {
+    fn the_kits_families_load() {
         let db = FontDb::global();
         let fams = db.families();
         assert!(fams.iter().any(|f| f == DEFAULT_FAMILY), "{fams:?}");
@@ -501,50 +479,51 @@ mod tests {
     }
 
     #[test]
-    fn kition_fonts_japanese_faces_cover_japanese_and_have_vertical_forms() {
-        if KITION_FONTS.is_empty() {
-            eprintln!("skipped: built without kition-fonts (set KITION_FONTS_DIR to a checkout)");
-            return;
-        }
-        let fonts = japanese_document_fonts();
-        assert!(!fonts.is_empty(), "kition-fonts has Japanese fonts");
+    fn japanese_faces_cover_japanese_and_have_vertical_forms() {
         let db = FontDb::with_font_dirs(Vec::new());
         db.set_system_fallback(false);
-        for cf in fonts {
-            // Inspect the embedded face directly so this cannot pass through an OS fallback.
-            let font = skrifa::FontRef::new(cf.bytes).unwrap();
+        let fonts: Vec<_> =
+            repository::fonts().iter().filter(|(file, _)| ["biz-", "shippori-", "droid-"].iter().any(|group| file.starts_with(group))).collect();
+        if fonts.is_empty() {
+            eprintln!("skipped: no kition-fonts checkout next to the repository");
+            return;
+        }
+        for (file, data) in &fonts {
+            // Inspect the file directly so this cannot pass through an OS fallback.
+            let font = skrifa::FontRef::new(data).unwrap();
             for ch in "日本語縦書き横書きルビ、。「」".chars() {
-                assert_ne!(font.charmap().map(ch).unwrap_or_default(), skrifa::GlyphId::NOTDEF, "{} lacks {ch}", cf.family);
+                assert_ne!(font.charmap().map(ch).unwrap_or_default(), skrifa::GlyphId::NOTDEF, "{file} lacks {ch}");
             }
-            let face = db.face(cf.family, cf.style);
-            assert_eq!(face.family, cf.family);
+            let family = PACKAGE.iter().find(|font| font.file == *file).unwrap().family;
+            let face = db.face(family, "Regular");
+            assert_eq!(face.family, family);
             let horizontal = shape(&face, "「」、。", &[], |c| c);
             let vertical = shape(&face, "「」、。", &[feature("vert").unwrap(), feature("vrt2").unwrap()], |c| c);
             assert_eq!(horizontal.len(), vertical.len());
-            assert!(horizontal.iter().zip(&vertical).any(|(h, v)| h.gid != v.gid), "{} has vertical forms", cf.family);
+            assert!(horizontal.iter().zip(&vertical).any(|(h, v)| h.gid != v.gid), "{family} has vertical forms");
         }
-        // Japanese in a Latin face falls back to a kition-fonts face, without system fonts, in
-        // Japanese text (the Japanese chain) and without a language (the first loaded face).
+        // Japanese in a Latin face falls back to a face of the kit's, without system fonts, in Japanese
+        // text (the Japanese chain) and without a language (the first face that has it).
         let latin = db.face(DEFAULT_FAMILY, "Regular");
-        for language in [Some("ja"), None] {
-            let fb = db.fallback_for('語', latin.id(), language).unwrap();
-            assert!(japanese_fonts().any(|f| f.family == fb.family), "{language:?}: {fb:?}");
+        for (language, family) in [(Some("ja"), "BIZ UDMincho"), (None, "Droid Sans Fallback")] {
+            assert_eq!(db.fallback_for('語', latin.id(), language).unwrap().family, family, "{language:?}");
         }
     }
 
     #[test]
-    fn works_without_kition_fonts() {
-        // Always true without KITION_FONTS_DIR; with it, the bundled fonts must still all load.
-        let db = FontDb::with_font_dirs(Vec::new());
-        db.set_system_fallback(false);
+    fn works_without_the_kits_files() {
+        // The face compiled in stands for every family whose file did not come.
+        let db = FontDb::from_package();
         assert_eq!(db.face(DEFAULT_FAMILY, "Regular").family, DEFAULT_FAMILY);
         assert!(!shape(&db.face(DEFAULT_FAMILY, "Regular"), "Hello", &[], |c| c).is_empty());
-        if KITION_FONTS.is_empty() {
-            assert!(japanese_fonts().next().is_none() && japanese_document_fonts().is_empty());
-            let latin = db.face(DEFAULT_FAMILY, "Regular");
-            for language in [Some("ja"), None] {
-                assert!(db.fallback_for('語', latin.id(), language).is_none(), "no bundled Japanese font: {language:?}");
-            }
+        for font in PACKAGE {
+            assert_eq!(db.add_package_font(font.file, Vec::new()), 0);
+        }
+        assert_eq!(db.families(), ["Source Sans 3"]);
+        let latin = db.face(DEFAULT_FAMILY, "Regular");
+        assert!(!shape(&latin, "Hello", &[], |c| c).is_empty());
+        for language in [Some("ja"), None] {
+            assert!(db.fallback_for('語', latin.id(), language).is_none(), "no Japanese font compiled in: {language:?}");
         }
     }
 }

@@ -6,7 +6,7 @@ use super::*;
 
 const FAMILY: &str = "Sysfont Sans3";
 
-/// A bundled Source Sans 3 file renamed [`FAMILY`] (as long as the original name).
+/// A Source Sans 3 file renamed [`FAMILY`] (as long as the original name).
 fn renamed(file: &str) -> Vec<u8> {
     let mut data = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets/fonts").join(file)).unwrap();
     let utf16 = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
@@ -51,8 +51,8 @@ fn font_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("dc-sysfonts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Sub")).unwrap();
-    std::fs::write(dir.join("Sysfont-Regular.ttf"), renamed("SourceSans3-Regular.ttf")).unwrap();
-    std::fs::write(dir.join("Sub/Sysfont-Bold.TTF"), renamed("SourceSans3-Bold.ttf")).unwrap();
+    std::fs::write(dir.join("Sysfont-Regular.ttf"), renamed("source-sans-3/SourceSans3-Regular.ttf")).unwrap();
+    std::fs::write(dir.join("Sub/Sysfont-Bold.TTF"), renamed("source-sans-3/SourceSans3-Bold.ttf")).unwrap();
     std::fs::write(dir.join("damaged.ttf"), b"ttcf\0\x01\0\0\xff\xff\xff\xff").unwrap();
     std::fs::write(dir.join("readme.txt"), FAMILY).unwrap();
     dir
@@ -84,7 +84,11 @@ fn the_scan_reads_collections_and_loads_fonts_only_when_used() {
     let dir = font_dir("collection");
     std::fs::remove_file(dir.join("Sysfont-Regular.ttf")).unwrap();
     std::fs::remove_file(dir.join("Sub/Sysfont-Bold.TTF")).unwrap();
-    std::fs::write(dir.join("Sysfont.ttc"), collection(&[renamed("SourceSans3-Regular.ttf"), renamed("SourceSans3-Bold.ttf")])).unwrap();
+    std::fs::write(
+        dir.join("Sysfont.ttc"),
+        collection(&[renamed("source-sans-3/SourceSans3-Regular.ttf"), renamed("source-sans-3/SourceSans3-Bold.ttf")]),
+    )
+    .unwrap();
     let db = FontDb::with_font_dirs(vec![dir.clone()]);
     assert_eq!(db.styles(FAMILY), ["Regular", "Bold"]);
     // Cataloged, not loaded.
@@ -166,7 +170,7 @@ fn font_menus_group_installed_and_loaded_fonts_without_loading_them() {
 }
 
 /// `font` with its `cmap` replaced by one mapping `c` (a BMP character) to the glyph of "A", so
-/// the face covers a character no bundled font has.
+/// the face covers a character no font of the kit has.
 fn covering(font: &[u8], c: char) -> Vec<u8> {
     let be16 = |at: usize| u16::from_be_bytes([font[at], font[at + 1]]);
     let be32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
@@ -214,7 +218,7 @@ fn a_rescan_forgets_characters_no_installed_font_covered() {
     let db = FontDb::with_font_dirs(vec![dir.clone()]);
     let latin = db.face(FALLBACK_FAMILY, "Regular");
     assert!(db.fallback_for(c, latin.id(), None).is_none(), "nothing covers {c:?} yet");
-    std::fs::write(dir.join("Sysfont-Regular.ttf"), covering(&renamed("SourceSans3-Regular.ttf"), c)).unwrap();
+    std::fs::write(dir.join("Sysfont-Regular.ttf"), covering(&renamed("source-sans-3/SourceSans3-Regular.ttf"), c)).unwrap();
     assert_eq!(db.load_system_fonts(), 1);
     assert_eq!(db.fallback_for(c, latin.id(), None).map(|f| f.family.clone()).as_deref(), Some(FAMILY));
 }

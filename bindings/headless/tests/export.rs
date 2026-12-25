@@ -4,6 +4,8 @@
 //! only for the extensions kit.json `exports` declares. The kit writes no file of its own.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
+mod given_fonts;
+
 use std::path::Path;
 
 use kition_headless::HostFolder;
@@ -43,6 +45,7 @@ fn the_agent_exports_every_declared_format_and_the_kit_writes_no_file() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     std::fs::copy(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/basic.klayout")), root.join("basic.klayout")).unwrap();
+    given_fonts::give();
     let mut kit = kition_layout::backend(&kition_layout::kit().unwrap());
     let folder = HostFolder::new(&root).unwrap();
     kit.set_host(folder.host());

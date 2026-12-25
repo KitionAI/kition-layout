@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-package-fonts
 feature: layout.type.format
 intent: >-
-  The editor's engine reads the files of its package a layout's text and pictures are set in and no
+  The engine reads the files the kit brings that a layout's text and pictures are set in and no
   others (engine contract E9c; it held 18 of the 19, 10 MB, for every layout), and draws the
   layout as with every font in memory, whichever files came first. They are found before the text is
   laid out, so that is done once. A file that cannot be read leaves its text to the next font that

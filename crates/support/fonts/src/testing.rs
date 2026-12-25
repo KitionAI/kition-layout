@@ -2,9 +2,9 @@
 
 use skrifa::MetadataProvider;
 
-/// A font named `family` (style Regular) that maps exactly `chars`, all to one glyph (`X`): the bundled
-/// Source Sans 3 Regular with its `name` and `cmap` tables replaced. Stands in for a font that
-/// isn't installed (a system CJK font on a machine without it). `None` only if the bundled font
+/// A font named `family` (style Regular) that maps exactly `chars`, all to one glyph (`X`): the
+/// Source Sans 3 Regular compiled in, with its `name` and `cmap` tables replaced. Stands in for a font that
+/// isn't installed (a system CJK font on a machine without it). `None` only if that font
 /// can't be read.
 pub fn font_with(family: &str, chars: &[char]) -> Option<Vec<u8>> {
     font_with_glyph(family, chars, 'X')
@@ -19,9 +19,9 @@ pub fn font_with_glyph(family: &str, chars: &[char], glyph: char) -> Option<Vec<
 
 /// [`font_with`], mapping each character of `glyphs` to Source Sans 3's glyph for the character
 /// paired with it (`('一', 'X')` draws 一 as X), so characters can have glyphs (and metrics) of
-/// their own. `None` if the bundled font can't be read or lacks a glyph asked for.
+/// their own. `None` if the font can't be read or lacks a glyph asked for.
 pub fn font_mapping(family: &str, glyphs: &[(char, char)]) -> Option<Vec<u8>> {
-    let base = *crate::bundled().first()?;
+    let base = crate::compiled_in();
     let base_cmap = skrifa::FontRef::new(base).ok()?.charmap();
     let mut map: Vec<(u32, u32)> = glyphs.iter().map(|(c, g)| Some((*c as u32, base_cmap.map(*g)?.to_u32()))).collect::<Option<_>>()?;
     map.sort_unstable();

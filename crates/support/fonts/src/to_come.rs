@@ -1,5 +1,5 @@
-//! The fonts of the kit's own package that are not here until a text needs them (engine contract
-//! E9c): files of its `resources/fonts/` folder, known by their descriptions.
+//! The fonts the kit brings that are not here until a text needs them (engine contract E9c): files
+//! `resources.lock.json` lists, known by their descriptions.
 //!
 //! A face to come answers a lookup by what its description says: its names, its style and the
 //! characters it has. So a text gets the face it would get with every file here, and a layout in
@@ -21,9 +21,9 @@ pub(crate) mod own {
     include!("own_fonts.rs");
 }
 
-/// The files of the package's `resources/fonts/` folder, in the order a character is looked for in them: the
-/// kit's own fonts, Chinese, the families a layout can be set in besides, Korean.
-/// `web/scripts/build-engine.sh` copies them there.
+/// The fonts the kit brings (`kit.json` `resources`), in the order a character is looked for in them:
+/// the kit's own, Chinese, the families a layout can be set in besides, the Japanese faces Japanese
+/// text is drawn in (`JAPANESE_FALLBACKS`), Korean.
 pub static PACKAGE: &[&PackagedFont] = &[
     &own::SOURCE_SANS3_SEMIBOLD,
     &own::SOURCE_SANS3_BOLD,
@@ -33,22 +33,48 @@ pub static PACKAGE: &[&PackagedFont] = &[
     &own::SOURCE_SERIF4_SEMIBOLD,
     &own::SOURCE_SERIF4_BOLD,
     &own::SOURCE_SERIF4_BOLD_IT,
-    &own::INTER_REGULAR,
-    &own::INTER_MEDIUM,
-    &own::INTER_SEMI_BOLD,
-    &own::JET_BRAINS_MONO_REGULAR,
+    &kition_fonts::INTER_REGULAR,
+    &kition_fonts::INTER_MEDIUM,
+    &kition_fonts::INTER_SEMI_BOLD,
+    &kition_fonts::JET_BRAINS_MONO_REGULAR,
     &kition_fonts::DROID_SANS_FALLBACK_FULL,
     &kition_fonts::INTER_VARIABLE,
     &kition_fonts::LORA_VARIABLE,
     &kition_fonts::JET_BRAINS_MONO_VARIABLE,
     &kition_fonts::BRICOLAGE_GROTESQUE_VARIABLE,
+    &kition_fonts::BIZUD_MINCHO_REGULAR,
+    &kition_fonts::SHIPPORI_MINCHO_REGULAR,
+    &kition_fonts::BIZUDP_GOTHIC_REGULAR,
     &kition_fonts::NANUM_GOTHIC_REGULAR,
+];
+
+/// The fonts the text of a picture (SVG) is set in when it names none of its own: serif, sans-serif
+/// and monospace, in the order they are tried.
+pub(crate) static PICTURE_FONTS: &[&PackagedFont] = &[
+    &own::SOURCE_SANS3_REGULAR,
+    &own::SOURCE_SANS3_SEMIBOLD,
+    &own::SOURCE_SANS3_BOLD,
+    &own::SOURCE_SANS3_IT,
+    &own::SOURCE_SERIF4_REGULAR,
+    &own::SOURCE_SERIF4_IT,
+    &own::SOURCE_SERIF4_SEMIBOLD,
+    &own::SOURCE_SERIF4_BOLD,
+    &own::SOURCE_SERIF4_BOLD_IT,
+    &kition_fonts::INTER_REGULAR,
+    &kition_fonts::INTER_MEDIUM,
+    &kition_fonts::INTER_SEMI_BOLD,
+    &kition_fonts::JET_BRAINS_MONO_REGULAR,
 ];
 
 /// The font menu group of the files that are not for Western text, and their family's name in the
 /// group's language, as the files say ([`crate::group::classify`]; the tests hold them against it).
-const MENU_GROUPS: &[(&str, FontGroup, Option<&str>)] =
-    &[("DroidSansFallbackFull.ttf", FontGroup::Japanese, None), ("NanumGothic-Regular.ttf", FontGroup::Korean, Some("나눔고딕"))];
+const MENU_GROUPS: &[(&PackagedFont, FontGroup, Option<&str>)] = &[
+    (&kition_fonts::DROID_SANS_FALLBACK_FULL, FontGroup::Japanese, None),
+    (&kition_fonts::BIZUD_MINCHO_REGULAR, FontGroup::Japanese, Some("BIZ UD明朝")),
+    (&kition_fonts::SHIPPORI_MINCHO_REGULAR, FontGroup::Japanese, Some("しっぽり明朝")),
+    (&kition_fonts::BIZUDP_GOTHIC_REGULAR, FontGroup::Japanese, Some("BIZ UDPゴシック")),
+    (&kition_fonts::NANUM_GOTHIC_REGULAR, FontGroup::Korean, Some("나눔고딕")),
+];
 
 pub(crate) fn lock(package: &Mutex<Package>) -> MutexGuard<'_, Package> {
     package.lock().unwrap_or_else(|e| e.into_inner())
@@ -73,9 +99,15 @@ impl ToCome {
         self.at == at
     }
 
+    /// The room, in thousandths of an em, a character of East Asian text takes in the file before it
+    /// is here.
+    pub fn room(&self, c: char) -> Option<u16> {
+        is_east_asian(u32::from(c)).then(|| self.font.room_for(u32::from(c)))
+    }
+
     /// The font menu group its file is for, and its family's name in that language.
     pub fn menu_group(&self) -> (FontGroup, Option<&'static str>) {
-        MENU_GROUPS.iter().find(|(file, ..)| *file == self.font.file).map_or_else(Default::default, |(_, group, native)| (*group, *native))
+        MENU_GROUPS.iter().find(|(font, ..)| font.file == self.font.file).map_or_else(Default::default, |(_, group, native)| (*group, *native))
     }
 }
 
@@ -90,6 +122,11 @@ pub(crate) fn package_styles(wants: &Arc<Mutex<Package>>) -> Vec<(&'static str, 
             styles.into_iter().map(move |(style, weight)| (style, weight, ToCome { at, font, wants: Arc::clone(wants) }))
         })
         .collect()
+}
+
+/// Whether the character `code` is of Chinese, Japanese or Korean text, half-width forms included.
+fn is_east_asian(code: u32) -> bool {
+    matches!(code, 0x1100..=0x11FF | 0x2E80..=0x9FFF | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
 #[cfg(test)]

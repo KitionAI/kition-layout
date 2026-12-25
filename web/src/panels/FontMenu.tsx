@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileUpIcon as FileUp, MonitorIcon as Monitor, SearchIcon as Search } from '@kition/tessera/icons/react'
-import { Button, IconButton, Popover, PopoverContent, PopoverTrigger, TextInput, toast, useHostPick, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, Popover, PopoverContent, PopoverTrigger, TextInput, resourceAddress, toast, useHostPick, useKitEditor } from '@kition/sdk/editor'
 import { ListBox } from '@kition/tessera/ui'
+import { engineManifest } from '../engine'
 import { canListLocalFonts, fontFamilies, listLocalFonts, loadPreviews, localFamilyFiles, previewFamily, registerPreview, type LocalFamily } from '../fonts'
 import { useEditorView } from '../viewContext'
 
@@ -27,7 +28,7 @@ export function FontMenu({ families, current, onPick, testId }: { families: read
   const own = useMemo(() => families.filter(match), [families, query]) // eslint-disable-line react-hooks/exhaustive-deps
   const others = useMemo(() => (local ?? []).filter((family) => !families.includes(family.family) && match(family.family)).slice(0, 300), [local, families, query]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (open) loadPreviews(families)
+    if (open) loadPreviews(families, (path) => resourceAddress(engineManifest(), path))
   }, [open, families])
   /** Gives the engine a font's files; true when it took at least one face. */
   const give = async (files: Uint8Array[], family: string) => {

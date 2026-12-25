@@ -18,6 +18,8 @@
 //! link out). The child drives the backend the executable serves ([`kition_layout::backend`]).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
+mod given_fonts;
+
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -377,6 +379,7 @@ fn act(root: &Path) -> Vec<String> {
     let mut wrong = Vec::new();
 
     let kit = kition_layout::kit().unwrap();
+    given_fonts::give();
     let mut agent = Agent { kit: kition_layout::backend(&kit), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
     agent.kit.set_host(agent.folder.host());
     let id = agent.open("basic.klayout");

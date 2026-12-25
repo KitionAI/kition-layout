@@ -1029,7 +1029,7 @@ fn kashidas_stretch_justified_arabic_before_spaces() {
 #[test]
 fn kashidas_without_tatweel_fall_back_to_spaces() {
     // A private database excludes host fonts without mutating the global database
-    // used by parallel tests. Bundled Latin/Japanese fonts have no tatweel.
+    // used by parallel tests. The kit's Latin/Japanese fonts have no tatweel.
     let db = FontDb::with_font_dirs(Vec::new());
     db.set_system_fallback(false);
     check_kashida_justification(&db, true);
@@ -1838,22 +1838,24 @@ fn language_picks_localized_forms_through_the_word_cache() {
 
 #[test]
 fn chinese_and_japanese_take_their_localized_forms() {
-    // Noto Sans CJK SC (kition-fonts) draws 直 differently for Japanese (`locl`).
-    let Some(noto) = kition_layout_fonts::KITION_FONTS.iter().find(|f| f.family == "Noto Sans CJK SC") else { return };
-    FontDb::global().add_font(noto.bytes.to_vec());
+    // Noto Sans CJK SC (where it is installed) draws 直 differently for Japanese (`locl`).
+    const NOTO: &str = "Noto Sans CJK SC";
+    if !FontDb::global().has_family(NOTO) {
+        return;
+    }
     let gid = |language: &str| {
         let (mut d, sid, _) = doc_with("直", Rect::new(36.0, 36.0, 300.0, 100.0), ParaAttrs::default());
         d.story_mut(sid).unwrap().format_chars(0.."直".len(), |f| {
-            f.over.font_family = Some(noto.family.into());
+            f.over.font_family = Some(NOTO.into());
             f.over.language = Some(language.into());
         });
         let cs = compose_story(&d, sid, &ComposeOptions::default());
         let g = &all_lines(&cs)[0].glyphs[0];
-        assert_eq!(g.face.family, noto.family);
+        assert_eq!(g.face.family, NOTO);
         g.gid
     };
     let chinese = gid("Chinese: Simplified");
-    assert_eq!(chinese, FontDb::global().face(noto.family, noto.style).glyph_for('直'));
+    assert_eq!(chinese, FontDb::global().face(NOTO, "Regular").glyph_for('直'));
     assert_ne!(gid("Japanese"), chinese, "Japanese 直");
 }
 
@@ -1875,8 +1877,8 @@ fn cjk_fallback_follows_the_language() {
         (face_at(0), face_at(1))
     };
     assert_eq!(faces_of("Chinese: Simplified").1.family, "Songti SC");
-    // Japanese: the kition-fonts faces lead the chain (Mincho first), then the system fonts.
-    let japanese = kition_layout_fonts::japanese_document_fonts().first().map_or("Hiragino Mincho ProN", |f| f.family);
+    // Japanese: the kit's faces lead the chain (Mincho first), then the system fonts.
+    let japanese = if db.has_family("BIZ UDMincho") { "BIZ UDMincho" } else { "Hiragino Mincho ProN" };
     assert_eq!(faces_of("Japanese").1.family, japanese);
     // Without a CJK language, the language-blind search.
     let (primary, han) = faces_of("English: USA");
@@ -2108,10 +2110,10 @@ fn vertical_test_font() -> &'static str {
     FAMILY
 }
 
-/// Shippori Mincho (vertical forms, `vpal`) when built with kition-fonts; else `None`, with a note.
+/// Shippori Mincho (vertical forms, `vpal`) with a kition-fonts checkout; else `None`, with a note.
 fn shippori() -> Option<&'static str> {
-    if !kition_layout_fonts::japanese_fonts().any(|f| f.family == "Shippori Mincho") {
-        eprintln!("skipped Shippori Mincho: built without kition-fonts (set KITION_FONTS_DIR to a checkout)");
+    if !kition_layout_fonts::FontDb::global().has_family("Shippori Mincho") {
+        eprintln!("skipped Shippori Mincho: no kition-fonts checkout next to the repository");
         return None;
     }
     Some("Shippori Mincho")
