@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-export-tables-footnotes
+feature: layout.file.export
+intent: >-
+  The HTML and EPUB exports hold a story's tables, with merged cells and cell pictures, and its
+  footnotes, linked to and from their references. Before, both were left out without a word.
+layer: gate
+source:
+  kind: probe
+  from: agent editing runs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-epub, filter: tables_are_exported_as_tables }
+  - cargo-test: { package: kition-layout-epub, filter: a_picture_in_a_table_cell_is_exported }
+  - cargo-test: { package: kition-layout-epub, filter: footnotes_are_exported_as_linked_notes }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-25"
