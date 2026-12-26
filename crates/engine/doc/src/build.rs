@@ -300,6 +300,7 @@ impl Document {
     /// Redistribute document pages into spreads (facing: page 1 alone on the right, then pairs).
     /// Items move with the page their centre is on. Spreads with `allow_shuffle == false` are kept.
     pub fn repaginate(&mut self) {
+        let order = self.page_order();
         // Collect pages with their items (items in page-relative coordinates).
         let mut pages: Vec<(Page, Vec<Arc<Item>>)> = Vec::new();
         let mut kept: Vec<(usize, Arc<Spread>)> = Vec::new();
@@ -404,6 +405,42 @@ impl Document {
             out.insert(at, sp);
         }
         self.spreads = out;
+        self.follow_pages(&order);
+    }
+
+    /// The document's pages in order, by id.
+    fn page_order(&self) -> Vec<PageId> {
+        self.pages().map(|(_, _, page)| page.id).collect()
+    }
+
+    /// Keeps each section at its page after the pages, which were `before`, changed: a section
+    /// holds its first page's index. One whose first page is gone goes on from the next of its
+    /// pages, and goes with the last of them. The document's first section stays at the first page
+    /// unless another section's page is there now.
+    fn follow_pages(&mut self, before: &[PageId]) {
+        let after = self.page_order();
+        if self.sections.is_empty() || after == before {
+            return;
+        }
+        let at: HashMap<PageId, usize> = after.iter().enumerate().map(|(i, id)| (*id, i)).collect();
+        let starts: Vec<usize> = self.sections.iter().map(|section| section.start).collect();
+        let mut first = None;
+        for mut section in std::mem::take(&mut self.sections) {
+            let start = section.start;
+            let end = starts.iter().copied().filter(|other| *other > start).min().unwrap_or(before.len());
+            let Some(page) = before.get(start..end).into_iter().flatten().find_map(|id| at.get(id)) else { continue };
+            section.start = *page;
+            if start == 0 {
+                first = Some(self.sections.len());
+            }
+            self.sections.push(section);
+        }
+        if !self.sections.iter().any(|section| section.start == 0)
+            && let Some(section) = first.and_then(|i| self.sections.get_mut(i))
+        {
+            section.start = 0;
+        }
+        self.sections.sort_by_key(|section| section.start);
     }
 
     /// The id of a spread [`Document::repaginate`] makes of `pages`: the id of the spread its
@@ -426,7 +463,8 @@ impl Document {
         if count == 0 {
             return Ok(vec![]);
         }
-        let n = self.page_count();
+        let order = self.page_order();
+        let n = order.len();
         let at = after.map_or(0, |a| (a + 1).min(n));
         let model = self.page(at.saturating_sub(1).min(n.saturating_sub(1))).cloned();
         let (cols, gutter, margins) =
@@ -451,6 +489,7 @@ impl Document {
                 let mut sp = Spread { id, pages: new_pages, items: vec![], parent: None, allow_shuffle: true };
                 sp.relayout();
                 self.spreads.insert(si, Arc::new(sp));
+                self.follow_pages(&order);
                 self.repaginate();
                 return Ok(ids);
             }
@@ -480,6 +519,7 @@ impl Document {
                 self.spreads.push(Arc::new(sp));
             }
         }
+        self.follow_pages(&order);
         self.repaginate();
         Ok(ids)
     }
@@ -501,6 +541,7 @@ impl Document {
         let mut doomed: Vec<(usize, usize)> = pages.iter().filter_map(|p| self.page_loc(*p)).collect();
         doomed.sort();
         doomed.dedup();
+        let order = self.page_order();
         let mut remove_items: Vec<ItemId> = Vec::new();
         for &(si, pi) in &doomed {
             remove_items.extend(self.page_items(si, pi));
@@ -522,6 +563,7 @@ impl Document {
             sp.relayout();
         }
         self.spreads.retain(|s| !s.pages.is_empty());
+        self.follow_pages(&order);
         self.repaginate();
         Ok(())
     }
@@ -543,8 +585,10 @@ impl Document {
         let facing = self.settings.facing_pages;
         self.settings.facing_pages = false;
         self.repaginate();
+        let order = self.page_order();
         let sp = self.spreads.remove(from);
         self.spreads.insert(to, sp);
+        self.follow_pages(&order);
         self.settings.facing_pages = facing;
         self.repaginate();
         Ok(())
@@ -563,6 +607,7 @@ impl Document {
         if self.spreads[to].pages.len() >= 10 {
             return Err(DocError::Invalid("a spread holds at most 10 pages".into()));
         }
+        let order = self.page_order();
         // Take the page and its objects out of their spread.
         let src = Arc::make_mut(&mut self.spreads[si]);
         let page = src.pages.remove(pi);
@@ -588,6 +633,7 @@ impl Document {
         if self.spreads[si].pages.is_empty() {
             self.spreads.remove(si);
         }
+        self.follow_pages(&order);
         Ok(())
     }
 
@@ -782,6 +828,104 @@ mod tests {
             assert_eq!(d.spreads.iter().map(|s| s.items.len()).sum::<usize>(), items, "every object once");
             d.check().unwrap();
         }
+    }
+
+    fn section(start: usize, marker: &str) -> Section {
+        Section {
+            start,
+            start_number: Some(10 * start as u32),
+            style: Default::default(),
+            prefix: String::new(),
+            marker: marker.into(),
+            include_prefix: false,
+        }
+    }
+
+    /// Each section's marker with the page it starts at.
+    fn section_pages(d: &Document) -> Vec<(String, u64)> {
+        let pages = page_ids(d);
+        d.sections.iter().map(|s| (s.marker.clone(), pages[s.start])).collect()
+    }
+
+    /// A section stays at its page when pages are added, moved or deleted: it holds the page's
+    /// index, which the page left behind (a section started on the last page went with the page
+    /// before it).
+    #[test]
+    fn a_section_stays_at_its_page() {
+        for facing_pages in [false, true] {
+            // Three pages, a section on the third.
+            let three = || {
+                let mut d = Document::new(&NewDocument { pages: 3, facing_pages, ..Default::default() });
+                d.sections.push(section(2, "Last"));
+                let pages = page_ids(&d);
+                (d, pages)
+            };
+            let (first, last) = (String::new(), "Last".to_owned());
+            let (mut d, pages) = three();
+            d.delete_pages(&[1]).unwrap();
+            assert_eq!(
+                section_pages(&d),
+                [(first.clone(), pages[0]), (last.clone(), pages[2])],
+                "the page before it deleted (facing {facing_pages})"
+            );
+            assert_eq!((d.page_name(0), d.page_name(1)), ("1".to_owned(), "20".to_owned()));
+            d.check().unwrap();
+
+            let (mut d, pages) = three();
+            let added = d.insert_pages(Some(0), 2, None).unwrap();
+            assert_eq!(section_pages(&d), [(first.clone(), pages[0]), (last.clone(), pages[2])], "two pages added before it (facing {facing_pages})");
+            assert_eq!(d.page_name(4), "20");
+            // The document's own section goes on from the start: a page added there is in it.
+            let front = d.insert_pages(None, 1, None).unwrap();
+            assert_eq!(
+                section_pages(&d),
+                [(first.clone(), front[0].0), (last.clone(), pages[2])],
+                "a page added at the start (facing {facing_pages})"
+            );
+            assert!(!added.is_empty());
+
+            let (mut d, pages) = three();
+            d.move_page(0, 1).unwrap();
+            assert_eq!(section_pages(&d), [(first.clone(), pages[1]), (last.clone(), pages[2])], "the first page moved (facing {facing_pages})");
+            d.move_page(2, 0).unwrap();
+            assert_eq!(
+                section_pages(&d),
+                [(last.clone(), pages[2]), (first.clone(), pages[1])],
+                "the section's page moved to the start (facing {facing_pages})"
+            );
+            assert_eq!(d.page_name(0), "20");
+            d.check().unwrap();
+        }
+    }
+
+    /// A section whose first page is deleted goes on from its next page, and goes with its last.
+    #[test]
+    fn a_section_goes_with_the_last_of_its_pages() {
+        for facing_pages in [false, true] {
+            let mut d = Document::new(&NewDocument { pages: 6, facing_pages, ..Default::default() });
+            d.sections.push(section(2, "Two"));
+            d.sections.push(section(4, "Four"));
+            let pages = page_ids(&d);
+            d.delete_pages(&[2]).unwrap();
+            assert_eq!(section_pages(&d), [(String::new(), pages[0]), ("Two".into(), pages[3]), ("Four".into(), pages[4])], "facing {facing_pages}");
+            d.delete_pages(&[2]).unwrap();
+            assert_eq!(section_pages(&d), [(String::new(), pages[0]), ("Four".into(), pages[4])], "facing {facing_pages}");
+            // The pages before it gone, it is the document's first.
+            d.delete_pages(&[0, 1]).unwrap();
+            assert_eq!(section_pages(&d), [("Four".into(), pages[4])], "facing {facing_pages}");
+        }
+    }
+
+    /// The pages of a spread kept together, and a page put on another spread, take their sections
+    /// along.
+    #[test]
+    fn a_page_put_on_another_spread_keeps_its_section() {
+        let mut d = Document::new(&NewDocument { pages: 4, facing_pages: false, ..Default::default() });
+        d.sections.push(section(2, "Third"));
+        let pages = page_ids(&d);
+        d.page_to_spread(3, 0).unwrap();
+        assert_eq!(page_ids(&d), [pages[0], pages[3], pages[1], pages[2]]);
+        assert_eq!(section_pages(&d), [(String::new(), pages[0]), ("Third".into(), pages[2])]);
     }
 
     #[test]

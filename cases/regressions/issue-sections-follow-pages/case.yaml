@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-sections-follow-pages
+feature: layout.layout.pages
+intent: >-
+  A section starts at its page, whatever happens to the pages before it: a page inserted, deleted or
+  moved, facing pages or not, leaves every other section where it was. Sections kept their page
+  number instead, so a page deleted at the front numbered the pages behind it wrongly.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-doc, filter: a_section_stays_at_its_page }
+  - cargo-test: { package: kition-layout-doc, filter: a_section_goes_with_the_last_of_its_pages }
+  - cargo-test: { package: kition-layout-doc, filter: a_page_put_on_another_spread_keeps_its_section }
+  - cargo-test: { package: kition-layout, test: one_way, filter: deleting_a_page_keeps_a_later_pages_numbering }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

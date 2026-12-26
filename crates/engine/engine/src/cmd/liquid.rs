@@ -398,12 +398,6 @@ fn delete_alternate(s: &mut crate::Session, p: &Value) -> Result<Value> {
         let pages: Vec<usize> = range.clone().collect();
         d.delete_pages(&pages)?;
         let n = range.len();
-        d.sections.retain(|x| !range.contains(&x.start));
-        for x in &mut d.sections {
-            if x.start > range.start {
-                x.start -= n;
-            }
-        }
         // Parents made for the layout go with it once no page uses them.
         let still: Vec<kition_layout_doc::SpreadId> = (0..d.page_count()).filter_map(|i| d.page(i).and_then(|pg| pg.parent)).collect();
         d.parents.retain(|sp| !used.contains(&sp.id) || still.contains(&sp.id) || sp.parent.as_ref().is_none_or(|info| info.name != name));
