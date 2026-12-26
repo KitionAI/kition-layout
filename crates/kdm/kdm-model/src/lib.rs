@@ -67,7 +67,7 @@ use kition_kit::kdm::{ActorId, DocId, KdmError, KdmState, ObjectId, Origin, Sche
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel};
 use kition_layout_doc::Document;
 
-pub use file::{FileBase, SavedFile, open_file, save_file};
+pub use file::{FileBase, SavedFile, open_file, save_file, save_package};
 pub use ids::{FAMILY_FIELDS, FAMILY_NAMES, IdMap, Ids, Known};
 pub use read::{read_document, read_document_known};
 pub use session::LayoutSession;

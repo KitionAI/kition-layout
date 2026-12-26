@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-export-left-out-pictures
+feature: layout.file.export
+intent: >-
+  An export waits a bounded time for the pictures the layout uses and says which ones it left out,
+  by name: `warnings` in the answer for every format, `note` for an agent's export tool, a notice
+  for the person. A picture not yet read from the workspace left an empty frame in the file with
+  nothing said.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-engine, filter: an_export_names_the_pictures_it_leaves_out }
+  - cargo-test: { package: kition-layout-kit, test: assets, filter: pictures_of_several_pages_name_what_they_leave_out }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/assets.test.mjs]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

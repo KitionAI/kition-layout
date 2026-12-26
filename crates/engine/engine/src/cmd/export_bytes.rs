@@ -47,7 +47,7 @@ pub const PARAMETERS: &[(&str, &[&str])] = &[
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(query "file.export", "Export…", [], None,
-        "{format: pdf|png|jpg|html|idml|epub, path?, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advance?: whole milliseconds, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — writes a native destination or returns the file → {format, extension, path? (written), data? (base64), bytes, files?: [{page, layout, data, width, height}] (pictures)}",
+        "{format: pdf|png|jpg|html|idml|epub, path?, pages?: \"1-3,5\" | [1,3] (PDF: default all; PNG, JPEG: default the selection's page, else the first), sizes?: bool (PNG, JPEG: the first page of the original and of each alternate layout), dpi?: 72 (PNG, JPEG), background?: \"#ffffff\" | transparent (PNG, JPEG), quality?: 90 (JPEG), bleed?: bool, spreads?: bool, cropMarks?: bool, bleedMarks?: bool, pageInfo?: bool, standard?: none|x4|a2b, compressImages?: bool, tagged?: bool, flatten?: high|medium|low, fullScreen?: bool, bookmarksPanel?: bool, pageLayout?: single|continuous|twoUp|twoUpCover|twoUpContinuous, view?: fitPage|fitWidth|actual, advance?: whole milliseconds, media?: bool (PDF), title?, author?, language?, cover?: bool, fixedLayout?: bool (EPUB), embedImages?: bool (IDML)} — writes a native destination or returns the file → {format, extension, path? (written), data? (base64), bytes, files?: [{page, layout, data, width, height}] (pictures), warnings: [what the file lacks], note? (the warnings in one text)}",
         has_doc, export)]
 }
 
@@ -74,7 +74,18 @@ fn current_page(s: &Session) -> usize {
     selected.filter_map(|id| d.page_of_item(id)).next().unwrap_or(0)
 }
 
+/// `file.export`: `warnings` says what the file lacks (a picture whose bytes are not there), and
+/// `note` the same in one text, which is what an agent's export tool passes on.
 fn export(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut answer = write(s, p)?;
+    let warnings: Vec<&str> = answer["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if !warnings.is_empty() {
+        answer["note"] = json!(warnings.join("; "));
+    }
+    Ok(answer)
+}
+
+fn write(s: &mut Session, p: &Value) -> Result<Value> {
     let format = str_param(p, "format").map(str::to_ascii_lowercase).ok_or_else(|| bad(ID, format!("`format` is one of {}", FORMATS.join(", "))))?;
     if !FORMATS.contains(&format.as_str()) {
         return Err(bad(ID, format!("unknown format `{format}` ({})", FORMATS.join(", "))));
@@ -137,7 +148,7 @@ fn pictures(s: &mut Session, format: &str, p: &Value) -> Result<Value> {
     let size = super::base64_decode(first).len();
     Ok(json!({
         "format": format, "extension": format, "data": first, "bytes": size,
-        "width": files[0]["width"], "height": files[0]["height"], "files": files
+        "width": files[0]["width"], "height": files[0]["height"], "files": files, "warnings": answer["warnings"]
     }))
 }
 
@@ -244,6 +255,61 @@ mod tests {
         // The same parameters, for their own formats.
         assert!(s.execute("file.export", &json!({ "format": "jpg", "quality": 80, "dpi": 36 })).is_ok());
         assert!(s.execute("file.export", &json!({ "format": "pdf", "tagged": true, "cropMarks": true, "pages": "1" })).is_ok());
+    }
+
+    /// Two pages, each with a picture (`one.png`, `two.png`), opened where nobody has their bytes
+    /// but `one.png`'s.
+    fn half_there() -> Session {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 2, "facingPages": false})).unwrap();
+        let png = |shade: u8| kition_layout_render::Rendered { width: 2, height: 2, pixels: vec![shade; 16] }.to_png();
+        for (n, name) in ["one.png", "two.png"].into_iter().enumerate() {
+            s.execute(
+                "file.place",
+                &json!({"base64": crate::cmd::base64_encode(&png(41 + n as u8)), "name": name, "spread": n, "x": 72, "y": 72, "width": 100}),
+            )
+            .unwrap();
+        }
+        // As the host's KDM state gives it: a reference to bytes nobody has handed over yet.
+        s.edit(|d, _| {
+            for asset in d.assets.values_mut().filter(|asset| asset.name == "two.png") {
+                let asset = std::sync::Arc::make_mut(asset);
+                asset.stored = Some(kition_layout_doc::StoredAsset { asset: format!("kition-asset:{}", "2".repeat(64)), size: 70 });
+                asset.data = Default::default();
+            }
+            Ok(())
+        })
+        .unwrap();
+        s
+    }
+
+    /// An export names each picture it had to leave out, in every format, once; one that shows
+    /// them all says nothing.
+    #[test]
+    fn an_export_names_the_pictures_it_leaves_out() {
+        let mut s = half_there();
+        for params in [
+            json!({"format": "pdf"}),
+            json!({"format": "png", "pages": "1-2"}),
+            json!({"format": "jpg", "pages": [2]}),
+            json!({"format": "html"}),
+            json!({"format": "idml"}),
+            json!({"format": "epub"}),
+            json!({"format": "epub", "fixedLayout": true}),
+        ] {
+            let answer = s.execute("file.export", &params).unwrap();
+            let named: Vec<&str> =
+                answer["warnings"].as_array().into_iter().flatten().filter_map(|w| w.as_str()).filter(|w| w.contains("two.png")).collect();
+            assert_eq!(named.len(), 1, "{params}: {}", answer["warnings"]);
+            assert!(!answer["warnings"].to_string().contains("one.png"), "{params}: {}", answer["warnings"]);
+            let note = answer["note"].as_str().unwrap_or_else(|| panic!("{params}: no note"));
+            assert!(note.contains("two.png"), "what an agent's export tool passes on: {note}");
+        }
+        for params in [json!({"format": "pdf", "pages": [1]}), json!({"format": "png", "pages": [1]})] {
+            let answer = s.execute("file.export", &params).unwrap();
+            assert_eq!(answer["warnings"], json!([]), "{params}: its page shows all its pictures");
+            assert!(answer.get("note").is_none(), "{params}");
+        }
     }
 
     #[test]

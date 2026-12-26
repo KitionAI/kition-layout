@@ -37,18 +37,30 @@ fn print_booklet(s: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
+/// What an export says of the pictures it had to leave out: a sentence for each file.
+pub(super) fn left_out(d: &kition_layout_doc::Document, missing: &Missing) -> Vec<String> {
+    let mut said: Vec<String> = missing.iter().filter_map(|id| d.assets.get(id)).map(|asset| asset.left_out()).collect();
+    said.sort();
+    said.dedup();
+    said
+}
+
+/// The pictures an export had no pixels for.
+pub(super) type Missing = std::collections::BTreeSet<kition_layout_doc::AssetId>;
+
 pub(super) fn export_html(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
     let opts =
         kition_layout_epub::HtmlOptions { title: str_param(p, "title").map(str::to_string), language: str_param(p, "language").map(str::to_string) };
     let text = kition_layout_epub::export_html(&st.doc, &opts);
+    let warnings = left_out(&st.doc, &kition_layout_epub::missing_pictures(&st.doc));
     match str_param(p, "path") {
         Some(path) => {
             #[cfg(not(target_arch = "wasm32"))]
             crate::disk::write(path, text.as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-            Ok(json!({"path": path, "bytes": text.len()}))
+            Ok(json!({"path": path, "bytes": text.len(), "warnings": warnings}))
         }
-        None => Ok(json!({"bytes": text.len(), "text": text})),
+        None => Ok(json!({"bytes": text.len(), "text": text, "warnings": warnings})),
     }
 }
 
@@ -109,7 +121,8 @@ fn page_text(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cac
 pub(super) fn export_epub(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
     // Object Export Options › Rasterize: those objects go in as images.
-    let (raster, _) = rasterize_where(&st.doc, &s.cache, 144.0, |it| it.export_options.rasterize && !threaded(&st.doc, it));
+    let mut missing = Missing::new();
+    let (raster, _) = rasterize_where(&st.doc, &s.cache, 144.0, &mut missing, |it| it.export_options.rasterize && !threaded(&st.doc, it));
     let epub_doc: &kition_layout_doc::Document = raster.as_ref().unwrap_or(&st.doc);
     let fixed = p.get("fixedLayout").and_then(Value::as_bool).unwrap_or(false);
     let want_cover = p.get("cover").and_then(Value::as_bool).unwrap_or(false);
@@ -134,22 +147,26 @@ pub(super) fn export_epub(s: &mut Session, p: &Value) -> Result<Value> {
             pages.push(kition_layout_epub::FixedPage { png: img.to_png(), width: b.width(), height: b.height(), text: page_text(d, &s.cache, i) });
         }
         let bytes = kition_layout_epub::export_fixed_epub(d, &pages, &opts).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+        let warnings = left_out(d, &rr.missing);
         return match p.get("path").and_then(Value::as_str) {
             Some(path) => {
                 write_file(path, &bytes)?;
-                Ok(serde_json::json!({"path": path, "bytes": bytes.len(), "pages": pages.len()}))
+                Ok(serde_json::json!({"path": path, "bytes": bytes.len(), "pages": pages.len(), "warnings": warnings}))
             }
-            None => Ok(serde_json::json!({"base64": super::base64_encode(&bytes), "bytes": bytes.len(), "pages": pages.len()})),
+            None => Ok(serde_json::json!({"base64": super::base64_encode(&bytes), "bytes": bytes.len(), "pages": pages.len(), "warnings": warnings})),
         };
     }
     let bytes = kition_layout_epub::export_epub(epub_doc, &opts).map_err(|e| crate::EngineError::Other(e.to_string()))?;
+    missing.append(&mut kition_layout_epub::missing_pictures(epub_doc));
+    missing.append(&mut rr.missing);
+    let warnings = left_out(&st.doc, &missing);
     match p.get("path").and_then(Value::as_str) {
         Some(path) => {
             #[cfg(not(target_arch = "wasm32"))]
             crate::disk::write(path, &bytes).map_err(|e| crate::EngineError::Other(format!("{path}: {e}")))?;
-            Ok(serde_json::json!({"path": path, "bytes": bytes.len()}))
+            Ok(serde_json::json!({"path": path, "bytes": bytes.len(), "warnings": warnings}))
         }
-        None => Ok(serde_json::json!({"base64": super::file::base64_encode(&bytes), "bytes": bytes.len()})),
+        None => Ok(serde_json::json!({"base64": super::file::base64_encode(&bytes), "bytes": bytes.len(), "warnings": warnings})),
     }
 }
 
@@ -218,8 +235,13 @@ fn transparent(it: &kition_layout_doc::Item) -> bool {
 /// Transparency Flattener: each object involving transparency becomes an opaque image of its
 /// area as it looks over what's beneath it (so the rest stays vector); spreads whose parent items
 /// involve transparency are rasterised whole. Works on a copy of the document made for export.
-/// Returns the copy and the number of rasterised regions.
-fn flatten(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cache, ppi: f64) -> (kition_layout_doc::Document, usize) {
+/// Returns the copy and the number of rasterised regions; pictures the images lack go to `missing`.
+fn flatten(
+    d: &kition_layout_doc::Document,
+    cache: &kition_layout_compose::Cache,
+    ppi: f64,
+    missing: &mut Missing,
+) -> (kition_layout_doc::Document, usize) {
     use kition_layout_doc::{Asset, AssetId, Content, Graphic, Item, ItemId, Shape, SpreadRef};
     let mut out = d.clone();
     let mut n = 0;
@@ -329,6 +351,7 @@ fn flatten(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cache
             n += 1;
         }
     }
+    missing.append(&mut rr.missing);
     (out, n)
 }
 
@@ -354,16 +377,21 @@ fn raster_effects(it: &kition_layout_doc::Item) -> bool {
 
 /// A copy of `d` where spread-level objects with soft effects are 300 ppi images of their whole
 /// appearance (transparent around them, so they composite over what's behind).
-fn rasterize_effects(d: &kition_layout_doc::Document, cache: &kition_layout_compose::Cache) -> (Option<kition_layout_doc::Document>, usize) {
-    rasterize_where(d, cache, 300.0, |it| raster_effects(it) && !threaded(d, it))
+fn rasterize_effects(
+    d: &kition_layout_doc::Document,
+    cache: &kition_layout_compose::Cache,
+    missing: &mut Missing,
+) -> (Option<kition_layout_doc::Document>, usize) {
+    rasterize_where(d, cache, 300.0, missing, |it| raster_effects(it) && !threaded(d, it))
 }
 
 /// A copy of `d` where the spread-level objects `pred` picks are images of their appearance at
-/// `ppi` (transparent around them).
+/// `ppi` (transparent around them); pictures those images lack go to `missing`.
 fn rasterize_where(
     d: &kition_layout_doc::Document,
     cache: &kition_layout_compose::Cache,
     ppi: f64,
+    missing: &mut Missing,
     pred: impl Fn(&kition_layout_doc::Item) -> bool,
 ) -> (Option<kition_layout_doc::Document>, usize) {
     use kition_layout_doc::{Asset, AssetId, Content, Graphic, Item, ItemId, Shape, SpreadRef};
@@ -438,6 +466,7 @@ fn rasterize_where(
             n += 1;
         }
     }
+    missing.append(&mut rr.missing);
     (Some(out), n)
 }
 
@@ -502,15 +531,22 @@ pub(super) fn export_pdf(s: &mut Session, p: &Value) -> Result<Value> {
             Some(v.as_f64().filter(|v| (36.0..=1200.0).contains(v)).ok_or_else(|| bad("file.export", "`flatten`: high|medium|low or 36–1200 ppi"))?)
         }
     };
-    let flattened = ppi.map(|ppi| flatten(&st.doc, &s.cache, ppi));
+    let mut missing = Missing::new();
+    let flattened = ppi.map(|ppi| flatten(&st.doc, &s.cache, ppi, &mut missing));
     // Placed PDFs with hidden layers go out as images showing just their visible layers.
     let base: &kition_layout_doc::Document = flattened.as_ref().map_or(&st.doc, |f| &f.0);
     let (layered, layer_count) = rasterize_layered(base);
     let base2: &kition_layout_doc::Document = layered.as_ref().unwrap_or(base);
-    let (fx_doc, fx_count) = rasterize_effects(base2, &s.cache);
+    let (fx_doc, fx_count) = rasterize_effects(base2, &s.cache, &mut missing);
     let doc: &kition_layout_doc::Document = fx_doc.as_ref().unwrap_or(base2);
     let r = kition_layout_pdf::export_pdf_with_report(doc, &s.cache, &opts).map_err(|e| EngineError::Other(e.to_string()))?;
     let mut r = r;
+    // The writer tells the pictures it draws itself; these are the ones inside an image of an object.
+    for said in left_out(doc, &missing) {
+        if !r.warnings.contains(&said) {
+            r.warnings.push(said);
+        }
+    }
     // Transparency Blend Space: the page group of pages with transparency.
     let spreads = kition_layout_pdf::sheet_spreads(doc, &opts);
     let blended: Vec<bool> = spreads.iter().map(|si| doc.spreads.get(*si).is_some_and(|sp| sp.items.iter().any(|it| transparent(it)))).collect();

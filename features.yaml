@@ -221,7 +221,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/export.rs, crates/engine/engine/src/cmd/export_bytes.rs, crates/engine/engine/src/cmd/interchange.rs, crates/engine/engine/src/cmd/media.rs, crates/engine/engine/src/cmd/export_image.rs, web/src/App.tsx, web/src/exporting.ts, web/tests/export.mjs]
     target: "InDesign"
     gap: "File › Export… (the shared export dialog over file.export) writes PDF, PNG, JPEG, HTML, IDML and EPUB through the host. File › Print… sends a PDF to a host that supports printing. Booklets, text, XML and packaging have engine coverage only."
-    cases: [regressions/issue-export-through-host, regressions/issue-export-bytes]
+    cases: [regressions/issue-export-through-host, regressions/issue-export-bytes, regressions/issue-export-left-out-pictures]
     since: "2026-11-17"
   - id: layout.file.place
     title: "Place files and styles, links, snippets, libraries and the content conveyor"
@@ -232,6 +232,7 @@ features:
     paths: [crates/engine/engine/src/cmd/library.rs, crates/engine/engine/src/cmd/links.rs, crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-place-over-text]
     since: "2026-11-17"
   - id: layout.book.manage
     title: "Books: add documents, synchronize styles, paginate and export"
@@ -333,6 +334,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/liquid.rs, crates/engine/engine/src/cmd/guides.rs, crates/engine/engine/src/cmd/starters.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-sections-follow-pages]
     since: "2026-11-17"
   - id: layout.text.frames
     title: "Text frames, threading, stories, text editing, anchored objects and math"
@@ -375,6 +377,7 @@ features:
     paths: [crates/engine/engine/src/cmd/style.rs, crates/engine/engine/src/cmd/text.rs, crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/starters.rs]
     target: "InDesign"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-names-left-behind]
     since: "2026-11-17"
   - id: layout.color.swatches
     title: "Swatches, colour settings and inks"
@@ -653,7 +656,7 @@ features:
     priority: P1
     status: has
     paths: [bindings/headless/src/lib.rs, bindings/headless/tests/identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
-    cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-kdm-state]
+    cases: [layout.platform.document-identity/fork, layout.platform.document-identity/no-kdm-state, regressions/issue-refused-edit-same-document]
     since: "2026-11-20"
   - id: layout.platform.templates
     title: "A host makes a new layout from a template (template.instantiate, KitTemplates 1.0): a .klayout template becomes a new document with no history and without the template author's comment threads unless the caller keeps them; a template package brings the pictures the layout places; the page's forkFile and instantiateFormat run the same code as headless"
@@ -704,7 +707,7 @@ features:
     status: partial
     paths: [web/src/App.tsx, web/src/saveAs.ts, bindings/wasm/src/lib.rs, kit.json]
     gap: "A host that stored a KDM state for an IDML package opens that KDM state, not the package again, so a package changed outside Kition shows its stored state. Fonts travel with no file: a layout opened where its fonts are missing is drawn in fallback fonts."
-    cases: [layout.file.idml-import/save-as-layout]
+    cases: [layout.file.idml-import/save-as-layout, regressions/issue-idml-pictures-kept, regressions/issue-idml-names-with-percent, regressions/issue-file-limits]
     since: "2026-12-03"
   - id: layout.editor.host-theme
     title: "The editor follows the host's light or dark theme, live: the pasteboard the engine paints around the spreads is the host's canvas color, and the pages stay white"

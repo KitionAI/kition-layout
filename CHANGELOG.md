@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+- A file placed into a frame no longer takes the place of what is there. A picture dropped on a frame
+  that holds text goes beside it, and an agent's `file.place` of one is refused with the frame's id and
+  what to do. Text placed into a text frame goes in after its text, into the frame or box the call names
+  before the insertion point and the selection. `file.place` refuses layout files (`.idml`, `.klayout`),
+  a group, and text for a frame that holds a picture.
+- Save as Kition Layout from an IDML package keeps the pictures: they are in the new file. They were in
+  the editor's memory alone, and the layout came up without them the next time. The save stops and names
+  a picture whose bytes are not at hand.
+- An export waits up to 20 seconds for the pictures the layout uses and names those it leaves out, in
+  every format: in a notice, in `warnings`, and in the note an agent reads. The file had an empty place
+  and nothing said so.
+- A section stays at its page when pages are inserted, deleted or moved. It kept its page number, so the
+  pages after a deleted one were numbered wrongly.
+- After an edit the document could not hold, a layout stays the same document: its id, its comments and
+  what its file held. It became a new document without comments.
+- A swatch, style or layer renamed or deleted is followed wherever it is named: effects, paragraph rules
+  and borders, tables, notes, objects anchored in text, the contents, running headers, footnote and
+  endnote options, export tags, colour groups and inks. `swatch.delete` without `replaceWith` leaves its
+  uses with `[None]`, as described; they kept the name of a swatch that was gone.
+- Deleting a paragraph style that is not there, or replacing a style by itself or by one that is not
+  there, is refused, and so are deleting a layer that is not there and a new parent page with a prefix
+  that is taken.
+- An IDML package with a percent sign in a picture's name opens (it could stop the engine), and an
+  embedded picture keeps its name. IDML and Word files that unpack to too much, nest without end or hold
+  a table of more than 500,000 cells are refused with the reason.
+
 ## 0.2.2026122601
 
 - The editor reads only the fonts a layout is set in, when it opens it, and offers and uses the fonts installed on the computer where the host lends them. It read 5 font files (5.7 MB) for every layout and held 13 more (4.3 MB) in its engine.

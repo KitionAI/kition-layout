@@ -16,14 +16,15 @@ pub fn specs() -> Vec<CommandSpec> {
 pub(super) fn export_idml(s: &mut Session, p: &Value) -> Result<Value> {
     let st = s.doc()?;
     let opts = kition_layout_idml::ExportOptions { embed_images: p.get("embedImages").and_then(Value::as_bool).unwrap_or(true) };
-    let bytes = kition_layout_idml::export_idml_with(&st.doc, &opts);
+    let (bytes, missing) = kition_layout_idml::export_idml_with_report(&st.doc, &opts);
+    let warnings = super::export::left_out(&st.doc, &missing);
     match str_param(p, "path") {
         Some(path) => {
             #[cfg(not(target_arch = "wasm32"))]
             crate::disk::write(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-            Ok(json!({"path": path, "bytes": bytes.len()}))
+            Ok(json!({"path": path, "bytes": bytes.len(), "warnings": warnings}))
         }
-        None => Ok(json!({"base64": base64_encode(&bytes), "bytes": bytes.len()})),
+        None => Ok(json!({"base64": base64_encode(&bytes), "bytes": bytes.len(), "warnings": warnings})),
     }
 }
 

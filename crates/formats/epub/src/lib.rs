@@ -7,11 +7,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::Write;
 
-use kition_layout_doc::{Align, CharAttrs, CharProps, Content, Document, Item, ItemId, ParaProps, SpreadRef, StoryId, Styles, story};
+use kition_layout_doc::{Align, AssetId, CharAttrs, CharProps, Content, Document, Item, ItemId, ParaProps, SpreadRef, StoryId, Styles, story};
 
 #[derive(Clone, Debug)]
 pub struct EpubOptions {
@@ -512,6 +512,20 @@ pub fn reading_order(doc: &Document) -> Vec<Block> {
     let _ = SpreadRef::Doc(0);
     keyed.sort_by_key(|(k, _)| *k);
     keyed.into_iter().map(|(_, b)| b).collect()
+}
+
+/// The pictures, videos and sounds of the reading order whose bytes the document does not have: the
+/// writers here leave them out.
+pub fn missing_pictures(doc: &Document) -> BTreeSet<AssetId> {
+    let mut missing = BTreeSet::new();
+    for block in reading_order(doc) {
+        let Block::Image(id) = block else { continue };
+        let Some(it) = doc.item(id) else { continue };
+        let poster = it.media.as_ref().and_then(|media| media.poster);
+        missing.extend(it.graphic().map(|g| g.asset).into_iter().chain(poster));
+    }
+    missing.retain(|id| doc.assets.get(id).is_some_and(|asset| asset.data.is_empty()));
+    missing
 }
 
 fn ext(mime: &str) -> &'static str {

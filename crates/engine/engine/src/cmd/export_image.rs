@@ -88,12 +88,14 @@ pub(super) fn export_image(s: &mut Session, p: &Value) -> Result<Value> {
             let format = if jpeg { "jpg" } else { "png" };
             return Ok(json!({
                 "path": path, "format": format, "extension": format, "bytes": bytes.len(),
-                "page": abs + 1, "layout": layout, "width": img.width, "height": img.height
+                "page": abs + 1, "layout": layout, "width": img.width, "height": img.height,
+                "warnings": super::export::left_out(d, &renderer.missing)
             }));
         }
         files.push(json!({ "page": abs + 1, "layout": layout, "base64": super::base64_encode(&bytes), "width": img.width, "height": img.height }));
     }
-    Ok(json!({ "format": if jpeg { "jpeg" } else { "png" }, "files": files }))
+    let warnings = super::export::left_out(d, &renderer.missing);
+    Ok(json!({ "format": if jpeg { "jpeg" } else { "png" }, "files": files, "warnings": warnings }))
 }
 
 #[cfg(test)]

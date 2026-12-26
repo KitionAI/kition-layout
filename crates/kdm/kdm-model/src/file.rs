@@ -7,8 +7,9 @@
 //!
 //! **A package** (kit-assets standard K3, K4) carries a copy of the bytes beside the references: one
 //! `assets/<sha256>` entry for each placed file the content names. It is what a process writes that
-//! no host keeps attachments for ([`package_every_file`]: the headless kit), and a file opened from
-//! one saves as one again. A plain file holds no bytes. A copy counts only while its bytes hash to
+//! no host keeps attachments for ([`package_every_file`]: the headless kit) and what a layout made of
+//! another kind of file is written as ([`save_package`]), and a file opened from one saves as one
+//! again. A plain file holds no bytes. A copy counts only while its bytes hash to
 //! its name; a placed file with no such copy is a reference to the host's bytes.
 //!
 //! A file opens on top of the KDM state the host stored for its document through
@@ -17,7 +18,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use kition_kit::kdm::asset::is_asset_hash;
+use kition_kit::kdm::asset::{asset_hash_of, is_asset_hash};
 use kition_kit::kdm::{ActorId, KDM_VERSION, KdmState, Version};
 use kition_kit::session::{BlobSource, KitError, MemoryBlobs, sha256_hex};
 use kition_layout_format::container::{self, Container, ContainerError, Meta};
@@ -172,6 +173,41 @@ pub fn save_file(session: &LayoutSession, base: Option<&FileBase>) -> Result<Sav
     let extra = base.map(|base| base.extra.clone()).unwrap_or_default();
     let (bytes, version) = write(session.kdm_state(), package.then_some(session.blobs() as &dyn BlobSource), extra.clone())?;
     Ok(SavedFile { bytes, base: FileBase { version, doc_id, package, extra } })
+}
+
+/// The file [`save_file`] writes, always a package: a layout made of a document whose placed files no
+/// host keeps (an IDML package opened to be read). A placed file whose bytes are nowhere here is an
+/// error that names it, never a file that lacks it.
+pub fn save_package(session: &LayoutSession, base: Option<&FileBase>) -> Result<SavedFile> {
+    let lacking = lacking(session.kdm_state(), session.blobs());
+    if !lacking.is_empty() {
+        return Err(KitError::new(format!("the layout would lack these placed files, whose bytes are not here: {}", lacking.join(", "))));
+    }
+    let doc_id = session.doc_id().to_string();
+    let extra = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
+    let (bytes, version) = write(session.kdm_state(), Some(session.blobs() as &dyn BlobSource), extra.clone())?;
+    Ok(SavedFile { bytes, base: FileBase { version, doc_id, package: true, extra } })
+}
+
+/// The names of the placed files `kdm_state` refers to whose bytes neither `blobs` nor another
+/// document of this process holds.
+fn lacking(kdm_state: &KdmState, blobs: &dyn BlobSource) -> Vec<String> {
+    let mut names = std::collections::BTreeSet::new();
+    for asset in kdm_state.objects_of_type("Asset") {
+        let get = |field: &str| kdm_state.get(&asset, field).unwrap_or_default();
+        let (reference, size, name) = (get("asset"), get("size"), get("name"));
+        // A link alone (its file was not there when it was placed) refers to no bytes.
+        if size.as_u64() == Some(0) {
+            continue;
+        }
+        if let Some(hash) = reference.as_str().and_then(asset_hash_of)
+            && blobs.get(hash).is_none()
+            && crate::assets::recall(hash).is_none()
+        {
+            names.insert(name.as_str().filter(|name| !name.is_empty()).unwrap_or(hash).to_owned());
+        }
+    }
+    names.into_iter().collect()
 }
 
 /// `kdm_state` as a new `.klayout` file (`KitModel::export`): its content, as [`save_file`] writes it,

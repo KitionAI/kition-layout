@@ -9,12 +9,12 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use kition_layout_color::BlendMode as DcBlend;
 use kition_layout_compose::{Cache, ComposedStory};
-use kition_layout_doc::{Content, Document, Item, PageSide, SpreadRef, StoryId, StrokeAlign, StrokeType};
+use kition_layout_doc::{AssetId, Content, Document, Item, PageSide, SpreadRef, StoryId, StrokeAlign, StrokeType};
 use kition_layout_geom::corners;
 use kition_layout_geom::{Affine, BezPath, Rect, Shape, Vec2};
 use vello_cpu::kurbo;
@@ -223,6 +223,9 @@ pub struct Renderer {
     stories: HashMap<(StoryId, Option<String>), Arc<ComposedStory>>,
     pub threads: u16,
     pub stats: FrameStats,
+    /// The placed pictures this renderer had no pixels for: their bytes are not there, or make no
+    /// picture. An export tells them by name.
+    pub missing: BTreeSet<AssetId>,
 }
 
 impl Default for Renderer {
@@ -268,6 +271,7 @@ impl Renderer {
             stories: HashMap::new(),
             threads: default_threads(),
             stats: FrameStats::default(),
+            missing: BTreeSet::new(),
         }
     }
 
@@ -769,7 +773,10 @@ impl Renderer {
         let on_screen = if f.opts.quality == DisplayQuality::Typical { on_screen.min(1.0) } else { on_screen };
         let hidden = HIDDEN_LAYERS.with(|h| h.borrow().clone());
         let data = if !hidden.is_empty() && is_pdf(&asset.data) { pdf_layers::layered(&asset.data, &hidden) } else { asset.data.clone() };
-        let Some(pm) = images::mip(&data, asset.page, g.size.0, on_screen) else { return };
+        let Some(pm) = images::mip(&data, asset.page, g.size.0, on_screen) else {
+            self.missing.insert(g.asset);
+            return;
+        };
         let pm = match PLATE.with(|p| p.get()) {
             Some(plate) => plate_pixmap(&pm, plate),
             None => pm,

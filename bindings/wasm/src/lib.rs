@@ -246,7 +246,19 @@ impl LayoutDocument {
             }
             outputs.push(output);
         }
-        Ok(json!({ "format": format, "extension": format, "outputs": outputs }))
+        let mut answer = json!({ "format": format, "extension": format, "outputs": outputs, "warnings": result["warnings"].take() });
+        if let Some(note) = result.get_mut("note") {
+            answer["note"] = note.take();
+        }
+        Ok(answer)
+    }
+
+    /// The layout as a `.klayout` file, whatever the open file is, with every picture in it: those of
+    /// an IDML package are in this process alone. An error names a picture whose bytes are not here.
+    pub fn as_layout_file(&self) -> Result<Vec<u8>, String> {
+        let state = self.active()?;
+        let kdm = state.kdm().ok_or_else(|| "the layout has no KDM state".to_owned())?;
+        Ok(kition_layout_kdm::save_package(kdm, state.file_base()).map_err(engine_error)?.bytes)
     }
 
     fn active(&self) -> Result<&DocState, String> {
@@ -1497,7 +1509,7 @@ pub mod web {
         /// read-only and saved as a Kition layout, Y8).
         #[wasm_bindgen(js_name = klayoutBytes)]
         pub fn klayout_bytes(&self) -> Result<Vec<u8>, JsError> {
-            kition_kit::KitDocument::save(&self.0, Some("Layout.klayout")).map_err(error)
+            self.0.as_layout_file().map_err(error)
         }
 
         /// Drops the gesture under way: no undo step, the document as before its press.

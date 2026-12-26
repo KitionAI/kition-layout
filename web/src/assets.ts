@@ -14,6 +14,8 @@
  * - The engine draws, exports and checks placed files from their bytes: the bytes of every
  *   reference it lacks (a file opened, a collaborator's change, an undo) are read from the host and
  *   handed to it ([`feedEngine`]), not an edit, never saved.
+ * - An export or a print waits for the pictures still on their way ([`feedBefore`], bounded), and
+ *   what its file then lacks is told by name ([`leftOut`]).
  *
  * The host's services come in as an [`AssetStore`], so this module runs without a browser in
  * `assets.test.mjs`.
@@ -112,15 +114,52 @@ export async function keepHeld(store: AssetStore | null, engine: AssetEngine, ke
   return count
 }
 
+/** Hands the engine the bytes of `ref` when the host has them; whether they were new to it. */
+async function feedOne(store: AssetStore, engine: AssetEngine, kept: Set<string>, ref: string) {
+  const asset = await store.get(ref).catch(() => null)
+  if (!asset) return false
+  kept.add(ref)
+  return engine.give(ref, new Uint8Array(asset.bytes)).catch(() => false)
+}
+
 /** Hands the engine the bytes of every placed file it lacks and the host has; whether it took any. */
 export async function feedEngine(store: AssetStore | null, engine: AssetEngine, kept: Set<string>) {
-  if (!store || !store.keeps()) return false
+  if (!store) return false
   let took = false
-  for (const ref of await engine.wanted()) {
-    const asset = await store.get(ref).catch(() => null)
-    if (!asset) continue
-    kept.add(ref)
-    if (await engine.give(ref, new Uint8Array(asset.bytes)).catch(() => false)) took = true
-  }
+  for (const ref of await engine.wanted()) if (await feedOne(store, engine, kept, ref)) took = true
   return took
+}
+
+/** Commands whose answer is a file of the layout's pages, drawn from the bytes the engine has. */
+export const OUTPUTS = new Set(['file.export', 'file.print'])
+
+/**
+ * Before an output runs: the placed files the engine lacks, all asked of the host at once, for at
+ * most `limit` milliseconds. Answers whether the engine took any; `late` is called for each that
+ * comes after that.
+ */
+export async function feedBefore(store: AssetStore | null, engine: AssetEngine, kept: Set<string>, limit: number, late?: () => void) {
+  const wanted = store ? await engine.wanted().catch(() => []) : []
+  if (!store || !wanted.length) return false
+  let [took, over] = [false, false]
+  const reads = wanted.map(async (ref) => {
+    if (!(await feedOne(store, engine, kept, ref))) return
+    took = true
+    if (over) late?.()
+  })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, limit)
+  })
+  await Promise.race([Promise.all(reads), limited])
+  clearTimeout(timer)
+  over = true
+  return took
+}
+
+/** What `command`'s answer says its file leaves out or changes (`warnings`); none for a command that makes no file. */
+export function leftOut(command: string, answer: unknown): string[] {
+  if (!OUTPUTS.has(command) || typeof answer !== 'string') return []
+  const { warnings } = (JSON.parse(answer) ?? {}) as { warnings?: unknown }
+  return Array.isArray(warnings) ? warnings.filter((warning): warning is string => typeof warning === 'string') : []
 }

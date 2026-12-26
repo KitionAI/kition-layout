@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-idml-pictures-kept
+feature: layout.file.idml-import
+intent: >-
+  Save as Kition Layout from an IDML package writes the package's pictures into the new file: they
+  were in the engine's memory alone, so the layout named pictures nobody had and came up without
+  them the next time. A picture whose bytes are nowhere stops the save by its name.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-kit, test: assets, filter: a_layout_made_of_an_idml_carries_its_pictures }
+  - cargo-test: { package: kition-layout-kit, test: assets, filter: a_layout_file_that_would_lack_a_picture_is_refused }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

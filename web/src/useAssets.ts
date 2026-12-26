@@ -1,11 +1,15 @@
 /** The editor's side of placed files in the host's asset store (`assets.ts`): wired to the SDK. */
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { createKitStrings, getAsset, hostKeepsAssets, putAsset, type HostConnection, type KitCanvasHandle, type KitEngine } from '@kition/sdk/editor'
-import { feedEngine, keepHeld, keepPlaced, PlacedFilesUnavailable, type AssetEngine, type AssetStore } from './assets'
+import { feedBefore, feedEngine, keepHeld, keepPlaced, leftOut, OUTPUTS, PlacedFilesUnavailable, type AssetEngine, type AssetStore } from './assets'
 import { CATALOGS } from './strings'
 
 /** How long the document rests after a change before the asset hand-over asks the engine. */
 const SYNC_REST_MS = 250
+/** How long an export or a print waits for the pictures it uses before it goes on without them. */
+const OUTPUT_WAIT_MS = 20_000
+/** How many of an output's notes the notice shows. */
+const NOTES_SHOWN = 5
 
 export function useLayoutAssets(doc: KitEngine | null, host: HostConnection, revision: number, canvas: RefObject<KitCanvasHandle | null>) {
   const store = useMemo<AssetStore>(
@@ -29,22 +33,34 @@ export function useLayoutAssets(doc: KitEngine | null, host: HostConnection, rev
   const kept = useRef(new Set<string>())
   useEffect(() => {
     kept.current = new Set()
-    if (!doc || host.readOnly) return
+    if (!doc || !engine) return
     const t = createKitStrings(CATALOGS, host.init.locale)
     const execute = doc.execute.bind(doc)
-    doc.execute = async (command, params = {}, origin, agent) => {
+    const show = () => {
+      void doc.refreshInfo().catch(() => undefined)
+      canvas.current?.retryRender()
+    }
+    doc.execute = async (command, params = {}, origin, agent, ...rest) => {
       try {
-        await keepPlaced(store, command, params, t('placedFilesUnavailable'))
+        if (!host.readOnly) await keepPlaced(store, command, params, t('placedFilesUnavailable'))
       } catch (error) {
         if (error instanceof PlacedFilesUnavailable) host.notify({ level: 'warning', title: error.message })
         throw error
       }
-      return execute(command, params, origin, agent)
+      if (OUTPUTS.has(command) && (await feedBefore(store, engine, kept.current, OUTPUT_WAIT_MS, show))) show()
+      const answer = await execute(command, params, origin, agent, ...rest)
+      // An agent reads the notes in its answer; the person sees them here.
+      const notes = agent ? [] : leftOut(command, answer)
+      if (notes.length) {
+        const more = notes.length > NOTES_SHOWN ? ['…'] : []
+        host.notify({ level: 'warning', title: t('outputNotes', { count: notes.length }), description: [...notes.slice(0, NOTES_SHOWN), ...more].join('\n') })
+      }
+      return answer
     }
     return () => {
       doc.execute = execute
     }
-  }, [doc, host, store])
+  }, [doc, engine, host, store, canvas])
   // Whether a pointer button is held in the editor: the hand-over waits for its release.
   const pointerHeld = useRef(false)
   useEffect(() => {

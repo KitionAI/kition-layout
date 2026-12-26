@@ -1269,13 +1269,7 @@ impl Exporter<'_> {
             _ => lossless(&data, fmt, mode),
         };
         if img.is_none() {
-            if data.is_empty() {
-                // A linked file that wasn't found when the document was opened: nothing to decode.
-                let at = asset.link.as_deref().map(|l| format!(" ({l})")).unwrap_or_default();
-                self.warn(format!("image `{}` is missing{at} and was skipped", asset.name));
-            } else {
-                self.warn(format!("image `{}` could not be decoded and was skipped", asset.name));
-            }
+            self.warn(asset.left_out());
         }
         if let Some(image) = &img {
             // Share the original encoded payload. HashMap checks exact bytes after hashing,

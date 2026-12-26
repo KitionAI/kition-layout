@@ -223,7 +223,10 @@ No host keeps attachments for the headless kit, so what it writes carries them
 a package, with one `assets/<sha256>` entry beside `content.json` for each placed file the content
 names, and its blob bundles hold the same bytes, so an agent's draft keeps its pictures. A copy counts
 only while its bytes hash to its name. A file opened from a package saves as one again, in the
-editor too, which also keeps the bytes in the host's store. The headless kit does not read the
+editor too, which also keeps the bytes in the host's store. The layout the editor makes of an IDML
+package (Save as Kition Layout) is a package too: its pictures were read into the engine alone
+(`kition_layout_kdm::save_package`, which names a picture it has no bytes of instead of writing a
+layout without it). The headless kit does not read the
 host's store: `layout_check` there reports each placed file of a plain `.klayout` as
 `layout.missing-link`, and every edit keeps the reference.
 

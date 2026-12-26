@@ -75,3 +75,61 @@ fn changes_and_kdm_states_carry_no_bytes() {
     let assets = joined.inspect().unwrap();
     assert!(assets != Value::Null);
 }
+
+/// An IDML package opens to be read, its pictures in the engine's memory alone. The layout made of
+/// it carries them: opened anywhere, by a process that never saw the package, it has them all.
+#[test]
+fn a_layout_made_of_an_idml_carries_its_pictures() {
+    let (base64, bytes) = picture(203);
+    let idml = {
+        let mut doc = LayoutDocument::create("Source.klayout", 612, 792).unwrap();
+        doc.execute("file.place", json!({ "base64": base64, "name": "dot.png", "x": 72, "y": 72, "width": 96 })).unwrap();
+        doc.save(Some("Source.idml")).unwrap()
+    };
+    let made = {
+        let doc = LayoutDocument::open("Source.idml", &idml).unwrap();
+        doc.as_layout_file().unwrap()
+    };
+    // Nothing of this process holds the bytes any more: what comes back is the file's.
+    let mut back = LayoutDocument::open("Source.klayout", &made).unwrap();
+    assert!(wanted(&back).is_empty(), "nothing to ask the host for: {:?}", wanted(&back));
+    assert_eq!(back.asset_bytes_of(&format!("kition-asset:{}", sha(&bytes))).unwrap().unwrap(), bytes);
+    // Saved again, it still carries them.
+    back.execute("frame.add", json!({"frame": {"x": 10, "y": 10, "width": 50, "height": 50}, "content": "unassigned"})).unwrap();
+    let again = back.save(None).unwrap();
+    drop(back);
+    assert!(wanted(&LayoutDocument::open("Source.klayout", &again).unwrap()).is_empty());
+}
+
+/// A picture whose bytes are nowhere to be had stops the making of a self-contained layout, by its
+/// name.
+#[test]
+fn a_layout_file_that_would_lack_a_picture_is_refused() {
+    let (base64, _) = picture(204);
+    let file = {
+        let mut doc = LayoutDocument::create("Lacking.klayout", 612, 792).unwrap();
+        doc.execute("file.place", json!({ "base64": base64, "name": "harbour.png", "x": 72, "y": 72, "width": 96 })).unwrap();
+        doc.save(None).unwrap()
+    };
+    let doc = LayoutDocument::open("Lacking.klayout", &file).unwrap();
+    assert_eq!(wanted(&doc).len(), 1);
+    let error = doc.as_layout_file().unwrap_err();
+    assert!(error.contains("harbour.png"), "{error}");
+}
+
+/// Pictures of several pages answer what each export says about the pictures it left out.
+#[test]
+fn pictures_of_several_pages_name_what_they_leave_out() {
+    let (base64, _) = picture(205);
+    let file = {
+        let mut doc = LayoutDocument::create("Pages.klayout", 612, 792).unwrap();
+        doc.execute("file.place", json!({ "base64": base64, "name": "pier.png", "x": 72, "y": 72, "width": 96 })).unwrap();
+        doc.execute("layout.pages.insert", json!({ "count": 1 })).unwrap();
+        doc.save(None).unwrap()
+    };
+    let mut doc = LayoutDocument::open("Pages.klayout", &file).unwrap();
+    let answer = doc.execute("file.export", json!({ "format": "png", "pages": "1-2", "dpi": 18 })).unwrap();
+    assert_eq!(answer["outputs"].as_array().unwrap().len(), 2);
+    assert!(answer["warnings"].to_string().contains("pier.png"), "{answer}");
+    assert!(answer["note"].as_str().unwrap().contains("pier.png"), "{answer}");
+}
