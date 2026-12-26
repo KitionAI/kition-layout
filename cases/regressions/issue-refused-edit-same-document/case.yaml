@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-refused-edit-same-document
+feature: layout.platform.document-identity
+intent: >-
+  A layout whose KDM state refused an edit is still the same layout: the state made after it has its
+  document id, its comment threads at their places and what its file held (entries this version does
+  not know, a package's pictures). It became a new document with no threads, and the next save wrote
+  it over the file.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-engine, filter: a_refused_edit_keeps_the_document_its_comments_and_its_file }
+  - cargo-test: { package: kition-layout-kdm, filter: a_document_written_anew_keeps_its_id_and_its_threads }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

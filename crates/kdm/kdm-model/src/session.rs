@@ -116,6 +116,39 @@ impl LayoutSession {
         Ok(Self { kdm_state, model: LayoutModel::from_parts(document.clone(), ids), blobs, group: None })
     }
 
+    /// This document again, holding `document`, on a new line of changes with an empty undo
+    /// history: what goes on where this KDM state refused a change and was left. It keeps the docId
+    /// and the comment threads, and the objects' ids too while this state still loads (`document` is
+    /// then written over it as one transaction of `origin`); a document whose state does not is
+    /// written anew, its threads beside it.
+    pub fn afresh(&self, document: &Arc<Document>, origin: &Origin) -> Result<Self> {
+        self.reopened(document, origin).or_else(|_| self.rewritten(document, origin))
+    }
+
+    fn reopened(&self, document: &Arc<Document>, origin: &Origin) -> Result<Self> {
+        let content = self.kdm_state.content_snapshot().map_err(kit_err)?;
+        let kdm_state = KdmState::load_content(LayoutModel::schema(), &content, ActorId::random()).map_err(kit_err)?;
+        let (mut session, _) = Self::from_kdm_state(kdm_state, self.blobs.clone())?;
+        session.record(origin, document)?;
+        Ok(session)
+    }
+
+    fn rewritten(&self, document: &Arc<Document>, origin: &Origin) -> Result<Self> {
+        use kition_kit::session::{keep_comments, state, write_state};
+        let schema = LayoutModel::schema();
+        let (mut blobs, mut ids) = (self.blobs.clone(), Ids::default());
+        let (mut kdm_state, ()) = KdmState::create_with(Arc::clone(&schema), self.doc_id(), ActorId::random(), origin, |tx| {
+            write_document(tx, document, &mut ids, &mut blobs).map(|_| ())
+        })
+        .map_err(kit_err)?;
+        let written = state(&kdm_state)?;
+        let mut with_comments = written.clone();
+        keep_comments(&state(&self.kdm_state)?, &mut with_comments);
+        transact_unless_unchanged(&mut kdm_state, origin, |tx| write_state(tx, &schema, &written, &with_comments))?;
+        kdm_state.take_changed();
+        Ok(Self { kdm_state, model: LayoutModel::from_parts(document.clone(), ids), blobs, group: None })
+    }
+
     /// Opens a KDM state from a snapshot (a KDM state's, which keeps its line of changes, or a file's
     /// content, which starts a new one) as a KDM state of a fresh actor; `blobs` holds what it
     /// references. The state is repaired once (a `system` transaction, only when there is
@@ -595,4 +628,48 @@ impl LayoutSession {
 /// opens.
 fn repair_all(kdm_state: &mut KdmState) -> Result<()> {
     kdm_state.transact(&Origin::system("repair"), repair::repair_in).map_err(kit_err)
+}
+
+#[cfg(test)]
+mod tests {
+    use kition_kit::comments::Role;
+    use kition_layout_doc::build::NewDocument;
+    use kition_layout_doc::geom::Rect;
+    use kition_layout_doc::{ParaFormat, SpreadRef};
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn threads(session: &LayoutSession) -> Vec<Value> {
+        crate::comments::list(session.kdm_state()).unwrap()["threads"].as_array().unwrap().clone()
+    }
+
+    /// A state that does not load again is written anew from its document: the same docId, the same
+    /// threads, and it goes on from there.
+    #[test]
+    fn a_document_written_anew_keeps_its_id_and_its_threads() {
+        let person = Origin::person("person:a");
+        let mut start = Document::new(&NewDocument::default());
+        let (layer, place) = (start.default_layer(), Rect::new(40.0, 40.0, 300.0, 200.0));
+        let frame = start.add_text_frame(SpreadRef::Doc(0), place, layer, "Hello", ParaFormat::default()).unwrap().0;
+        let mut session = LayoutSession::create(&Arc::new(start), &Origin::system("create")).unwrap();
+        let caller = crate::comments::Caller { principal: "person:a", local: true, now: "2026-01-01T00:00:00Z", role: Role::Edit, name: Some("Ada") };
+        let frame = session.model().ids().item(frame).unwrap().as_str().to_owned();
+        session.write_comments(&person, "comment.add", &json!({"body": "Tighten this", "anchor": {"ids": [frame]}}), &caller).unwrap();
+        let mut document = (**session.document()).clone();
+        document.title = "Goes on".into();
+
+        let mut anew = session.rewritten(&Arc::new(document), &Origin::system("create")).unwrap();
+        assert_eq!(anew.doc_id(), session.doc_id());
+        assert_eq!(anew.document().title, "Goes on");
+        assert!(!anew.can_undo(), "an undo history of its own");
+        let (before, after) = (threads(&session), threads(&anew));
+        assert_eq!((after.len(), &after[0]["id"], &after[0]["comments"]), (1, &before[0]["id"], &before[0]["comments"]), "{after:?}");
+        let mut more = (**anew.document()).clone();
+        more.title = "And on".into();
+        assert_eq!(anew.record(&person, &Arc::new(more)).unwrap(), 1);
+        let bytes = crate::save_file(&anew, None).unwrap().bytes;
+        let (opened, _) = crate::open_file(&bytes).unwrap();
+        assert_eq!((opened.doc_id(), opened.document().title.as_str(), threads(&opened).len()), (session.doc_id(), "And on", 1));
+    }
 }

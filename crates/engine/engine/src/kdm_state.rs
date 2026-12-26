@@ -24,7 +24,8 @@
 //! content ([`kition_layout_kdm::file`]); the change log stays with the KDM state (and the host's
 //! history store).
 //! A KDM state that refuses a write or an undo is left ([`DocState::kdm_resets`]); the next edit
-//! makes a fresh one, which collaborators must join from its snapshot.
+//! makes a fresh one of the same document ([`LayoutSession::afresh`]: its docId, its comment
+//! threads, its file), which collaborators must join from its snapshot.
 
 use std::sync::Arc;
 
@@ -50,6 +51,9 @@ fn kdm_error(error: impl std::fmt::Display) -> EngineError {
 pub struct Link {
     /// The KDM state; made lazily, `None` again after a reset.
     pub(crate) kdm: Option<LayoutSession>,
+    /// The KDM state that refused a change ([`DocState::detach_kdm`]), until a fresh one is made of
+    /// it: the document's docId and its comment threads.
+    pub(crate) left: Option<LayoutSession>,
     /// The document as last written to (or read from) the KDM state.
     pub(crate) synced: Arc<Document>,
     /// What the document's `.klayout` file holds besides its content (its docId and the entries
@@ -96,7 +100,26 @@ impl Link {
     }
 
     pub(crate) fn new(doc: &Arc<Document>) -> Self {
-        Self { kdm: None, synced: doc.clone(), file: None, labels: Default::default(), saved_hash: None, resets: 0 }
+        Self { kdm: None, left: None, synced: doc.clone(), file: None, labels: Default::default(), saved_hash: None, resets: 0 }
+    }
+
+    /// A KDM state holding `doc`: a new document's, or the same document's again after its KDM state
+    /// refused a change.
+    fn make_kdm(&self, doc: &Arc<Document>) -> Result<LayoutSession> {
+        let origin = Origin::system("create");
+        match &self.left {
+            Some(left) => left.afresh(doc, &origin),
+            None => LayoutSession::create(doc, &origin),
+        }
+        .map_err(kdm_error)
+    }
+
+    /// Holds `doc` in the KDM state [`Link::make_kdm`] makes of it.
+    fn hold(&mut self, doc: &Arc<Document>) -> Result<()> {
+        self.kdm = Some(self.make_kdm(doc)?);
+        self.left = None;
+        self.synced = doc.clone();
+        Ok(())
     }
 }
 
@@ -261,13 +284,13 @@ impl DocState {
         }
         let after = self.doc.clone();
         if self.link.kdm.is_none() {
-            match LayoutSession::create(&self.link.synced, &Origin::system("create")) {
-                Ok(kdm) => self.link.kdm = Some(kdm),
-                Err(error) => {
-                    log::warn!("the document can't be held in a KDM state: {error}");
-                    self.link.synced = after;
-                    return;
-                }
+            // The document before this edit, so the edit is an undo step; when that one cannot be
+            // held (what a KDM state refused is still in it), the document as the edit left it.
+            let before = self.link.synced.clone();
+            if let Err(error) = self.link.hold(&before).or_else(|_| self.link.hold(&after)) {
+                log::warn!("the document can't be held in a KDM state: {error}");
+                self.link.synced = after;
+                return;
             }
         }
         let origin = if undoable { origin.clone() } else { Origin::system("edit") };
@@ -292,22 +315,22 @@ impl DocState {
     /// transaction); a direct write not written yet is written first, as a `system` change.
     pub(crate) fn ensure_kdm(&mut self, origin: &Origin) -> Result<&mut LayoutSession> {
         if self.link.kdm.is_none() && self.interaction.is_none() && self.preview_stash.is_none() {
-            let kdm = LayoutSession::create(&self.doc, &Origin::system("create")).map_err(kdm_error)?;
-            self.link.synced = self.doc.clone();
-            self.link.kdm = Some(kdm);
+            let doc = self.doc.clone();
+            self.link.hold(&doc)?;
         }
         self.sync(origin, false, "");
         if self.link.kdm.is_none() {
-            let kdm = LayoutSession::create(&self.link.synced, &Origin::system("create")).map_err(kdm_error)?;
-            self.link.kdm = Some(kdm);
+            let synced = self.link.synced.clone();
+            self.link.hold(&synced)?;
         }
         self.link.kdm.as_mut().ok_or_else(|| kdm_error("no KDM state"))
     }
 
-    /// Leaves the KDM state: the undo history was the KDM state's, and a fresh one starts empty.
+    /// Leaves the KDM state: the undo history was the KDM state's, and a fresh one starts empty. The
+    /// document stays the one it was: its docId and comment threads come from the state left, and
+    /// what its file holds is still its file's.
     pub(crate) fn detach_kdm(&mut self) {
-        self.link.kdm = None;
-        self.link.file = None;
+        self.link.left = self.link.kdm.take().or_else(|| self.link.left.take());
         self.link.resets = self.link.resets.saturating_add(1);
         self.link.synced = self.interaction.as_ref().map_or_else(|| self.doc.clone(), |it| it.doc.clone());
         self.link.labels = Default::default();
@@ -410,15 +433,18 @@ impl DocState {
 
     /// The bytes of the document's content as a `.klayout` file without saving it (Save a Copy,
     /// `file.serialize`): the KDM state's content when it holds the document (no change, so the
-    /// document stays as dirty or clean as it was); a fresh KDM state of `doc` otherwise. A data-merge preview's filled document is session state: the unfilled
-    /// document is saved.
+    /// document stays as dirty or clean as it was); a fresh KDM state of it otherwise. A data-merge preview's filled document is session
+    /// state: the unfilled document is saved.
     pub fn klayout_bytes(&mut self) -> Result<Vec<u8>> {
         let content = self.preview_stash.clone().unwrap_or_else(|| self.doc.clone());
         match self.link.kdm.as_ref() {
             Some(kdm) if Arc::ptr_eq(&self.link.synced, &content) => {
                 kition_layout_kdm::save_file(kdm, self.link.file.as_ref()).map(|saved| saved.bytes).map_err(kdm_error)
             }
-            _ => klayout_of(&content),
+            _ => {
+                let kdm = self.link.make_kdm(&content)?;
+                kition_layout_kdm::save_file(&kdm, self.link.file.as_ref()).map(|saved| saved.bytes).map_err(kdm_error)
+            }
         }
     }
 
@@ -587,7 +613,7 @@ impl Session {
     /// The active document's comment threads as `comment.list {}` answers them, without making a
     /// KDM state (none yet: no threads).
     pub fn listed_comments(&self) -> Result<serde_json::Value> {
-        match self.kdm() {
+        match self.held() {
             Some(kdm) => kition_layout_kdm::comments::list(kdm.kdm_state()).map_err(EngineError::Other),
             None => Ok(serde_json::json!({ "threads": [] })),
         }
@@ -642,9 +668,16 @@ impl Session {
         self.active()?.kdm()
     }
 
+    /// The active document's KDM state, or the one it left while no fresh one is made: whose
+    /// identity and comments are the document's.
+    fn held(&self) -> Option<&LayoutSession> {
+        let link = &self.active()?.link;
+        link.kdm.as_ref().or(link.left.as_ref())
+    }
+
     /// The active document's KDM identity, `None` before it has made a KDM state.
     pub fn doc_id(&self) -> Option<String> {
-        Some(self.kdm()?.doc_id().to_string())
+        Some(self.held()?.doc_id().to_string())
     }
 
     fn active_kdm(&mut self) -> Result<&mut LayoutSession> {
@@ -1170,6 +1203,96 @@ mod tests {
         frame(&mut opened, [300.0, 300.0, 350.0, 350.0]);
         opened.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(opened.doc().unwrap().doc.title, "Renamed");
+    }
+
+    /// Whether `item` is the frame `id`, or a group around it.
+    fn holds(item: &kition_layout_doc::Item, id: u64) -> bool {
+        let mut found = false;
+        item.walk(&mut |inner| found |= inner.id.0 == id);
+        found
+    }
+
+    /// Puts the frame `id` into groups nested `depth` deep: deeper than a KDM state holds them, it
+    /// refuses the write.
+    fn nest(s: &mut Session, id: u64, depth: usize) {
+        s.edit(|d, _| {
+            for _ in 0..depth {
+                let group = ItemId(d.alloc());
+                let sp = Arc::make_mut(d.spreads.first_mut().unwrap());
+                let at = sp.items.iter().position(|item| holds(item, id)).unwrap();
+                let inner = sp.items.remove(at);
+                let mut outer = kition_layout_doc::Item::new(group, inner.layer, kition_layout_doc::Shape::Group, inner.path.clone());
+                outer.content = kition_layout_doc::Content::Group { items: vec![inner] };
+                sp.items.insert(at, Arc::new(outer));
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert!(s.doc().unwrap().doc.item(ItemId(id)).is_some());
+    }
+
+    /// Takes the frame `id` out of every group it is in.
+    fn unnest(s: &mut Session, id: u64) {
+        s.edit(|d, _| {
+            let frame = d.item(ItemId(id)).unwrap().clone();
+            let sp = Arc::make_mut(d.spreads.first_mut().unwrap());
+            let at = sp.items.iter().position(|item| holds(item, id)).unwrap();
+            sp.items[at] = Arc::new(frame);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// The threads of the document, as the comments panel lists them.
+    fn threads(s: &Session) -> serde_json::Value {
+        s.listed_comments().unwrap()["threads"].clone()
+    }
+
+    /// A document whose KDM state refused an edit is still the document it was: the next KDM state
+    /// has its docId, its comment threads at their places, and its file's entries, a package's
+    /// placed files among them (it got a new docId and an empty file instead, which the next save
+    /// wrote over the person's).
+    #[test]
+    fn a_refused_edit_keeps_the_document_its_comments_and_its_file() {
+        let mut s = session();
+        let id = frame(&mut s, [72.0, 72.0, 144.0, 144.0]);
+        let png = kition_layout_render::Rendered { width: 3, height: 3, pixels: vec![77; 36] }.to_png();
+        s.execute("file.place", &json!({"base64": crate::cmd::base64_encode(&png), "name": "dot.png", "x": 200, "y": 200, "width": 30})).unwrap();
+        let object = s.kdm().unwrap().model().ids().item(ItemId(id)).unwrap().as_str().to_owned();
+        s.execute("comment.add", &json!({"body": "Tighten this", "anchor": {"ids": [object]}})).unwrap();
+        // The file it is opened from: a package, with an entry this build does not know.
+        let (bytes, _) = s.doc_mut().unwrap().klayout_file().unwrap();
+        let mut parts = kition_layout_format::container::read(&bytes).unwrap();
+        let packed = format!("assets/{}", kition_layout_kdm::kition_kit::session::sha256_hex(&png));
+        parts.extra.push(("later/thing.json".into(), b"{}".to_vec()));
+        parts.extra.push((packed.clone(), png.clone()));
+        let file = kition_layout_format::container::write(&parts).unwrap();
+        let mut s = Session::new();
+        s.add_document(DocState::open_klayout(&file, None).unwrap());
+        let (doc, listed) = (s.doc_id().unwrap(), threads(&s));
+        assert_eq!((listed.as_array().unwrap().len(), &listed[0]["orphaned"]), (1, &json!(false)), "{listed}");
+
+        nest(&mut s, id, 210);
+        s.execute("layer.new", &json!({"name": "Refused"})).unwrap();
+        assert_eq!(s.doc().unwrap().kdm_resets(), 1, "the KDM state refused the edit");
+        assert_eq!(s.doc_id().as_deref(), Some(doc.as_str()), "the document is the same while it has none");
+        assert_eq!(threads(&s), listed);
+        assert!(s.doc_mut().unwrap().klayout_file().is_err(), "nothing is saved of what cannot be held");
+
+        unnest(&mut s, id);
+        frame(&mut s, [300.0, 300.0, 350.0, 350.0]);
+        assert!(s.kdm().is_some(), "held again");
+        assert_eq!(s.doc().unwrap().kdm_resets(), 1);
+        assert_eq!(s.doc_id().as_deref(), Some(doc.as_str()), "its docId");
+        assert_eq!(threads(&s), listed, "its threads, where they were");
+        let (bytes, base) = s.doc_mut().unwrap().klayout_file().unwrap();
+        s.doc_mut().unwrap().saved_as(base);
+        let parts = kition_layout_format::container::read(&bytes).unwrap();
+        assert_eq!(parts.meta.doc_id, doc);
+        assert_eq!(parts.extra, [("later/thing.json".to_owned(), b"{}".to_vec()), (packed, png)], "the file's entries");
+        let names: Vec<&str> = s.doc().unwrap().doc.layers.iter().map(|layer| layer.name.as_str()).collect();
+        assert!(names.contains(&"Refused"), "what the refused edits made is in it: {names:?}");
+        assert_eq!(kition_layout_kdm::open_file(&bytes).unwrap().0.document().spreads[0].items.len(), 3);
     }
 
     #[test]
