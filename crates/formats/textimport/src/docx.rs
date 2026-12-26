@@ -56,12 +56,19 @@ fn local(n: &[u8]) -> String {
     s.rsplit(':').next().unwrap_or(&s).to_string()
 }
 
+/// How deep elements may nest: the readers go down them one call inside another, and a document's
+/// deepest (tables in cells) stay well above it.
+const MAX_NESTING: usize = 256;
+
 pub(crate) fn parse(xml: &str) -> Result<El, ImportError> {
     let mut r = quick_xml::Reader::from_str(xml);
     let mut stack: Vec<El> = vec![El::default()];
     loop {
         match r.read_event().map_err(|e| ImportError::Corrupt(e.to_string()))? {
             Event::Start(e) => {
+                if stack.len() > MAX_NESTING {
+                    return Err(ImportError::Corrupt(format!("elements are nested deeper than {MAX_NESTING}")));
+                }
                 let el = El {
                     name: local(e.name().as_ref()),
                     attrs: e
@@ -166,7 +173,7 @@ fn run_attrs(rpr: Option<&El>) -> CharAttrs {
     if let Some(s) = r.on("strike") {
         a.strikethrough = Some(s);
     }
-    if let Some(sz) = r.val("sz").and_then(|v| v.parse::<f64>().ok()) {
+    if let Some(sz) = r.val("sz").and_then(|v| crate::size(&v)) {
         a.font_size = Some(sz / 2.0);
     }
     if let Some(f) = r.child("rFonts").and_then(|f| f.attr("ascii").or(f.attr("hAnsi"))) {
@@ -189,7 +196,7 @@ fn run_attrs(rpr: Option<&El>) -> CharAttrs {
 fn para_attrs(ppr: Option<&El>) -> ParaAttrs {
     let mut a = ParaAttrs::default();
     let Some(p) = ppr else { return a };
-    let tw = |v: Option<&str>| v.and_then(|v| v.parse::<f64>().ok()).map(|v| v / 20.0);
+    let tw = |v: Option<&str>| v.and_then(crate::number).map(|v| v / 20.0);
     if let Some(sp) = p.child("spacing") {
         a.space_before = tw(sp.attr("before"));
         a.space_after = tw(sp.attr("after"));
@@ -509,5 +516,32 @@ mod tests {
         let i = import(&docx(&document, "", "")).unwrap();
         i.story.check().unwrap();
         assert_eq!(i.story.text, "Kept text. MOVED HERE. Plain INSERTED\nEnd.");
+    }
+
+    /// `inf` and `NaN` parse as numbers: a size or a space of the file that is none is left out.
+    #[test]
+    fn sizes_that_are_no_sizes_are_left_out() {
+        for size in ["inf", "NaN", "1e999", "0", "-24", "big"] {
+            let document = format!(
+                r#"<w:document {W}><w:body><w:p><w:pPr><w:spacing w:before="{size}"/><w:ind w:left="NaN" w:hanging="inf"/></w:pPr>
+                  <w:r><w:rPr><w:sz w:val="{size}"/></w:rPr><w:t>Text</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            let story = import(&docx(&document, "", "")).unwrap().story;
+            assert_eq!(story.format_after(0).over.font_size, None, "{size}");
+            let para = &story.paras[0].para;
+            assert!(para.space_before.is_none_or(f64::is_finite), "{size}");
+            assert_eq!((para.left_indent, para.first_line_indent), (None, None), "{size}");
+        }
+    }
+
+    /// The readers go down the elements one call inside another: a file nested without end is
+    /// refused, not followed until the stack runs out.
+    #[test]
+    fn elements_nested_too_deep_are_refused() {
+        let (open, close) = ("<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>");
+        let nested = |n: usize| format!("<w:document {W}><w:body>{}<w:p/>{}</w:body></w:document>", open.repeat(n), close.repeat(n));
+        assert!(import(&docx(&nested(20), "", "")).is_ok());
+        let error = import(&docx(&nested(100_000), "", "")).unwrap_err().to_string();
+        assert!(error.contains("nested"), "{error}");
     }
 }

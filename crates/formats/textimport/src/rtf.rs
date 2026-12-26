@@ -212,7 +212,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
                     "ul" => restyle(&|s| s.underline = on),
                     "ulnone" => restyle(&|s| s.underline = false),
                     "strike" => restyle(&|s| s.strike = on),
-                    "fs" => restyle(&|s| s.size = param.map(|p| p as f64 / 2.0)),
+                    "fs" => restyle(&|s| s.size = param.filter(|p| *p > 0).map(|p| p as f64 / 2.0)),
                     "plain" => restyle(&|s| {
                         s.bold = false;
                         s.italic = false;
@@ -306,5 +306,14 @@ Caf\'e9 \u8364? price\tab tab\line next\par
         assert_eq!(import(crate::export::rtf(&doc, &st).as_bytes()).unwrap().story.text, st.text);
         // Half a pair is not a character: it is still left out.
         assert_eq!(import(br"{\rtf1 A\u-10179?B\u-8704?C}").unwrap().story.text, "ABC");
+    }
+
+    /// A size of nothing, or less, is no size.
+    #[test]
+    fn sizes_that_are_no_sizes_are_left_out() {
+        for size in ["0", "-24"] {
+            let story = import(format!("{{\\rtf1 \\fs{size} Text}}").as_bytes()).unwrap().story;
+            assert_eq!((story.text.as_str(), story.format_after(0).over.font_size), ("Text", None), "{size}");
+        }
     }
 }

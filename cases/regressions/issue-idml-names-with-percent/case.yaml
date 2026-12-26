@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-idml-names-with-percent
+feature: layout.file.idml-import
+intent: >-
+  A picture's address in an IDML package is decoded from its bytes: a percent sign before a
+  character of several bytes, which is no escape, stopped the engine. An embedded picture keeps its
+  name, percent signs and Chinese characters too, through an export and an import.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-idml, filter: a_percent_sign_that_is_no_escape_is_kept }
+  - cargo-test: { package: kition-layout-idml, filter: an_embedded_picture_keeps_its_name }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -28,6 +28,16 @@ pub fn xlsx_records(bytes: &[u8], sheet: Option<&str>) -> Result<Vec<Vec<String>
 
 use kition_layout_doc::{CharAttrs, ParaAttrs, Story};
 
+/// A number of the file; `inf` and `NaN`, which parse as numbers, are none.
+pub(crate) fn number(s: &str) -> Option<f64> {
+    s.trim().parse().ok().filter(|v: &f64| v.is_finite())
+}
+
+/// A type size of the file: a number above nothing.
+pub(crate) fn size(s: &str) -> Option<f64> {
+    number(s).filter(|v| *v > 0.0)
+}
+
 /// Joins UTF-16 code units that arrive one at a time (RTF `\uN`, Tagged Text `<0xNNNN>`) into
 /// characters. A character past U+FFFF comes as two units, a surrogate pair: the first half
 /// waits for the second.

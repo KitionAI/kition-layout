@@ -5,8 +5,8 @@ use std::io::Write;
 
 use kition_layout_color::{ColorType, GradientKind, InkColor, SwatchValue, swatch};
 use kition_layout_doc::{
-    CharAttrs, CharFormat, ColumnsKind, Content, Document, Item, ListType, PageSide, ParaAttrs, ParaFormat, Rule, Shape, SpanColumns, Spread, Story,
-    TextFrameOptions, story as st,
+    AssetId, CharAttrs, CharFormat, ColumnsKind, Content, Document, Item, ListType, PageSide, ParaAttrs, ParaFormat, Rule, Shape, SpanColumns,
+    Spread, Story, TextFrameOptions, story as st,
 };
 use kition_layout_geom::{Affine, PathData, Rect};
 
@@ -38,9 +38,14 @@ pub fn export_idml(doc: &Document) -> Vec<u8> {
 }
 
 pub fn export_idml_with(doc: &Document, opts: &ExportOptions) -> Vec<u8> {
+    export_idml_with_report(doc, opts).0
+}
+
+/// The package, and the pictures it should hold and does not: the document has no bytes of them.
+pub fn export_idml_with_report(doc: &Document, opts: &ExportOptions) -> (Vec<u8>, BTreeSet<AssetId>) {
     let mut ex = Ex::new(doc, opts);
     let parts = ex.build();
-    zip_parts(&parts)
+    (zip_parts(&parts), ex.missing)
 }
 
 fn zip_parts(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
@@ -136,6 +141,8 @@ struct Ex<'a> {
     /// Index topics (paths) and their See / See also cross-references.
     index_topics: BTreeSet<Vec<String>>,
     index_xrefs: Vec<(Vec<String>, &'static str, String)>,
+    /// Pictures to embed that the document has no bytes of.
+    missing: BTreeSet<AssetId>,
 }
 
 impl<'a> Ex<'a> {
@@ -150,6 +157,7 @@ impl<'a> Ex<'a> {
             xref_sources: Vec::new(),
             index_topics: BTreeSet::new(),
             index_xrefs: Vec::new(),
+            missing: BTreeSet::new(),
         };
         ex.assign_swatch_ids();
         for s in d.stories.values() {
@@ -1770,7 +1778,11 @@ impl<'a> Ex<'a> {
             el.set("ActualPpi", pt(pw as f64 * 72.0 / g.size.0, ph as f64 * 72.0 / g.size.1));
         }
         el.set("ItemTransform", affine_s(g.xf));
-        let embed = !asset.data.is_empty() && (self.opts.embed_images || asset.link.is_none());
+        let wanted = self.opts.embed_images || asset.link.is_none();
+        let embed = wanted && !asset.data.is_empty();
+        if wanted && !embed {
+            self.missing.insert(asset.id);
+        }
         let mut props = Vec::new();
         if embed {
             let mut c = El::new("Contents");
@@ -1781,7 +1793,7 @@ impl<'a> Ex<'a> {
         let mut el = with_props(el, props);
         let uri = match &asset.link {
             Some(l) => path_to_uri(l),
-            None => format!("file:{}", asset.name),
+            None => format!("file:{}", escape_uri(&asset.name)),
         };
         el.push(
             El::new("Link")
@@ -2569,9 +2581,13 @@ pub(crate) fn path_to_uri(path: &str) -> String {
     if path.contains(':') && !path.starts_with('/') && path.chars().nth(1) != Some(':') {
         return path.to_string(); // already a URI
     }
-    let mut out = String::from("file:");
-    let p = path.replace('\\', "/");
-    for c in p.chars() {
+    format!("file:{}", escape_uri(&path.replace('\\', "/")))
+}
+
+/// The characters of a path or a name that mean something else in a URI, percent-encoded.
+fn escape_uri(path: &str) -> String {
+    let mut out = String::with_capacity(path.len());
+    for c in path.chars() {
         match c {
             ' ' => out.push_str("%20"),
             '%' => out.push_str("%25"),

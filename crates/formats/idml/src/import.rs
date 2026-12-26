@@ -16,7 +16,7 @@ use kition_layout_geom::corners::{Corner, CornerOptions};
 use kition_layout_geom::{Affine, Anchor, PathData, Point, Rect, SubPath};
 
 use crate::names::{self, CHAR_BUILTINS, OBJECT_BUILTINS, PARA_BUILTINS, unescape_id};
-use crate::xml::{El, Node, parse};
+use crate::xml::{El, Node, number, parse};
 use crate::{IdmlError, MIMETYPE, Result, base64_decode, sniff_image};
 
 /// Preserve the legacy uniform field only when all four sides explicitly specify every
@@ -46,10 +46,28 @@ fn default_reader(path: &str) -> Option<Vec<u8>> {
     }
 }
 
-/// Import with a custom reader for linked files (`path` → bytes).
-pub fn import_idml_with(bytes: &[u8], read_link: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Document> {
+/// How much a package may unpack to: more is refused before it takes the memory.
+pub(crate) struct Limits {
+    pub entries: usize,
+    pub entry_bytes: u64,
+    pub total_bytes: u64,
+}
+
+/// The limits a layout file has (`kition-container`'s).
+const LIMITS: Limits = Limits { entries: 100_000, entry_bytes: 512 << 20, total_bytes: 2 << 30 };
+
+/// The most cells a table of a file may have: every row holds every column's.
+const MAX_CELLS: usize = 500_000;
+
+/// The files of a package by name, within `limits`: the bytes unpacked are counted, not the sizes
+/// the archive claims.
+pub(crate) fn unpack(bytes: &[u8], limits: &Limits) -> Result<HashMap<String, Vec<u8>>> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| IdmlError::NotIdml(e.to_string()))?;
+    if zip.len() > limits.entries {
+        return Err(IdmlError::NotIdml(format!("{} files in the package: at most {} are read", zip.len(), limits.entries)));
+    }
     let mut files: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut total = 0u64;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| IdmlError::NotIdml(e.to_string()))?;
         if f.is_dir() {
@@ -58,9 +76,24 @@ pub fn import_idml_with(bytes: &[u8], read_link: &dyn Fn(&str) -> Option<Vec<u8>
         let name = f.name().to_string();
         // The size is what the archive claims: don't reserve more than a sane part up front.
         let mut buf = Vec::with_capacity((f.size() as usize).min(1 << 24));
-        f.read_to_end(&mut buf).map_err(|e| IdmlError::Part { part: name.clone(), msg: e.to_string() })?;
+        let most = limits.entry_bytes.min(limits.total_bytes.saturating_sub(total));
+        let read = f.by_ref().take(most.saturating_add(1)).read_to_end(&mut buf);
+        let read = read.map_err(|e| IdmlError::Part { part: name.clone(), msg: e.to_string() })? as u64;
+        if read > limits.entry_bytes {
+            return Err(IdmlError::Part { part: name, msg: format!("it unpacks to more than {} bytes", limits.entry_bytes) });
+        }
+        total = total.saturating_add(read);
+        if total > limits.total_bytes {
+            return Err(IdmlError::NotIdml(format!("the package unpacks to more than {} bytes", limits.total_bytes)));
+        }
         files.insert(name, buf);
     }
+    Ok(files)
+}
+
+/// Import with a custom reader for linked files (`path` → bytes).
+pub fn import_idml_with(bytes: &[u8], read_link: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Document> {
+    let files = unpack(bytes, &LIMITS)?;
     if let Some(m) = files.get("mimetype")
         && String::from_utf8_lossy(m).trim() != MIMETYPE
     {
@@ -71,13 +104,15 @@ pub fn import_idml_with(bytes: &[u8], read_link: &dyn Fn(&str) -> Option<Vec<u8>
     if root.local() != "Document" {
         return Err(IdmlError::NotIdml(format!("designmap root is <{}>", root.name)));
     }
-    // Flatten includes: every `idPkg:*` child is replaced by the children of its part's root.
+    // Flatten includes: every `idPkg:*` child is replaced by the children of its part's root. A
+    // part belongs to a document once, however often the design map names it.
     let mut top: Vec<El> = Vec::new();
+    let mut included = std::collections::HashSet::new();
     for c in root.elements() {
         if c.name.starts_with("idPkg:") {
             let Some(src) = c.get("src") else { continue };
-            let Some(data) = files.get(src) else { continue };
-            let part = parse(data).map_err(|msg| IdmlError::Part { part: src.into(), msg })?;
+            let Some(data) = files.get(src).filter(|_| included.insert(src)) else { continue };
+            let part = parse(data).and_then(within_cells).map_err(|msg| IdmlError::Part { part: src.into(), msg })?;
             top.extend(part.elements().cloned());
         } else {
             top.push(c.clone());
@@ -88,6 +123,20 @@ pub fn import_idml_with(bytes: &[u8], read_link: &dyn Fn(&str) -> Option<Vec<u8>
     let d = im.finish(&root)?;
     d.check().map_err(|e| IdmlError::Invalid(e.to_string()))?;
     Ok(d)
+}
+
+/// `part`, unless a table in it has more than [`MAX_CELLS`] cells.
+fn within_cells(part: El) -> std::result::Result<El, String> {
+    fn check(e: &El) -> std::result::Result<(), String> {
+        if e.local() == "Table" {
+            let (rows, columns) = (e.find_all("Row").count(), e.find_all("Column").count());
+            if rows.saturating_mul(columns) > MAX_CELLS {
+                return Err(format!("a table of {rows} rows and {columns} columns: at most {MAX_CELLS} cells are read"));
+            }
+        }
+        e.elements().try_for_each(check)
+    }
+    check(&part).map(|()| part)
 }
 
 struct ItemCtx {
@@ -152,8 +201,9 @@ fn lab_to_color(l: f32, a: f32, b: f32) -> InkColor {
     InkColor::rgb(rgb[0], rgb[1], rgb[2])
 }
 
+/// The numbers of a list; `inf` and `NaN`, which parse as numbers, are none.
 fn nums(s: &str) -> Vec<f64> {
-    s.split_whitespace().filter_map(|v| v.parse().ok()).collect()
+    s.split_whitespace().filter_map(number).collect()
 }
 
 fn parse_affine(s: Option<&str>) -> Affine {
@@ -170,7 +220,7 @@ fn parse_point(s: Option<&str>) -> Option<Point> {
 
 /// IDML tint (percent, `-1` = default) → 0..1.
 fn tint(v: Option<f64>) -> Option<f32> {
-    v.map(|t| if t < 0.0 { 1.0 } else { (t / 100.0) as f32 })
+    v.map(|t| if t < 0.0 { 1.0 } else { (t / 100.0).min(1.0) as f32 })
 }
 
 impl<'r> Importer<'r> {
@@ -349,7 +399,7 @@ impl<'r> Importer<'r> {
             let id = LayerId(self.alloc());
             let color = match e.prop_el("LayerColor") {
                 Some(c) if c.get("type") == Some("list") => {
-                    let v: Vec<f64> = c.find_all("ListItem").filter_map(|i| i.text_content().trim().parse().ok()).collect();
+                    let v: Vec<f64> = c.find_all("ListItem").filter_map(|i| number(i.text_content().trim())).collect();
                     if v.len() == 3 { [v[0] as u8, v[1] as u8, v[2] as u8] } else { LAYER_COLORS[0].1 }
                 }
                 Some(c) => names::layer_color_in(c.text_content().trim()).unwrap_or(LAYER_COLORS[self.layers.len() % LAYER_COLORS.len()].1),
@@ -599,7 +649,7 @@ impl<'r> Importer<'r> {
         // Custom stroke styles.
         for e in top.iter().filter(|e| matches!(e.local(), "StripedStrokeStyle" | "DashedStrokeStyle" | "DottedStrokeStyle")) {
             let (Some(id), Some(name)) = (e.get("Self"), e.get("Name")) else { continue };
-            let nums = |k: &str| e.get(k).unwrap_or("").split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>();
+            let nums = |k: &str| nums(e.get(k).unwrap_or(""));
             let kind = match e.local() {
                 "StripedStrokeStyle" => kition_layout_doc::StrokeType::Stripes {
                     bands: nums("StripeArray").as_chunks::<2>().0.iter().map(|c| (c[0] / 100.0, (c[1] - c[0]) / 100.0)).collect(),
@@ -1347,7 +1397,7 @@ impl<'r> Importer<'r> {
             for li in tl.find_all("ListItem") {
                 let get = |k: &str| li.find(k).map(|x| x.text_content());
                 tabs.push(TabStop {
-                    position: get("Position").and_then(|v| v.trim().parse().ok()).unwrap_or(0.0),
+                    position: get("Position").and_then(|v| number(v.trim())).unwrap_or(0.0),
                     align: names::tab_align_in(get("Alignment").unwrap_or_default().trim()),
                     leader: get("Leader").unwrap_or_default(),
                     align_on: get("AlignmentCharacter").filter(|c| c != ".").unwrap_or_default(),
@@ -1624,8 +1674,10 @@ impl<'r> Importer<'r> {
             if r >= nr || c >= nc {
                 continue;
             }
-            let rs = (ce.num("RowSpan").unwrap_or(1.0).max(1.0) as usize).min(nr - r);
-            let cs = (ce.num("ColumnSpan").unwrap_or(1.0).max(1.0) as usize).min(nc - c);
+            // A span past the table's end, however large the file says it is, ends there.
+            let span = |k: &str| ce.prop(k).and_then(|v| v.trim().parse().ok()).unwrap_or(1.0f64).max(1.0) as usize;
+            let rs = span("RowSpan").min(nr - r);
+            let cs = span("ColumnSpan").min(nc - c);
             let mut cell = t.cell(r, c).cloned().unwrap_or_default();
             let cell_style = ce.get("AppliedCellStyle").map(|r| self.cell_style_ref(r)).unwrap_or_else(|| kition_layout_doc::NO_CELL_STYLE.into());
             if cell_style != kition_layout_doc::NO_CELL_STYLE {
@@ -1961,10 +2013,10 @@ impl<'r> Importer<'r> {
         if let Some(c) = color {
             s.swatch = self.swatch_ref(&c);
         }
-        if let Some(w) = g(self, "StrokeWeight").and_then(|v| v.parse().ok()) {
+        if let Some(w) = g(self, "StrokeWeight").and_then(|v| number(&v)) {
             s.width = w;
         }
-        if let Some(t) = g(self, "StrokeTint").and_then(|v| v.parse().ok()) {
+        if let Some(t) = g(self, "StrokeTint").and_then(|v| number(&v)) {
             s.tint = tint(Some(t)).unwrap_or(1.0);
         }
         if let Some(t) = g(self, "StrokeType") {
@@ -1979,7 +2031,7 @@ impl<'r> Importer<'r> {
         if let Some(v) = g(self, "EndJoin") {
             s.join = names::join_in(&v);
         }
-        if let Some(v) = g(self, "MiterLimit").and_then(|v| v.parse().ok()) {
+        if let Some(v) = g(self, "MiterLimit").and_then(|v| number(&v)) {
             s.miter_limit = v;
         }
         if let Some(v) = g(self, "LeftLineEnd") {
@@ -1991,7 +2043,7 @@ impl<'r> Importer<'r> {
         if let Some(v) = g(self, "GapColor") {
             s.gap_swatch = self.swatch_ref(&v);
         }
-        if let Some(t) = g(self, "GapTint").and_then(|v| v.parse().ok()) {
+        if let Some(t) = g(self, "GapTint").and_then(|v| number(&v)) {
             s.gap_tint = tint(Some(t)).unwrap_or(1.0);
         }
         s.overprint = g(self, "OverprintStroke").as_deref() == Some("true");
@@ -2035,7 +2087,7 @@ impl<'r> Importer<'r> {
             if let Some(f) = self.attr_or_style(e, "FillColor") {
                 it.fill.swatch = self.swatch_ref(&f);
             }
-            if let Some(t) = self.attr_or_style(e, "FillTint").and_then(|v| v.parse().ok()) {
+            if let Some(t) = self.attr_or_style(e, "FillTint").and_then(|v| number(&v)) {
                 it.fill.tint = tint(Some(t)).unwrap_or(1.0);
             }
             it.fill.overprint = self.attr_or_style(e, "OverprintFill").as_deref() == Some("true");
@@ -2044,7 +2096,7 @@ impl<'r> Importer<'r> {
             {
                 it.fill.gradient_angle = Some(a);
             }
-            let start: Option<Vec<f64>> = e.prop("GradientFillStart").map(|s| s.split_whitespace().filter_map(|v| v.parse().ok()).collect());
+            let start: Option<Vec<f64>> = e.prop("GradientFillStart").map(|s| nums(&s));
             if let (Some([x, y]), Some(len)) = (start.as_deref().and_then(|v| <[f64; 2]>::try_from(v).ok()), e.num("GradientFillLength"))
                 && len > 0.0
             {
@@ -2554,20 +2606,20 @@ pub(crate) fn uri_to_path(uri: &str) -> String {
     let rest = uri.strip_prefix("file://").or_else(|| uri.strip_prefix("file:")).unwrap_or(uri);
     // `file:///C:/…` → `/C:/…` → `C:/…`
     let rest = if rest.len() > 3 && rest.starts_with('/') && rest.as_bytes()[2] == b':' { &rest[1..] } else { rest };
-    let mut out = Vec::with_capacity(rest.len());
-    let b = rest.as_bytes();
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%'
-            && i + 2 < b.len()
-            && let Ok(v) = u8::from_str_radix(&rest[i + 1..i + 3], 16)
-        {
-            out.push(v);
-            i += 3;
-            continue;
-        }
-        out.push(b[i]);
-        i += 1;
+    unescape(rest)
+}
+
+/// `s` with its percent escapes decoded. An escape is a percent sign and two hexadecimal digits:
+/// another percent sign is a character of the name (a file written with its name unescaped).
+fn unescape(s: &str) -> String {
+    let digit = |b: Option<&u8>| b.and_then(|b| char::from(*b).to_digit(16)).map(|d| d as u8);
+    let mut out = Vec::with_capacity(s.len());
+    let mut rest = s.as_bytes();
+    while let Some((&first, after)) = rest.split_first() {
+        (rest, _) = match (first, digit(after.first()), digit(after.get(1))) {
+            (b'%', Some(high), Some(low)) => (after.get(2..).unwrap_or_default(), out.push(high << 4 | low)),
+            _ => (after, out.push(first)),
+        };
     }
-    String::from_utf8_lossy(&out).to_string()
+    String::from_utf8_lossy(&out).into_owned()
 }

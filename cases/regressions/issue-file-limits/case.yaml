@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-file-limits
+feature: layout.file.idml-import
+intent: >-
+  A file is read within bounds. An IDML package has a limit on its entries, on each and on all of
+  them unpacked, on how deep its elements nest and on the cells of a table; an entry named twice is
+  read once. Word files have the limit on nesting. A number that is none (`inf`, `NaN`), a size of
+  nothing, an EPS box or a PSD header without a size is left out, never carried into the layout.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-idml, filter: a_package_over_its_limits_is_refused }
+  - cargo-test: { package: kition-layout-idml, filter: a_part_named_twice_is_read_once }
+  - cargo-test: { package: kition-layout-idml, filter: elements_nested_too_deep_are_refused }
+  - cargo-test: { package: kition-layout-idml, filter: a_table_of_too_many_cells_is_refused }
+  - cargo-test: { package: kition-layout-idml, filter: numbers_that_are_no_numbers_are_left_out }
+  - cargo-test: { package: kition-layout-textimport, filter: elements_nested_too_deep_are_refused }
+  - cargo-test: { package: kition-layout-textimport, filter: sizes_that_are_no_sizes_are_left_out }
+  - cargo-test: { package: kition-layout-images, filter: a_box_without_a_size_is_passed_over }
+  - cargo-test: { package: kition-layout-images, filter: a_psd_header_without_a_size_has_none }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

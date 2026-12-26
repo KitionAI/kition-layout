@@ -184,6 +184,19 @@ fn fixture() -> Vec<u8> {
     ])
 }
 
+/// The fixture under another design map.
+fn fixture_with(designmap: &str) -> Vec<u8> {
+    zip_files(&[
+        ("designmap.xml", designmap),
+        ("Resources/Graphic.xml", GRAPHIC),
+        ("Resources/Styles.xml", STYLES),
+        ("Resources/Preferences.xml", PREFS),
+        ("MasterSpreads/MasterSpread_m1.xml", MASTER),
+        ("Spreads/Spread_sp1.xml", SPREAD),
+        ("Stories/Story_s1.xml", STORY),
+    ])
+}
+
 fn fixture_with_story(story: &str) -> Vec<u8> {
     zip_files(&[
         ("designmap.xml", DESIGNMAP),
@@ -504,6 +517,159 @@ fn uri_and_base64_helpers() {
     assert_eq!(export::path_to_uri("/a b/c.png"), "file:/a%20b/c.png");
     let data: Vec<u8> = (0..=255u8).cycle().take(1000).collect();
     assert_eq!(base64_decode(&base64_encode(&data)), data);
+}
+
+/// A percent escape is two hexadecimal digits: anything else after a percent sign is the name's
+/// own (a picture named `50%\u{5b8c}\u{6210}.png` written unescaped cut a character in two and
+/// panicked).
+#[test]
+fn a_percent_sign_that_is_no_escape_is_kept() {
+    assert_eq!(import::uri_to_path("file:50%\u{5b8c}\u{6210}.png"), "50%\u{5b8c}\u{6210}.png");
+    assert_eq!(import::uri_to_path("file:/a/5%\u{e9}t\u{e9}.png"), "/a/5%\u{e9}t\u{e9}.png");
+    assert_eq!(import::uri_to_path("file:100%"), "100%");
+    assert_eq!(import::uri_to_path("file:1%2"), "1%2");
+    assert_eq!(import::uri_to_path("file:%+5.png"), "%+5.png", "a sign is no digit");
+    assert_eq!(import::uri_to_path("file:/50%25%E5%AE%8C%e6%88%90.png"), "/50%\u{5b8c}\u{6210}.png", "escaped UTF-8, either case");
+}
+
+/// A document whose one picture is embedded (it has no file) under `name`.
+fn picture_doc(name: &str, data: &[u8]) -> Document {
+    let mut d = Document::new(&NewDocument::default());
+    let asset = kition_layout_doc::AssetId(d.alloc());
+    d.assets.insert(
+        asset,
+        std::sync::Arc::new(kition_layout_doc::Asset {
+            stored: None,
+            page: 0,
+            id: asset,
+            name: name.into(),
+            mime: "image/png".into(),
+            link: None,
+            data: std::sync::Arc::new(data.to_vec()),
+            pixels: Some((1, 1)),
+        }),
+    );
+    let id = kition_layout_doc::ItemId(d.alloc());
+    let mut it = kition_layout_doc::Item::new(id, d.default_layer(), Shape::Rectangle, shapes::rectangle(Rect::new(40.0, 40.0, 90.0, 90.0)));
+    it.content = kition_layout_doc::Content::Graphic(kition_layout_doc::Graphic {
+        asset,
+        size: (50.0, 50.0),
+        xf: kition_layout_geom::Affine::translate((40.0, 40.0)),
+        auto_fit: Default::default(),
+        fit_align: 4,
+        crop: [0.0; 4],
+    });
+    d.insert_item(SpreadRef::Doc(0), it, None).unwrap();
+    d
+}
+
+/// An embedded picture keeps its name whatever characters it has: the package names it by a URI.
+#[test]
+fn an_embedded_picture_keeps_its_name() {
+    for name in ["50%\u{5b8c}\u{6210}.png", "100% cotton #2.png", "a%20b.png", "50%25.png", "A: b.png"] {
+        let back = import_idml(&export_idml(&picture_doc(name, b"\x89PNG\r\n\x1a\nbytes"))).unwrap();
+        let asset = back.assets.values().next().unwrap();
+        assert_eq!(asset.name, name);
+        assert_eq!(asset.link, None, "{name}: embedded, no file");
+        assert_eq!(asset.data.as_slice(), b"\x89PNG\r\n\x1a\nbytes", "{name}");
+    }
+}
+
+/// The parts of a package as its reader takes them, under limits a small package can break.
+#[test]
+fn a_package_over_its_limits_is_refused() {
+    let limits = import::Limits { entries: 6, entry_bytes: 1000, total_bytes: 2000 };
+    let (small, large) = ("a".repeat(900), "a".repeat(1001));
+    let refused = |files: &[(&str, &str)]| import::unpack(&zip_files(files), &limits).unwrap_err().to_string();
+    let parts = import::unpack(&zip_files(&[("a.xml", &small), ("b.xml", &small)]), &limits).unwrap();
+    assert_eq!((parts.len(), parts["a.xml"].len()), (3, 900), "the mimetype and two parts");
+    assert!(refused(&[("a.xml", &large)]).contains("a.xml"), "{}", refused(&[("a.xml", &large)]));
+    let total = refused(&[("a.xml", &small), ("b.xml", &small), ("c.xml", &small)]);
+    assert!(total.contains("2000 bytes"), "{total}");
+    let names: Vec<String> = (0..6).map(|i| format!("{i}.xml")).collect();
+    let many: Vec<(&str, &str)> = names.iter().map(|name| (name.as_str(), "")).collect();
+    assert!(refused(&many).contains("at most 6"), "{}", refused(&many));
+    // What a size in the archive's directory claims is not believed: the bytes are counted.
+    let mut lying = zip_files(&[("a.xml", &large)]);
+    let claimed = 1001u32.to_le_bytes();
+    for at in 0..lying.len() - 4 {
+        if lying[at..at + 4] == claimed {
+            lying[at..at + 4].copy_from_slice(&10u32.to_le_bytes());
+        }
+    }
+    assert!(import::unpack(&lying, &limits).is_err());
+}
+
+/// The package's own limits are the layout file's (`kition-container`); a part named twice by the
+/// design map is read once.
+#[test]
+fn a_part_named_twice_is_read_once() {
+    let one = import_idml(&fixture()).unwrap();
+    let story = r#"<idPkg:Story src="Stories/Story_s1.xml"/>"#;
+    assert!(DESIGNMAP.contains(story), "the fixture's story part");
+    let twice = import_idml(&fixture_with(&DESIGNMAP.replace(story, &story.repeat(3)))).unwrap();
+    assert_eq!(twice.stories.len(), one.stories.len());
+}
+
+/// `inf` and `NaN` parse as numbers: a place or a size of the file that is none is read as if it
+/// were not there, so nothing stands at no place.
+#[test]
+fn numbers_that_are_no_numbers_are_left_out() {
+    let spread = SPREAD
+        .replace("1 0 0 1 10 20", "1 0 0 1 inf 20")
+        .replace("1 0 0 1 100 100", "1 0 0 NaN 100 100")
+        .replace("Anchor=\"300 200\"", "Anchor=\"300 1e999\"")
+        .replace("StrokeWeight=\"2\"", "StrokeWeight=\"NaN\"")
+        .replace("TextColumnGutter=\"8\"", "TextColumnGutter=\"-inf\"");
+    let d = import_idml(&zip_files(&[
+        ("designmap.xml", DESIGNMAP),
+        ("Resources/Graphic.xml", GRAPHIC),
+        ("Resources/Styles.xml", STYLES),
+        ("Resources/Preferences.xml", PREFS),
+        ("MasterSpreads/MasterSpread_m1.xml", MASTER),
+        ("Spreads/Spread_sp1.xml", &spread),
+        ("Stories/Story_s1.xml", &STORY.replace("PointSize=\"14\"", "PointSize=\"inf\"")),
+    ]))
+    .unwrap();
+    d.check().unwrap();
+    let mut seen = 0;
+    for top in &d.spreads[0].items {
+        top.walk(&mut |it| {
+            seen += 1;
+            let bounds = it.bounds();
+            assert!(it.xf.as_coeffs().iter().chain(&[bounds.x0, bounds.y0, bounds.x1, bounds.y1, it.stroke.width]).all(|v| v.is_finite()), "{it:?}");
+            assert!(it.text_frame().is_none_or(|frame| frame.options.gutter.is_finite()), "{it:?}");
+        });
+    }
+    assert!(seen >= 5, "{seen} objects");
+    let sizes = d.stories.values().flat_map(|story| &story.chars).filter_map(|run| run.format.over.font_size);
+    assert!(sizes.into_iter().all(f64::is_finite));
+}
+
+/// A table is as large as its rows times its columns, whatever cells the file holds: more than any
+/// layout has is refused before it is made.
+#[test]
+fn a_table_of_too_many_cells_is_refused() {
+    let table = |rows: usize, columns: usize| {
+        let table = format!("<Table>{}{}</Table>", "<Row/>".repeat(rows), "<Column/>".repeat(columns));
+        let story = format!(
+            "<idPkg:Story><Story Self=\"s1\"><ParagraphStyleRange><CharacterStyleRange>{table}</CharacterStyleRange></ParagraphStyleRange></Story></idPkg:Story>"
+        );
+        import_idml(&zip_files(&[("designmap.xml", DESIGNMAP), ("Spreads/Spread_sp1.xml", SPREAD), ("Stories/Story_s1.xml", &story)]))
+    };
+    let made = table(20, 10).unwrap();
+    assert!(made.stories.values().flat_map(|story| story.tables.values()).any(|table| table.cells.len() == 200));
+    let error = table(501, 1000).err().map(|error| error.to_string()).unwrap_or_default();
+    assert!(error.contains("501 rows") && error.contains("Story_s1.xml"), "{error}");
+}
+
+/// Elements nested deeper than any layout nests them are refused, before anything recurses into
+/// them and runs out of stack.
+#[test]
+fn elements_nested_too_deep_are_refused() {
+    let deep = format!("<Document>{}{}</Document>", "<Group>".repeat(200_000), "</Group>".repeat(200_000));
+    let error = import_idml(&zip_files(&[("designmap.xml", &deep)])).unwrap_err().to_string();
+    assert!(error.contains("nested"), "{error}");
 }
 
 #[test]

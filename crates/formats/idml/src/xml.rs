@@ -94,7 +94,7 @@ impl El {
         self.find("Properties").and_then(|p| p.find(k))
     }
     pub fn num(&self, k: &str) -> Option<f64> {
-        self.prop(k).and_then(|v| v.trim().parse().ok())
+        self.prop(k).and_then(|v| number(v.trim()))
     }
     pub fn boolean(&self, k: &str) -> Option<bool> {
         match self.prop(k)?.trim() {
@@ -194,6 +194,15 @@ pub fn document_with_pi(root: &El, pi: &str) -> Vec<u8> {
     s.into_bytes()
 }
 
+/// How deep elements may nest: the readers go down them one call inside another, and a layout's
+/// deepest (groups in groups, tables in cells) stay well above it.
+const MAX_NESTING: usize = 256;
+
+/// A number of the file; `inf` and `NaN`, which parse as numbers, are none.
+pub fn number(s: &str) -> Option<f64> {
+    s.parse().ok().filter(|v: &f64| v.is_finite())
+}
+
 /// Parse a document into its root element.
 pub fn parse(bytes: &[u8]) -> Result<El, String> {
     let mut r = quick_xml::Reader::from_reader(bytes);
@@ -205,6 +214,9 @@ pub fn parse(bytes: &[u8]) -> Result<El, String> {
         let ev = r.read_event_into(&mut buf).map_err(|e| format!("XML error at {}: {e}", pos(&r)))?;
         match ev {
             Event::Start(e) => {
+                if stack.len() > MAX_NESTING {
+                    return Err(format!("elements are nested deeper than {MAX_NESTING}"));
+                }
                 let el = start_el(&e)?;
                 stack.push(el);
             }

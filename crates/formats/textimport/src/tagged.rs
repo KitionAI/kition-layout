@@ -168,7 +168,7 @@ pub fn import(bytes: &[u8]) -> Result<Imported, ImportError> {
                     }
                     "cFont" => fmt.over.font_family = (!value.is_empty()).then(|| value.to_string()),
                     "cTypeface" => fmt.over.font_style = (!value.is_empty()).then(|| value.to_string()),
-                    "cSize" => fmt.over.font_size = value.trim().parse().ok(),
+                    "cSize" => fmt.over.font_size = crate::size(value),
                     "DefineParaStyle" | "DefineCharStyle" => {
                         let nm = value.split('=').next().unwrap_or("").trim().to_string();
                         let list = if name == "DefineParaStyle" { &mut para_styles } else { &mut char_styles };
@@ -267,5 +267,14 @@ mod tests {
             u16.extend(u.to_le_bytes());
         }
         assert_eq!(import(&u16).unwrap().story.text, "Hi");
+    }
+
+    /// `inf` and `NaN` parse as numbers: a size of the file that is none is left out.
+    #[test]
+    fn sizes_that_are_no_sizes_are_left_out() {
+        for size in ["inf", "NaN", "1e999", "0", "-3"] {
+            let story = import(format!("<ASCII-WIN>\r\n<ParaStyle:Body><cSize:{size}>Text").as_bytes()).unwrap().story;
+            assert_eq!((story.text.as_str(), story.format_after(0).over.font_size), ("Text", None), "{size}");
+        }
     }
 }

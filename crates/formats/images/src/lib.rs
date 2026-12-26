@@ -271,9 +271,12 @@ pub fn natural_size(bytes: &[u8]) -> Option<(f64, f64)> {
 /// Pixel dimensions of a raster.
 pub fn pixel_size(bytes: &[u8]) -> Option<(u32, u32)> {
     if is_psd(bytes) && bytes.len() >= 26 {
-        // Header: signature, version, 6 reserved, channels, height, width (big-endian).
+        // Header: signature, version, 6 reserved, channels, height, width (big-endian). A side is
+        // at most 30,000 pixels, in the large document format (version 2) 300,000.
         let be = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
-        return Some((be(18), be(14)));
+        let longest = if bytes[5] == 2 { 300_000 } else { 30_000 };
+        let size = (be(18), be(14));
+        return [size.0, size.1].iter().all(|side| (1..=longest).contains(side)).then_some(size);
     }
     image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
 }
@@ -459,6 +462,27 @@ mod tests {
         let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><image href="{data}" width="4" height="4"/></svg>"#);
         assert_eq!(images(svg_tree(svg.as_bytes()).unwrap().root()), 1);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A header is the file's word: a side of nothing, or longer than the format allows, is no size
+    /// (the picture was placed at it, and scaled by it).
+    #[test]
+    fn a_psd_header_without_a_size_has_none() {
+        let header = |version: u16, w: u32, h: u32| {
+            let mut b = b"8BPS".to_vec();
+            b.extend(version.to_be_bytes());
+            b.extend([0; 6]);
+            b.extend(3u16.to_be_bytes());
+            b.extend(h.to_be_bytes());
+            b.extend(w.to_be_bytes());
+            b.extend([0, 8, 0, 3]);
+            b
+        };
+        for (version, w, h) in [(1, 0, 10), (1, 10, 0), (1, 30_001, 10), (2, 10, 300_001), (1, u32::MAX, u32::MAX)] {
+            assert_eq!(pixel_size(&header(version, w, h)), None, "{version} {w} {h}");
+        }
+        assert_eq!(pixel_size(&header(1, 30_000, 10)), Some((30_000, 10)));
+        assert_eq!(pixel_size(&header(2, 300_000, 10)), Some((300_000, 10)));
     }
 
     fn base64(data: &[u8]) -> String {

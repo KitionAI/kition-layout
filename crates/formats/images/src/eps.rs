@@ -29,7 +29,10 @@ pub fn bounding_box(bytes: &[u8]) -> Option<[f64; 4]> {
     let read = |key: &str| {
         head.lines().find_map(|l| {
             let v: Vec<f64> = l.strip_prefix(key)?.split_whitespace().filter_map(|t| t.parse().ok()).collect();
-            (v.len() == 4 && v[2] > v[0] && v[3] > v[1]).then(|| [v[0], v[1], v[2], v[3]])
+            let [x0, y0, x1, y1] = <[f64; 4]>::try_from(v).ok()?;
+            // `inf` and `NaN` parse as numbers: a box with them has no size.
+            let is_size = |v: f64| v > 0.0 && v.is_finite();
+            (is_size(x1 - x0) && is_size(y1 - y0)).then_some([x0, y0, x1, y1])
         })
     };
     read("%%HiResBoundingBox:").or_else(|| read("%%BoundingBox:"))
@@ -99,5 +102,17 @@ mod tests {
         assert_eq!(size, (100.5, 50.25));
         assert_eq!(crate::pixel_size(&p), Some((10, 5)));
         assert!(!is_eps(b"%!PS-Adobe-3.0\nnot encapsulated"));
+    }
+
+    /// `inf` and `NaN` parse as numbers: a box that is no size is passed over.
+    #[test]
+    fn a_box_without_a_size_is_passed_over() {
+        let eps = |boxes: &str| format!("%!PS-Adobe-3.0 EPSF-3.0\n{boxes}\nnewpath\n%%EOF\n");
+        for bad in ["0 0 inf 50", "0 0 100 1e999", "-inf 0 100 50", "NaN 0 100 50"] {
+            assert_eq!(bounding_box(eps(&format!("%%BoundingBox: {bad}")).as_bytes()), None, "{bad}");
+            assert!(eps_proxy(eps(&format!("%%BoundingBox: {bad}")).as_bytes()).is_none(), "{bad}");
+            let both = eps(&format!("%%BoundingBox: 0 0 100 50\n%%HiResBoundingBox: {bad}"));
+            assert_eq!(bounding_box(both.as_bytes()), Some([0.0, 0.0, 100.0, 50.0]), "{bad}");
+        }
     }
 }

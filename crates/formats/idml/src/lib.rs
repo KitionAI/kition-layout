@@ -48,7 +48,7 @@ mod xml;
 #[cfg(test)]
 mod tests;
 
-pub use export::{ExportOptions, export_idml, export_idml_with};
+pub use export::{ExportOptions, export_idml, export_idml_with, export_idml_with_report};
 pub use import::{import_idml, import_idml_with};
 
 /// The IDML package mimetype (content of the first, stored `mimetype` entry).
