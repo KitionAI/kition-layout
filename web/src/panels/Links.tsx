@@ -5,7 +5,7 @@ import { PlayIcon, FileInputIcon as FileInput, FileOutputIcon as FileOutput, Ima
 import { IconButton, PanelFooter, PICTURE_TYPES, base64, toast, useHostPick, useKitEditor, useReadOnly } from '@kition/sdk/editor'
 import { usePanelQuery } from './query'
 import type { DocumentInfo } from '../layout'
-import { thumbnailType, unembedPath, unembeddable } from '../images'
+import { placeTarget, thumbnailType, unembedPath, unembeddable } from '../images'
 import { useErrorText } from '../errorWords'
 
 type Link = { asset: number; name: string; path: string | null; status: 'ok' | 'modified' | 'missing' | 'embedded'; pixels?: { width: number; height: number } | null; uses: Array<{ id: number; page: number | null; ppi: number | null }> }
@@ -31,10 +31,11 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
   const can = canPick && !readOnly
   const [preview, setPreview] = useState<number>()
   const links = usePanelQuery<Link[]>('linkedFile.list', {}) ?? []
-  const place = async (frame?: number) => {
+  const place = async () => {
     const file = await pick(t('placePurpose'), PLACE_TYPES)
     if (!file) return
-    await run('file.place', { base64: base64(file.bytes), name: file.name, ...(frame != null ? { frame } : {}) })
+    const id = placeTarget(info)
+    await run('file.place', { base64: base64(file.bytes), name: file.name, ...(id != null ? { id } : {}) })
   }
   const relink = async (link: Link) => {
     const file = await pick(t('relinkPurpose', { name: link.name }), PLACE_TYPES)
@@ -60,7 +61,6 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
     const updated = Number((JSON.parse(answer) as { updated?: number } | null)?.updated ?? 0)
     toast('info', updated ? t('linksUpdated', { count: updated }) : t('linksCurrent'))
   }
-  const target = info.selection.length === 1 ? info.selection[0] : undefined
   const current = links.find(link => link.asset === preview)
   const modified = links.some((link) => link.status === 'modified')
   return (
@@ -98,7 +98,7 @@ export function LinksSection({ info }: { info: DocumentInfo }) {
         end={
           <>
             {!readOnly && modified ? <IconButton icon={RotateCw} label={t('updateAllLinks')} onClick={() => void update()} data-testid="layout-links-update-all" /> : null}
-            {can ? <IconButton icon={ImagePlus} label={t('placeImage')} onClick={() => void place(target)} data-testid="layout-place-image" /> : null}
+            {can ? <IconButton icon={ImagePlus} label={t('placeImage')} onClick={() => void place()} data-testid="layout-place-image" /> : null}
           </>
         }
       />

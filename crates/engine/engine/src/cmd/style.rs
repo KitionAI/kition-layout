@@ -626,9 +626,39 @@ fn drop_redundant_overrides(d: &mut kition_layout_doc::Document, name: &str) {
     }
 }
 
+/// The key of a style's export tag.
+fn tag_key(para: bool, name: &str) -> String {
+    format!("{}:{name}", if para { "p" } else { "c" })
+}
+
 /// Rename a paragraph or character style everywhere it's used.
 fn rename_style(d: &mut kition_layout_doc::Document, para: bool, from: &str, to: &str) {
+    let swap = |name: &mut String| {
+        if name == from {
+            to.clone_into(name);
+        }
+    };
+    for variable in &mut d.text_variables {
+        if let kition_layout_doc::vars::VarKind::RunningHeader { style, character, .. } = &mut variable.kind
+            && *character != para
+        {
+            swap(style);
+        }
+    }
+    if para {
+        swap(&mut d.footnote_options.paragraph_style);
+        swap(&mut d.endnote_options.heading_style);
+        swap(&mut d.endnote_options.paragraph_style);
+        d.toc.iter_mut().flat_map(|toc| &mut toc.entries).for_each(|entry| swap(&mut entry.style));
+        d.xml.style_map.iter_mut().for_each(|(style, _)| swap(style));
+    } else {
+        swap(&mut d.footnote_options.ref_char_style);
+    }
     let st = d.styles_mut();
+    if let Some(tag) = st.export_tags.remove(&tag_key(para, from)) {
+        st.export_tags.insert(tag_key(para, to), tag);
+    }
+    swap(if para { &mut st.default_paragraph } else { &mut st.default_character });
     if para {
         for s in &mut st.paragraph {
             if s.name == from {
@@ -641,9 +671,10 @@ fn rename_style(d: &mut kition_layout_doc::Document, para: bool, from: &str, to:
             }
         }
         for o in &mut st.object {
-            if o.paragraph_style.as_deref() == Some(from) {
-                o.paragraph_style = Some(to.to_string());
-            }
+            o.paragraph_style.iter_mut().for_each(swap);
+        }
+        for c in &mut st.cell {
+            c.paragraph_style.iter_mut().for_each(swap);
         }
     } else {
         for s in &mut st.character {
@@ -656,9 +687,6 @@ fn rename_style(d: &mut kition_layout_doc::Document, para: bool, from: &str, to:
         }
         for s in &mut st.paragraph {
             rename_char_refs(&mut s.para, from, to);
-        }
-        if d.footnote_options.ref_char_style == from {
-            d.footnote_options.ref_char_style = to.to_string();
         }
     }
     for sid in d.stories.keys().copied().collect::<Vec<_>>() {
@@ -679,6 +707,48 @@ fn rename_style(d: &mut kition_layout_doc::Document, para: bool, from: &str, to:
             st.rev += 1;
         });
     }
+}
+
+/// When style `to` takes the place of style `gone` and is itself based on it, directly or through
+/// others: the style on that way based on `gone`. It takes the base of `gone`, or a style would end
+/// up based on itself.
+fn heir(gone: &str, to: &str, base: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut at = to.to_string();
+    while seen.insert(at.clone()) {
+        let next = base(&at)?;
+        if next == gone {
+            return Some(at);
+        }
+        at = next;
+    }
+    None
+}
+
+/// Deletes a paragraph or character style: every use of it names `to`, and what was said about the
+/// style itself (its export tag, the XML tag mapped to it) goes with it.
+fn replace_style(d: &mut kition_layout_doc::Document, para: bool, gone: &str, to: &str) {
+    if para {
+        d.xml.style_map.retain(|(style, _)| style != gone);
+    }
+    let st = d.styles_mut();
+    st.export_tags.remove(&tag_key(para, gone));
+    if para {
+        let base = |name: &str| st.para(name).and_then(|style| style.based_on.clone());
+        let (heir, base) = (heir(gone, to, base), base(gone));
+        if let Some(style) = heir.and_then(|name| st.para_mut(&name)) {
+            style.based_on = base;
+        }
+        st.paragraph.retain(|style| style.name != gone);
+    } else {
+        let base = |name: &str| st.char_style(name).and_then(|style| style.based_on.clone());
+        let (heir, base) = (heir(gone, to, base), base(gone));
+        if let Some(style) = heir.and_then(|name| st.char_style_mut(&name)) {
+            style.based_on = base;
+        }
+        st.character.retain(|style| style.name != gone);
+    }
+    rename_style(d, para, gone, to);
 }
 
 /// Point the nested, nested line and GREP styles of paragraph attributes at a renamed character style.
@@ -727,16 +797,24 @@ fn group_styles(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn delete_para(s: &mut Session, p: &Value) -> Result<Value> {
+    const ID: &str = "style.paragraph.delete";
     let name = str_param(p, "name").unwrap_or("").to_string();
     let repl = str_param(p, "replaceWith").unwrap_or(kition_layout_doc::BASIC_PARAGRAPH).to_string();
     if name.starts_with('[') {
-        return Err(bad("style.paragraph.delete", "built-in styles can't be deleted"));
+        return Err(bad(ID, "built-in styles can't be deleted"));
+    }
+    if repl == name {
+        return Err(bad(ID, "a style can't replace itself"));
+    }
+    let styles = &s.doc()?.doc.styles;
+    if styles.para(&name).is_none() {
+        return Err(bad(ID, format!("no paragraph style `{name}`")));
+    }
+    if repl != kition_layout_doc::BASIC_PARAGRAPH && styles.para(&repl).is_none() {
+        return Err(bad(ID, format!("no paragraph style `{repl}`")));
     }
     s.edit(|d, _| {
-        d.styles_mut().paragraph.retain(|x| x.name != name);
-        // Every use names the replacement: story, cell and note text, based-on and next styles,
-        // object styles (cell and note text kept the deleted name).
-        rename_style(d, true, &name, &repl);
+        replace_style(d, true, &name, &repl);
         ok()
     })
 }
@@ -760,9 +838,8 @@ fn delete_char(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(ID, format!("no character style `{repl}`")));
     }
     s.edit(|d, _| {
-        d.styles_mut().character.retain(|x| x.name != name);
         // Every use now names the replacement; a style based on [None] is based on nothing.
-        rename_style(d, false, &name, &repl);
+        replace_style(d, false, &name, &repl);
         for st in &mut d.styles_mut().character {
             if st.based_on.as_deref() == Some(none) {
                 st.based_on = None;
@@ -959,12 +1036,14 @@ fn delete_swatch(s: &mut Session, p: &Value) -> Result<Value> {
             if d.swatch(&name).is_none() {
                 return Err(bad(ID, format!("no swatch `{name}`")));
             }
-            replace_swatch_uses(d, &name, to);
+            d.repoint_swatch(&name, to);
         }
         d.swatches.retain(|w| w.name != name);
         for g in &mut d.color_groups {
             g.swatches.retain(|w| *w != name);
         }
+        d.inks.to_process.retain(|ink| *ink != name);
+        d.inks.aliases.retain(|(ink, prints_on)| *ink != name && *prints_on != name);
         Ok(json!({"deleted": name, "replacedWith": replace}))
     })
 }
@@ -1062,76 +1141,20 @@ fn set_swatch(s: &mut Session, p: &Value) -> Result<Value> {
                 w.name = to.clone();
                 w.named = w.named || rename.is_some();
             }
-            replace_swatch_uses(d, &name, to);
+            rename_swatch(d, &name, to);
         }
         Ok(json!({"name": to.unwrap_or(name)}))
     })
 }
 
-/// Points every use of swatch `from` at swatch `to`: objects' fills and strokes, text and the
-/// text formats of styles, object styles, table cells, tint swatches and colour groups.
-fn replace_swatch_uses(d: &mut kition_layout_doc::Document, from: &str, to: &str) {
-    let swap = |name: &mut String| {
-        if name == from {
-            *name = to.to_string();
-        }
-    };
-    let chars = |a: &mut CharAttrs| {
-        for field in [&mut a.fill, &mut a.stroke, &mut a.underline_color, &mut a.strikethrough_color].into_iter().flatten() {
-            if field == from {
-                *field = to.to_string();
-            }
-        }
-    };
-    for sp in d.spreads.iter_mut().chain(d.parents.iter_mut()) {
-        let sp = std::sync::Arc::make_mut(sp);
-        for top in &mut sp.items {
-            rename_in(std::sync::Arc::make_mut(top), from, to);
-        }
-    }
-    for sid in d.stories.keys().copied().collect::<Vec<_>>() {
-        let Some(story) = d.story_mut(sid) else { continue };
-        story.for_each_text_mut(&mut |st| {
-            for run in &mut st.chars {
-                chars(&mut run.format.over);
-            }
-            for f in &mut st.paras {
-                chars(&mut f.chars);
-            }
-            for t in st.tables.values_mut() {
-                for c in &mut std::sync::Arc::make_mut(t).cells {
-                    if c.fill == from {
-                        c.fill = to.to_string();
-                    }
-                }
-            }
-            st.rev += 1;
-        });
-    }
-    let styles = d.styles_mut();
-    for st in &mut styles.paragraph {
-        chars(&mut st.chars);
-    }
-    for st in &mut styles.character {
-        chars(&mut st.chars);
-    }
-    for st in &mut styles.object {
-        if let Some(f) = &mut st.fill {
-            swap(&mut f.swatch);
-        }
-        if let Some(k) = &mut st.stroke {
-            swap(&mut k.swatch);
-        }
-    }
-    for w in &mut d.swatches {
-        if let SwatchValue::Tint { base, .. } = &mut w.value {
-            swap(base);
-        }
-    }
-    for g in &mut d.color_groups {
-        for w in &mut g.swatches {
-            swap(w);
-        }
+/// Gives swatch `from` the name `to` wherever it is named: its uses, the colour groups, the ink
+/// settings. The swatch itself is renamed already.
+fn rename_swatch(d: &mut kition_layout_doc::Document, from: &str, to: &str) {
+    d.repoint_swatch(from, to);
+    let groups = d.color_groups.iter_mut().flat_map(|group| &mut group.swatches);
+    let inks = d.inks.to_process.iter_mut().chain(d.inks.aliases.iter_mut().flat_map(|(ink, prints_on)| [ink, prints_on]));
+    for name in groups.chain(inks).filter(|name| *name == from) {
+        to.clone_into(name);
     }
 }
 
@@ -1413,21 +1436,11 @@ fn follow_object_styles(d: &mut kition_layout_doc::Document, before: &[(String, 
 /// Every use of object style `from` takes the name `to`: objects, styles based on it, the default
 /// frame styles.
 fn rename_object_style(d: &mut kition_layout_doc::Document, from: &str, to: &str) {
-    let mut users = Vec::new();
-    for sp in d.spreads.iter().chain(d.parents.iter()) {
-        for top in &sp.items {
-            top.walk(&mut |it| {
-                if it.object_style == from {
-                    users.push(it.id);
-                }
-            });
+    d.for_each_item_mut(&mut |it| {
+        if it.object_style == from {
+            to.clone_into(&mut it.object_style);
         }
-    }
-    for id in users {
-        if let Some(it) = d.item_mut(id) {
-            it.object_style = to.to_string();
-        }
-    }
+    });
     let styles = d.styles_mut();
     for o in &mut styles.object {
         if o.name == from {
@@ -1462,30 +1475,24 @@ fn delete_object(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(ID, format!("no object style `{to}` to replace it")));
     }
     s.edit(|d, _| {
-        let mut users = Vec::new();
-        for sp in d.spreads.iter().chain(d.parents.iter()) {
-            for top in &sp.items {
-                top.walk(&mut |it| {
-                    if it.object_style == name {
-                        users.push(it.id);
-                    }
-                });
+        let mut objects = 0;
+        d.for_each_item_mut(&mut |it| {
+            if it.object_style == name {
+                it.object_style.clone_from(&to);
+                objects += 1;
             }
-        }
-        let objects = users.len();
-        for id in users {
-            if let Some(it) = d.item_mut(id) {
-                it.object_style = to.clone();
-            }
-        }
+        });
         let styles = d.styles_mut();
+        let base_of = |name: &str| styles.object_style(name).and_then(|style| style.based_on.clone());
+        let (heir, gone_base) = (heir(&name, &to, base_of), base_of(&name));
         styles.object.retain(|o| o.name != name);
         let base = if to == NO_OBJECT_STYLE { None } else { Some(to.clone()) };
         let fallback: Vec<String> = styles.object.iter().map(|o| o.name.clone()).collect();
         for o in &mut styles.object {
-            if o.based_on.as_deref() == Some(name.as_str()) {
-                // The replacement, unless that would base a style on itself.
-                o.based_on = base.clone().filter(|b| *b != o.name && fallback.contains(b));
+            if heir.as_deref() == Some(o.name.as_str()) {
+                o.based_on = gone_base.clone();
+            } else if o.based_on.as_deref() == Some(name.as_str()) {
+                o.based_on = base.clone().filter(|b| fallback.contains(b));
             }
         }
         for default in [&mut styles.default_text_frame, &mut styles.default_graphic_frame] {
@@ -1718,37 +1725,9 @@ fn add_to_swatches(s: &mut Session, p: &Value) -> Result<Value> {
         let w = d.swatches.iter_mut().find(|w| w.name == name).ok_or_else(|| bad("swatch.addToSwatches", format!("no swatch `{name}`")))?;
         w.name = new.clone();
         w.named = true;
-        for g in &mut d.color_groups {
-            for w in &mut g.swatches {
-                if *w == name {
-                    *w = new.clone();
-                }
-            }
-        }
-        // Everything using the colour follows the rename.
-        for sp in d.spreads.iter_mut().chain(d.parents.iter_mut()) {
-            let sp = std::sync::Arc::make_mut(sp);
-            for top in &mut sp.items {
-                rename_in(std::sync::Arc::make_mut(top), &name, &new);
-            }
-        }
+        rename_swatch(d, &name, &new);
         Ok(json!({"name": new}))
     })
-}
-
-/// Point fills and strokes of an item (and its children) at a renamed swatch.
-fn rename_in(it: &mut kition_layout_doc::Item, from: &str, to: &str) {
-    if it.fill.swatch == from {
-        it.fill.swatch = to.to_string();
-    }
-    if it.stroke.swatch == from {
-        it.stroke.swatch = to.to_string();
-    }
-    if let Some(kids) = it.children_mut() {
-        for k in kids {
-            rename_in(std::sync::Arc::make_mut(k), from, to);
-        }
-    }
 }
 
 #[cfg(test)]

@@ -21,6 +21,7 @@ pub mod endnotes;
 pub mod ids;
 pub mod index;
 pub mod item;
+mod names;
 pub mod notes;
 pub mod otf;
 pub mod page;
@@ -480,6 +481,20 @@ pub struct Asset {
     /// The page shown from a multi-page PDF (0-based; Image Import Options).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub page: u32,
+}
+
+impl Asset {
+    /// What an export says when it has to leave this out: which file, and whether its bytes are not
+    /// there or make no picture.
+    pub fn left_out(&self) -> String {
+        let kind = media_kind(&self.mime).unwrap_or("image");
+        if self.data.is_empty() {
+            let at = self.link.as_deref().map(|link| format!(" ({link})")).unwrap_or_default();
+            format!("{kind} `{}` is missing{at} and was skipped", self.name)
+        } else {
+            format!("{kind} `{}` could not be decoded and was skipped", self.name)
+        }
+    }
 }
 
 /// The reference to a placed file's bytes the engine does not have: the asset reference's

@@ -9,12 +9,13 @@
  * frame's own Paste shortcut and, out of text, focuses a hidden field of its own for the moment.
  *
  * A file dropped on the canvas: an image fills the empty frame under it, else lands where it was
- * dropped at its own size; a text file flows into the frame under it, else into a new frame there.
+ * dropped at its own size; a text file flows into the empty frame under it, else into a new frame
+ * there (a frame that has text or a picture keeps it).
  */
 import { useEffect, useRef, type RefObject } from 'react'
 import { base64, toast, useKitEditor, useKitTools, useReadOnly, type KitCanvasHandle } from '@kition/sdk/editor'
-import { findItem, spreadAt, type DocumentInfo, type Item } from './layout'
-import { LOADABLE, loadRequests, rememberThumbnail } from './images'
+import { findItem, spreadAt, type DocumentInfo } from './layout'
+import { LOADABLE, loadRequests, placeTarget, rememberThumbnail, takesImage, takesText } from './images'
 import { itemAt } from './view'
 
 /** How long a paste waits for the browser's paste event before it pastes the engine's own copy. */
@@ -27,11 +28,6 @@ const TEXT_FILE = /\.(txt|md|markdown|rtf|docx)$/i
 
 function isImage(file: File) {
   return file.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|tiff?|svg)$/i.test(file.name)
-}
-
-/** A frame a placed image can fill: empty (or holding an image already). */
-function takesImage(item: Item) {
-  return item.story == null && (item.asset != null || ['rectangle', 'ellipse', 'polygon', 'image'].includes(item.kind))
 }
 
 /** Writes `text` (when the engine answers with it) to the system clipboard, within the key's user gesture. */
@@ -199,10 +195,9 @@ export function useSystemClipboard({ info, typing, canvas }: ClipboardOptions) {
 
     /** An image from the clipboard: into the one selected empty frame, else onto the page in view. */
     const placeFile = async (file: File) => {
-      const { info: now } = latest.current
       const bytes = await file.arrayBuffer()
-      const frame = now?.selection.length === 1 && !now.editingText ? now.selection[0] : undefined
-      await run('file.place', { base64: base64(bytes), name: file.name || 'pasted.png', ...(frame != null ? { frame } : {}) })
+      const id = placeTarget(latest.current.info)
+      await run('file.place', { base64: base64(bytes), name: file.name || 'pasted.png', ...(id != null ? { id } : {}) })
     }
 
     /** Copied text out of text: a new text frame in the middle of the view. */
@@ -308,7 +303,7 @@ export function useFileDrop(region: RefObject<HTMLElement | null>, info: Documen
           }
           return
         }
-        if (under && (under.story != null || takesImage(under))) {
+        if (under && takesText(under, doc.stories)) {
           await run('file.place', { ...source, id: under.id })
           return
         }

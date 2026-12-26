@@ -95,6 +95,8 @@ Use `file.place` with a workspace `path` and either the graphic frame's `id` or 
 first-picture poster when readable. WAV, MP3 and M4A files use sound frames.
 Preview short clips in the Links panel (up to 64 MiB and two minutes, mono or stereo).
 A printed page shows the poster. The layout file you save carries what you placed.
+A file never takes the place of what a frame holds: text goes in after the text of the frame `id`, and
+a frame that holds text takes no picture (place it in a frame of its own).
 
 ## More examples
 

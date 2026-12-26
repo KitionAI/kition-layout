@@ -2,6 +2,7 @@
 //! cells it names, run as one `agent.call` (one undo step), and the answer in typed ids.
 
 use kition_layout_doc::{Content, Document, Item, ItemId};
+use kition_layout_engine::is_text_file;
 use serde_json::{Value, json};
 
 use super::catalog;
@@ -97,8 +98,17 @@ impl Ctx<'_> {
             return Ok(Value::Null);
         }
         let n = number(self.doc, Kind::Spread, param, v)?;
-        self.doc.parents.iter().find(|s| s.id.0 == n).and_then(|s| s.parent.as_ref()).map(|p| json!(p.prefix)).ok_or_else(|| {
+        let parents = &self.doc.parents;
+        let info = parents.iter().find(|s| s.id.0 == n).and_then(|s| s.parent.as_ref()).ok_or_else(|| {
             format!("invalid-params: `{param}` is {v}, a document spread: it takes a master page's `spread:…` id (layout_inspect `masterPages`)")
+        })?;
+        // The commands name a master by its prefix or its label, and mean the first that has it.
+        let meant = |name: &str| parents.iter().find(|s| s.parent.as_ref().is_some_and(|i| i.prefix == name || i.label() == name)).map(|s| s.id.0);
+        [info.prefix.clone(), info.label()].into_iter().find(|name| meant(name) == Some(n)).map(Value::from).ok_or_else(|| {
+            format!(
+                "invalid-params: `{param}` is {v}, the master page `{}`: another master page has the same prefix and name; give that one a name of its own first (masterPage.set)",
+                info.label()
+            )
         })
     }
     fn table(&self, param: &str, v: &Value) -> Res<TableAt> {
@@ -292,6 +302,31 @@ fn style_ref(c: &Ctx<'_>, field: &str, param: &str, p: &Value) -> Res<Option<Val
     }
 }
 
+/// Whether the file at `path` can go into the item `into` (else a new frame): text into a text
+/// frame or an empty one, a picture, video or sound into a frame with no text. What an item holds
+/// that the call does not name is never the price of placing a file.
+fn placeable(c: &Ctx<'_>, path: &str, into: Option<u64>) -> Res<()> {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".idml") || lower.ends_with(".klayout") {
+        return Err(format!("invalid-params: `path` is {path}, a layout file: file.place takes a picture, video, sound or text file"));
+    }
+    let Some(item) = into.and_then(|n| c.item(n)) else { return Ok(()) };
+    let id = typed(Kind::Shape, item.id.0);
+    match &item.content {
+        Content::Group { .. } => {
+            Err(format!("invalid-params: `id` is {id}, a group: a file goes into one frame, or a new one with file.place {{path, spread, frame}}"))
+        }
+        Content::Graphic(_) if is_text_file(path) => Err(format!(
+            "invalid-params: `id` is {id}, a frame with a picture: text goes into a text frame, or a new one with file.place {{path, spread, frame}}"
+        )),
+        Content::Text(frame) if !is_text_file(path) && !c.story_text(frame.story.0).is_empty() => Err(format!(
+            "invalid-params: `id` is {id}, a text frame that holds text, which {path} would take the place of: \
+             place it in a new frame with file.place {{path, spread, frame}}, or take the text away first with story.replaceRange"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The steps an offered command runs as, and what it answers.
 pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
     let kept = catalog::find(command).ok_or_else(|| format!("unknown-command: `{command}` is not a command an agent runs"))?;
@@ -340,6 +375,7 @@ pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
                     );
                 }
                 let n = number(d, Kind::Shape, "id", v)?;
+                placeable(c, &path, Some(n))?;
                 return Ok(Plan { steps: vec![on("file.place", json!({"path": path, "id": n}), &[json!(n)])], answer: Answer::Given(n) });
             }
             let spread = number(d, Kind::Spread, "spread", need(command, p, "spread")?)?;
@@ -347,9 +383,8 @@ pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
             let fo = frame.as_object().ok_or_else(|| wrong("frame", frame, catalog::FRAME_FORM))?;
             frame_steps(json!(0), None, frame, "frame")?;
             let rect = json!({"x": fo["x"], "y": fo["y"], "width": fo["width"], "height": fo["height"]});
-            let lower = path.to_ascii_lowercase();
-            let text = [".txt", ".docx", ".rtf", ".md", ".xlsx"].iter().any(|e| lower.ends_with(e));
-            let content = if text { "text" } else { "graphic" };
+            placeable(c, &path, None)?;
+            let content = if is_text_file(&path) { "text" } else { "graphic" };
             let mut steps = vec![with_layer(
                 step("frame.add", json!({"spread": c.spread_ref(spread), "frame": rect, "content": content, "caret": false})),
                 layer_of(c, p)?,
@@ -754,9 +789,11 @@ pub fn plan(c: &Ctx<'_>, command: &str, p: &Value) -> Res<Plan> {
         }
         "swatch.delete" => {
             let mut params = json!({"name": c.named.swatch_name("id", need(command, p, "id")?)?});
-            if let Some(v) = get(p, "replaceWith") {
-                params["replaceWith"] = json!(c.named.swatch_name("replaceWith", v)?);
-            }
+            // What used it takes the replacement, or no paint at all: never the name of nothing.
+            params["replaceWith"] = match get(p, "replaceWith") {
+                Some(v) => json!(c.named.swatch_name("replaceWith", v)?),
+                None => json!("[None]"),
+            };
             plain(vec![step("swatch.delete", params)])
         }
         // ---------- pages ----------
@@ -1137,5 +1174,37 @@ pub fn answer(answer: &Answer, results: &[Value], before: &Document, after: &Doc
             v
         }
         Answer::Table(k) => results.get(*k).and_then(|r| r["table"].as_u64()).map_or(json!({}), |t| json!({"id": typed(Kind::Table, t)})),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kition_layout_engine::Session;
+    use kition_layout_engine::doc::Margins;
+
+    use super::*;
+
+    /// Masters may have one prefix between them (an IDML file's have none at all): the id an agent
+    /// gives still names its own master, not the first with that prefix.
+    #[test]
+    fn masters_with_one_prefix_are_told_apart() {
+        let mut session = Session::new();
+        session.execute("file.new", &json!({"pages": 1})).unwrap();
+        let mut made = Vec::new();
+        for name in ["First", "Second", "Twin", "Twin"] {
+            let doc = std::sync::Arc::make_mut(&mut session.doc_mut().unwrap().doc);
+            made.push(doc.add_parent("", name, 1, 12.0, Margins::uniform(36.0)).0);
+        }
+        let doc = session.doc().unwrap().doc.clone();
+        let ctx = Ctx { doc: &doc, named: Named { kdm_state: None } };
+        let rename = |n: u64| plan(&ctx, "masterPage.set", &json!({"id": typed(Kind::Spread, n), "name": "Renamed"}));
+        session.execute(super::super::CALL, &json!({"steps": rename(made[1]).unwrap().steps})).unwrap();
+        let after = session.doc().unwrap().doc.clone();
+        let names: Vec<&str> =
+            made.iter().map(|n| after.parents.iter().find(|s| s.id.0 == *n).unwrap().parent.as_ref().unwrap().name.as_str()).collect();
+        assert_eq!(names, ["First", "Renamed", "Twin", "Twin"]);
+        assert!(rename(made[2]).is_ok(), "the first of two alike is the one that name means");
+        let refused = rename(made[3]).err().unwrap();
+        assert!(refused.contains("Twin"), "{refused}");
     }
 }

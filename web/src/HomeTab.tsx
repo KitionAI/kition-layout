@@ -5,7 +5,7 @@ import type { ListKind } from './lists'
 import { shownName } from './strings'
 import { layoutToolIcon } from './toolRail'
 import { PLACE_TYPES } from './panels/Links'
-import { LOADABLE, loadRequests, rememberThumbnail } from './images'
+import { LOADABLE, loadRequests, placeTarget, rememberThumbnail } from './images'
 
 /** A Classic Home tool, also available on the rail. */
 function HomeTool({ id, size = 'large' }: { id: string; size?: 'large' | 'small' }) {
@@ -22,8 +22,8 @@ function HomeTool({ id, size = 'large' }: { id: string; size?: 'large' | 'small'
  * Menus): frames and shapes, placing an image, pages, styles, arranging, and export.
  */
 /**
- * Place: a file the host picks. With one frame selected it goes into that frame; an image
- * otherwise loads the place cursor (the engine's `placeGun`: a click places it at its own size,
+ * Place: a file the host picks. With one frame selected that takes a picture it goes into that
+ * frame; an image otherwise loads the place cursor (the engine's `placeGun`: a click places it at its own size,
  * a drag draws a frame of its proportions, a click on an empty frame fills it; Escape puts it
  * down); other files are placed at once (text into a new frame). `can` is false where the host
  * picks no files.
@@ -38,16 +38,16 @@ export function usePlaceImage() {
     if (!file) return
     // With graphics in the place cursor already, another joins them: each click places the next.
     const adding = tools?.active === 'placeGun' && Boolean(info?.placeQueue.length)
-    const frame = info?.selection.length === 1 && !info.editingText && !adding ? info.selection[0] : undefined
+    const id = adding ? undefined : placeTarget(info)
     const source = { base64: base64(file.bytes), name: file.name }
-    if (frame == null && LOADABLE.test(file.name) && tools) {
+    if (id == null && LOADABLE.test(file.name) && tools) {
       const [request] = loadRequests([source], adding)
       const answer = JSON.parse((await run('place.load', request ?? source)) ?? 'null') as { asset?: number } | null
       if (answer?.asset != null) rememberThumbnail(answer.asset, file.bytes, file.name)
       tools.select('placeGun')
       return
     }
-    await run('file.place', { ...source, ...(frame != null ? { frame } : {}) })
+    await run('file.place', { ...source, ...(id != null ? { id } : {}) })
   }
   return { can, place }
 }

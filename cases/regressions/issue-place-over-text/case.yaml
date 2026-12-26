@@ -1,0 +1,31 @@
+format: 1
+id: regressions/issue-place-over-text
+feature: layout.file.place
+intent: >-
+  A file placed into a frame never takes what is there. A picture an agent or a drop puts on a frame
+  that holds text is refused by the frame's id, with what to do; text goes in after the text of the
+  frame it is given to, as one undo step, and into the frame or box the call names before the
+  insertion point and the selection. A picture in the text's place, and a new text over the old one,
+  deleted what the person had written.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout, test: one_way, filter: placing_into_a_frame_keeps_what_it_holds }
+  - cargo-test: { package: kition-layout, test: one_way, filter: placing_a_layout_file_is_refused }
+  - cargo-test: { package: kition-layout-engine, filter: a_named_frame_comes_before_the_insertion_point_and_keeps_its_text }
+  - cargo-test: { package: kition-layout-engine, filter: text_placed_into_a_threaded_story_goes_to_its_end }
+  - cargo-test: { package: kition-layout-engine, filter: a_new_frames_box_comes_first_and_a_selected_frame_keeps_its_text }
+  - cargo-test: { package: kition-layout-engine, filter: a_picture_placed_at_a_point_is_a_frame_of_its_own }
+  - cargo-test: { package: kition-layout-engine, filter: text_never_replaces_a_picture_or_a_group }
+  - cargo-test: { package: kition-layout-engine, filter: placed_paragraphs_keep_their_formats_after_text }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, --test, src/images.test.mjs]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

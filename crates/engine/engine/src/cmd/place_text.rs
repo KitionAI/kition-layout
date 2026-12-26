@@ -52,15 +52,12 @@ fn map_styles(d: &Document, imp: &mut kition_layout_textimport::Imported, map: &
             s.based_on = Some(b.clone());
         }
     }
-    let n = imp.story.len();
-    imp.story.format_paras(0..n, |p| {
-        if let Some(m) = rename.get(&p.style) {
-            p.style = m.clone();
-        }
-    });
-    imp.story.format_chars(0..n, |f| {
-        if let Some(m) = rename.get(&f.style) {
-            f.style = m.clone();
+    // Its text, in table cells and notes too.
+    imp.story.for_each_text_mut(&mut |text| {
+        for name in text.paras.iter_mut().map(|p| &mut p.style).chain(text.chars.iter_mut().map(|run| &mut run.format.style)) {
+            if let Some(m) = rename.get(name) {
+                name.clone_from(m);
+            }
         }
     });
 }
@@ -176,12 +173,16 @@ pub(super) fn place_text(s: &mut Session, p: &Value, name: &str, bytes: &[u8]) -
     map_styles(&s.doc()?.doc, &mut imp, &map, conflict);
     let autoflow_on = p.get("autoflow").and_then(Value::as_bool).unwrap_or(false);
     let st = s.doc()?;
-    let caret = st.selection.text.filter(|t| t.cell.is_none());
-    let frame = super::id_param(p, "id").or_else(|| {
-        st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Text(_))))
+    let named = super::id_param(p, "id");
+    let rect = super::frame_param(p, "file.place", "frame")?;
+    // A place the call names (a frame, or a box for a new one) comes before the insertion point
+    // and the selection.
+    let caret = st.selection.text.filter(|t| t.cell.is_none() && named.is_none() && rect.is_none());
+    let frame = named.or_else(|| {
+        let takes = |i: &kition_layout_doc::ItemId| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Text(_)));
+        if rect.is_some() { None } else { st.selection.items.iter().copied().find(takes) }
     });
     let page = p.get("page").and_then(Value::as_u64).map(|v| (v as usize).saturating_sub(1));
-    let rect = super::frame_param(p, "file.place", "frame")?;
     let warnings = imp.warnings.clone();
     s.edit(|d, sel| {
         add_styles(d, &imp, conflict);
@@ -204,10 +205,12 @@ pub(super) fn place_text(s: &mut Session, p: &Value, name: &str, bytes: &[u8]) -
                     d.add_text_frame(SpreadRef::Doc(si), r, layer, "", ParaFormat::default())?.0
                 }
             };
-            // Empty frames become text frames.
+            // Empty frames become text frames; what another frame holds stays.
             let sid = match d.item(fid).map(|i| i.content.clone()) {
                 Some(Content::Text(t)) => t.story,
-                Some(_) => {
+                Some(Content::Graphic(_)) => return Err(bad("file.place", "the frame holds a picture: text goes into a text frame or an empty one")),
+                Some(Content::Group { .. }) => return Err(bad("file.place", "a group takes no text: it goes into a text frame or an empty one")),
+                Some(Content::Unassigned) => {
                     let sid = StoryId(d.alloc());
                     let mut ns = Story::new(sid);
                     ns.direction = d.new_story_direction();
@@ -221,11 +224,17 @@ pub(super) fn place_text(s: &mut Session, p: &Value, name: &str, bytes: &[u8]) -
                 None => return Err(bad("file.place", "no such frame")),
             };
             let story = d.story_mut(sid).ok_or(kition_layout_doc::DocError::NoStory(sid))?;
-            let n = story.len();
-            story.delete(0..n);
-            story.insert_story(0, &imp.story);
-            if let Some(first) = imp.story.paras.first() {
-                story.paras[0] = ParaFormat { table: story.paras[0].table, ..first.clone() };
+            if !imp.story.text.is_empty() {
+                // After the text already there, from a paragraph of its own.
+                if !story.text.is_empty() && !story.text.ends_with('\n') {
+                    story.insert(story.len(), "\n");
+                }
+                let at = story.len();
+                let para = story.paras.len().saturating_sub(1);
+                story.insert_story(at, &imp.story);
+                if let (Some(own), Some(first)) = (story.paras.get_mut(para), imp.story.paras.first()) {
+                    *own = ParaFormat { table: own.table, ..first.clone() };
+                }
             }
             *sel = kition_layout_doc::Selection::items(vec![fid]);
             sid
@@ -269,6 +278,176 @@ mod tests {
         assert_eq!(st.text, "Start middle end");
         assert_eq!(st.format_after(6).over.font_style.as_deref(), Some("Bold"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A layout of two text frames, the paragraph "Alpha" of the first selected, with their frames
+    /// and stories.
+    fn two_frames() -> (Session, [u64; 2], [u64; 2]) {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 1})).unwrap();
+        let (mut frames, mut stories) = ([0; 2], [0; 2]);
+        for (n, text) in ["Alpha one", "Beta two"].into_iter().enumerate() {
+            let made = s
+                .execute(
+                    "frame.add",
+                    &json!({"frame": {"x": 72, "y": 72 + 200 * n, "width": 228, "height": 128}, "content": "text", "text": text, "caret": false}),
+                )
+                .unwrap();
+            (frames[n], stories[n]) = (made["id"].as_u64().unwrap(), made["story"].as_u64().unwrap());
+        }
+        s.execute("text.select", &json!({"story": stories[0], "anchor": 0, "focus": 5})).unwrap();
+        (s, frames, stories)
+    }
+
+    fn story_text(s: &Session, story: u64) -> String {
+        s.doc().unwrap().doc.story(StoryId(story)).unwrap().text.clone()
+    }
+
+    /// `Placed` as a text file, with the parameters `more`.
+    fn placed(s: &mut Session, more: Value) -> Result<Value> {
+        let mut params = json!({"base64": crate::cmd::base64_encode(b"Placed"), "name": "in.txt"});
+        for (key, value) in more.as_object().unwrap() {
+            params[key] = value.clone();
+        }
+        s.execute("file.place", &params)
+    }
+
+    /// A style the import maps or brings in under a new name keeps its uses in the cells of the
+    /// imported tables too, not only in the text around them.
+    #[test]
+    fn styles_mapped_on_import_are_followed_into_tables() {
+        use kition_layout_doc::{CharFormat, Table};
+        use kition_layout_textimport::{Imported, ImportedStyle};
+        let style = |name: &str| ImportedStyle { name: name.into(), based_on: None, para: Default::default(), chars: Default::default() };
+        let imported = || {
+            let para = ParaFormat { style: "Head".into(), ..Default::default() };
+            let run = CharFormat { style: "Strong".into(), ..Default::default() };
+            let mut story = Story::with_text(StoryId(0), "Text", para.clone());
+            story.chars[0].format = run.clone();
+            story.tables.insert(1, std::sync::Arc::new(Table::from_strings(1, &[vec!["Cell".into()]], 100.0, &para, &run)));
+            Imported { story, para_styles: vec![style("Head")], char_styles: vec![style("Strong")], warnings: Vec::new() }
+        };
+        let used = |imp: &Imported| {
+            let cell = &imp.story.tables[&1].cells[0].text;
+            [&imp.story, cell].map(|text| (text.paras[0].style.clone(), text.chars[0].format.style.clone()))
+        };
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 1})).unwrap();
+        s.execute("style.paragraph.add", &json!({"name": "Head"})).unwrap();
+        s.execute("style.character.add", &json!({"name": "Strong"})).unwrap();
+        let d = s.doc().unwrap().doc.clone();
+
+        let mut mapped = imported();
+        let map = [("Head", "Title"), ("Strong", "Loud")].map(|(from, to)| (from.to_owned(), to.to_owned())).into();
+        map_styles(&d, &mut mapped, &map, Conflict::UseExisting);
+        assert_eq!(used(&mapped), [("Title".into(), "Loud".into()), ("Title".into(), "Loud".into())]);
+
+        let mut renamed = imported();
+        map_styles(&d, &mut renamed, &Default::default(), Conflict::AutoRename);
+        assert_eq!(used(&renamed), [("Head_wrd_1".into(), "Strong_wrd_1".into()), ("Head_wrd_1".into(), "Strong_wrd_1".into())]);
+    }
+
+    /// The frame a call names takes the text, not the text selected elsewhere (which the file
+    /// replaced), and text already in it stays, in one undo step.
+    #[test]
+    fn a_named_frame_comes_before_the_insertion_point_and_keeps_its_text() {
+        let (mut s, frames, stories) = two_frames();
+        let answer = placed(&mut s, json!({"id": frames[1]})).unwrap();
+        assert_eq!(answer["story"], stories[1]);
+        assert_eq!((story_text(&s, stories[0]), story_text(&s, stories[1])), ("Alpha one".into(), "Beta two\nPlaced".into()));
+        s.doc().unwrap().doc.check().unwrap();
+        s.execute("edit.undo", &json!({})).unwrap();
+        assert_eq!((story_text(&s, stories[0]), story_text(&s, stories[1])), ("Alpha one".into(), "Beta two".into()));
+
+        // An empty text frame, and an empty frame, take the text whole.
+        for content in ["text", "unassigned"] {
+            let (mut s, _, stories) = two_frames();
+            let empty = s
+                .execute("frame.add", &json!({"frame": {"x": 330, "y": 72, "width": 200, "height": 100}, "content": content, "caret": false}))
+                .unwrap()["id"]
+                .as_u64()
+                .unwrap();
+            s.execute("text.select", &json!({"story": stories[0], "anchor": 0, "focus": 5})).unwrap();
+            let answer = placed(&mut s, json!({"id": empty})).unwrap();
+            assert_eq!(story_text(&s, answer["story"].as_u64().unwrap()), "Placed", "{content}");
+            assert_eq!(story_text(&s, stories[0]), "Alpha one", "{content}");
+        }
+    }
+
+    /// A story that runs through several frames keeps its text and its frames.
+    #[test]
+    fn text_placed_into_a_threaded_story_goes_to_its_end() {
+        let (mut s, frames, stories) = two_frames();
+        s.execute("frame.thread", &json!({"from": frames[0], "to": frames[1]})).unwrap();
+        assert_eq!(story_text(&s, stories[0]), "Alpha one\nBeta two");
+        s.execute("select.set", &json!({"ids": []})).unwrap();
+        let answer = placed(&mut s, json!({"id": frames[0]})).unwrap();
+        assert_eq!(answer["story"], stories[0]);
+        assert_eq!(story_text(&s, stories[0]), "Alpha one\nBeta two\nPlaced");
+        assert_eq!(s.doc().unwrap().doc.story(StoryId(stories[0])).unwrap().frames.len(), 2);
+    }
+
+    /// A box for a new frame is a place named too; a frame only selected keeps its text as a named
+    /// one does.
+    #[test]
+    fn a_new_frames_box_comes_first_and_a_selected_frame_keeps_its_text() {
+        let (mut s, frames, stories) = two_frames();
+        let answer = placed(&mut s, json!({"frame": {"x": 330, "y": 72, "width": 200, "height": 100}})).unwrap();
+        assert_eq!(story_text(&s, answer["story"].as_u64().unwrap()), "Placed");
+        assert_eq!((story_text(&s, stories[0]), story_text(&s, stories[1])), ("Alpha one".into(), "Beta two".into()));
+        s.execute("select.set", &json!({"ids": [frames[1]]})).unwrap();
+        placed(&mut s, json!({})).unwrap();
+        assert_eq!(story_text(&s, stories[1]), "Beta two\nPlaced");
+    }
+
+    /// Text goes into a text frame or an empty one: a picture or a group named for it stays.
+    /// Pictures and videos placed at a point get frames of their own: one just placed is selected,
+    /// and the next took its place.
+    #[test]
+    fn a_picture_placed_at_a_point_is_a_frame_of_its_own() {
+        let mut s = Session::new();
+        s.execute("file.new", &json!({"pages": 1})).unwrap();
+        let png = crate::cmd::base64_encode(&kition_layout_render::Rendered { width: 2, height: 2, pixels: vec![9; 16] }.to_png());
+        let clip = crate::cmd::base64_encode(b"\x00\x00\x00\x18ftypmp42");
+        let mut placed = std::collections::BTreeSet::new();
+        for (n, (name, data)) in [("a.png", &png), ("b.png", &png), ("c.mp4", &clip)].into_iter().enumerate() {
+            let made = s.execute("file.place", &json!({"base64": data, "name": name, "x": 72 + 100 * n, "y": 72, "width": 50})).unwrap();
+            placed.insert(made["id"].as_u64().unwrap());
+        }
+        assert_eq!((placed.len(), s.doc().unwrap().doc.spreads[0].items.len()), (3, 3));
+        // With no point, the selected frame takes it, as Place does.
+        let made = s.execute("file.place", &json!({"base64": png, "name": "d.png"})).unwrap();
+        assert!(placed.contains(&made["id"].as_u64().unwrap()));
+    }
+
+    #[test]
+    fn text_never_replaces_a_picture_or_a_group() {
+        let (mut s, frames, _) = two_frames();
+        let png = kition_layout_render::Rendered { width: 2, height: 2, pixels: vec![90; 16] }.to_png();
+        let picture =
+            s.execute("file.place", &json!({"base64": crate::cmd::base64_encode(&png), "name": "a.png", "x": 330, "y": 72})).unwrap()["id"].clone();
+        let group = s.execute("arrange.group", &json!({"ids": frames})).unwrap()["id"].clone();
+        for (id, what) in [(picture, "picture"), (group, "group")] {
+            let before = s.doc().unwrap().doc.clone();
+            let error = placed(&mut s, json!({"id": id})).unwrap_err().to_string();
+            assert!(error.contains(what), "{error}");
+            assert_eq!(*s.doc().unwrap().doc, *before, "{what}: nothing changed");
+        }
+    }
+
+    /// The paragraphs placed after text keep the formats their file gives them, and the text before
+    /// them its own.
+    #[test]
+    fn placed_paragraphs_keep_their_formats_after_text() {
+        let (mut s, frames, stories) = two_frames();
+        let tagged = crate::cmd::base64_encode(b"<ASCII-WIN>\r\n<ParaStyle:Head><cTypeface:Bold>Head<cTypeface:>\r\n<ParaStyle:Text>Body");
+        s.execute("file.place", &json!({"base64": tagged, "name": "in.txt", "id": frames[1]})).unwrap();
+        let story = s.doc().unwrap().doc.story(StoryId(stories[1])).unwrap().clone();
+        assert_eq!(story.text, "Beta two\nHead\nBody");
+        let styles: Vec<&str> = story.paras.iter().map(|p| p.style.as_str()).collect();
+        assert_eq!(styles, [kition_layout_doc::story::BASIC_PARAGRAPH, "Head", "Text"], "the text before it as it was");
+        assert_eq!(story.format_after(9).over.font_style.as_deref(), Some("Bold"));
+        assert_eq!(story.format_after(0).over.font_style, None);
     }
 
     #[test]

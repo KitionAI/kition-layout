@@ -280,7 +280,7 @@ fn is_cjk(c: char) -> bool {
 /// Every swatch's colour by name, hidden (unnamed) ones too: `hex` as the screen shows it, and
 /// `color` as the document stores it (the shared `kdm.Color`).
 fn colors(doc: &Document) -> Value {
-    let uses = swatch_uses(doc);
+    let uses = doc.swatch_uses();
     let mut out = Map::new();
     for swatch_entry in &doc.swatches {
         let defined = match &swatch_entry.value {
@@ -353,44 +353,6 @@ fn for_each_text<'a>(story: &'a kition_layout_doc::Story, depth: usize, visit: &
     for note in story.notes.iter().chain(&story.endnotes) {
         for_each_text(&note.text, depth + 1, visit);
     }
-}
-
-/// How many objects (fills and strokes) and runs of text use each swatch.
-fn swatch_uses(doc: &Document) -> HashMap<&str, usize> {
-    fn items<'a>(list: &'a [std::sync::Arc<Item>], depth: usize, uses: &mut HashMap<&'a str, usize>) {
-        if depth > MAX_DEPTH {
-            return;
-        }
-        for item in list {
-            *uses.entry(item.fill.swatch.as_str()).or_default() += 1;
-            *uses.entry(item.stroke.swatch.as_str()).or_default() += 1;
-            items(item.children(), depth + 1, uses);
-        }
-    }
-    let mut uses = HashMap::new();
-    for spread in doc.spreads.iter().chain(&doc.parents) {
-        items(&spread.items, 0, &mut uses);
-    }
-    for story in doc.stories.values() {
-        for_each_text(story, 0, &mut |text| {
-            for run in &text.chars {
-                for name in [&run.format.over.fill, &run.format.over.stroke].into_iter().flatten() {
-                    *uses.entry(name.as_str()).or_default() += 1;
-                }
-            }
-        });
-    }
-    for style in &doc.styles.paragraph {
-        for name in [&style.chars.fill, &style.chars.stroke].into_iter().flatten() {
-            *uses.entry(name.as_str()).or_default() += 1;
-        }
-    }
-    for style in &doc.styles.character {
-        for name in [&style.chars.fill, &style.chars.stroke].into_iter().flatten() {
-            *uses.entry(name.as_str()).or_default() += 1;
-        }
-    }
-    uses
 }
 
 /// A ratio the engine keeps as `f32`, as its shortest decimal (0.4, not 0.4000000059604645).

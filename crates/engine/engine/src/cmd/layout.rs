@@ -184,8 +184,12 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!("layout.parents.new", "New Parent…", ["Layout", "Pages"], None, "{prefix?, name?: \"Parent\"}", has_doc, |s, p| {
             let name = str_param(p, "name").unwrap_or("Parent").to_string();
+            let prefix = match p.get("prefix") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(free_prefix(&s.doc()?.doc, v, None, "layout.parents.new")?),
+            };
             s.edit(|d, _| {
-                let prefix = str_param(p, "prefix").map(str::to_string).unwrap_or_else(|| d.next_parent_prefix());
+                let prefix = prefix.unwrap_or_else(|| d.next_parent_prefix());
                 let m = d.page(0).map(|p| (p.columns.count, p.columns.gutter, p.margins)).unwrap_or((1, 12.0, Margins::uniform(36.0)));
                 let id = d.add_parent(&prefix, &name, m.0, m.1, m.2);
                 Ok(json!({"id": id.0, "prefix": prefix}))
@@ -555,6 +559,9 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("layer.delete", "Delete Layer", [], None, "{id}", has_doc, |s, p| {
             let id = LayerId(p.get("id").and_then(Value::as_u64).unwrap_or(0));
             s.edit(|d, sel| {
+                if d.layer(id).is_none() {
+                    return Err(bad("layer.delete", "no such layer"));
+                }
                 if d.layers.len() < 2 {
                     return Err(bad("layer.delete", "a document needs at least one layer"));
                 }
@@ -562,6 +569,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     let _ = d.remove_item(i);
                 }
                 d.layers.retain(|l| l.id != id);
+                leave_no_layer_behind(d, d.default_layer());
                 *sel = Default::default();
                 ok()
             })
@@ -587,17 +595,8 @@ pub fn specs() -> Vec<CommandSpec> {
                         return Err(bad("layer.merge", "no such layer"));
                     }
                     let gone: Vec<LayerId> = ids.iter().copied().filter(|l| *l != into).collect();
-                    for sp in d.spreads.iter_mut().chain(d.parents.iter_mut()) {
-                        if !sp.items.iter().any(|i| gone.contains(&i.layer)) {
-                            continue;
-                        }
-                        for it in &mut std::sync::Arc::make_mut(sp).items {
-                            if gone.contains(&it.layer) {
-                                std::sync::Arc::make_mut(it).layer = into;
-                            }
-                        }
-                    }
                     d.layers.retain(|l| !gone.contains(&l.id));
+                    leave_no_layer_behind(d, into);
                     Ok(json!({"merged": gone.len()}))
                 })
             }
@@ -613,6 +612,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 } else {
                     d.layers.retain(|l| used.contains(&l.id));
                 }
+                leave_no_layer_behind(d, d.default_layer());
                 Ok(json!({"deleted": before - d.layers.len()}))
             })
         }),
@@ -661,6 +661,23 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
+/// Moves what still names a layer the document no longer has to `to`: objects, those in groups and
+/// in text too, and guides.
+fn leave_no_layer_behind(d: &mut kition_layout_doc::Document, to: LayerId) {
+    let kept: std::collections::HashSet<LayerId> = d.layers.iter().map(|l| l.id).collect();
+    d.for_each_item_mut(&mut |it| {
+        if !kept.contains(&it.layer) {
+            it.layer = to;
+        }
+    });
+    for sp in d.spreads.iter_mut().chain(&mut d.parents) {
+        let guides = std::sync::Arc::make_mut(sp).pages.iter_mut().flat_map(|page| &mut page.guides);
+        for layer in guides.filter_map(|guide| guide.layer.as_mut()).filter(|layer| !kept.contains(layer)) {
+            *layer = to;
+        }
+    }
+}
+
 /// `"A"` → that parent's id; `null` → Some(None) (= [None]); missing → None (use default).
 pub fn parent_ref(d: &kition_layout_doc::Document, v: Option<&Value>) -> Option<Option<SpreadId>> {
     match v? {
@@ -692,6 +709,20 @@ fn parent_or_none(d: &kition_layout_doc::Document, v: Option<&Value>, id: &str) 
     }
 }
 
+/// A prefix for `parent` (`None`: a new one): pages and commands name a parent by it, so no other
+/// has it.
+fn free_prefix(d: &kition_layout_doc::Document, v: &Value, parent: Option<SpreadId>, id: &str) -> Result<String> {
+    let text = v.as_str().map(str::trim).unwrap_or_default();
+    // Prefixes are one to four characters; a hyphen would split the label.
+    if text.is_empty() || text.chars().count() > 4 || text.contains('-') || text.starts_with('[') {
+        return Err(bad(id, "a prefix is 1 to 4 characters, without a hyphen"));
+    }
+    if d.parents.iter().any(|other| Some(other.id) != parent && other.parent.as_ref().is_some_and(|info| info.prefix == text)) {
+        return Err(bad(id, format!("another parent has the prefix `{text}`")));
+    }
+    Ok(text.to_string())
+}
+
 /// Parent Page Options: a parent's prefix and name, the parent it is based on, its page count.
 fn set_parent(s: &mut crate::Session, p: &Value) -> Result<Value> {
     const ID: &str = "layout.parents.set";
@@ -700,17 +731,7 @@ fn set_parent(s: &mut crate::Session, p: &Value) -> Result<Value> {
     let based = parent_or_none(d, p.get("basedOn"), ID)?;
     let prefix = match p.get("prefix") {
         None => None,
-        Some(v) => {
-            let text = v.as_str().map(str::trim).unwrap_or_default();
-            // Prefixes are one to four characters; a hyphen would split the label.
-            if text.is_empty() || text.chars().count() > 4 || text.contains('-') || text.starts_with('[') {
-                return Err(bad(ID, "a prefix is 1 to 4 characters, without a hyphen"));
-            }
-            if d.parents.iter().any(|other| other.id != id && other.parent.as_ref().is_some_and(|info| info.prefix == text)) {
-                return Err(bad(ID, format!("another parent has the prefix `{text}`")));
-            }
-            Some(text.to_string())
-        }
+        Some(v) => Some(free_prefix(d, v, Some(id), ID)?),
     };
     let name = match p.get("name") {
         None => None,

@@ -109,7 +109,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Place…",
             ["File"],
             Some("Cmd+D"),
-            "{path?|base64?, name?, id?: frame id (place into), spread?, x?, y?, width?, frame?: {x, y, width, height} (pt, spread coords: a new text frame for a text file), pdfPage?: n (1-based, Image Import Options), pdfCrop?: crop|trim|bleed|art|media, layoutPage?: n (IDML / .klayout: that page's objects as a group)} — places an image (into the selected empty frame if any); text files (.txt, .docx, .rtf, .md) and Excel workbooks (.xlsx, as a table) go into the insertion point, the selected frame or a new frame on `page` or at `frame` — {autoflow?: adds pages with threaded frames until the text fits, removeStyles?, styleMap?: {imported name: document style}, styleConflicts?: useExisting|redefine|autoRename}",
+            "{path?|base64?, name?, id?: frame id (place into), spread?, x?, y?, width?, frame?: {x, y, width, height} (pt, spread coords: a new text frame for a text file), pdfPage?: n (1-based, Image Import Options), pdfCrop?: crop|trim|bleed|art|media, layoutPage?: n (IDML / .klayout: that page's objects as a group)} — places an image (into the selected empty frame if any); text files (.txt, .docx, .rtf, .md) and Excel workbooks (.xlsx, as a table) go into the frame `id`, a new one at `frame`, else the insertion point, the selected frame or a new frame on `page`; a frame that has text takes them after it — {autoflow?: adds pages with threaded frames until the text fits, removeStyles?, styleMap?: {imported name: document style}, styleConflicts?: useExisting|redefine|autoRename}",
             has_doc,
             file_place
         ),
@@ -406,10 +406,7 @@ fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => None,
         None => None,
     };
-    let target_frame = super::id_param(p, "id").or_else(|| {
-        let st = s.active()?;
-        st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Graphic(_))))
-    });
+    let target_frame = graphic_target(s, p);
     let spread = super::spread_param(s, p, "spread")?;
     let lid = s.doc()?.active_layer;
     let px = p.get("x").and_then(Value::as_f64);
@@ -429,18 +426,7 @@ fn file_place(s: &mut Session, p: &Value) -> Result<Value> {
             }
         };
         let id = if let Some(fid) = target_frame {
-            // A text frame given an image leaves its story (which must not keep naming the
-            // frame); a story left with no frame goes, as when its frame is deleted.
-            if let Some(sid) = d.item(fid).and_then(|it| it.text_frame()).map(|frame| frame.story) {
-                let empty = d.story_mut(sid).is_none_or(|story| {
-                    story.frames.retain(|frame| *frame != fid);
-                    story.frames.is_empty()
-                });
-                if empty {
-                    d.stories.remove(&sid);
-                }
-            }
-            let it = d.item_mut(fid).ok_or(kition_layout_doc::DocError::NoItem(fid))?;
+            let it = frame_for_graphic(d, fid, "file.place")?;
             let r = it.inner_bounds();
             // Fill frame proportionally.
             let k = (r.width() / nw).max(r.height() / nh);
@@ -615,6 +601,42 @@ fn place_load(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"asset": aid.0, "name": name, "width": pw, "height": ph, "loaded": 1 + s.place_queue.len()}))
 }
 
+/// The frame a picture, a video or a sound goes into: the one `id` names, else a selected one that
+/// is empty or holds a graphic. A point the call gives (`x`, `y`) is where a new frame goes,
+/// whatever is selected.
+pub(super) fn graphic_target(s: &Session, p: &Value) -> Option<ItemId> {
+    super::id_param(p, "id").or_else(|| {
+        if ["x", "y"].iter().any(|key| p.get(key).is_some_and(Value::is_number)) {
+            return None;
+        }
+        let st = s.active()?;
+        let takes = |i: &ItemId| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Graphic(_)));
+        st.selection.items.iter().copied().find(takes)
+    })
+}
+
+/// Frame `fid`, about to be given a picture, a video or a sound. A text frame leaves its story
+/// (which must not keep naming the frame); a story left with no frame goes, as when its frame is
+/// deleted. A group's objects are no content to take the place of.
+pub(super) fn frame_for_graphic<'a>(d: &'a mut Document, fid: ItemId, command: &str) -> Result<&'a mut Item> {
+    let no_item = || kition_layout_doc::DocError::NoItem(fid);
+    match &d.item(fid).ok_or_else(no_item)?.content {
+        Content::Group { .. } => return Err(bad(command, "a group takes no graphic: it goes into a frame")),
+        Content::Text(frame) => {
+            let sid = frame.story;
+            let empty = d.story_mut(sid).is_none_or(|story| {
+                story.frames.retain(|frame| *frame != fid);
+                story.frames.is_empty()
+            });
+            if empty {
+                d.stories.remove(&sid);
+            }
+        }
+        _ => {}
+    }
+    Ok(d.item_mut(fid).ok_or_else(no_item)?)
+}
+
 fn place_drop(s: &mut Session, p: &Value) -> Result<Value> {
     let (aid, (nw, nh)) = s.loaded.ok_or_else(|| bad("place.drop", "nothing loaded in the place cursor"))?;
     let sr = super::spread_param(s, p, "spread")?;
@@ -625,7 +647,7 @@ fn place_drop(s: &mut Session, p: &Value) -> Result<Value> {
     let r = s.edit(|d, sel| {
         let id = match frame {
             Some(fid) => {
-                let it = d.item_mut(fid).ok_or(kition_layout_doc::DocError::NoItem(fid))?;
+                let it = frame_for_graphic(d, fid, "place.drop")?;
                 let r = it.inner_bounds();
                 let k = (r.width() / nw).max(r.height() / nh);
                 it.content = Content::Graphic(Graphic {

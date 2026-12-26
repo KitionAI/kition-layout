@@ -43,10 +43,7 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
         p.get("width").and_then(Value::as_f64).unwrap_or(if video { 320.0 } else { 200.0 }),
         p.get("height").and_then(Value::as_f64).unwrap_or(if video { 180.0 } else { 48.0 }),
     );
-    let target = super::id_param(p, "id").or_else(|| {
-        let st = s.active()?;
-        st.selection.items.iter().copied().find(|i| st.doc.item(*i).is_some_and(|it| matches!(it.content, Content::Unassigned | Content::Graphic(_))))
-    });
+    let target = super::file::graphic_target(s, p);
     let spread = super::spread_param(s, p, "spread")?;
     let lid = s.doc()?.active_layer;
     let (px, py) = (p.get("x").and_then(Value::as_f64), p.get("y").and_then(Value::as_f64));
@@ -73,7 +70,7 @@ pub(crate) fn place_media(s: &mut Session, p: &Value, name: String, mime: &str, 
         d.assets.insert(aid, Arc::new(Asset { stored: None, page: 0, id: aid, name, mime, link, data, pixels: None }));
         let id = match target {
             Some(fid) => {
-                let it = d.item_mut(fid).ok_or(kition_layout_doc::DocError::NoItem(fid))?;
+                let it = super::file::frame_for_graphic(d, fid, "file.place")?;
                 let r = it.inner_bounds();
                 it.content = Content::Graphic(Graphic {
                     asset: aid,

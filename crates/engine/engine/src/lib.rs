@@ -30,6 +30,7 @@ pub use cmd::{CommandInfo, CommandSpec, command_specs, find_command};
 pub use editor::EditorSnapshot;
 pub use kition_layout_compose as compose;
 pub use kition_layout_doc as doc;
+pub use kition_layout_textimport::is_text_file;
 pub use kition_layout_tools as tools;
 pub use tooling::{SnapView, UiRequest, ViewInfo};
 
@@ -712,6 +713,8 @@ mod tests_idml;
 mod tests_images;
 #[cfg(test)]
 mod tests_incremental;
+#[cfg(test)]
+mod tests_names;
 #[cfg(test)]
 mod tests_object_styles;
 #[cfg(test)]

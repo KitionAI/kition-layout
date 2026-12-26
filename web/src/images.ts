@@ -4,7 +4,7 @@
  * pictures the cursor shows of them, and the editor actions the engine spells as several commands
  * (Swap Fill and Stroke) run as one undo step. Pure where it can be, so it is tested in Node.
  */
-import type { DocumentInfo, PlaceQueued } from './layout'
+import { findItem, type DocumentInfo, type Item, type PlaceQueued, type Story } from './layout.ts'
 
 /** Files the place cursor takes: images (text and other files are placed at once). */
 export const LOADABLE = /\.(png|jpe?g|gif|webp|bmp|tiff?|svg)$/i
@@ -33,6 +33,28 @@ export function placeBadge(queue: readonly PlaceQueued[]): { count: number; next
  */
 export function loadRequests(files: ReadonlyArray<{ base64: string; name: string }>, adding: boolean): Array<Record<string, unknown>> {
   return files.map((file, index) => ({ base64: file.base64, name: file.name, ...(adding || index > 0 ? { queue: true } : {}) }))
+}
+
+/** A frame a picture, a video or a sound can fill: empty (or holding one already). */
+export function takesImage(item: Item): boolean {
+  return item.story == null && (item.asset != null || ['rectangle', 'ellipse', 'polygon', 'image'].includes(item.kind))
+}
+
+/**
+ * A frame a dropped text file flows into: an empty one, or a text frame with no text yet. One that
+ * has text keeps it: the file gets a frame of its own where it was dropped, as a click of the place
+ * cursor there does.
+ */
+export function takesText(item: Item, stories: readonly Story[]): boolean {
+  if (item.story != null) return stories.find((story) => story.id === item.story)?.length === 0
+  return item.asset == null && ['rectangle', 'ellipse', 'polygon'].includes(item.kind)
+}
+
+/** The frame a picture chosen or pasted goes into: the one selected, when it takes one. */
+export function placeTarget(info: DocumentInfo | null): number | undefined {
+  if (!info || info.editingText || info.selection.length !== 1) return undefined
+  const item = findItem(info, info.selection[0] as number)?.item
+  return item && takesImage(item) ? item.id : undefined
 }
 
 /** The pictures of the graphics loaded in the place cursor, by asset id: object URLs of their files. */

@@ -195,6 +195,95 @@ async fn a_layout_made_from_nothing() {
     ws.close().await;
 }
 
+/// Placing into a frame named never takes away what the frame holds: a picture into a frame with
+/// text is refused, naming the frame and the ways that keep the text, a text file into it goes on
+/// after the text, and a text file into a picture's frame is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn placing_into_a_frame_keeps_what_it_holds() {
+    let ws = Workspace::new("placing");
+    let path = "Page.klayout";
+    ws.ok("layout_create", json!({ "path": path })).await;
+    let spread = ws.read(path).await["spreads"][0]["id"].clone();
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([20, 140, 40, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    std::fs::write(ws.dir.join("photo.png"), &png).unwrap();
+    std::fs::write(ws.dir.join("clip.wav"), b"RIFF").unwrap();
+    std::fs::write(ws.dir.join("notes.txt"), "Placed").unwrap();
+    let boxed = |x: u32| json!({ "x": x, "y": 36, "width": 120, "height": 90 });
+    let frame = |x: u32, content: Value| {
+        let mut params = json!({ "spread": spread, "frame": boxed(x) });
+        params.as_object_mut().unwrap().extend(content.as_object().unwrap().clone());
+        params
+    };
+    let full = ws.step(path, "frame.add", frame(36, json!({ "text": "Kept text" }))).await["id"].clone();
+    let empty = ws.step(path, "frame.add", frame(200, json!({ "content": "text" }))).await["id"].clone();
+    let story = |details: &Value, id: &Value| {
+        let story = item(details, id)["story"].clone();
+        details["stories"].as_array().unwrap().iter().find(|s| s["id"] == story).cloned().unwrap_or(Value::Null)
+    };
+
+    let before = ws.read(path).await;
+    for file in ["photo.png", "clip.wav"] {
+        let refused = ws.step_refused(path, "file.place", json!({ "path": file, "id": full })).await;
+        assert!(refused.contains(full.as_str().unwrap()) && refused.contains("holds text"), "{file}: {refused}");
+        assert!(refused.contains("story.replaceRange") && refused.contains("spread"), "what to do instead: {refused}");
+    }
+    assert_eq!(ws.read(path).await["stories"], before["stories"], "the text is there");
+
+    // An empty text frame takes a picture.
+    ws.step(path, "file.place", json!({ "path": "photo.png", "id": empty })).await;
+    assert_eq!(item(&ws.read(path).await, &empty)["kind"], "image");
+    // A text file goes on after the text of the frame, and not into the picture's frame.
+    assert_eq!(ws.step(path, "file.place", json!({ "path": "notes.txt", "id": full })).await["id"], full);
+    let details = ws.read(path).await;
+    assert_eq!(story(&details, &full)["preview"], "Kept text\nPlaced", "{details}");
+    let refused = ws.step_refused(path, "file.place", json!({ "path": "notes.txt", "id": empty })).await;
+    assert!(refused.contains(empty.as_str().unwrap()) && refused.contains("picture"), "{refused}");
+    assert_eq!(item(&ws.read(path).await, &empty)["kind"], "image", "the picture is there");
+    ws.close().await;
+}
+
+/// A layout file is no picture or text: `file.place` says so and makes nothing (it answered an
+/// empty frame as if the file were in it, and put the file's objects beside it).
+#[tokio::test(flavor = "multi_thread")]
+async fn placing_a_layout_file_is_refused() {
+    let ws = Workspace::new("placing-layout");
+    let path = "Page.klayout";
+    ws.ok("layout_create", json!({ "path": path })).await;
+    let spread = ws.read(path).await["spreads"][0]["id"].clone();
+    let boxed = json!({ "x": 36, "y": 36, "width": 120, "height": 90 });
+    ws.step(path, "frame.add", json!({ "spread": spread, "frame": boxed, "text": "Text" })).await;
+    std::fs::copy(ws.dir.join(path), ws.dir.join("Other.klayout")).unwrap();
+    let before = ws.read(path).await;
+    let place = json!({ "path": "Other.klayout", "spread": spread, "frame": boxed });
+    let refused = ws.step_refused(path, "file.place", place).await;
+    assert!(refused.contains("Other.klayout") && refused.contains("picture"), "{refused}");
+    assert_eq!(items(&ws.read(path).await).len(), items(&before).len());
+    ws.close().await;
+}
+
+/// A page's section is still at that page after the page before it is deleted, in the file too.
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_a_page_keeps_a_later_pages_numbering() {
+    let ws = Workspace::new("sections");
+    let path = "Book.klayout";
+    ws.ok("layout_create", json!({ "path": path })).await;
+    let mut made = LayoutDocument::open(path, &std::fs::read(ws.dir.join(path)).unwrap()).unwrap();
+    made.execute("layout.documentSetup", json!({ "pages": 3 })).unwrap();
+    made.execute("layout.section", json!({ "page": 3, "startNumber": 20, "marker": "Appendix" })).unwrap();
+    std::fs::write(ws.dir.join(path), made.save(None).unwrap()).unwrap();
+    let pages: Vec<Value> = ws.read(path).await["spreads"].as_array().unwrap().iter().flat_map(|s| s["pages"].as_array().unwrap().clone()).collect();
+    assert_eq!(pages.len(), 3);
+    ws.step(path, "page.delete", json!({ "ids": [pages[1]["id"]] })).await;
+    let saved = LayoutDocument::open(path, &std::fs::read(ws.dir.join(path)).unwrap()).unwrap().inspect().unwrap();
+    let sections = saved["sections"].as_array().unwrap();
+    assert_eq!(sections.len(), 2, "{sections:?}");
+    assert_eq!((&sections[1]["marker"], &sections[1]["startNumber"]), (&json!("Appendix"), &json!(20)), "{sections:?}");
+    ws.close().await;
+}
+
 /// The kit's own files, written by its generators.
 const CORPUS: &[(&str, &[u8])] = &[
     ("basic.klayout", include_bytes!("../../../conformance/basic.klayout")),
@@ -828,5 +917,35 @@ async fn a_comment_is_on_what_the_tools_answered() {
         let refused = ws.step_refused(path, "comment.add", json!({ "body": "Nowhere", "anchor": anchor })).await;
         assert!(refused.contains(named), "{anchor}: {refused}");
     }
+    ws.close().await;
+}
+
+/// Deleting a swatch leaves nothing named after it: what used it, a table's cell and an effect
+/// among them, takes `[None]` (it kept the name of a swatch that was gone).
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_a_swatch_leaves_nothing_named_after_it() {
+    let ws = Workspace::new("swatch-gone");
+    let path = "Page.klayout";
+    ws.ok("layout_create", json!({ "path": path })).await;
+    let mut made = LayoutDocument::open(path, &std::fs::read(ws.dir.join(path)).unwrap()).unwrap();
+    let mut run = |command: &str, params: Value| made.execute(command, params).unwrap_or_else(|e| panic!("{command}: {e}"));
+    run("swatch.add", json!({ "name": "Harbour", "color": { "cmyk": [0.9, 0.3, 0.0, 0.0] } }));
+    let frame = run("frame.add", json!({ "frame": { "x": 36, "y": 36, "width": 200, "height": 90 }, "text": "Text\n" }));
+    run("object.fill", json!({ "ids": [frame["id"]], "swatch": "Harbour" }));
+    run("object.dropShadow", json!({ "ids": [frame["id"]], "color": "Harbour" }));
+    run("text.select", json!({ "story": frame["story"], "anchor": 5, "focus": 5 }));
+    run("table.insert", json!({ "rows": 2, "columns": 2 }));
+    run("table.setCell", json!({ "row": 0, "column": 0, "fill": "Harbour" }));
+    std::fs::write(ws.dir.join(path), made.save(None).unwrap()).unwrap();
+    let named = || {
+        let content = kition_layout_format::container::read(&std::fs::read(ws.dir.join(path)).unwrap()).unwrap().content;
+        String::from_utf8(content).unwrap().matches("Harbour").count()
+    };
+    assert!(named() > 3, "the swatch, the fill, the shadow and the cell: {}", named());
+
+    let swatches = ws.read(path).await["swatches"].clone();
+    let harbour = swatches.as_array().unwrap().iter().find(|s| s["name"] == "Harbour").unwrap()["id"].clone();
+    ws.step(path, "swatch.delete", json!({ "id": harbour })).await;
+    assert_eq!(named(), 0);
     ws.close().await;
 }

@@ -2,7 +2,7 @@
 // node --test src/images.test.mjs (Node strips the modules' types).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { escapeAction, loadRequests, placeBadge, unembedPath, unembeddable } from './images.ts'
+import { escapeAction, loadRequests, placeBadge, placeTarget, takesImage, takesText, unembedPath, unembeddable } from './images.ts'
 import { VARIANT_KEYS, layoutMenus } from './menus/catalog.ts'
 import { contextRows } from './menus/contextRows.ts'
 import { DRAWN_CURSORS, drawnCursor } from './cursors.ts'
@@ -44,6 +44,33 @@ test('several graphics load the place cursor, the first replacing its load unles
   assert.equal(placeBadge([]), null)
   const queue = [{ asset: 3, name: 'a.png', width: 10, height: 10 }, { asset: 4, name: 'b.png', width: 10, height: 10 }]
   assert.deepEqual(placeBadge(queue), { count: 2, next: queue[0] })
+})
+
+const frame = (over = {}) => ({ id: 7, kind: 'rectangle', children: [], ...over })
+const TEXT = frame({ kind: 'textFrame', story: 3 })
+const PICTURE = frame({ kind: 'image', asset: 4 })
+const GROUP = frame({ kind: 'group', children: [frame({ id: 8 })] })
+
+test('a file goes into the frame it was dropped on only when that takes nothing away', () => {
+  const stories = (length) => [{ id: 3, frames: [7], overset: false, preview: '', length }]
+  assert.deepEqual([frame(), PICTURE, TEXT, GROUP].map(takesImage), [true, true, false, false])
+  // Text flows into an empty frame or an empty story; a frame that has text keeps it, and the file
+  // lands in a frame of its own where it was dropped, as the place cursor puts a graphic down there.
+  assert.equal(takesText(frame(), []), true)
+  assert.equal(takesText(TEXT, stories(0)), true)
+  assert.equal(takesText(TEXT, stories(12)), false)
+  assert.equal(takesText(PICTURE, []), false)
+  assert.equal(takesText(GROUP, []), false)
+})
+
+test('a picture chosen with one frame selected goes into that frame, when it takes one', () => {
+  const chosen = (item, over = {}) => placeTarget({ selection: [7], editingText: false, spreads: [{ items: [item] }], parents: [], ...over })
+  assert.equal(chosen(frame()), 7)
+  assert.equal(chosen(PICTURE), 7)
+  assert.equal(chosen(TEXT), undefined, 'its text stays: the picture gets a frame of its own')
+  assert.equal(chosen(frame(), { selection: [7, 8] }), undefined)
+  assert.equal(chosen(frame(), { editingText: true }), undefined)
+  assert.equal(placeTarget(null), undefined)
 })
 
 test('an unembedded graphic goes beside the document under its own name, PNG and JPEG only', () => {

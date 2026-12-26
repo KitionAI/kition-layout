@@ -1,0 +1,33 @@
+format: 1
+id: regressions/issue-names-left-behind
+feature: layout.style.text
+intent: >-
+  A swatch, a style or a layer renamed or deleted is followed wherever the layout names it: effects,
+  rules, tables, notes, objects anchored in text, styles, the contents, running headers, export
+  tags, colour groups and inks. The uses of a swatch an agent deletes have no paint, not the name of
+  a swatch that is gone. A new parent has a prefix of its own, and an agent's id of a master page
+  means that one.
+layer: gate
+source:
+  kind: synthetic
+  from: Kition Layout quality work, 2026-12-26
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-layout-engine, filter: a_renamed_swatch_is_followed_wherever_it_is_named }
+  - cargo-test: { package: kition-layout-engine, filter: a_deleted_swatch_hands_every_use_to_its_replacement }
+  - cargo-test: { package: kition-layout-engine, filter: a_renamed_style_is_followed_wherever_it_is_named }
+  - cargo-test: { package: kition-layout-engine, filter: a_deleted_style_hands_every_use_to_its_replacement }
+  - cargo-test: { package: kition-layout-engine, filter: a_style_based_on_the_deleted_one_can_replace_it }
+  - cargo-test: { package: kition-layout-engine, filter: an_object_style_based_on_the_deleted_one_can_replace_it }
+  - cargo-test: { package: kition-layout-engine, filter: an_object_style_is_followed_to_objects_anchored_in_text }
+  - cargo-test: { package: kition-layout-engine, filter: a_layer_that_goes_is_named_by_nothing }
+  - cargo-test: { package: kition-layout-engine, filter: a_new_parent_has_a_prefix_of_its_own }
+  - cargo-test: { package: kition-layout-engine, filter: styles_mapped_on_import_are_followed_into_tables }
+  - cargo-test: { package: kition-layout, test: one_way, filter: deleting_a_swatch_leaves_nothing_named_after_it }
+  - cargo-test: { package: kition-layout-kit, filter: masters_with_one_prefix_are_told_apart }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
